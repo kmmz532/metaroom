@@ -44,8 +44,8 @@ import { createPlayerInteraction } from './player-interaction.js';
 import { registerPlayerMenu } from './player-menu.js';
 import { registerPlayerSettings } from './player-settings.js';
 import { createInputModes } from './input-modes.js';
-import { createAreaWarmup } from '../world/area-warmup.js';
-import { createAreas } from '../world/areas.js';
+import { createRoomWarmup } from '../world/area-warmup.js';
+import { createRooms } from '../world/areas.js';
 import { createHeldAim } from './held-aim.js';
 import { avatarPartPosition, VIEW, createViewCamera } from './view-camera.js';
 
@@ -154,34 +154,34 @@ export function createPlayer(
     knob: touchControlElements?.knob ?? document.getElementById('joystick-knob')
   };
 
-  // ---- エリア ----
-  // 登録先 area のエリアの範囲に収める。今いるエリアは portal プラグインがあればそのエリア、なければ最初のエリア
+  // ---- 部屋 ----
+  // 登録先 room の部屋の範囲に収める。今いる部屋は portal プラグインがあればその部屋、なければ最初の部屋
   const portal = () => host.plugins.get('portal');
-  const areas = createAreas(host, {
-    current: () => portal()?.area(),
-    next: () => portal()?.current()?.to ?? portal()?.area()
+  const rooms = createRooms(host, {
+    current: () => portal()?.room(),
+    next: () => portal()?.current()?.to ?? portal()?.room()
   });
-  // アバターの復元・初期化中は、別エリアの先行準備を重ねない。
+  // アバターの復元・初期化中は、別部屋の先行準備を重ねない。
   // createPlayer の初期化後に update() が呼ばれるため、遅延参照で読み込み状態を確認できる。
   let avatar = null;
-  const areaWarmup = createAreaWarmup({
+  const roomWarmup = createRoomWarmup({
     renderer,
     scene,
     camera,
-    areas: host.registries.of('area'),
-    currentId: areas.currentId,
-    // ポータルがある場合は、現在地から直接つながるエリアを入口の近い順に準備する。
+    rooms: host.registries.of('room'),
+    currentId: rooms.currentId,
+    // ポータルがある場合は、現在地から直接つながる部屋を入口の近い順に準備する。
     // ポータル機能がない環境では null を返し、従来の登録順を維持する。
     neighbors: (id) => {
       const api = portal();
       if (!api) return null;
       const linked = api
         .list()
-        .filter(({ areas: connected }) => connected?.includes(id))
-        .map((entry) => ({ area: entry.areas.find((other) => other !== id), distance: api.distanceTo(entry.id) }))
-        .filter(({ area }) => area != null)
+        .filter(({ rooms: connected }) => connected?.includes(id))
+        .map((entry) => ({ room: entry.rooms.find((other) => other !== id), distance: api.distanceTo(entry.id) }))
+        .filter(({ room }) => room != null)
         .sort((a, b) => a.distance - b.distance);
-      return [...new Set(linked.map(({ area }) => area))];
+      return [...new Set(linked.map(({ room }) => room))];
     },
     busy: () =>
       Boolean(portal()?.current()) ||
@@ -196,7 +196,7 @@ export function createPlayer(
     const latest = app.hitches?.().at(-1);
     return Boolean(latest && performance.now() - latest.at < 2000);
   };
-  const bounds = boundsOption ?? (() => areas.bounds());
+  const bounds = boundsOption ?? (() => rooms.bounds());
 
   // ---- プレイヤーとアバター ----
   const group = new THREE.Group();
@@ -296,8 +296,8 @@ export function createPlayer(
 
   // ---- 視点 ----
   const ceilingAt = (pos) => {
-    const areaCeiling = areas.current()?.ceilingAt?.(pos);
-    if (areaCeiling !== undefined) return areaCeiling;
+    const roomCeiling = rooms.current()?.ceilingAt?.(pos);
+    if (roomCeiling !== undefined) return roomCeiling;
     return typeof world?.ceiling === 'function' ? world.ceiling(pos) : (world?.ceiling ?? ceiling);
   };
   const view = createViewCamera({ camera, actor: group, ceiling: ceilingAt, firstPersonFovKey: pref('first-person-fov') });
@@ -506,16 +506,16 @@ export function createPlayer(
   // 足すだけで台座などに乗れるよう、supports 側にも自動で含める
   // （同じ箱が両方に登録されていても重複させない）
   const colliders = () =>
-    hooks.applyFilters('player:colliders', [...(world?.colliders?.() ?? []), ...areas.colliders()]);
+    hooks.applyFilters('player:colliders', [...(world?.colliders?.() ?? []), ...rooms.colliders()]);
   const supports = () => hooks.applyFilters('player:supports',
-    withColliderSupports([...(world?.supports?.() ?? []), ...areas.supports()], colliders()));
+    withColliderSupports([...(world?.supports?.() ?? []), ...rooms.supports()], colliders()));
   const spatial = createSpatialQuery({ actor: group, supports });
   const characterMovement = {
     radius,
     spatial,
     world: {
       ceiling: ceilingAt,
-      clampToArea: (pos, r) => (areas.clamp(pos, r), true),
+      clampToRoom: (pos, r) => (rooms.clamp(pos, r), true),
       ...world,
       ceiling: ceilingAt,
       colliders,
@@ -787,11 +787,11 @@ export function createPlayer(
     }
   }
 
-  // カメラは、今いるエリアの範囲（camera.margin だけ外まで）に収める。エリアがなければ bounds の少し内側
+  // カメラは、今いる部屋の範囲（camera.margin だけ外まで）に収める。部屋がなければ bounds の少し内側
   let cameraDt = 0;
   const defaultClamp = (pos) => {
-    if (areas.current()) {
-      const b = areas.cameraBounds(cameraDt);
+    if (rooms.current()) {
+      const b = rooms.cameraBounds(cameraDt);
       pos.x = THREE.MathUtils.clamp(pos.x, b.minX, b.maxX);
       pos.z = THREE.MathUtils.clamp(pos.z, b.minZ, b.maxZ);
       pos.y = THREE.MathUtils.clamp(pos.y, 0.1, ceilingAt(group.position) - 0.1);
@@ -943,11 +943,11 @@ export function createPlayer(
     if (hooks.check('camera:update')) updateCamera(dt);
     updateFirstPersonPose(dt);
     const renderCamera = hooks.applyFilters('render:camera', camera);
-    areas.updateVisibility();
-    app.renderDistance?.useArea(areas.current());
+    rooms.updateVisibility();
+    app.renderDistance?.useRoom(rooms.current());
     hooks.emit('player:render', renderCamera);
     updateBrows();
-    areaWarmup.update(dt);
+    roomWarmup.update(dt);
     render(renderCamera);
     facePreview.render();
     return { camera: renderCamera, rendered: true };
@@ -956,7 +956,7 @@ export function createPlayer(
   const api = {
     group,
     character,
-    areas,
+    rooms,
     avatar,
     keyboard,
     joystick,
@@ -1007,7 +1007,7 @@ export function createPlayer(
     render,
     update,
     stopPresentationActivity,
-    stopAreaWarmup: () => areaWarmup.dispose(),
+    stopRoomWarmup: () => roomWarmup.dispose(),
     dispose() {
       if (disposed) return false;
       disposed = true;
@@ -1022,7 +1022,7 @@ export function createPlayer(
       attempt(() => disposePlayerSettings?.());
       for (const off of hookDisposers.splice(0).reverse()) attempt(off);
       for (const off of registrationDisposers.splice(0).reverse()) attempt(off);
-      attempt(() => areaWarmup.dispose?.());
+      attempt(() => roomWarmup.dispose?.());
       attempt(() => playerInput?.dispose?.());
       attempt(() => joystick?.dispose?.());
       attempt(() => keyboard.dispose?.());

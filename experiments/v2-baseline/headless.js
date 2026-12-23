@@ -4,28 +4,28 @@ import { createSpatialQuery } from 'metaroom/player/spatial.js';
 import { createPlayerInteraction } from 'metaroom/player/player-interaction.js';
 import { createMovement } from 'metaroom/player/movement.js';
 import { createSitState } from 'metaroom/player/sitting.js';
-import { createAreas } from 'metaroom/world/areas.js';
+import { createRooms } from 'metaroom/world/areas.js';
 import portal from 'metaroom/plugins/portal';
-import { createBaselineWorld, registerBaselineAreas, baselineDevice, portalDefinitions, SPAWNS } from './world.js';
+import { createBaselineWorld, registerBaselineRooms, baselineDevice, portalDefinitions, SPAWNS } from './world.js';
 
 // Simulation only: use the real selection/controller with no DOM prompt.
 export function createHeadlessBaseline() {
   const host = createPluginHost();
   const { hooks } = host;
   const world = createBaselineWorld();
-  registerBaselineAreas(host, world);
+  registerBaselineRooms(host, world);
   const actor = new THREE.Group();
   actor.position.set(SPAWNS.lab.x, 0, SPAWNS.lab.z);
-  host.use(portal({ area: 'lab', player: { group: actor }, portals: portalDefinitions() }));
+  host.use(portal({ room: 'lab', player: { group: actor }, portals: portalDefinitions() }));
   const portals = host.plugins.get('portal');
-  const areas = createAreas(host, { current: portals.area });
-  host.use(baselineDevice(world, portals.area));
-  const spatial = createSpatialQuery({ actor, supports: areas.supports });
+  const rooms = createRooms(host, { current: portals.room });
+  host.use(baselineDevice(world, portals.room));
+  const spatial = createSpatialQuery({ actor, supports: rooms.supports });
   const sitState = createSitState();
   const sitting = { state: sitState, standUp() {}, sitDown() {} };
   const movement = createMovement({
     player: actor, radius: .25, spatial,
-    world: { clampToArea: (pos, radius) => (areas.clamp(pos, radius), true), colliders: areas.colliders, supports: areas.supports, ceiling: pos => areas.current().ceilingAt(pos) },
+    world: { clampToRoom: (pos, radius) => (rooms.clamp(pos, radius), true), colliders: rooms.colliders, supports: rooms.supports, ceiling: pos => rooms.current().ceilingAt(pos) },
     avatarHeight: () => 1.6,
     view: { firstPerson: () => false, secondPerson: () => false, yaw: () => 0 },
     input: { sprintHeld: () => false, setSprintHeld() {}, sneakHeld: () => false, showCrouch() {}, showProne() {} },
@@ -38,12 +38,12 @@ export function createHeadlessBaseline() {
   try {
     globalThis.document = { getElementById: () => null };
     interaction = createPlayerInteraction({ host, hooks, t: key => key, bindings: {}, group: actor,
-      sitState, sitting, seats: () => world.areas[portals.area()].seats, spatial, colliders: areas.colliders, isBlocked: () => false });
+      sitState, sitting, seats: () => world.rooms[portals.room()].seats, spatial, colliders: rooms.colliders, isBlocked: () => false });
   } finally {
     if (old === undefined) delete globalThis.document;
     else globalThis.document = old;
   }
-  return { world, host, actor, areas, portals, spatial, movement, interaction };
+  return { world, host, actor, rooms, portals, spatial, movement, interaction };
 }
 
 // Drive the actual movement step at a fixed dt/speed, without a jump.

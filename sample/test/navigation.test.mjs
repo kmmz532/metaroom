@@ -7,7 +7,7 @@ test('sample navigation travels, refuses duplicates and unknown areas', async ()
   let unavailable = 0;
   const navigation = createSampleNavigation({
     places: { room: { point: { x: 0, z: 0 }, yaw: 0 }, garden: { point: { x: 10, z: 5, yaw: 1 } } },
-    currentArea: 'room',
+    currentRoom: 'room',
     canTravel: () => true,
     isUsing: () => false,
     apply: resolved => applied.push(resolved),

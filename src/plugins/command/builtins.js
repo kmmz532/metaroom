@@ -74,12 +74,12 @@ export function registerBuiltins(context, add, list) {
   register('where', (_args, { reply }) => {
     const position = context.player?.group?.position;
     if (!position) return unavailable(reply);
-    const area = plugin('portal')?.area() ?? '—';
-    reply(t('command.position', { area, x: position.x.toFixed(2), y: position.y.toFixed(2), z: position.z.toFixed(2) }));
+    const room = plugin('portal')?.room() ?? '—';
+    reply(t('command.position', { room, x: position.x.toFixed(2), y: position.y.toFixed(2), z: position.z.toFixed(2) }));
   });
   const portalOptions = () => {
     const portal = plugin('portal');
-    return (portal?.list() ?? []).filter((item) => item.areas.includes(portal.area()))
+    return (portal?.list() ?? []).filter((item) => item.rooms.includes(portal.room()))
       .map((item) => ({ id: item.id, description: '' }));
   };
   register('portal', (args, { reply }) => {

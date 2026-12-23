@@ -58,7 +58,7 @@ export function createBody({ id, scene, camera, player, renderer, models, appear
       avatarHeight: () => ref?.height ?? 1.56,
       world: {
         ceiling: Infinity,
-        clampToArea(at) {
+        clampToRoom(at) {
           const { bounds } = steering;
           at.x = THREE.MathUtils.clamp(at.x, bounds.minX, bounds.maxX);
           at.z = THREE.MathUtils.clamp(at.z, bounds.minZ, bounds.maxZ);

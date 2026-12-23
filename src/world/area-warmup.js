@@ -1,13 +1,13 @@
-// まだ表示していないエリアの準備。初めて見えた瞬間に描画が止まらないよう、シェーダーのコンパイルと
-// テクスチャの GPU 転送を、今いるエリアにいる間に1フレームずつ済ませる。
-// 対象は、登録先 area の値に group を持つエリア。area.prepare()（省略可。Promise を返せる）は最初に呼び、完了を待つ
+// まだ表示していない部屋の準備。初めて見えた瞬間に描画が止まらないよう、シェーダーのコンパイルと
+// テクスチャの GPU 転送を、今いる部屋にいる間に1フレームずつ済ませる。
+// 対象は、登録先 room の値に group を持つ部屋。room.prepare()（省略可。Promise を返せる）は最初に呼び、完了を待つ
 // （素材を後から差し替えるとシェーダーを作り直すため、差し替える素材の読み込みに使う）
-// 入るまで中身を作らないエリアは、group の代わりに area.preview() で見本を返す（Promise でもよい）。
+// 入るまで中身を作らない部屋は、group の代わりに room.preview() で見本を返す（Promise でもよい）。
 //   { group, show(draw), dispose() }
-//     group: 見本のグループ（シーンに入れておく） / show(draw): エリアにいるときのライトや霧にして draw を呼び、元に戻す
-//     dispose(): 準備が終わったとき、または先にそのエリアへ入ったときに呼ぶ
+//     group: 見本のグループ（シーンに入れておく） / show(draw): 部屋にいるときのライトや霧にして draw を呼び、元に戻す
+//     dispose(): 準備が終わったとき、または先にその部屋へ入ったときに呼ぶ
 import { compileSample, drawInBackground, settleSteps, shaderJobs, shaderSamples } from '../shader-readiness.js';
-import { buildArea, loadArea } from './area-build.js';
+import { buildRoom, prepareRoom } from './area-build.js';
 import { compileShadows, resetLights } from '../shader-warmup.js';
 
 const START_SECONDS = 8; // 初期表示・素材読み込みの直後は避ける
@@ -16,35 +16,35 @@ const COMPILE_PROGRAMS = 1; // 1フレームで作り始めるシェーダーは
 const STEP_MS = 2; // 起動中の描画を優先し、1フレームの準備時間を短くする
 
 // options
-//   areas: 登録先 area / currentId(): 今いるエリア
-//   neighbors(id): 近隣エリア ID（null/undefined なら登録順、空配列なら先読み対象なし）
-//   busy(): エリアを移る途中など、準備を休むときか / wrap(draw): 実際の描画と同じフックで包む
-export function createAreaWarmup({ renderer, scene, camera, areas, currentId, neighbors = null, busy = () => false, wrap = (draw) => draw }) {
+//   rooms: 登録先 room / currentId(): 今いる部屋
+//   neighbors(id): 近隣部屋 ID（null/undefined なら登録順、空配列なら先読み対象なし）
+//   busy(): 部屋を移る途中など、準備を休むときか / wrap(draw): 実際の描画と同じフックで包む
+export function createRoomWarmup({ renderer, scene, camera, rooms, currentId, neighbors = null, busy = () => false, wrap = (draw) => draw }) {
   const done = new Set();
   let clock = 0;
   let running = null;
   let disposed = false;
 
-  // エリアだけを表示した状態で draw を呼ぶ（ライトの数もシェーダーの一部のため）
+  // 部屋だけを表示した状態で draw を呼ぶ（ライトの数もシェーダーの一部のため）
   function showing(id, preview, draw) {
-    const groups = areas.entries().filter(([, area]) => area.group);
-    const visible = groups.map(([, area]) => area.group.visible);
+    const groups = rooms.entries().filter(([, room]) => room.group);
+    const visible = groups.map(([, room]) => room.group.visible);
     drawInBackground(() => {
       try {
-        for (const [other, area] of groups) area.group.visible = other === id;
+        for (const [other, room] of groups) room.group.visible = other === id;
         const run = () => wrap(draw)();
         if (preview?.show) preview.show(run);
         else run();
       } finally {
-        groups.forEach(([, area], i) => (area.group.visible = visible[i]));
+        groups.forEach(([, room], i) => (room.group.visible = visible[i]));
       }
       wrap(() => resetLights(renderer, scene, camera))();
     });
   }
 
-  // エリアを表示している間に描く物
+  // 部屋を表示している間に描く物
   function samples(id) {
-    const others = new Set(areas.entries().filter(([other, area]) => area.group && other !== id).map(([, area]) => area.group));
+    const others = new Set(rooms.entries().filter(([other, room]) => room.group && other !== id).map(([, room]) => room.group));
     return shaderSamples(scene, (object) => others.has(object));
   }
 
@@ -64,16 +64,16 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, ne
     return result;
   }
 
-  function* warm(id, area) {
-    while (!buildArea(area, STEP_MS)) yield;
-    while (!loadArea(area)) yield;
-    if (area.group) return yield* warmGroup(id, area.group);
+  function* warm(id, room) {
+    while (!buildRoom(room, STEP_MS)) yield;
+    while (!prepareRoom(room)) yield;
+    if (room.group) return yield* warmGroup(id, room.group);
     // 見本を作っている間に打ち切られても片付ける
     let stopped = false;
     let preview = null;
     try {
       yield* settled(id, async () => {
-        const made = await area.preview();
+        const made = await room.preview();
         if (stopped) made?.dispose?.();
         else preview = made;
       });
@@ -119,15 +119,15 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, ne
   }
 
   // 近隣の候補がある場合はその順を優先する。接続情報がない環境では従来の登録順を保つ。
-  function nextArea(current) {
+  function nextRoom(current) {
     const available = new Map(
-      areas.entries().filter(([id, area]) => (area.group || area.preview) && !done.has(id))
+      rooms.entries().filter(([id, room]) => (room.group || room.preview) && !done.has(id))
     );
     let nearby;
     try {
       nearby = neighbors?.(current);
     } catch (error) {
-      console.warn('Area priority lookup failed', error);
+      console.warn('Room priority lookup failed', error);
       return null;
     }
     if (nearby == null) return available.entries().next().value ?? null;
@@ -145,13 +145,13 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, ne
     // 画面に出す物の準備と重ねない
     if (busy()) return;
     if (running) {
-      // 先に入ったエリアの準備は要らない。中断したエリアは完了扱いにせず、
+      // 先に入った部屋の準備は要らない。中断した部屋は完了扱いにせず、
       // 後で再び近隣候補になったときに準備できるようにする。
       if (running.id === current) {
         try {
           running.steps.return();
         } catch (error) {
-          console.warn('Area warm-up cancellation failed', error);
+          console.warn('Room warm-up cancellation failed', error);
         }
         running = null;
         return;
@@ -164,13 +164,13 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, ne
         }
       } catch (error) {
         running = null;
-        console.warn('Area warm-up failed', error);
+        console.warn('Room warm-up failed', error);
       }
       return;
     }
     clock += dt;
     if (clock < START_SECONDS) return;
-    const next = nextArea(current);
+    const next = nextRoom(current);
     if (!next) return;
     running = { id: next[0], steps: warm(...next) };
   }
@@ -181,7 +181,7 @@ export function createAreaWarmup({ renderer, scene, camera, areas, currentId, ne
       try {
         running.steps.return();
       } catch (error) {
-        console.warn('Area warm-up disposal failed', error);
+        console.warn('Room warm-up disposal failed', error);
       }
       running = null;
     }

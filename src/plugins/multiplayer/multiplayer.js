@@ -534,7 +534,7 @@ export function createMultiplayer({
       scene.add(mesh);
       const character = createCharacter({
         onStep(run, side) {
-          // 表示していないエリアにいる参加者の足音は鳴らさない
+          // 表示していない部屋にいる参加者の足音は鳴らさない
           if (added.shown === false || mutedMembers.has(id)) return;
           const spatial = spatialFor(character.actor.position);
           playFootstep(run, side, spatial);
@@ -769,7 +769,7 @@ export function createMultiplayer({
       });
     }
     hooks.emit('multiplayer:remotes', listed, dt);
-    // ほかのエリアにいる参加者などを隠す（multiplayer:remote-visible が false を返した参加者）
+    // ほかの部屋にいる参加者などを隠す（multiplayer:remote-visible が false を返した参加者）
     const shown = new Set();
     for (const remote of listed) {
       const r0 = remotes.get(remote.id);

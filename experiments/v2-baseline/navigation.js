@@ -2,7 +2,7 @@
 // the place menu and respawn issue the same request a portal would.
 import { createDestinationRegistry, createTransition } from 'metaroom/world';
 
-export function createBaselineNavigation({ worldId, spawns, currentArea, apply }) {
+export function createBaselineNavigation({ worldId, spawns, currentRoom, apply }) {
   const registry = createDestinationRegistry();
   for (const [roomId, spawn] of Object.entries(spawns)) {
     registry.register({ worldId, roomId, spawnId: 'entrance' },
@@ -10,7 +10,7 @@ export function createBaselineNavigation({ worldId, spawns, currentArea, apply }
   }
   const transition = createTransition({
     registry,
-    current: { worldId, roomId: currentArea, spawnId: 'entrance' },
+    current: { worldId, roomId: currentRoom, spawnId: 'entrance' },
     apply
   });
   return {

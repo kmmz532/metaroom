@@ -94,7 +94,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
       let lobby = DEFAULT_STYLE, roamWait = 0, freeClock = 10, restClock = 0;
       const style = createStyle();
       const ballPlay = createBallPlay();
-      let area = null;
+      let room = null;
       let history = [];
       let requestVersion=0,queued=null,thinking=false;
       let activeDecision = null;
@@ -304,7 +304,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
       context.register('interactable', 'ai-companion', {
         stage: 'fallback',
         action: () =>
-          body?.isVisible() && (body.record.action.area ?? null) === (player.areas.currentId() ?? null) &&
+          body?.isVisible() && (body.record.action.room ?? null) === (player.rooms.currentId() ?? null) &&
             !body.record.action.concealed
             ? {
                 target: body.record.position,
@@ -494,10 +494,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         automaticLeader = active[0]?.id ?? current?.id ?? list[0]?.id;
       }
       function people(dt = 0) {
-        const here = player.areas.currentId() ?? null;
+        const here = player.rooms.currentId() ?? null;
         const self = { id: mp.selfId() ?? 'local', position: player.group.position, yaw: player.group.rotation.y, emote: player.emote.id, height: player.avatar.height };
         const others = mp.isConnected()
-          ? mp.remoteStates().filter(({ action }) => (action?.area ?? null) === here)
+          ? mp.remoteStates().filter(({ action }) => (action?.room ?? null) === here)
             .map(({ id, position, heading, action, avatarHeight }) => ({ id, position, yaw: heading, emote: action?.id ?? null, height: avatarHeight }))
           : [];
         const list = [self, ...others];
@@ -586,7 +586,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         return Boolean(player.sitState.active&&close(player.group.position)||mp.isSeatOccupied(seat));
       }
       const chairCandidates=()=>seats().filter(s=>!occupied(s));
-      const seatWorld=()=>({boxes:player.areas.colliders(),bounds:player.areas.bounds()});
+      const seatWorld=()=>({boxes:player.rooms.colliders(),bounds:player.rooms.bounds()});
       // Autonomy stays independent of dialogue. Never interrupt an explicit plan,
       // and do not fill the chat with idle narration while a person is speaking.
       function freeAction(dt){
@@ -678,8 +678,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
           while(queued){
             const {text,sender,version,self,followUp:after}=queued;queued=null;
             if(!present()||!talk||brain.status()!=='ready')continue;
-            const playing=currentGame(),here=player.areas.currentId();
-            const situation=(playing?.situation()??[PLACES[here]?[PLACES[here]]:['aiCompanion.prompt.area',{area:here??'-'}]]).map(([key,values])=>t(key,values));
+            const playing=currentGame(),here=player.rooms.currentId();
+            const situation=(playing?.situation()??[PLACES[here]?[PLACES[here]]:['aiCompanion.prompt.room',{room:here??'-'}]]).map(([key,values])=>t(key,values));
             if(!playing){
               const center=people().find(p=>p.id===sender)?.position??body.record.position;
               situation.push(t('aiCompanion.prompt.seats',nearbySeats(seats(),center,occupied)));
@@ -691,7 +691,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
             const prompt=actionRequest
               ?buildMessages({shots:examples(t),system:t('aiCompanion.prompt.system'),now:t('aiCompanion.prompt.now'),name:displayName(),facts:situation,tools:offered,history:self?[]:history.slice(-4),text:userText,autonomous:self})
               :{messages:buildConversationMessages({system:t('aiCompanion.prompt.conversation'),name:displayName(),facts:worldQuestion(userText)||after?situation:[],history:after?[]:history,text:userText}),tools:[]};
-            const valid=()=>version===requestVersion&&present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!sender||people().some(p=>p.id===sender));
+            const valid=()=>version===requestVersion&&present()&&talk&&here===player.rooms.currentId()&&playing===currentGame()&&(!sender||people().some(p=>p.id===sender));
             let raw=await brain.reply(prompt.messages,{structured:actionRequest,tools:prompt.tools,reasoning:useReasoning&&!after,maxNewTokens:self&&useReasoning&&brain.model().thinkingTemplate?384:undefined,onThought: text => { if (valid() && showThoughts) chat.overlay.show({ name: `${displayName()} (${self?'Thinking · Autonomous':actionRequest?'Thinking · Tool':'Thinking'})`, text:actionRequest&&text.length>240?`${text.slice(0,240)}…`:text, kind: 'chat' }); }});
             if(!valid())continue;
             let call=parseAgentOutput(raw);
@@ -704,7 +704,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
             }
             if(actionRequest&&(call?.tool||call?.steps)){
               const accepted=plan.start(call.steps??[call],offered,{sender,self,quiet:true,call,version,text,
-                valid:()=>present()&&talk&&here===player.areas.currentId()&&playing===currentGame()&&(!playing||!playing.progress?.(ID)?.danger)&&(!sender||people().some(p=>p.id===sender))});
+                valid:()=>present()&&talk&&here===player.rooms.currentId()&&playing===currentGame()&&(!playing||!playing.progress?.(ID)?.danger)&&(!sender||people().some(p=>p.id===sender))});
               if(!accepted&&!self){
                 // A malformed/unavailable tool must not eat an explicit command.
                 if(sequenceRequest.test(text)||!fallback(text,sender))say(t('aiCompanion.say.cannotAct'));
@@ -774,7 +774,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
       hooks.filter('render:rate', (rate) => (visible() ? Math.max(rate, 30) : rate));
       hooks.on('player:update', frame, { active: visible });
       // Hidden companions still advance on the independent simulation clock:
-      // their state is needed when an area becomes visible again, but they
+      // their state is needed when an room becomes visible again, but they
       // must not keep the renderer's Animation Loop alive.
       hooks.on('simulation:tick', (dt) => {
         if ((!visible() && (body || guest)) || (document.hidden && crowded()))
@@ -872,10 +872,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         game = currentGame();
         if (!game || game.paused()) cancelObsoleteDecision();
         if (game?.paused()) return;
-        const { areas } = player;
-        const here = areas.currentId() ?? null;
-        const moved = here !== area;
-        area = here;
+        const { rooms } = player;
+        const here = rooms.currentId() ?? null;
+        const moved = here !== room;
+        room = here;
         if(moved){cancelAgent();body.stand();}
         else plan.tick(dt);
         if(body.seat&&occupied(body.seat))body.stand();
@@ -919,7 +919,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
             friend: near[0],
             ...(want === 'follow' && { goal: friend, reach: 1.6, run: gap > 3.2, rescue: true }),
             face: friend,
-            action: { area: here }
+            action: { room: here }
           };
           if (pass) {
             const { ballKick, ...motion } = pass;
@@ -939,7 +939,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
             attentionTime = 3;
           }
         }
-        const world = game?.world() ?? { boxes: () => areas.colliders(), bounds: areas.bounds() };
+        const world = game?.world() ?? { boxes: () => rooms.colliders(), bounds: rooms.bounds() };
         const { patch, say: done } = tricks.update(dt, body.record.position, (intent.friend ?? near[0]).position, world);
         const { emote, ...motion } = patch;
         if (!game) Object.assign(intent, motion);
@@ -1015,7 +1015,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
           chat.bubbles.setName(ID, t('aiCompanion.name'), guest.body.overhead);
           dressGuest();
         }
-        guest.body.follow(dt, state, (state.action?.area ?? null) === (player.areas.currentId() ?? null));
+        guest.body.follow(dt, state, (state.action?.room ?? null) === (player.rooms.currentId() ?? null));
       }
       const head = player.group.position.clone();
       const seenEmotes = new Map();

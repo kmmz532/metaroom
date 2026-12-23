@@ -12,7 +12,7 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 
 ```text
 利用アプリケーション
-├── ワールド定義（Three.js の表示物、衝突形状、座席、エリア）
+├── ワールド定義（Three.js の表示物、衝突形状、座席、部屋）
 ├── プラグインの選択と設定
 └── metaroom
     ├── コア（アプリ、描画、入力、プレイヤー、UI、登録機構）
@@ -29,7 +29,7 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 | アプリケーション | `src/app.js` | Three.js Scene/Renderer、UI、設定、プラグインホスト、描画ループ |
 | プラグイン基盤 | `src/plugins.js` | Registry、Hooks、共有状態、プラグインの登録・解除 |
 | ワールド内の物 | `src/world/objects.js` | ObjectType から Three.js Object を生成し、配置・撤去・trait 適用 |
-| エリア | `src/world/areas.js` | 現在エリアの範囲、衝突・支持面の取得、表示対象の切り替え |
+| 部屋 | `src/world/areas.js` | 現在部屋の範囲、衝突・支持面の取得、表示対象の切り替え |
 | プレイヤー | `src/player/player.js` | ローカルプレイヤーの入力、移動、視点、着席、描画などの組み立て |
 | キャラクター共通処理 | `src/player/character.js` | ローカル・リモート・AI に共通する移動、着席、姿勢、エモート、状態再生 |
 | 移動 | `src/player/movement.js` | 歩行、走行、ジャンプ、姿勢、空間クエリとの連携 |
@@ -38,7 +38,7 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 | マルチプレイ | `src/plugins/multiplayer/multiplayer.js` | P2P セッション、参加者、アバター状態、共有状態、ロック |
 | シミュレーション時計 | `src/simulation-clock.js` | 描画ループとは別に定期処理を進めるための時計 |
 
-## 現在の Object / Room / Area モデル
+## 現在の Object / Room モデル
 
 現在の `src/world/objects.js` は配置個体を `WorldObject` として管理し、座席・colliderを個体へ結び付ける。
 
@@ -47,14 +47,14 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 - `object-type`：`create(params, def)` で Three.js の Object3D を生成する型。
 - `object-trait`：生成された Object3D に性質を適用する処理。
 - `object`：配置する物の ID と型、位置、回転、パラメーター、trait の値を持つ定義。
-- `room`：オブジェクト定義とエリア定義をまとめ、`loadRoom()` で登録する単位。
-- `area`：歩行可能範囲、衝突・支持面、表示グループ、ロード準備などを持つエリア定義。
+- `room`：オブジェクト定義と部屋定義をまとめ、`loadRoom()` で登録する単位。
+- `room`：歩行可能範囲、衝突・支持面、表示グループ、ロード準備などを持つ部屋定義。旧AreaはRoomへ統合済みで、登録先・フック（`room:enter` 等）・portal API（`room()`）まで一本化した。
 
 現在の標準 trait は `seat`、`movable`、`collider`。椅子のように `seat` と `movable` を同時に持つ物もある。プラグインは `object-trait` を追加できる。
 
 この trait は、将来検討している Entity Component と同一ではない。現状の trait は、生成済みの Three.js オブジェクトに対して登録処理を適用し、座席一覧・可動物 Map・衝突形状などの既存システムへ接続する仕組みである。状態の所有、更新順序、保存形式を備えた汎用 Component Runtime ではない。
 
-また、現在の `Room` は `defineRoom()` で作られるコンテンツ登録単位であり、Minecraft の Dimension のような独立したシミュレーション空間として実装されているわけではない。`Area` は歩行範囲や表示・ロードの切り替えを担う。ユーザーが構想している将来の `Room`（独立したワールドエリア）や `RoomGroup`、`SubRoom` と、現在の `room` / `area` は区別する。
+`defineRoom()` の部屋が空間性質と置く物を両方持ち、独立したシミュレーション空間（Dimension相当）ではない点は変わらない。
 
 ## プレイヤーとキャラクター
 
@@ -108,10 +108,10 @@ Three.js の Scene / Object3D は現在のワールド構築と表示の中心�
 - `src/render-pacing.js` は操作・カメラの変化に応じて描画頻度を調整する。静止時は30 fps、長時間静止時は15 fpsを目安とする。
 - `src/render-quality.js` はフレーム間隔を見て、`auto` 設定時に描画解像度を段階的に調整する。
 - `src/simulation-clock.js` は `requestAnimationFrame` に依存しない定期Tickを提供する。バックグラウンドでは間隔を延ばし、復帰時に長時間分の処理をまとめて再生しない。
-- `src/world/area-warmup.js` はAreaの構築・素材ロード・シェーダー準備を段階的に進め、移動時の急な負荷を抑える。
+- `src/world/area-warmup.js` は部屋の構築・素材ロード・シェーダー準備を段階的に進め、移動時の急な負荷を抑える。
 - `src/redraw-budget.js` は反射など追加描画の実行頻度を、実測コストに応じて制限する。
 
-これらは負荷を抑えるための個別機構であり、非表示Area内の全オブジェクトを時間ベースでSimulationする汎用World Runtimeが完成していることを意味しない。
+これらは負荷を抑えるための個別機構であり、非表示の部屋内の全オブジェクトを時間ベースでSimulationする汎用World Runtimeが完成していることを意味しない。
 
 ## 将来の設計文書
 

@@ -152,6 +152,24 @@ test('メニュー・共有状態を登録できる', () => {
   assert.throws(() => host.shared.get('x').read());
 });
 
+test('shared.value は宣言形で共有でき、不正値は理由付きで弾く', () => {
+  const host = createPluginHost();
+  const seen = [];
+  let handle;
+  host.use({ id: 'p', setup(context) {
+    handle = context.shared.value('lamp', { initial: true, validate: (v) => typeof v === 'boolean', onChange: (v) => seen.push(v) });
+  } });
+  assert.equal(handle.get(), true);
+  handle.set(false);
+  assert.deepEqual(seen, [false]);
+  assert.equal(host.shared.get('lamp').read(), false);
+  host.shared.get('lamp').apply(true);
+  assert.equal(handle.get(), true);
+  assert.throws(() => handle.set('yes'), /不正/);
+  host.unload('p');
+  assert.deepEqual(host.shared.keys(), []);
+});
+
 test('フックは優先度順に呼び、filter は値を書き換え、guard は取りやめを判定する', () => {
   const host = createPluginHost();
   const order = [];
@@ -447,7 +465,7 @@ test('no plugin uses the removed flat context entries (including destructuring)'
       if (new RegExp(`context\\.(${flat})\\b`).test(text)) stale.push(`${root}/${entry} (context.<name>)`);
       // setup({ dialog }) / const { scene } = context のような分割代入の取り残しも拾う。
       // ui: { dialog } のような担当API経由は対象外
-      for (const match of text.matchAll(/(?:setup\(\{|=\s*context\b[^;]*?\{)([^}]*)\}/g)) {
+      for (const match of text.matchAll(/(?:setup\(\{|=\s*context(?![\w.])[^;]*?\{)([^}]*)\}/g)) {
         if (match[1].includes(': {')) continue;
         if (new RegExp(`\\b(${flat})\\b`).test(match[1])) stale.push(`${root}/${entry} (destructured: ${match[1].trim()})`);
       }

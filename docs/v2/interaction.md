@@ -21,10 +21,10 @@ Object / Entityが持つ論理形状からSpatial Query用の形状を生成す�
 
 ## 3. 選択・実行の流れ（候補）
 
-1. 現エリア、階・高さ、利用可能な操作をBroad Phaseで絞る。
+1. 現部屋、階・高さ、利用可能な操作をBroad Phaseで絞る。
 2. 最も近い面・取っ手・形状までの距離を求める。球、円柱、回転Box、複合形状を用途に応じて使う。壁の遮蔽、視線、プレイヤーの姿勢を評価する。
 3. 直接操作できる候補と、接近が必要な候補を区別する。前者を優先し、視野・距離・利用文脈で順位付けする。操作の種類ごとに近接表示・自動接近・遠隔操作を選ぶ。
-4. 自動接近を選んだ場合、形状の内部ではなく到達可能なApproach Poseに通常のCharacter Controllerで移動する。対象の移動・破棄、エリア変更、手動操作、中断で取り消す。
+4. 自動接近を選んだ場合、形状の内部ではなく到達可能なApproach Poseに通常のCharacter Controllerで移動する。対象の移動・破棄、部屋変更、手動操作、中断で取り消す。
 5. 到着時に対象のID・Version、距離、遮蔽、条件を再検証する。共有状態を変更する操作はAuthorityでも検証し、見えているという理由だけで許可しない。
 
 候補の順位は `src/interaction/actions.js` で直接操作（通常、fallback）、自動接近（通常、fallback）を区別する。同じ区分内で距離・向きを比較する。明示的な `first` / `override` は従来の優先規則を維持する。この順位付けは実装済み（`test/actions-facing.test.mjs`）。
@@ -68,7 +68,7 @@ Object / Entityが持つ論理形状からSpatial Query用の形状を生成す�
 
 - 小物と大型家具、複合Collider、円形物体、上下階、壁越し、動く対象を同じテストWorldで検証する。
 - 直接操作と自動接近の候補を区別し、目の前の操作が遠方候補に奪われない。
-- 対象を移動・破棄、エリアを変更しても古い操作は発火しない。
+- 対象を移動・破棄、部屋を変更しても古い操作は発火しない。
 - Collider再利用と専用Interaction Shapeを比較し、問い合わせ性能、誤表示、操作成功率を計測する。
 
 物理方式の比較は [physics-and-collision.md](physics-and-collision.md)、CommandとAuthorityは [architecture.md](architecture.md) を参照。

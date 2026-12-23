@@ -9,7 +9,7 @@ test('baseline picks the correct floor and seat with overlapping XZ', () => {
   for (const [probe, id] of [['groundSeat', 'lab-floor'], ['upperSeat', 'lab-deck']]) {
     actor.position.set(...PROBES[probe]);
     assert.equal(spatial.getCurrentSupport().id, id);
-    assert.deepEqual(world.areas.lab.seats.map(seat => spatial.canReachSeat(seat)), [id === 'lab-floor', id === 'lab-deck']);
+    assert.deepEqual(world.rooms.lab.seats.map(seat => spatial.canReachSeat(seat)), [id === 'lab-floor', id === 'lab-deck']);
     assert.equal(interaction.find()?.name, id === 'lab-floor' ? 'ground-seat' : 'upper-seat');
   }
 });
@@ -20,7 +20,7 @@ test('baseline uses the shape edge of a big board and moves the crate collider w
   assert.equal(interaction.find()?.name, 'Board');
   interaction.run();
   assert.equal(world.isOpen(), true);
-  assert.equal(world.areas.annex.colliders.includes(world.door.data), false);
+  assert.equal(world.rooms.annex.colliders.includes(world.door.data), false);
   actor.position.set(...PROBES.boardFar);
   assert.equal(interaction.find(), null);
   actor.position.set(...PROBES.crate);
@@ -31,7 +31,7 @@ test('baseline uses the shape edge of a big board and moves the crate collider w
 });
 
 test('baseline can travel via current portal API in both directions', () => {
-  const { actor, portals, areas, interaction } = createHeadlessBaseline();
+  const { actor, portals, rooms, interaction } = createHeadlessBaseline();
   for (const [probe, portalId, destination, other] of [
     ['labPortal', 'to-annex', 'annex', 'lab'],
     ['annexPortal', 'to-lab', 'lab', 'annex']
@@ -40,12 +40,12 @@ test('baseline can travel via current portal API in both directions', () => {
     assert.ok(portals.use(portalId));
     assert.equal(portals.use(portalId), false);
     portals.controller.update(1 / 60);
-    areas.updateVisibility();
-    assert.equal(portals.area(), destination);
+    rooms.updateVisibility();
+    assert.equal(portals.room(), destination);
     assert.deepEqual(actor.position.toArray(), [SPAWNS[destination].x, 0, SPAWNS[destination].z]);
     assert.equal(actor.rotation.y, SPAWNS[destination].yaw);
-    assert.equal(areas.get(destination).group.visible, true);
-    assert.equal(areas.get(other).group.visible, false);
+    assert.equal(rooms.get(destination).group.visible, true);
+    assert.equal(rooms.get(other).group.visible, false);
     assert.equal(interaction.isApproaching(), false);
   }
 });
@@ -62,7 +62,7 @@ test('baseline shared state validates type, applies presentation/collision and u
   shared.apply(false);
   assert.equal(world.runtime.read(DOOR_ID).version, 2);
   assert.equal(world.door.mesh.visible, true);
-  assert.equal(world.areas.annex.colliders.includes(world.door.data), true);
+  assert.equal(world.rooms.annex.colliders.includes(world.door.data), true);
   assert.ok(host.unload('baseline-device'));
   assert.equal(host.shared.get('baseline:door-open'), undefined);
   assert.equal(host.registries.of('interactable').has('baseline-board'), false);
@@ -79,11 +79,11 @@ test('door presentation can be disposed and rebuilt from the same logical state'
   assert.equal(first.door.mesh.visible, true);
   const next = createBaselineWorld(undefined, runtime);
   assert.equal(next.door.mesh.visible, false);
-  assert.equal(next.areas.annex.colliders.includes(next.door.data), false);
+  assert.equal(next.rooms.annex.colliders.includes(next.door.data), false);
   assert.equal(next.runtime.read(DOOR_ID).version, 1);
   applyDoorAction(runtime, 'toggle');
   assert.equal(next.door.mesh.visible, true);
-  assert.equal(next.areas.annex.colliders.includes(next.door.data), true);
+  assert.equal(next.rooms.annex.colliders.includes(next.door.data), true);
   next.disposePresentation();
 });
 

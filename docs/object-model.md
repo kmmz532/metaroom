@@ -228,7 +228,7 @@ JavaScript のクラス、TypeScript Interface、Three.js Object3D をネット�
 
 | 概念 | まとめる対象 | 主な目的 |
 | --- | --- | --- |
-| RoomGroup | 複数の Room | ワールド／エリアの編成、移動先や運営単位の整理 |
+| RoomGroup | 複数の Room | ワールド／部屋の編成、移動先や運営単位の整理 |
 | ObjectGroup | 一つの Room 内などにある複数の Object / Group | 建築物・家具セット等の編集、Transform、複製、保存 |
 
 RoomGroup はワールド空間の構成に関わる。一方 ObjectGroup は Room 内のコンテンツ構造である。ObjectGroup を使って Room を束ねる設計にはしない。

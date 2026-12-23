@@ -29,7 +29,7 @@ import '../night-hotel/style.css';
 import './style.css';
 import { createWhichShoji } from '../../rooms/which-shoji/index.js';
 import { requiresCover } from '../../rooms/which-shoji/shelter-layout.js';
-import { chapterAt, CREST_LABELS, kanjiNumber, daijiNumber, ENTRY, ROOM_COUNT, ROOM_DEPTH, SHOJI_AREA, SHOJI_ORIGIN, SPAWN, roomKanji, roomNumber } from '../../rooms/which-shoji/layout.js';
+import { chapterAt, CREST_LABELS, kanjiNumber, daijiNumber, ENTRY, ROOM_COUNT, ROOM_DEPTH, SHOJI_ROOM, SHOJI_ORIGIN, SPAWN, roomKanji, roomNumber } from '../../rooms/which-shoji/layout.js';
 import { GARDEN } from '../../rooms/garden/layout.js';
 import { RYOKAN_SITE } from '../../rooms/garden/ryokan-site.js';
 
@@ -46,7 +46,7 @@ const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 export default function whichShoji() {
   return {
-    id: SHOJI_AREA, requires: ['portal', 'audio', 'multiplayer'], optional: ['ai-companion'],
+    id: SHOJI_ROOM, requires: ['portal', 'audio', 'multiplayer'], optional: ['ai-companion'],
     setup(context) {
       const { scene, player, camera, hooks, t, ui: { showToast } } = context;
       const portal = context.plugin('portal');
@@ -79,7 +79,7 @@ export default function whichShoji() {
       const stage = createStageActor(player);
       const spectator = createSpectatorView(player);
       const fearExpression = createFearExpression();
-      const active = () => portal.area() === SHOJI_AREA;
+      const active = () => portal.room() === SHOJI_ROOM;
       let run = null, difficulty = 'classic', lastSaved = -1, previousPosition = null, lastCue = '', failureClock = 0, resultShown = false, lastWards = 0;
       const curtain = document.createElement('div'); curtain.className = 'night-hotel-failure'; curtain.hidden = true;
       const failureTitle = document.createElement('span'); failureTitle.textContent = t('sample.shoji.failed');
@@ -183,7 +183,7 @@ export default function whichShoji() {
         ledger.close({ instant: true }); run = null; curtain.hidden = true;
         coveredShelter = hiding = pending = null;
         sound.stop(); atmosphere.leave();
-        portal.setArea('garden'); stage.place(RETURN, 0);
+        portal.setRoom('garden'); stage.place(RETURN, 0);
       }
       function openResult() {
         if (!run || (!localFailure() && !run.complete)) return false;
@@ -232,7 +232,7 @@ export default function whichShoji() {
       // Check the same short, unobstructed approach used for hotel interactions.
       const canReachDoor = (position, door) => shortApproach(position, door.target, doorReach) &&
         clearApproach(position, door.target, world.colliders());
-      context.register('area', SHOJI_AREA, {
+      context.register('room', SHOJI_ROOM, {
         group, build: world.build, bounds: world.bounds,
         colliders: () => world.colliders(!player.movement.jump.active && (player.movement.state.deepCrouchBlend > .75 || player.movement.state.proneBlend > .90)), supports: world.supports
       });
@@ -353,13 +353,13 @@ export default function whichShoji() {
       hooks.guard('action:find', () => !active() || !pending && !hiding);
       hooks.filter('render:rate', rate => outer()?.moving() || active() && (pending || hiding || world.entrance()?.moving() || world.doorsMoving()) ? Math.max(rate, 60) : rate);
       const inward = portal.add({
-        id: 'which-shoji-entrance', areas: ['garden', SHOJI_AREA], anchor: GATE,
+        id: 'which-shoji-entrance', rooms: ['garden', SHOJI_ROOM], anchor: GATE,
         reach: 1.3, teleport: true, name: 'Which Shoji', verb: () => t('sample.shoji.enter'),
-        canUse: () => portal.area() === 'garden', destination: () => INSIDE_DOOR, facing: () => Math.PI,
+        canUse: () => portal.room() === 'garden', destination: () => INSIDE_DOOR, facing: () => Math.PI,
         prepare: passage.leave(outer, OUTSIDE, OUTSIDE_DOOR), finish: passage.arrive(world.entrance, SPAWN)
       });
       const leave = (id, anchor, canUse = () => true, way = {}) => portal.add({
-        id, areas: [SHOJI_AREA, 'garden'], anchor, reach: 1.3, teleport: true,
+        id, rooms: [SHOJI_ROOM, 'garden'], anchor, reach: 1.3, teleport: true,
         name: () => t('sample.portal.garden'), verb: () => t('sample.shoji.leave'),
         canUse: () => active() && canUse(), destination: () => RETURN, facing: () => 0, ...way
       });
@@ -539,9 +539,9 @@ export default function whichShoji() {
       let aiId = null;
       const partyId = id => id === mp.hostId() || authority() && id === mp.selfId() ? 'local' : id;
       const partyPeers = () => {
-        const peers = remotes.filter(peer => peer.action?.area === SHOJI_AREA && world.contains(peer.position) && peer.id !== companion?.id);
+        const peers = remotes.filter(peer => peer.action?.room === SHOJI_ROOM && world.contains(peer.position) && peer.id !== companion?.id);
         const actor = companion?.actor();
-        if (actor?.action?.area === SHOJI_AREA && world.contains(actor.position)) peers.push(actor);
+        if (actor?.action?.room === SHOJI_ROOM && world.contains(actor.position)) peers.push(actor);
         else if (authority() && aiId && companion?.isEnabled()) peers.push({ id: aiId, position: null });
         return peers;
       };
@@ -551,7 +551,7 @@ export default function whichShoji() {
           !partyPeers().some(peer => peer.id !== id && !run?.failureFor(partyId(peer.id)) && (peer.action?.shojiCovered === true && world.coveredShelterAt(spot.room, peer.position) === spot ||
             (spot.kind === 'closet' && Number.isFinite(peer.action?.shojiClosetOpen) || ['futon', 'table'].includes(spot.kind) && peer.action?.shojiFabric) && peer.position && Math.hypot(peer.position.x - spot.position.x, peer.position.z - spot.position.z) < 1.6)));
       }
-      if (companion) context.register('ai-game', SHOJI_AREA, createShojiCompanion({
+      if (companion) context.register('ai-game', SHOJI_ROOM, createShojiCompanion({
         session: () => active() && authority() ? run : null,
         world,
         paused: () => context.ui.modal.isOpen(),
@@ -583,9 +583,9 @@ export default function whichShoji() {
       const cleanFabric = frame => frame && ['travel', 'bend', 'prone', 'recline', 'open', 'settled'].every(key => Number.isFinite(frame[key]))
         ? Object.fromEntries(['travel', 'bend', 'prone', 'recline', 'open', 'settled'].map(key => [key, THREE.MathUtils.clamp(frame[key], 0, 1)])) : undefined;
       hooks.filter('multiplayer:receive-action', (action, raw) => ({ ...action, shojiCovered: raw.shojiCovered === true, shojiLanternHeld: raw.shojiLanternHeld === true, shojiFabric: cleanFabric(raw.shojiFabric), shojiClosetOpen: typeof raw.shojiClosetOpen === 'number' && Number.isFinite(raw.shojiClosetOpen) ? THREE.MathUtils.clamp(raw.shojiClosetOpen, 0, 1) : undefined }));
-      hooks.guard('multiplayer:remote-visible', peer => peer.action?.area !== SHOJI_AREA || !peer.action.shojiCovered ||
+      hooks.guard('multiplayer:remote-visible', peer => peer.action?.room !== SHOJI_ROOM || !peer.action.shojiCovered ||
         !world.coveredShelterAt(world.roomAt(peer.position), peer.position));
-      hooks.filter('player:remote-pose-context', (pose, action) => action.area === SHOJI_AREA
+      hooks.filter('player:remote-pose-context', (pose, action) => action.room === SHOJI_ROOM
         ? { ...pose, tremor: fearPose(action.hotelFear || 0).tremor, ...fabricPose(action.shojiFabric) } : pose);
       hooks.filter('render:rate', rate => active() && (fear() || companion?.actor()?.action?.hotelFear)
         ? Math.max(rate, 60) : rate);
@@ -665,7 +665,7 @@ export default function whichShoji() {
       hooks.on('hotel:light-command', toggleLantern);
       function hostAct(id, data, actor = null) {
         if (!run || run.failure || run.failureFor(id) || !data || data.seed !== run.seed || data.start !== run.start || !Number.isInteger(data.room) || !Number.isInteger(data.index)) return;
-        const remote = actor ?? remotes.find(p => p.id === id && p.action?.area === SHOJI_AREA);
+        const remote = actor ?? remotes.find(p => p.id === id && p.action?.room === SHOJI_ROOM);
         if (!remote?.position) return;
         const { kind, room, index } = data;
         if (!['discard', 'use', 'door', 'search', 'openContainer', 'break', 'charm', 'lamp', 'lantern'].includes(kind) || index < 0) return;

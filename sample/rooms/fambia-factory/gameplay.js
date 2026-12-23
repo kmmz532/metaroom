@@ -27,7 +27,7 @@ const box = (parent, material, x, y, z, w, h, d, bevel = 0) => {
 
 export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t, origin, invalidate = () => {} }) {
   const portal = () => host.plugins.get('portal');
-  const active = () => portal()?.area() === 'fambia-factory';
+  const active = () => portal()?.room() === 'fambia-factory';
   const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.72, ...options });
   const steel = material(0x56636a, { metalness: 0.55, roughness: 0.38 });
   const dark = material(0x20282c, { metalness: 0.35 });

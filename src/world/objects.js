@@ -5,8 +5,10 @@
 //                traits は、その種類の物に既定で付ける性質（椅子なら seat と movable）
 //   object-trait: 性質の処理。{ apply({ id, def, value, object, objects }) }。登録を取り消す関数を返してもよい
 //   object: 置いた物。{ type, position: [x, z] | [x, y, z], rotation（度）, params?, label?, <性質の名前>: 値 }
-//   room: 部屋。{ id, requires?, objects: { id: 物 }, areas?: { id: エリア } }。defineRoom で作り、loadRoom で物を置き、
-//         areas のエリアを登録先 area に登録する
+//   room: 部屋。{ id, requires?, objects: { id: 物 }, bounds?, group?, colliders?, supports?, ... }。
+//         defineRoom で作り、loadRoom で部屋そのものを登録先 room に登録して物を置く。
+//         空間としての性質（bounds・group・colliders・supports・build・prepare・preview・
+//         viewDistance・ceilingAt・camera）は部屋自身が持ち、createRooms が読む
 //
 // metaroom が用意する性質
 //   seat: 座れる。{ height, face?（座った人が向く方向。物の向きからの差・度）, approach?（近づく方向・度）, ...ほかの項目 }
@@ -23,7 +25,10 @@ const RESERVED = new Set(['type', 'position', 'rotation', 'params', 'label']);
 
 export function defineRoom(room) {
   if (!room?.id) throw new Error('部屋には id が必要です');
-  return { requires: [], objects: {}, areas: {}, ...room };
+  // 旧形（部屋の中に areas/rooms を持つ）は黙って無視せず、理由付きで弾く
+  if (room.areas !== undefined || room.rooms !== undefined)
+    throw new Error('部屋の空間性質は defineRoom の直下に書いてください（areas/rooms フィールドは廃止）');
+  return { requires: [], objects: {}, ...room };
 }
 
 export function createObjects(host, { parent }) {
@@ -215,7 +220,6 @@ export function createObjects(host, { parent }) {
     if (missing.length) throw new Error(`部屋 ${room.id} には ${missing.join('・')} が必要です`);
     const offs = [registries.register('room', room.id, room)];
     try {
-      for (const [id, area] of Object.entries(room.areas ?? {})) offs.push(registries.register('area', id, area));
       for (const [id, def] of Object.entries(room.objects)) {
         if (roomParent) {
           parents.set(id, roomParent);

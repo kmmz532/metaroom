@@ -30,7 +30,7 @@ export function worldMove(dx, dz, options = {}) {
 // 操作する人がいない人物の既定。自分のプレイヤーは player.js がすべて渡す
 const UNATTENDED = {
   radius: 0.25,
-  world: { ceiling: Infinity, clampToArea: () => true, colliders: () => [], supports: () => [] },
+  world: { ceiling: Infinity, clampToRoom: () => true, colliders: () => [], supports: () => [] },
   avatarHeight: () => 1.6,
   view: { firstPerson: () => false, secondPerson: () => false, yaw: () => 0 },
   input: { sprintHeld: () => false, setSprintHeld: noop, sneakHeld: () => false, showCrouch: noop, showProne: noop },

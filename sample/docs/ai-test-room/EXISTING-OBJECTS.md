@@ -7,7 +7,7 @@
 ## ルームの構造
 
 - `layout.js`: A〜Hの8室、床・壁・開口部・衝突判定。
-- `index.js`: 展示 installer の組み立て、共通ヘルパー、エリア・ポータル登録。
+- `index.js`: 展示 installer の組み立て、共通ヘルパー、部屋・ポータル登録。
 - `gallery-signs.js`: 案内板、星のアトラス、作者名札。
 - `network-campus.js`: ギャラリー西側の独立敷地、共有広場、外構、歩行経路。
 - `texture-utils.js`: 展示で共有するテクスチャ生成処理。

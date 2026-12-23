@@ -4,7 +4,7 @@ import { createMetaroom, createPlayer } from 'metaroom';
 import { restoreCanvasDrawing, staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import portal from 'metaroom/plugins/portal';
 import { BaselineSnapshots } from './snapshot-controls.js';
-import { createBaselineWorld, registerBaselineAreas, baselineDevice, portalDefinitions, PORTALS, SPAWNS, PROBES } from './world.js';
+import { createBaselineWorld, registerBaselineRooms, baselineDevice, portalDefinitions, PORTALS, SPAWNS, PROBES } from './world.js';
 import { createBaselineNavigation } from './navigation.js';
 import { createBaselineSharing, createBaselineP2pSharing } from './sharing.js';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
@@ -29,7 +29,7 @@ async function start() {
   const world = createBaselineWorld(scene, runtime);
   if (shareRole !== 'guest' && shareRole !== 'p2p') snapshots.addControls(runtime);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2));
-  registerBaselineAreas(host, world);
+  registerBaselineRooms(host, world);
   host.registries.register('keybind', 'interact', { key: 'KeyE', label: 'Interact', group: 'Controls' });
   frame.addButton({ area: 'action', id: 'btn-action', className: 'hidden' });
   frame.addButton({ area: 'action', id: 'btn-sit-sub', className: 'hidden' });
@@ -40,21 +40,21 @@ async function start() {
     spawn: [SPAWNS.lab.x, 0, SPAWNS.lab.z],
     // Existing box avatar keeps the fixture independent of model downloads.
     avatar: { defaultModels: [] }, prefPrefix: 'v2-baseline:', ceiling: 6,
-    seats: () => world.areas[host.plugins.get('portal')?.area() ?? 'lab'].seats
+    seats: () => world.rooms[host.plugins.get('portal')?.room() ?? 'lab'].seats
   });
   player.view.setYaw(SPAWNS.lab.yaw);
   // Portal, place menu and respawn share one Destination registry (V2-04).
   const navigation = createBaselineNavigation({
-    worldId: world.runtime.id, spawns: SPAWNS, currentArea: 'lab',
+    worldId: world.runtime.id, spawns: SPAWNS, currentRoom: 'lab',
     apply: ({ destination, arrival }) => {
       player.interaction.cancelApproach();
-      portals.setArea(destination.roomId);
+      portals.setRoom(destination.roomId);
       player.group.position.set(...arrival.position);
       player.group.rotation.y = arrival.yaw;
       player.view.setYaw(arrival.yaw);
     }
   });
-  host.use(portal({ area: 'lab', player: { group: player.group }, portals: portalDefinitions(navigation),
+  host.use(portal({ room: 'lab', player: { group: player.group }, portals: portalDefinitions(navigation),
     view: { setYaw: yaw => player.view.setYaw(yaw) },
     posture: { isSitting: () => player.sitState.active, isJumping: () => player.movement.jump.active,
       isProne: () => player.movement.isProne() }
@@ -104,14 +104,14 @@ async function start() {
     parent.add(mesh);
     return next => { value = next; paint(); texture.needsUpdate = true; };
   }
-  const updateBoard = label(world.areas.lab.group, 'CLOSED · 0', 3.9, .98, -2.4, 1.1, 5.14, true, 'baseline-door-state-label');
+  const updateBoard = label(world.rooms.lab.group, 'CLOSED · 0', 3.9, .98, -2.4, 1.1, 5.14, true, 'baseline-door-state-label');
   for (const { from, to, position } of PORTALS) {
     const mesh = new THREE.Mesh(new THREE.TorusGeometry(.72, .06, 8, 32), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
     mesh.position.set(position.x, 1, position.z);
-    world.areas[from].group.add(mesh);
-    label(world.areas[from].group, 'TO ' + to.toUpperCase(), 1.8, .45, position.x, 2.1, position.z);
+    world.rooms[from].group.add(mesh);
+    label(world.rooms[from].group, 'TO ' + to.toUpperCase(), 1.8, .45, position.x, 2.1, position.z);
   }
-  host.use(baselineDevice(world, portals.area,
+  host.use(baselineDevice(world, portals.room,
     (open, count) => updateBoard((open ? 'OPEN' : 'CLOSED') + ' · ' + count),
     { requestToggle: sharing ? () => sharing.toggleDoor() : p2pSharing ? async () => {
         const result = await p2pSharing.toggleDoor();

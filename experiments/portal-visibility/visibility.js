@@ -39,13 +39,13 @@ function clipAgainstPlanes(polygon, planes) {
 function polygonArea(polygon) {
   if (polygon.length < 3) return 0;
   const origin = polygon[0];
-  const area = new THREE.Vector3();
+  const room = new THREE.Vector3();
   for (let i = 1; i < polygon.length - 1; i++) {
     const a = new THREE.Vector3().subVectors(polygon[i], origin);
     const b = new THREE.Vector3().subVectors(polygon[i + 1], origin);
-    area.add(new THREE.Vector3().crossVectors(a, b));
+    room.add(new THREE.Vector3().crossVectors(a, b));
   }
-  return area.length() * 0.5;
+  return room.length() * 0.5;
 }
 
 function apertureVertices(aperture) {
@@ -139,7 +139,7 @@ export function apertureIntersectsFrustum(camera, aperture) {
 }
 
 /**
- * Recursively measures Areas visible through connected rectangular apertures.
+ * Recursively measures Rooms visible through connected rectangular apertures.
  * Each child view volume is clipped by the camera frustum and every ancestor
  * aperture cone. This is still not an occlusion test: opaque scene geometry,
  * doors, transparent surfaces and other blockers are not considered.
@@ -150,17 +150,17 @@ export function apertureIntersectsFrustum(camera, aperture) {
 export function measurePortalApertureCandidates({
   camera,
   portals = [],
-  currentAreaId,
+  currentRoomId,
   areaIds = null,
   maxDepth = 3,
-  maxAreas = 64,
+  maxRooms = 64,
   maxPaths = 256,
   now = () => globalThis.performance?.now?.() ?? Date.now()
 } = {}) {
   const startedAt = now();
   const validPortals = Array.isArray(portals) ? portals : [];
-  const knownAreas = Array.isArray(areaIds) ? new Set(areaIds) : null;
-  const candidateAreaIds = new Set();
+  const knownRooms = Array.isArray(areaIds) ? new Set(areaIds) : null;
+  const candidateRoomIds = new Set();
   const frustumPortalIds = new Set();
   const outsideFrustumPortalIds = new Set();
   const unknownAperturePortalIds = new Set();
@@ -172,13 +172,13 @@ export function measurePortalApertureCandidates({
   let pathsVisited = 0;
   let truncated = false;
 
-  const visit = (areaId, viewPlanes, pathAreas, depth) => {
+  const visit = (areaId, viewPlanes, pathRooms, depth) => {
     if (depth >= maxDepth) {
       truncated ||= validPortals.some(portal => {
-        const connected = portal?.areas;
+        const connected = portal?.rooms;
         if (!Array.isArray(connected) || connected.length !== 2 || !connected.includes(areaId)) return false;
         const destinationId = connected[0] === areaId ? connected[1] : connected[0];
-        if (pathAreas.has(destinationId) || (knownAreas && !knownAreas.has(destinationId))) return false;
+        if (pathRooms.has(destinationId) || (knownRooms && !knownRooms.has(destinationId))) return false;
         if (!camera || !basePlanes) return true;
         const clipped = clipApertureToView(camera, portal.aperture, viewPlanes);
         return clipped === null || clipped.length > 0;
@@ -188,7 +188,7 @@ export function measurePortalApertureCandidates({
 
     for (const portal of validPortals) {
       const id = String(portal?.id ?? '(unnamed)');
-      const connected = portal?.areas;
+      const connected = portal?.rooms;
       if (!Array.isArray(connected) || connected.length !== 2 || connected[0] === connected[1]) {
         invalidPortalIds.add(id);
         continue;
@@ -196,8 +196,8 @@ export function measurePortalApertureCandidates({
       if (!connected.includes(areaId)) continue;
 
       const destinationId = connected[0] === areaId ? connected[1] : connected[0];
-      if (pathAreas.has(destinationId)) continue;
-      if (knownAreas && !knownAreas.has(destinationId)) {
+      if (pathRooms.has(destinationId)) continue;
+      if (knownRooms && !knownRooms.has(destinationId)) {
         invalidPortalIds.add(id);
         continue;
       }
@@ -210,13 +210,13 @@ export function measurePortalApertureCandidates({
         continue;
       }
 
-      if (candidateAreaIds.size >= maxAreas || pathsVisited >= maxPaths) {
+      if (candidateRoomIds.size >= maxRooms || pathsVisited >= maxPaths) {
         truncated = true;
         return;
       }
 
       pathsVisited++;
-      candidateAreaIds.add(destinationId);
+      candidateRoomIds.add(destinationId);
 
       let nextPlanes = viewPlanes;
       if (clipped === null) {
@@ -228,20 +228,20 @@ export function measurePortalApertureCandidates({
         else unknownAperturePortalIds.add(id);
       }
 
-      const nextPath = new Set(pathAreas);
+      const nextPath = new Set(pathRooms);
       nextPath.add(destinationId);
       visit(destinationId, nextPlanes, nextPath, depth + 1);
     }
   };
 
-  if (currentAreaId != null) {
-    visit(currentAreaId, basePlanes ?? [], new Set([currentAreaId]), 0);
+  if (currentRoomId != null) {
+    visit(currentRoomId, basePlanes ?? [], new Set([currentRoomId]), 0);
   }
 
   return {
-    currentAreaId,
-    candidateAreaIds: [...candidateAreaIds],
-    candidateAreaCount: candidateAreaIds.size,
+    currentRoomId,
+    candidateRoomIds: [...candidateRoomIds],
+    candidateRoomCount: candidateRoomIds.size,
     frustumPortalIds: [...frustumPortalIds],
     frustumPortalCount: frustumPortalIds.size,
     outsideFrustumPortalIds: [...outsideFrustumPortalIds],

@@ -190,3 +190,13 @@ test('フック object:material で、置く物の素材を変えられる', () 
   assert.equal(one.material, two.material);
   assert.equal(objects.place('b', { type: 'pair' }).children[0].material, shared);
 });
+
+test('部屋自身が空間性質を持ち、旧 areas/rooms フィールドは理由付きで弾く', () => {
+  const { host, objects } = setup();
+  const bounds = { minX: -2, maxX: 2, minZ: -2, maxZ: 2 };
+  const unload = objects.loadRoom(defineRoom({ id: 'hall', bounds, objects: {} }));
+  assert.equal(host.registries.of('room').get('hall').bounds, bounds);
+  unload();
+  assert.throws(() => defineRoom({ id: 'x', areas: {} }), /廃止/);
+  assert.throws(() => defineRoom({ id: 'x', rooms: {} }), /廃止/);
+});

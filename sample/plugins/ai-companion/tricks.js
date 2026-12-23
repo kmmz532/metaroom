@@ -99,7 +99,7 @@ export function createTricks({ durationOf, random = Math.random }) {
           move.goal=null;move.chosen=move.time;
           for(let i=0;i<16;i++){
             const angle=random()*Math.PI*2,r=1+random()*(move.radius-1);
-            // 範囲を決めないときは、エリアの中から行き先を選ぶ
+            // 範囲を決めないときは、部屋の中から行き先を選ぶ
             const goal=Number.isFinite(move.radius)?{x:move.origin.x+Math.sin(angle)*r,z:move.origin.z+Math.cos(angle)*r}:{x:bounds.minX+.25+random()*(bounds.maxX-bounds.minX-.5),z:bounds.minZ+.25+random()*(bounds.maxZ-bounds.minZ-.5)};
             if(dist(at,goal)<.7||goal.x<bounds.minX+.25||goal.x>bounds.maxX-.25||goal.z<bounds.minZ+.25||goal.z>bounds.maxZ-.25||dist(goal,friend)<.65)continue;
             if(isFree(goal,boxes,.25)&&(!(move.radius<=3)||clearLine(at,goal,boxes,.22))){move.goal=goal;break;}

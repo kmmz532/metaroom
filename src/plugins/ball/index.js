@@ -8,7 +8,7 @@ const worlds = new WeakMap();
 
 // storage: where the ball is kept, { x, y?, z } (y is the height of its underside). It returns there when put back.
 // colliders(): shapes the ball bounces off (physics/collision.js); ones without a height are endless walls.
-export default function ball({ group, area, storage, bounds, colliders = () => [], radius = 0.23, id = 'ball', label = 'ボール', bounceSound = 'audio/ball-bounce', restitution = 0.65, friction = 2, color = '#f5b65d' }) {
+export default function ball({ group, room, storage, bounds, colliders = () => [], radius = 0.23, id = 'ball', label = 'ボール', bounceSound = 'audio/ball-bounce', restitution = 0.65, friction = 2, color = '#f5b65d' }) {
   return {
     id,
     requires: ['portal'],
@@ -18,7 +18,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
       const actor = context.player.group;
       const hands = context.player.handItems;
       const mp = context.plugin('multiplayer', { optional: true });
-      const key = id + '.' + area;
+      const key = id + '.' + room;
       let owns = false;
       let busy = false;
       let renewTime = 0;
@@ -75,7 +75,7 @@ export default function ball({ group, area, storage, bounds, colliders = () => [
         ballKick: Number.isFinite(raw.ballKick) ? THREE.MathUtils.clamp(raw.ballKick, 0, 1) : 0
       }));
       let stored = true;
-      const active = () => portal.area() === area;
+      const active = () => portal.room() === room;
       const loose = () => active() && !stored && !held && !kick;
       const peers = worlds.get(group) ?? new Set();
       worlds.set(group, peers);

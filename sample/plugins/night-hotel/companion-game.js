@@ -106,7 +106,7 @@ export function searchTask(s, room, checked = new Set()) {
   return plan.keyPlace === 'drawer' ? null : { kind: 'key', target: room.keyTarget };
 }
 
-export function createCompanionGame({ area, session, paused, join, leave, act, motion, exhausted, boxes, reachable }) {
+export function createCompanionGame({ room, session, paused, join, leave, act, motion, exhausted, boxes, reachable }) {
   const stamina = createStamina();
   const equipment = createEquipment();
   let runKey = '';
@@ -198,7 +198,7 @@ export function createCompanionGame({ area, session, paused, join, leave, act, m
     const at = body.position;
     const says = [];
     let nextOrder = order;
-    const base = { area, hotelHidden: false, hotelHeld: '', hotelBeam: false }; // hotelHeld は持ちたい物、hotelBeam は点けたいか
+    const base = { room, hotelHidden: false, hotelHeld: '', hotelBeam: false }; // hotelHeld は持ちたい物、hotelBeam は点けたいか
     const finish = (intent) => {
       if (difficultyOf(s) === 'hard') {
         const moving = intent.goal && distance(at, intent.goal) > (intent.reach ?? .45);

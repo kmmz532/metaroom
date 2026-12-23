@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { createAreaWarmup } from '../src/world/area-warmup.js';
+import { createRoomWarmup } from '../src/world/area-warmup.js';
 
 const box = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
 
@@ -10,7 +10,7 @@ function setup(extra, { busy = () => false, neighbors } = {}) {
   const lobby = new THREE.Group();
   lobby.add(box());
   scene.add(lobby);
-  const areas = [['lobby', { group: lobby }], ...extra(scene)];
+  const rooms = [['lobby', { group: lobby }], ...extra(scene)];
   const compiled = [];
   const renderer = {
     info: { programs: [] },
@@ -25,7 +25,7 @@ function setup(extra, { busy = () => false, neighbors } = {}) {
     }
   };
   const state = { current: 'lobby' };
-  const warmup = createAreaWarmup({ renderer, scene, camera: null, areas: { entries: () => areas }, currentId: () => state.current, neighbors, busy });
+  const warmup = createRoomWarmup({ renderer, scene, camera: null, rooms: { entries: () => rooms }, currentId: () => state.current, neighbors, busy });
   const run = async (frames) => {
     for (let i = 0; i < frames; i++) {
       warmup.update(0.5);
@@ -35,7 +35,7 @@ function setup(extra, { busy = () => false, neighbors } = {}) {
   return { scene, lobby, compiled, state, run };
 }
 
-test('waits for startup work to finish before warming hidden areas', async () => {
+test('waits for startup work to finish before warming hidden rooms', async () => {
   let busy = true;
   const garden = new THREE.Group();
   garden.visible = false;
@@ -53,7 +53,7 @@ test('waits for startup work to finish before warming hidden areas', async () =>
   assert.ok(compiled.length > 0);
 });
 
-test('warms connected areas in nearby order and skips unrelated areas', async () => {
+test('warms connected rooms in nearby order and skips unrelated rooms', async () => {
   const remote = new THREE.Group();
   const garden = new THREE.Group();
   const hall = new THREE.Group();
@@ -77,7 +77,7 @@ test('warms connected areas in nearby order and skips unrelated areas', async ()
   assert.equal(compiled.some(({ object }) => object === remote.children[0]), false);
 });
 
-test('reselects nearby areas after the player changes areas', async () => {
+test('reselects nearby rooms after the player changes rooms', async () => {
   const garden = new THREE.Group();
   const hall = new THREE.Group();
   const remote = new THREE.Group();
@@ -128,7 +128,7 @@ test('pauses an active warm-up while the app is busy and resumes afterward', asy
   assert.ok(compiled.length > before);
 });
 
-test('compiles a hidden area as it will be shown and restores the current one', async () => {
+test('compiles a hidden room as it will be shown and restores the current one', async () => {
   const garden = new THREE.Group();
   garden.visible = false;
   garden.add(box());
@@ -143,7 +143,7 @@ test('compiles a hidden area as it will be shown and restores the current one', 
   assert.equal(garden.visible, false);
 });
 
-function previewArea(scene, events) {
+function previewRoom(scene, events) {
   const group = new THREE.Group();
   group.add(box(), box(), box(), box(), box(), box());
   return {
@@ -165,9 +165,9 @@ function previewArea(scene, events) {
   };
 }
 
-test('prepares an area built on entry through its preview and disposes it once', async () => {
+test('prepares an room built on entry through its preview and disposes it once', async () => {
   const events = [];
-  const { scene, compiled, run } = setup((scene) => [['hotel', previewArea(scene, events)]]);
+  const { scene, compiled, run } = setup((scene) => [['hotel', previewRoom(scene, events)]]);
   await run(40);
   assert.ok(compiled.length >= 6);
   assert.ok(compiled.every((entry) => entry.fog === 'hotel'));
@@ -175,9 +175,9 @@ test('prepares an area built on entry through its preview and disposes it once',
   assert.deepEqual(events, ['dispose']);
 });
 
-test('drops the preview when the player enters that area first', async () => {
+test('drops the preview when the player enters that room first', async () => {
   const events = [];
-  const { compiled, state, run } = setup((scene) => [['hotel', previewArea(scene, events)]]);
+  const { compiled, state, run } = setup((scene) => [['hotel', previewRoom(scene, events)]]);
   await run(20);
   const before = compiled.length;
   state.current = 'hotel';

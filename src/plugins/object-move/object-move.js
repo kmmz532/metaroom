@@ -4,12 +4,12 @@
 //     group は動かす three.js のオブジェクト、target はプレイヤーとの距離を測る位置（x・z・wz）、
 //     initial は初期の [x, z, 向き]、seat はその物に付いた座席（椅子など）、
 //     top は上に乗れる物の上面の高さ、size は当たり判定の [幅, 奥行き]（省略すると radius の正方形）
-//   area: { halfW, halfD, zOffset, allow?(x, z, radius) } 置ける範囲。zOffset は部屋のローカル座標とワールド座標の Z の差
-//   areas: 省略可。ほかのエリアにも置く場合の { [エリアの ID]: { bounds, group, allow?(x, wz, radius), colliders?() } }。
+//   room: { halfW, halfD, zOffset, allow?(x, z, radius) } 置ける範囲。zOffset は部屋のローカル座標とワールド座標の Z の差
+//   rooms: 省略可。ほかの部屋にも置く場合の { [部屋の ID]: { bounds, group, allow?(x, wz, radius), colliders?() } }。
 //     bounds はワールド座標の範囲 { minX, maxX, minZ, maxZ }、group は置いた物を入れる three.js のグループ
-//   currentArea(): 省略可。プレイヤーが今いるエリアの ID（areas を使う場合に渡す）
-//   home: 省略可。元の部屋のエリアの ID（既定は home）
-//   位置の値は [x, ワールドの z, 向き, エリアの ID]
+//   currentRoom(): 省略可。プレイヤーが今いる部屋の ID（rooms を使う場合に渡す）
+//   home: 省略可。元の部屋の部屋の ID（既定は home）
+//   位置の値は [x, ワールドの z, 向き, 部屋の ID]
 //   seats: 座席の一覧（座席に重ねて置けないようにする）
 //   colliders: 壁や固定の家具の当たり判定の配列
 //   player(): プレイヤーの three.js のオブジェクト
@@ -29,10 +29,10 @@ import { coversXZ, overlapsBoxXZ } from '../../physics/collision.js';
 
 export function createObjectMover({
   objects,
-  area,
-  areas = {},
+  room,
+  rooms = {},
   home: homeId = 'home',
-  currentArea = () => null,
+  currentRoom = () => null,
   seats = [],
   colliders,
   player,
@@ -49,13 +49,13 @@ export function createObjectMover({
   keyPrefix = 'object.',
   hooks
 }) {
-  const { halfW, halfD, zOffset: ROOM_Z_OFFSET = 0, allow = () => true } = area;
-  // 元のエリアの親（物ごと。ほかのエリアから戻すときに使う）
+  const { halfW, halfD, zOffset: ROOM_Z_OFFSET = 0, allow = () => true } = room;
+  // 元の部屋の親（物ごと。ほかの部屋から戻すときに使う）
   const homeParents = new Map([...objects].map(([id, f]) => [id, f.group.parent]));
   const point = new THREE.Vector3();
-  // 位置の値を { area, x, wz, z, yaw } にする（area が null なら元のエリア。z は元の部屋のローカル座標）
+  // 位置の値を { room, x, wz, z, yaw } にする（room が null なら元の部屋。z は元の部屋のローカル座標）
   const where = (v) => ({
-    area: v[3] === homeId ? null : v[3],
+    room: v[3] === homeId ? null : v[3],
     x: v[0],
     z: v[1] - ROOM_Z_OFFSET,
     wz: v[1],
@@ -64,7 +64,7 @@ export function createObjectMover({
   const value = (areaId, x, wz, yaw) => [x, wz, yaw, areaId ?? homeId];
   function read(id) {
     const f = objects.get(id);
-    return f ? value(f.target.area ?? null, f.target.x, f.target.wz, f.group.rotation.y) : null;
+    return f ? value(f.target.room ?? null, f.target.x, f.target.wz, f.group.rotation.y) : null;
   }
   // overlap: false は、ほかの動かせる物や座席との重なりを見ない。ホストが確かめた位置を受け取るときに使う
   // （届く順番によっては、まだ動かしていない物と一時的に重なるため）
@@ -74,7 +74,7 @@ export function createObjectMover({
       !f ||
       !Array.isArray(v) ||
       v.length !== 4 ||
-      (v[3] !== homeId && !Object.hasOwn(areas, v[3])) ||
+      (v[3] !== homeId && !Object.hasOwn(rooms, v[3])) ||
       !v.slice(0, 3).every(Number.isFinite) ||
       Math.abs(v[2]) > Math.PI * 2
     )
@@ -91,14 +91,14 @@ export function createObjectMover({
       return true;
     const p = where(v),
       r = f.radius || 0.34;
-    if (p.area == null) {
+    if (p.room == null) {
       const { x, z } = p;
       if (Math.abs(x) + r > halfW || Math.abs(z) + r > halfD || !allow(x, z, r)) return false;
       if (colliders.some((c) => overlapsBoxXZ({ x, z }, c, r))) return false;
       if (overlap && seats.some((seat) => seat !== f.seat && Math.hypot(x - seat.x, z - seat.z) < r + 0.28))
         return false;
     } else {
-      const a = areas[p.area],
+      const a = rooms[p.room],
         b = a.bounds,
         { x, wz } = p;
       if (x - r < b.minX || x + r > b.maxX || wz - r < b.minZ || wz + r > b.maxZ || !(a.allow?.(x, wz, r) ?? true))
@@ -111,13 +111,13 @@ export function createObjectMover({
       (other) =>
         other !== f &&
         !other.seat &&
-        (other.target.area ?? null) === p.area &&
+        (other.target.room ?? null) === p.room &&
         Math.hypot(p.x - other.target.x, p.wz - other.target.wz) < r + other.radius
     );
   }
-  // three.js のオブジェクトを、エリアのグループ（null なら元の親）に入れて、ワールドの位置 x・wz に置く
+  // three.js のオブジェクトを、部屋のグループ（null なら元の親）に入れて、ワールドの位置 x・wz に置く
   function place(object, home, areaId, x, wz, yaw) {
-    const parent = areaId == null ? home : areas[areaId].group;
+    const parent = areaId == null ? home : rooms[areaId].group;
     if (object.parent !== parent) parent.add(object);
     if (areaId == null) object.position.set(x, 0, wz - ROOM_Z_OFFSET);
     else {
@@ -133,11 +133,11 @@ export function createObjectMover({
     const f = objects.get(id),
       p = where(v),
       delta = p.yaw - f.group.rotation.y;
-    place(f.group, homeParents.get(id), p.area, p.x, p.wz, p.yaw);
+    place(f.group, homeParents.get(id), p.room, p.x, p.wz, p.yaw);
     f.target.x = p.x;
     f.target.z = p.z;
     f.target.wz = p.wz;
-    f.target.area = p.area;
+    f.target.room = p.room;
     if (f.seat) {
       f.seat.faceYaw += delta;
       if (Number.isFinite(f.seat.approachYaw)) f.seat.approachYaw += delta;
@@ -201,13 +201,13 @@ export function createObjectMover({
     f.group.parent.add(preview);
     const status = document.createElement('p');
     dialog.append(status);
-    // 今の物があるエリアのまま、位置と向きだけを変える（「元の位置」を選ぶと、元のエリアへ移す）
-    let editArea = f.target.area ?? null;
+    // 今の物がある部屋のまま、位置と向きだけを変える（「元の位置」を選ぶと、元の部屋へ移す）
+    let editRoom = f.target.room ?? null;
     function values() {
       const v = inputs.map((input, i) =>
         i === 2 ? wrapAngle((input.valueAsNumber * Math.PI) / 180) : input.valueAsNumber
       );
-      return [...v, editArea ?? homeId];
+      return [...v, editRoom ?? homeId];
     }
     const awayFromPlayer = (v) => {
       const p = where(v);
@@ -218,7 +218,7 @@ export function createObjectMover({
       preview.visible = v.slice(0, 3).every(Number.isFinite);
       if (!preview.visible) return;
       const p = where(v);
-      place(preview, homeParents.get(id), p.area, p.x, p.wz, p.yaw);
+      place(preview, homeParents.get(id), p.room, p.x, p.wz, p.yaw);
       const ok = validate(id, v) && awayFromPlayer(v);
       for (const m of previewMaterials) if (m.color) m.color.set(ok ? 0x66ddaa : 0xff5555);
       status.textContent = ok ? tr('objectMove.placeable') : tr('objectMove.notPlaceable');
@@ -283,7 +283,7 @@ export function createObjectMover({
     });
     button(tr('objectMove.reset'), () => {
       if (finishing) return;
-      editArea = null;
+      editRoom = null;
       const [ix, iz, iyaw] = f.initial;
       [ix, iz + ROOM_Z_OFFSET, (iyaw * 180) / Math.PI].forEach((v, i) => (inputs[i].value = String(v)));
       refresh();
@@ -347,11 +347,11 @@ export function createObjectMover({
     const duration = carry.phase === 'lift' ? LIFT_SECONDS : LOWER_SECONDS;
     return { ...carry, t: Math.min(1, carry.t + Math.max(0, Math.min(0.15, age)) / duration) };
   }
-  // 持っている物を置く位置の値。プレイヤーが今いるエリアに置く
+  // 持っている物を置く位置の値。プレイヤーが今いる部屋に置く
   function carryPlacement(position, heading, offset) {
-    const id = currentArea();
+    const id = currentRoom();
     return value(
-      Object.hasOwn(areas, id) ? id : null,
+      Object.hasOwn(rooms, id) ? id : null,
       position.x + Math.sin(heading) * CARRY_DISTANCE,
       position.z + Math.cos(heading) * CARRY_DISTANCE,
       wrapAngle(heading + offset)
@@ -387,11 +387,11 @@ export function createObjectMover({
     const b = boxOf(f);
     return b.topY !== undefined && pos.y >= b.topY - 1e-6 && coversXZ(pos, b);
   }
-  // 今いるエリアに置いてある物（持ち運び中の物と座席を除く）の当たり判定。top のある物は乗れる箱としても使える
+  // 今いる部屋に置いてある物（持ち運び中の物と座席を除く）の当たり判定。top のある物は乗れる箱としても使える
   function carriedColliders() {
-    const here = Object.hasOwn(areas, currentArea()) ? currentArea() : null;
+    const here = Object.hasOwn(rooms, currentRoom()) ? currentRoom() : null;
     return [...objects.values()]
-      .filter((f) => !f.seat && !isCarried(f.id) && (f.target.area ?? null) === here)
+      .filter((f) => !f.seat && !isCarried(f.id) && (f.target.room ?? null) === here)
       .map(boxOf);
   }
   const carryBusy = () => !!carrying && (carrying.phase !== 'hold' || carrying.finishing);
@@ -435,7 +435,7 @@ export function createObjectMover({
     if (!entry) {
       const model = f.group.clone(true);
       model.visible = true;
-      // どのエリアでも表示されるよう、シーンの直下に置く（シーンは移動・回転しないものとする）
+      // どの部屋でも表示されるよう、シーンの直下に置く（シーンは移動・回転しないものとする）
       let root = f.group;
       while (root.parent) root = root.parent;
       root.add(model);

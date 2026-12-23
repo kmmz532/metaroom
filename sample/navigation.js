@@ -3,24 +3,24 @@
 import { createDestinationRegistry, createTransition } from 'metaroom/world';
 
 // places: { roomId: { point: {x, z, yaw?}, yaw? } }
-export function createSampleNavigation({ places, currentArea, canTravel, isUsing, apply, onUnavailable }) {
+export function createSampleNavigation({ places, currentRoom, canTravel, isUsing, apply, onUnavailable }) {
   const destinations = createDestinationRegistry();
-  for (const [area, { point, yaw = point.yaw ?? 0 }] of Object.entries(places)) {
-    destinations.register({ worldId: 'sample', roomId: area, spawnId: 'entrance' },
+  for (const [room, { point, yaw = point.yaw ?? 0 }] of Object.entries(places)) {
+    destinations.register({ worldId: 'sample', roomId: room, spawnId: 'entrance' },
       () => ({ position: [point.x, 0, point.z], yaw }));
   }
   const transition = createTransition({
     registry: destinations,
-    current: { worldId: 'sample', roomId: currentArea, spawnId: 'entrance' },
+    current: { worldId: 'sample', roomId: currentRoom, spawnId: 'entrance' },
     apply
   });
-  async function travelTo(area, { force = false } = {}) {
+  async function travelTo(room, { force = false } = {}) {
     if ((!force && !canTravel()) || isUsing() || transition.inProgress()) {
       onUnavailable();
       return { ok: false, code: 'unavailable' };
     }
     const result = await transition.request(
-      { worldId: 'sample', roomId: area, spawnId: 'entrance' });
+      { worldId: 'sample', roomId: room, spawnId: 'entrance' });
     if (!result.ok) onUnavailable();
     return result;
   }

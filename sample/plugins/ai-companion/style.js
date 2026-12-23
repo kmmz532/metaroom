@@ -1,5 +1,5 @@
 // ゲームの外での動き方。follow: ついていく、wait: その場で待つ、wander: その場の周りを歩き回る、
-// auto: おまかせ（プレイヤーについていかず、エリアの中を自由に歩き回る）
+// auto: おまかせ（プレイヤーについていかず、部屋の中を自由に歩き回る）
 export const STYLES = ['follow', 'wait', 'wander', 'auto'];
 export const DEFAULT_STYLE = 'auto';
 // おまかせでは歩き回る範囲を決めない

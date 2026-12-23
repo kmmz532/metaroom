@@ -50,7 +50,7 @@ function actionScale(count) {
 const result = {
   fixtureVersion: FIXTURE_VERSION, seed: SEED, operationsPerRound: OPERATIONS, rounds: ROUNDS,
   environment: { node: process.version, platform: platform(), release: release(), arch: arch(), cpu: cpus()[0]?.model },
-  objects: { colliders: world.areas.lab.colliders.length, surfaces: world.areas.lab.supports.length, seats: world.areas.lab.seats.length },
+  objects: { colliders: world.rooms.lab.colliders.length, surfaces: world.rooms.lab.supports.length, seats: world.rooms.lab.seats.length },
   operations: {
     surface: measure(() => spatial.getCurrentSupport()?.y ?? 0),
     action: measure(() => interaction.find() ? 1 : 0),

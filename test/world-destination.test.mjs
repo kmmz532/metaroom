@@ -52,7 +52,7 @@ test('baseline menu navigation resolves through the destination registry', async
   const navigation = createBaselineNavigation({
     worldId: 'v2-baseline',
     spawns: { lab: { x: 0, z: 4, yaw: 0 }, annex: { x: 18, z: 0, yaw: 3 } },
-    currentArea: 'lab',
+    currentRoom: 'lab',
     apply: resolved => applied.push(resolved)
   });
   assert.equal((await navigation.visit('annex')).ok, true);

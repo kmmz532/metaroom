@@ -249,16 +249,36 @@ export function createHooks() {
 // マルチプレイで共有する状態。key ごとに read（送る値）・apply（受け取った値）・validate（検証）を持つ
 export function createSharedStates() {
   const states = new Map();
+  function define(key, spec) {
+    if (states.has(key)) throw new Error(`共有状態 ${key} はすでに定義されています`);
+    states.set(key, { validate: () => true, ...spec });
+    return () => states.delete(key);
+  }
   return {
     // spec: { read, apply, validate?, accept?, equal? }（equal は値が変わったかの比較。既定は Object.is。
     // accept はホストから届いた値の検証。既定は validate）
-    define(key, spec) {
-      if (states.has(key)) throw new Error(`共有状態 ${key} はすでに定義されています`);
-      states.set(key, { validate: () => true, ...spec });
-      return () => states.delete(key);
-    },
+    define,
     get: (key) => states.get(key),
-    keys: () => [...states.keys()]
+    keys: () => [...states.keys()],
+    // 宣言形の共有値。read/apply/validate を手書きせず、初期値と検証と変化時の処理だけ書く。
+    // 戻り値 { get, set, dispose }。set は検証に通れば値を変えて onChange を呼ぶ（通らなければ理由付きで失敗）
+    value(key, { initial, validate = () => true, onChange = () => {}, equal } = {}) {
+      let current = initial;
+      const apply = (next) => {
+        current = next;
+        onChange(next);
+      };
+      const dispose = define(key, { read: () => current, apply, validate, ...(equal ? { equal } : {}) });
+      return {
+        get: () => current,
+        set(next) {
+          if (!validate(next)) throw new Error(`共有状態 ${key} の値が不正です`);
+          apply(next);
+          return current;
+        },
+        dispose
+      };
+    }
   };
 }
 
@@ -278,7 +298,6 @@ function createMenuRegistry() {
 export const CORE_REGISTRIES = [
   'emote',
   'avatar-action',
-  'area',
   'asset',
   'shader',
   'command',
@@ -445,7 +464,16 @@ export function createPluginHost(services = {}) {
         disposers.push(() => host.unload(plugin.id));
         return host;
       },
-      shared: { define: track(host.shared.define), get: host.shared.get, keys: host.shared.keys },
+      shared: {
+        define: track(host.shared.define),
+        get: host.shared.get,
+        keys: host.shared.keys,
+        value: (key, spec) => {
+          const handle = host.shared.value(key, spec);
+          disposers.push(handle.dispose);
+          return handle;
+        }
+      },
       menu: { add: track(host.menu.add), get state() { return services.menuUi?.state; } },
       settings: { addSection: track(host.settings.add), open: (...a) => services.settingsUi?.open(...a), show: (...a) => services.settingsUi?.show(...a) }
     });

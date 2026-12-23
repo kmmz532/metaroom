@@ -41,11 +41,11 @@ const materials = {
   markerEast: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.65 })
 };
 
-const areaGroups = new Map();
+const roomGroups = new Map();
 for (const id of ['main', 'west', 'east']) {
   const group = new THREE.Group();
-  group.name = `Area:${id}`;
-  areaGroups.set(id, group);
+  group.name = `Room:${id}`;
+  roomGroups.set(id, group);
   scene.add(group);
 }
 
@@ -59,7 +59,7 @@ function addBox(group, size, position, material) {
 }
 
 function addMainRoom() {
-  const group = areaGroups.get('main');
+  const group = roomGroups.get('main');
   addBox(group, [12, 0.2, 12], [0, -0.1, 0], materials.floor);
   addBox(group, [0.2, 3, 12], [-6, 1.5, 0], materials.main);
   addBox(group, [0.2, 3, 12], [6, 1.5, 0], materials.main);
@@ -73,7 +73,7 @@ function addMainRoom() {
 }
 
 function addDestinationRoom(id, x, material, markerMaterial) {
-  const group = areaGroups.get(id);
+  const group = roomGroups.get(id);
   const centerZ = -11;
   addBox(group, [6, 0.2, 10], [x, -0.1, centerZ], materials.floor);
   addBox(group, [0.2, 3, 10], [x - 3, 1.5, centerZ], material);
@@ -94,8 +94,8 @@ addDestinationRoom('west', -3, materials.west, materials.markerWest);
 addDestinationRoom('east', 3, materials.east, materials.markerEast);
 
 const innerGroup = new THREE.Group();
-innerGroup.name = 'Area:west-inner';
-areaGroups.set('west-inner', innerGroup);
+innerGroup.name = 'Room:west-inner';
+roomGroups.set('west-inner', innerGroup);
 scene.add(innerGroup);
 addBox(innerGroup, [5.6, 0.2, 8], [-3, -0.1, -20], materials.floor);
 addBox(innerGroup, [0.2, 3, 8], [-5.8, 1.5, -20], materials.west);
@@ -111,14 +111,14 @@ function makeAperture(id, x, z = -6.04, areaId = 'main') {
   aperture.name = `Aperture:${id}`;
   aperture.position.set(x, 1.15, z);
   aperture.visible = false;
-  areaGroups.get(areaId).add(aperture);
+  roomGroups.get(areaId).add(aperture);
 
   const outlineGeometry = new THREE.EdgesGeometry(new THREE.PlaneGeometry(2.08, 2.38));
   const outlineMaterial = new THREE.LineBasicMaterial({ color: 0x64748b, depthTest: true });
   const outline = new THREE.LineSegments(outlineGeometry, outlineMaterial);
   outline.position.copy(aperture.position);
   outline.position.z += 0.22;
-  areaGroups.get(areaId).add(outline);
+  roomGroups.get(areaId).add(outline);
   return { aperture, outline, outlineMaterial };
 }
 
@@ -126,11 +126,11 @@ const westOpening = makeAperture('to-west', -3);
 const eastOpening = makeAperture('to-east', 3);
 const innerOpening = makeAperture('to-west-inner', -3, -16.04, 'west');
 const portals = [
-  { id: 'to-west', areas: ['main', 'west'], ...westOpening },
-  { id: 'to-east', areas: ['main', 'east'], ...eastOpening },
-  { id: 'to-west-inner', areas: ['west', 'west-inner'], ...innerOpening }
+  { id: 'to-west', rooms: ['main', 'west'], ...westOpening },
+  { id: 'to-east', rooms: ['main', 'east'], ...eastOpening },
+  { id: 'to-west-inner', rooms: ['west', 'west-inner'], ...innerOpening }
 ];
-const areaIds = [...areaGroups.keys()];
+const areaIds = [...roomGroups.keys()];
 
 function resize() {
   const width = Math.max(1, mount.clientWidth);
@@ -149,7 +149,7 @@ function frame() {
   const result = measurePortalApertureCandidates({
     camera,
     portals,
-    currentAreaId: 'main',
+    currentRoomId: 'main',
     areaIds
   });
 
@@ -163,9 +163,9 @@ function frame() {
   if (now - lastStatsAt < 120) return;
   lastStatsAt = now;
   stats.textContent = [
-    `Current Area: ${result.currentAreaId}`,
+    `Current Room: ${result.currentRoomId}`,
     `Aperture frustum candidates: ${result.frustumPortalCount}`,
-    `Candidate Areas: ${result.candidateAreaIds.join(', ') || '(none)'}`,
+    `Candidate Rooms: ${result.candidateRoomIds.join(', ') || '(none)'}`,
     `Outside frustum: ${result.outsideFrustumPortalIds.join(', ') || '(none)'}`,
     `Unknown aperture: ${result.unknownApertureCount}`,
     `Invalid definitions: ${result.invalidPortalCount}`,
@@ -189,7 +189,7 @@ window.addEventListener('beforeunload', () => {
   resizeObserver.disconnect();
   controls.dispose();
   renderer.dispose();
-  for (const group of areaGroups.values()) {
+  for (const group of roomGroups.values()) {
     group.traverse(object => {
       object.geometry?.dispose?.();
       if (Array.isArray(object.material)) object.material.forEach(material => material.dispose());

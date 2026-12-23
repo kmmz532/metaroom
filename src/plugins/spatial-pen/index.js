@@ -5,7 +5,7 @@ import { createPenModel, PEN_RADIUS, PEN_TIP } from './model.js';
 
 export { PEN_RADIUS };
 
-export default function spatialPen({ group, area, bounds, spawn = { x: bounds.minX + 2, z: bounds.minZ + 2 }, key = 'spatial-pen', initialColor = 0 }) {
+export default function spatialPen({ group, room, bounds, spawn = { x: bounds.minX + 2, z: bounds.minZ + 2 }, key = 'spatial-pen', initialColor = 0 }) {
   return {
     id: key,
     requires: ['portal'],
@@ -43,7 +43,7 @@ export default function spatialPen({ group, area, bounds, spawn = { x: bounds.mi
       const widths = [0.012, 0.025, 0.045];
       const rendered = new Map();
       let current = null;
-      const active = () => portal.area() === area;
+      const active = () => portal.room() === room;
       const validPoint = p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) &&
         p[0] >= bounds.minX && p[0] <= bounds.maxX && p[2] >= bounds.minZ && p[2] <= bounds.maxZ && p[1] >= 0 && p[1] <= 5;
       function rebuild() {

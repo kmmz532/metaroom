@@ -113,7 +113,7 @@ export default function trolley({ group }) {
         const attachment = createAttachment({ parent: cart,
           local: { x: -0.35, y: 0.66, z: dz }, localYaw: Math.PI / 2 });
         const seat = attachment.bind(
-          { area: 'garden', floorY: 0, approachDistance: 1.1 },
+          { room: 'garden', floorY: 0, approachDistance: 1.1 },
           { x: 'x', wz: 'z', seatY: 'y', faceYaw: 'yaw', approachYaw: 'yaw' });
         context.register('seat', `trolley-${i}`, { seat });
         return { seat, dz };

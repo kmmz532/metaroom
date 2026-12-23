@@ -10,7 +10,7 @@ Worldは一つの仮想空間を識別する単位とする。内部の空間構
 | RoomGroup | 複数Roomの編成 | 方針 |
 | Room | コンテンツ、入退場、保存・ロード境界 | 候補 |
 | SubRoom | Room内の区画・子空間 | 未決定 |
-| Area | （廃止方針）現行コードの実行時空間単位。責務をRoomへ移して統合する | 統合予定 |
+| Area | 廃止済み。実行時空間単位の責務はRoomへ統合した | 統合済み |
 | Level | （廃止方針）高さ帯の識別は判定の高さで足りる | 廃止 |
 | Surface | （廃止方針）判定の上面に統一する。坂は判定の形状として表す | 統合予定 |
 
@@ -45,31 +45,16 @@ Surface（支持面）も独立概念にしない。判定は高さ内在のBox�
 - 対象への反映は、毎フレーム自動（`attach` + frameフック）、素のレコードのフィールドを生きた値にする（`bind`）、姿勢をその場で読む（`pose()`）の3通り。使う側が座標の写しを持たない。
 - 実装は `src/world/attachment.js`（`createAttachment` / `attach`）。座席の `attachSeat` はその省略形。トロッコの座席は共通仕組みへ移行済み。
 
-### AreaはRoomに統合する（2026-12-22 方針）
+### AreaはRoomに統合した（2026-12-22 方針、2026-12-24 実施）
 
-訂正（2026-12-22）：当初「Areaは現在地ラベルだけ」と記録したが、
-実態は違う。portalプラグインの `area` / `setArea` は現在地の
-文字列だが、登録先 `area`（`src/world/areas.js`）は実行時の
-空間単位として次を担っている。
-
-- 歩行範囲 `bounds` と位置のクランプ、カメラ範囲
-- `group` の表示切り替え（現在地と移動先だけ表示、`area:visible`）
-- 現在地の `colliders()` / `supports()` の供給
-- `build` / `prepare` / `preview` による段階構築と素材準備
-- `viewDistance`、`ceilingAt`
-
-Sampleでは6箇所で直接 `area` に登録されており（ロビー、庭、
-ai-test-room、工場、旅館、将棋）、これが実質の「部屋」である。
-一方 `defineRoom()` / `loadRoom()` はSampleでは未使用で、
-1つのroom定義が複数areaを持てる形になっている。
-
-統合方針自体は維持する。制作者に見える概念はRoomだけとし、
-上記の実行時責務はRoomが引き継ぐ。ただし移行は
-`setArea` → `setRoom` の別名追加では済まない。登録先 `area`、
-portalの `areas`、`area:visible`、Destinationの `areaId`、
-`defineRoom` の `areas` フィールドまで含めて、Roomへの
-一本化として段階的に移す。`areaId` は保存・共有される形
-なので、互換を確認してから `roomId` に寄せる。
+制作者に見える空間概念はRoomだけ。登録先は `room`、フックは
+`room:enter` / `room:leave` / `room:visible`、portalは
+`room()` / `setRoom()` と出入口の `rooms`、Destinationは `roomId`。
+歩行範囲・カメラ範囲・表示切り替え・colliders/supports供給・
+build/prepare/preview・viewDistance・ceilingAtはRoomが担う。
+`defineRoom()` の部屋が空間性質と置く物を両方持ち、旧
+`areas` フィールドは理由付きで弾く。ファイル名
+（`src/world/areas.js` 等）は削除を伴う改名を別途行うまで残る。
 
 ### 空間問い合わせ
 
@@ -81,11 +66,8 @@ portalの `areas`、`area:visible`、Destinationの `areaId`、
   編集用の親子関係を表す。
 - 見た目の階層から歩行可能性や衝突範囲を推測しない。
 
-現行の `defineRoom()` が登録するroomはコンテンツ登録単位であり、
-将来のWorld Roomと同一とは限らない。現行areaは歩行範囲、衝突、
-表示・構築準備を扱う実行時単位であり、統合時はその責務ごと
-Roomへ移す。既存API名を新概念にそのまま割り当てず、移行時に
-対応関係を確認する。
+`defineRoom()` のRoomは空間性質と置く物を持つ実行時単位だが、
+独立したシミュレーション空間（将来のWorld Room）とは限らない。
 
 ## 2. ドメインモデルとオブジェクト指向
 
@@ -188,7 +170,7 @@ AvatarEntityはEntityの一種として識別・所属・基本状態を持つ�
 
 ## 8. 検証項目
 
-- World / Roomの保存・ロード境界（現行areaの責務移行を含む）
+- World / Roomの保存・ロード境界
 - 同じXZ座標にある上下階の判定の検索
 - Transform合成とネスト階層の復元
 - Keep World / Keep LocalのReparent

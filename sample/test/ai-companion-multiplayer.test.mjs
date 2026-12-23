@@ -20,7 +20,7 @@ test('same-room ordering is stable and positions outside active rooms are ignore
 });
 
 test('companion gaze is synchronized and invalid network angles are bounded', () => {
-  const record = { position: { x: 0, y: 0, z: 0 }, heading: 0, action: { look: [0.4, -0.2], area: 'garden' } };
+  const record = { position: { x: 0, y: 0, z: 0 }, heading: 0, action: { look: [0.4, -0.2], room: 'garden' } };
   assert.deepEqual(transmit(record, { pose: [] }).action.look, [0.4, -0.2]);
   const look = (value) => receiveState({ p: [0, 0, 0, 0], action: { look: value } }).action.look;
   assert.deepEqual(look([100, 'bad']), [1.3, 0]);

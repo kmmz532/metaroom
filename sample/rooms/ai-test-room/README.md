@@ -98,8 +98,8 @@ Code Labには `metaroom` ブリッジも用意している。`metaroom.plugins.
 ```js
 // 例: portal Pluginのarea APIを呼び出す
 const portal = metaroom.plugins.get('portal');
-const currentArea = await portal.area();
-console.log('現在のエリア:', currentArea);
+const currentRoom = await portal.room();
+console.log('現在の部屋:', currentRoom);
 
 // 同じ呼び出しを汎用形式でも書ける
 const area = await metaroom.call('portal', 'area');

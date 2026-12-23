@@ -1,6 +1,6 @@
 import { placeRoomChain } from '../night-hotel/world-map.js';
 // Shared dimensions; each visit gets its own reproducible puzzle plan.
-export const SHOJI_AREA = 'which-shoji';
+export const SHOJI_ROOM = 'which-shoji';
 export const SHOJI_ORIGIN = Object.freeze({ x: -80, z: -10 });
 export const ROOM_WIDTH = 8.4;
 export const ROOM_DEPTH = 7.2;

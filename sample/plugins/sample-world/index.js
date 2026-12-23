@@ -1,10 +1,10 @@
-// サンプルの世界（ロビー・庭・工場・エリア・ポータル）の組み立て。
+// サンプルの世界（ロビー・庭・工場・部屋・ポータル）の組み立て。
 // main.js は登録だけにして、配線はここに閉じる。
 import * as THREE from 'three';
 import { loadPref } from 'metaroom/prefs.js';
 import { createLobby } from '../../rooms/lobby/index.js';
 import { installGarden } from '../../rooms/garden/install.js';
-import { createFambiaFactoryRoom, FAMBIA_FACTORY_AREA, FAMBIA_FACTORY_BOUNDS } from '../../rooms/fambia-factory/index.js';
+import { createFambiaFactoryRoom, FAMBIA_FACTORY_ROOM, FAMBIA_FACTORY_BOUNDS } from '../../rooms/fambia-factory/index.js';
 import fambiaFactory from '../fambia-factory/index.js';
 import portalGate from '../portal-gate/index.js';
 import { resolveRoomPortals } from 'metaroom/plugins/portal/room-portals.js';
@@ -25,7 +25,7 @@ export default function sampleWorld() {
       scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2), ceilingLight);
 
       // ---- 部屋（幅 8 m × 奥行き 8 m、天井 2.8 m） ----
-      // 部屋と庭は別のエリア。それぞれのグループに入れ、今いるエリアだけを表示する
+      // 部屋と庭は別の部屋。それぞれのグループに入れ、今いる部屋だけを表示する
       const roomGroup = new THREE.Group();
       const gardenGroup = new THREE.Group();
       const fambiaFactoryRoot = new THREE.Group();
@@ -34,21 +34,21 @@ export default function sampleWorld() {
       const CEILING = 2.8;
       const { colliders, seats, surfaceAt } = createLobby(roomGroup, HALF, CEILING);
 
-      // ---- 庭（部屋から離れた場所にある、もう1つのエリア。幅 48 m × 奥行き 48 m） ----
+      // ---- 庭（部屋から離れた場所にある、もう1つの部屋。幅 48 m × 奥行き 48 m） ----
       const garden = installGarden(context, gardenGroup);
       // Register factory definitions before constructing the room that consumes them.
       context.use(fambiaFactory());
       const fambiaFactoryWorld = createFambiaFactoryRoom(fambiaFactoryRoot, context);
       fambiaFactoryRoot.visible = false;
 
-      // ---- エリア（歩ける空間。createPlayer が今いるエリアの範囲にプレイヤーとカメラを収める） ----
-      context.register('area', FAMBIA_FACTORY_AREA, {
+      // ---- 部屋（歩ける空間。createPlayer が今いる部屋の範囲にプレイヤーとカメラを収める） ----
+      context.register('room', FAMBIA_FACTORY_ROOM, {
         bounds: FAMBIA_FACTORY_BOUNDS,
         group: fambiaFactoryRoot,
         colliders: () => fambiaFactoryWorld.colliders,
         supports: () => fambiaFactoryWorld.supports
       });
-      context.register('area', 'room', {
+      context.register('room', 'room', {
         bounds: { minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF },
         group: roomGroup,
         camera: { bounds: { minX: -HALF, maxX: HALF, minZ: -HALF - 0.65, maxZ: HALF } },
@@ -66,8 +66,8 @@ export default function sampleWorld() {
         });
         def.gate.position.set(def.at[0], 0, def.at[1]);
         def.gate.rotation.y = def.rotation;
-        const areaGroups = { room: roomGroup, garden: gardenGroup, [FAMBIA_FACTORY_AREA]: fambiaFactoryRoot };
-        areaGroups[def.areas[0]].add(def.gate);
+        const roomGroups = { room: roomGroup, garden: gardenGroup, [FAMBIA_FACTORY_ROOM]: fambiaFactoryRoot };
+        roomGroups[def.rooms[0]].add(def.gate);
       }
       // 移った先は、向こうのポータルの1.2 m 手前で、ポータルに背を向ける
       const exitOf = (id) => {
@@ -79,7 +79,7 @@ export default function sampleWorld() {
       const destinations = createDestinationRegistry();
       for (const gate of gates) {
         destinations.register(
-          { worldId: 'sample', roomId: gate.areas[0], spawnId: `gate:${gate.id}` },
+          { worldId: 'sample', roomId: gate.rooms[0], spawnId: `gate:${gate.id}` },
           () => { const exit = exitOf(gate.id); return { position: [exit.x, 0, exit.z], yaw: exit.facing }; });
       }
       return { roomGroup, gardenGroup, fambiaFactoryRoot, garden, gates, exitOf, destinations, seats, surfaceAt, CEILING };

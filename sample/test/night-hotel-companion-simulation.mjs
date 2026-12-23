@@ -66,7 +66,7 @@ export function simulate(seed, start, end, { maxSeconds = 1500, loseAt = null, a
     return ok;
   };
   const game = createCompanionGame({
-    area: 'night-hotel',
+    room: 'night-hotel',
     session: () => ({ state: s, rooms: active(), player, playerBusy: false, playerId: 'local' }),
     paused: () => false,
     join: (id) => run.join(id) && ++log.joins > 0,

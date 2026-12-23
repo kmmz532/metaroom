@@ -1,12 +1,12 @@
-// 出入口（ポータル）のプラグイン。プレイヤーがいるエリアを管理し、出入口を通って別のエリアへ移る動きを行う。
+// 出入口（ポータル）のプラグイン。プレイヤーがいる部屋を管理し、出入口を通って別の部屋へ移る動きを行う。
 // ドアの開け閉めなどの演出は、出入口ごとに prepare（通る前）と finish（通った後）で利用する側が行う。
 //
 // options
 //   portals: 出入口の配列（後から add でも追加できる）。各要素は次のとおり
-//     id: 一意の名前 / areas: [エリア, エリア] この出入口がつなぐ2つのエリア
+//     id: 一意の名前 / rooms: [部屋, 部屋] この出入口がつなぐ2つの部屋
 //     anchor: 近づく位置の three.js のオブジェクト（ドアノブなど）/ reach: 使える距離（既定 0.62 m）
 //     name・verb: 操作の案内の文言（文字列か、文字列を返す関数）
-//     destination(from): 通り抜けた先の位置 { x, z }。from は出発したエリア
+//     destination(from): 通り抜けた先の位置 { x, z }。from は出発した部屋
 //     destinationRef(from): 省略可。Destination { worldId, roomId, spawnId }。options.destinations
 //       （createDestinationRegistry）で解決し、到着位置・向きは登録側が決める。解決できなければ
 //       その場に留まり portal:failed { id, from, to, code } を通知する（destination より優先）
@@ -20,7 +20,7 @@
 //     facing(from): 省略可。teleport で移った後に向く方向（ラジアン）
 //     auto: true にすると、reach の中に入っただけで使う（操作の案内を出さない）
 //       info は { portal, from, to }
-//   area: 最初にいるエリア
+//   room: 最初にいる部屋
 //   player: { group, radius } / view: { firstPerson(), yaw() } 一人称視点では、カメラの向きを保ったまま歩く
 //   posture: 省略可。{ isProne(), isJumping(), isSitting() } 伏せている・跳んでいる・座っている間は使えない
 //   canUse(): 省略可。すべての出入口に共通の条件
@@ -34,7 +34,7 @@ const call = (value) => (typeof value === 'function' ? value() : value);
 
 export function createPortals({
   portals = [],
-  area: initialArea,
+  room: initialRoom,
   player: { group: player },
   view = {},
   posture = {},
@@ -45,7 +45,7 @@ export function createPortals({
   destinations,
   hooks
 }) {
-  let area = initialArea;
+  let room = initialRoom;
   let active = null; // { portal, from, to, phase: 'prepare' | 'crossing' | 'finish' }
   portals = [...portals];
   const byId = new Map(portals.map((portal) => [portal.id, portal]));
@@ -57,14 +57,14 @@ export function createPortals({
     const p = anchorOf(portal);
     return Math.hypot(p.x - player.position.x, p.z - player.position.z);
   }
-  const otherArea = (portal, from) => (portal.areas[0] === from ? portal.areas[1] : portal.areas[0]);
+  const otherRoom = (portal, from) => (portal.rooms[0] === from ? portal.rooms[1] : portal.rooms[0]);
 
   function canApproach(id) {
     const portal = byId.get(id);
     return Boolean(
       portal &&
         !active &&
-        portal.areas.includes(area) &&
+        portal.rooms.includes(room) &&
         !posture.isProne?.() &&
         !posture.isJumping?.() &&
         !posture.isSitting?.() &&
@@ -109,7 +109,7 @@ export function createPortals({
   function use(id = nearby()?.id) {
     if (!canUse(id) || (hooks && !hooks.check('portal:use', id))) return false;
     const portal = byId.get(id);
-    active = { portal, from: area, to: otherArea(portal, area), phase: 'prepare' };
+    active = { portal, from: room, to: otherRoom(portal, room), phase: 'prepare' };
     return true;
   }
 
@@ -171,7 +171,7 @@ export function createPortals({
           ? false
           : walkToward(dt, current.portal.waypoint?.(current.from, player.position, destination) ?? destination);
         if (Math.hypot(player.position.x - destination.x, player.position.z - destination.z) < 0.001) {
-          area = current.to;
+          room = current.to;
           current.phase = 'finish';
           hooks?.emit('portal:enter', { id: current.portal.id, from: current.from, to: current.to });
           if (current.portal.teleport && !current.portal.finish && active === current) active = null;
@@ -198,9 +198,9 @@ export function createPortals({
   return {
     controller,
     add,
-    area: () => area,
-    setArea: (next) => {
-      area = next;
+    room: () => room,
+    setRoom: (next) => {
+      room = next;
     },
     isUsing: (id) => (id ? active?.portal.id === id : active !== null),
     // 使っている出入口の { portal, from, to, phase }（なければ null）

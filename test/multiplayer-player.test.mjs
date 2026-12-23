@@ -6,7 +6,7 @@ import { createHooks } from '../src/plugins.js';
 import { createCharacter } from '../src/player/character.js';
 
 function fakePlayer() {
-  const areas = { room: { group: { visible: true } }, hall: { group: { visible: false } } };
+  const rooms = { room: { group: { visible: true } }, hall: { group: { visible: false } } };
   const character = createCharacter();
   Object.assign(character.sitState, { blend: 1, seat: { floor: true } });
   Object.assign(character.movement.state, { crouchBlend: 0.1, deepCrouchBlend: 0.2, proneBlend: 0.3 });
@@ -20,7 +20,7 @@ function fakePlayer() {
     isSharedEmote: (id) => id === 'wave',
     resolveEmote: () => null,
     applyPose() {},
-    areas: { currentId: () => 'room', get: (id) => areas[id] ?? null }
+    rooms: { currentId: () => 'room', get: (id) => rooms[id] ?? null }
   };
 }
 
@@ -39,17 +39,17 @@ test('createPlayer の状態から、送る姿勢と動作を作る', () => {
   assert.equal(cleanAction({}, options).avatarScale, 1);
 });
 
-test('いるエリアを送り、表示していないエリアの参加者を隠し、座っている椅子を知らせる', () => {
+test('いる部屋を送り、表示していない部屋の参加者を隠し、座っている椅子を知らせる', () => {
   const hooks = createHooks();
   let updated = 0;
   connectPlayer({ hooks }, fakePlayer(), { update: (dt) => (updated += dt), isSeatOccupied: (seat) => seat === 'taken' });
   hooks.emit('player:update', 0.5);
   assert.equal(updated, 0.5);
-  assert.deepEqual(hooks.applyFilters('multiplayer:action', { id: null }), { id: null, area: 'room' });
-  const receive = (area) => hooks.applyFilters('multiplayer:receive-action', {}, { area }).area;
+  assert.deepEqual(hooks.applyFilters('multiplayer:action', { id: null }), { id: null, room: 'room' });
+  const receive = (room) => hooks.applyFilters('multiplayer:receive-action', {}, { room }).room;
   assert.equal(receive('hall'), 'hall');
   assert.equal(receive('unknown'), null);
-  const visible = (area) => hooks.check('multiplayer:remote-visible', { action: { area } });
+  const visible = (room) => hooks.check('multiplayer:remote-visible', { action: { room } });
   assert.deepEqual([visible('room'), visible('hall'), visible(null)], [true, false, true]);
   assert.equal(hooks.applyFilters('player:seat-occupied', false, 'taken'), true);
   assert.equal(hooks.applyFilters('player:seat-occupied', false, 'free'), false);

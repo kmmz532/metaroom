@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import * as THREE from 'three';
-import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
+import { AI_TEST_ROOM, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { ROOMS, roomPoint } from '../rooms/ai-test-room/layout.js';
 import { createCodeLabRuntime, evaluateCodeLabChallenge, getCodeLabErrorLine, getCodeLabCompletions, getCodeLabSignatureHelp, highlightCodeLabSyntax, applyCodeLabEditorKey } from '../rooms/ai-test-room/code-lab.js';
 import { createHooks } from '../../src/plugins.js';
@@ -342,7 +342,7 @@ test('every exhibit can be operated and has its text in both languages', () => {
   try {
     const exhibits = new Map(), aiGames = new Map(), frames = [], keys = new Set(), portals = [];
     let gallery;
-    let area = AI_TEST_AREA;
+    let room = AI_TEST_ROOM;
     const localPlayer = { group: new THREE.Group() };
     const upperArm = new THREE.Bone();
     const lowerArm = new THREE.Bone();
@@ -365,7 +365,7 @@ test('every exhibit can be operated and has its text in both languages', () => {
     };
     localPlayer.playEmote = (id, def) => { localPlayer.emote = { id, def }; };
     const plugins = {
-      portal: { area: () => area, add: entry => portals.push(entry) },
+      portal: { room: () => room, add: entry => portals.push(entry) },
       'portal-gate': { create: () => new THREE.Group() },
       'ai-companion': { isEnabled: () => true, isAuto: () => true },
       multiplayer: { isConnected: () => false }
@@ -373,7 +373,7 @@ test('every exhibit can be operated and has its text in both languages', () => {
     const roomSeats = installAiTestRoom({
       scene: new THREE.Scene(), t: (key) => { keys.add(key); return key; },
       hooks: { on: (name, run) => { if (name === 'frame') frames.push(run); } },
-      host: { plugins: { get: (id) => plugins[id] }, registries: { register: (kind, id, entry) => { if (kind === 'interactable') { assert.ok(!exhibits.has(id), id); exhibits.set(id, entry); } else if (kind === 'ai-game') aiGames.set(id, entry); else if (kind === 'area' && id === AI_TEST_AREA) gallery = entry; } } }
+      host: { plugins: { get: (id) => plugins[id] }, registries: { register: (kind, id, entry) => { if (kind === 'interactable') { assert.ok(!exhibits.has(id), id); exhibits.set(id, entry); } else if (kind === 'ai-game') aiGames.set(id, entry); else if (kind === 'room' && id === AI_TEST_ROOM) gallery = entry; } } }
     }, new THREE.Group(), true, localPlayer);
     assert.ok(exhibits.size >= 20);
     assert.equal(gallery.group.visible, false);
@@ -496,7 +496,7 @@ test('every exhibit can be operated and has its text in both languages', () => {
       const texts = language(name);
       assert.deepEqual([...keys].filter((key) => !texts[key]), [], name);
     }
-    area = 'garden';
+    room = 'garden';
     assert.ok([...exhibits.values()].every(({ action }) => action() === null));
   } finally { globalThis.document = old; }
 });

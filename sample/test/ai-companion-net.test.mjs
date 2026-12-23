@@ -9,16 +9,16 @@ import { receiveState, transmit } from './hosted-state.mjs';
 const bodyOf = () => createBody({ id: 'ai', scene: new THREE.Scene(), player: { group: new THREE.Group() }, renderer: null, models: [], onStep() {} });
 const world = { boxes: () => [], bounds: { minX: -20, maxX: 20, minZ: -20, maxZ: 20 } };
 const reach = { position: [1.23456789, 1.1, -38.7654321], mode: 'unlock', prop: 'K', normal: [0.123456789, 0, 0.992361234] };
-const hotel = { area: 'night-hotel', hotelHidden: false, hotelHeld: 'K', hotelLight: true, hotelLightDraw: 1, hotelBeam: false, hotelFear: 0.75, hotelGaze: 1 };
+const hotel = { room: 'night-hotel', hotelHidden: false, hotelHeld: 'K', hotelLight: true, hotelLightDraw: 1, hotelBeam: false, hotelFear: 0.75, hotelGaze: 1 };
 
 test('the companion state survives the same wire format as a player', () => {
   const record = { position: { x: 12.3456789, y: 0, z: -345.678901 }, heading: 1.23456789, action: { ...hotel, id: 'hotel-reach', params: reach, expression: 'joy', look: [0.1, 0.2], blink: true, steps: 12345, t: 0.4567, blend: 1, tuck: 0, floor: false } };
   const net = transmit(record, {
     pose: [0, 1, 1, 0, 0.123, 0.456, 0.789, 12.345],
     send: (action, raw) => ({ ...action, hotelReach: cleanReachMotion(raw.params) }),
-    extend: (action, raw) => ({ ...action, area: raw.area, params: { ...action.params, ...cleanReachMotion(raw.hotelReach) } })
+    extend: (action, raw) => ({ ...action, room: raw.room, params: { ...action.params, ...cleanReachMotion(raw.hotelReach) } })
   });
-  assert.deepEqual([net.pose[1], net.action.steps, net.action.t, net.action.id, net.action.expression, net.action.area], [1, 12345, 0.4567, 'hotel-reach', 'joy', 'night-hotel']);
+  assert.deepEqual([net.pose[1], net.action.steps, net.action.t, net.action.id, net.action.expression, net.action.room], [1, 12345, 0.4567, 'hotel-reach', 'joy', 'night-hotel']);
   assert.ok(Math.abs(net.p[2] + 345.679) < 1e-6);
   assert.deepEqual([net.action.params.position, net.action.params.mode, net.action.params.prop], [[1.235, 1.1, -38.765], 'unlock', 'K']);
   assert.ok(Math.abs(net.action.params.normal[2] - 0.992) < 0.001);
@@ -39,7 +39,7 @@ test('a guest shows the companion where the host moved it', async () => {
   host.update(0, { place: true, friend: { position: new THREE.Vector3(), yaw: 0 } }, world);
   let net;
   for (let i = 0; i < 240; i++) {
-    host.update(1 / 60, { friend, goal: friend.position, reach: 1.6, action: { area: 'room' } }, world);
+    host.update(1 / 60, { friend, goal: friend.position, reach: 1.6, action: { room: 'room' } }, world);
     if (i % 6 === 0) net = transmit(host.record, { pose: host.pose(), time: (i * 1000) / 60 });
     guest.follow(1 / 60, net, true);
   }
@@ -60,7 +60,7 @@ test('a chair request approaches, sits, synchronizes posture and releases the se
  const host=bodyOf(),guest=bodyOf();
  await Promise.all([host.setAvatar(null),guest.setAvatar(null)]);
  const friend={position:new THREE.Vector3(0,0,0),yaw:0};
- const intent={friend,action:{area:'room'}};
+ const intent={friend,action:{room:'room'}};
  host.update(0,{...intent,place:true},world);
  const seat={x:2,wz:1,seatY:.45,faceYaw:0};
  assert.equal(host.sit(seat),true);
@@ -97,7 +97,7 @@ test('host and guest companions use the same remote pose context for fear tremor
   const net = transmit(host.record, { pose: host.pose(), extend: (action, raw) => ({ ...action, hotelFear: raw.hotelFear }) });
   guest.follow(1 / 60, net, true);
   assert.deepEqual(seen, [hotel.hotelFear, hotel.hotelFear]);
-  host.update(1 / 60, { action: { area: 'night-hotel' } }, world);
+  host.update(1 / 60, { action: { room: 'night-hotel' } }, world);
   assert.equal(seen.at(-1), 0);
   host.dispose();
   guest.dispose();

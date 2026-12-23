@@ -6,7 +6,7 @@
 
 | 領域 | 現行でできること（ソース） | 部分実装・未実装のv2課題 |
 | --- | --- | --- |
-| 実行・World | `src/app.js`、`src/world/{objects,areas}.js`：Scene/Room/Object/Area。移行後の `world-object.js` は個体識別・寿命、`world-runtime.js` はThree.js・DOM非依存の初期論理Runtime | 既存World全体のID・座標・状態・寿命の統一契約とLocal/Remote実行境界は未完成 |
+| 実行・World | `src/app.js`、`src/world/{objects,areas}.js`：Scene/Room/Object。移行後の `world-object.js` は個体識別・寿命、`world-runtime.js` はThree.js・DOM非依存の初期論理Runtime | 既存World全体のID・座標・状態・寿命の統一契約とLocal/Remote実行境界は未完成 |
 | Plugin | `src/plugins.js`：登録、Hook/Filter/Guard/Wrap、依存順、setup、Unload・取り消し、診断（`host.diagnostics()`）。contextは担当API（ui/render/input/player）へ整理済み。`src/plugin-group.js`：PluginGroup Manifest検証、依存解決、共有Plugin参照数、導入失敗時Rollback、Group単位のUninstall | 名前とpayload、実行Scope、Provider契約、資源追跡・例外隔離・非信頼コードの扱いが部分的。PluginGroupは解決済みのローカルPlugin実体を管理する段階で、配布元・署名・Version選択・更新UIは未実装 |
 | 空間・移動 | `src/player/{character,movement,spatial,sitting}.js` と移行後の `src/physics/{collision,collider-query}.js`：歩行・衝突・階段・着席・Surface Query・線分問い合わせ、人とAIで共有するCharacter | 共通の論理Collider/Transform正本、異なる形状・床・到達性の適合試験、物理方式の比較実測 |
 | 操作 | `src/interaction/{actions,geometry,interaction-reach}.js` と `src/player/player-interaction.js`：代表点・明示Shape・距離・自動接近、各種操作登録。移行後は基本遮蔽を候補・接近・実行で確認 | 全対象共通の操作面、形状の所有関係、経路・寿命・Authority再検証は未完成。Shapeは一部対象に導入済み |
@@ -16,7 +16,7 @@
 | P2P | `@metaroom/p2p` とmultiplayer Plugin：接続・参加者・アバター・機能ごとの状態同期/ロック | 単一Hostでのv2 WorldAction適合、状態の復元、Host終了方針、通信劣化時の比較実測が必要。Remote Runtime、Sub-Hostは未実装 |
 | Avatar | `src/avatar/`：複数形式ロード、Pose/表情、デフォルトAvatar、個別共有 | Format Providerと論理Avatar/Colliderの境界、入力上限・Placeholder・共通異常処理の整理。全形式の完全互換は未確立 |
 | UI・入力 | `src/ui/`、`src/input/`、ゲームPlugin：共通メニュー・Prompt・画面・タッチ/キーボード等 | UI Host/Provider、所有者、置換/解除、Focus/タッチキャンセル、World/Platform境界の統一は未完成 |
-| Presentation | `src/app.js`、`src/canvas-texture.js`、shader-readiness等：描画・品質調整・起動/エリア準備、復帰補修。Client / Player / Plugin / Scheduler / UIの `dispose()` 経路を追加 | GPU資源世代・CPUソース・論理State・Scopeの契約、Canvas/WebGL復元時の実機計測、一律の資源予算、全Pluginの資源解放適合は未完成 |
+| Presentation | `src/app.js`、`src/canvas-texture.js`、shader-readiness等：描画・品質調整・起動/部屋準備、復帰補修。Client / Player / Plugin / Scheduler / UIの `dispose()` 経路を追加 | GPU資源世代・CPUソース・論理State・Scopeの契約、Canvas/WebGL復元時の実機計測、一律の資源予算、全Pluginの資源解放適合は未完成 |
 | コンテンツ/制作 | npm exports、World/Pluginのサンプル（`examples/minimal-world`）、script版（版URL付き）、既存Asset Loader、独立p2p/avatar Library。公開API安定性区分（`src/api-stability.js`）とManifest・Version適合検査 | `examples/minimal-world` が公開入口のみ（`metaroom/world` / `metaroom/plugin-host`）を使う固定fixtureで、内部importの混入はテストで弾く。A9制作者試験本番、配布時の署名・更新UIは未実施・未実装 |
 | AI | sampleのMetAI、共通Characterやゲーム別ロジック | AIは実行時機能として任意。制作支援向け機械可読API・World Inspector、外部AIに依存しない制作試験は未完成 |
 

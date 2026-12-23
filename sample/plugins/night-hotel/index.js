@@ -60,7 +60,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const sound = createHotelSound(context.plugin('audio'));
       prefetchHotelArt();
       const roomPalette = createPalette();
-      const entrances = [{ area: 'room', group: roomGroup, entrance, returnPosition }, ...extraEntrances].map((entry) => ({
+      const entrances = [{ room: 'room', group: roomGroup, entrance, returnPosition }, ...extraEntrances].map((entry) => ({
         ...entry,
         gate: createDoor(entry.group, roomPalette, { ...entry.entrance, label: 'HOTEL' })
       }));
@@ -166,10 +166,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const stamina = createStamina();
       let staminaRun = '';
       const touchUi=createHotelTouchUi({hud,app:context,hooks,player,t});
-      const inHotel = () => localRoom !== null && portal.area() === 'night-hotel';
+      const inHotel = () => localRoom !== null && portal.room() === 'night-hotel';
       hooks.filter('floor:surface', (surface, position) => inHotel() ? (roomAt(position) ?? localRoom).surfaceAt(position) : surface);
       const spectating=()=>inHotel()&&!terminal(snapshot?.phase)&&isEliminated(snapshot,self());
-      const eligibleSpectatorTarget=r=>r&&r.action?.area===HOTEL_AREA&&!isEliminated(snapshot,r.id)&&snapshot?.party.some(m=>m[0]===r.id);
+      const eligibleSpectatorTarget=r=>r&&r.action?.room===HOTEL_ROOM&&!isEliminated(snapshot,r.id)&&snapshot?.party.some(m=>m[0]===r.id);
       const spectatorTarget=()=>{
         const body=companion?.actor();
         // Local AI-only runs need not receive multiplayer remote updates.
@@ -177,7 +177,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       };
       hooks.guard('view:avatar',()=>!spectating());
       hooks.guard('view:arms',()=>!spectating());
-      hooks.guard('multiplayer:remote-visible',r=>r.action?.area!==HOTEL_AREA||!isEliminated(snapshot,r.id)||terminal(snapshot?.phase));
+      hooks.guard('multiplayer:remote-visible',r=>r.action?.room!==HOTEL_ROOM||!isEliminated(snapshot,r.id)||terminal(snapshot?.phase));
       const sittingOnFloor = () => player.sitState.seat?.floor ? player.sitState.blend : 0;
       const coveredByFurniture = (r, at, heading, height, prone, seated) => underBed(r.bedCollider, at, heading, height, prone) || r.desks.some(d => underDesk(d.bounds, at, height, seated, prone, heading));
       const insideDesk = (r, at) => r.desks.some(({ bounds: b }) => at.x >= b.minX - 0.20 && at.x <= b.maxX + 0.20 && at.z >= b.minZ - 0.20 && at.z <= b.maxZ + 0.20);
@@ -329,16 +329,16 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let lastKnock = -Infinity;
       const remoteKnocks = new Map();
       function receiveKnock(data, id, relay = false) {
-        if (!data || typeof data.area !== 'string' || !Number.isFinite(data.x) || !Number.isFinite(data.z)) return;
+        if (!data || typeof data.room !== 'string' || !Number.isFinite(data.x) || !Number.isFinite(data.z)) return;
         const remote = simulationPeers().find(p => p.id === id);
-        if (relay && (!remote || remote.action?.area !== data.area || distance(remote.position,data)>2.2)) return;
-        const candidates = data.area === HOTEL_AREA ? rooms.flatMap(room => room ? [room.door, room.rear, ...(room.decoys ?? [room.decoy]), ...(room.sideDoors ?? [])] : []) : entrances.filter(entry=>entry.area===data.area).map(entry=>entry.gate);
+        if (relay && (!remote || remote.action?.room !== data.room || distance(remote.position,data)>2.2)) return;
+        const candidates = data.room === HOTEL_ROOM ? rooms.flatMap(room => room ? [room.door, room.rear, ...(room.decoys ?? [room.decoy]), ...(room.sideDoors ?? [])] : []) : entrances.filter(entry=>entry.room===data.room).map(entry=>entry.gate);
         const target = candidates.filter(Boolean).map(door=>door.frame.getWorldPosition(new THREE.Vector3())).find(at=>distance(at,data)<1.1);
         if (!target) return;
         const now = performance.now();
         if (now-(remoteKnocks.get(id)??-Infinity)<200) return;
         remoteKnocks.set(id,now);
-        if (portal.area()===data.area) playAt('distant-knock',target,.85);
+        if (portal.room()===data.room) playAt('distant-knock',target,.85);
         if (relay) send('knock-sound',{...data,from:id});
       }
       hooks.on('player:swing-click', event => {
@@ -348,7 +348,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const canvas = context.render.renderer.domElement;
         const rect = canvas.getBoundingClientRect();
         const pointer = document.pointerLockElement === canvas ? new THREE.Vector2() : new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1, 1-(event.clientY-rect.top)/rect.height*2);
-        const doors = inHotel() ? rooms.flatMap(room => room ? [room.door, room.rear, ...(room.decoys ?? [room.decoy]), ...(room.sideDoors ?? [])] : []) : entrances.filter(entry => entry.area === portal.area()).map(entry => entry.gate);
+        const doors = inHotel() ? rooms.flatMap(room => room ? [room.door, room.rear, ...(room.decoys ?? [room.decoy]), ...(room.sideDoors ?? [])] : []) : entrances.filter(entry => entry.room === portal.room()).map(entry => entry.gate);
         // Avoid traversing the entire world for clicks with no nearby knockable door.
         const nearbyDoors = doors.filter(door => door && distance(actor.position, door.frame.getWorldPosition(knockDoorPosition)) <= 3.5);
         if (!nearbyDoors.length) return;
@@ -369,7 +369,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!node) return;
         lastKnock = now;
         playAt('distant-knock', hit.point, .85);
-        const data = {area:portal.area(),x:hit.point.x,z:hit.point.z};
+        const data = {room:portal.room(),x:hit.point.x,z:hit.point.z};
         if (mp.selfId()) send(authority()?'knock-sound':'knock-request',authority()?{...data,from:self()}:data);
       });
       function beginTravel(kind, door, target, finish) {
@@ -443,7 +443,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         collected.clear();
       }
       // The hotel is built on entry, so the core gets a sample room to prepare shaders with
-      // while the player is still elsewhere (area.preview, see world/area-warmup.js).
+      // while the player is still elsewhere (room.preview, see world/area-warmup.js).
       let warmMaterials = [];
       async function previewRoom() {
         const steps = prepareHotelRoom(roomPalette, 2, planRoom(1, 2), roomPositions(1)[1]);
@@ -463,7 +463,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         await ui.drawItems();
         return {
           group: sample.group,
-          // Run draw with the hotel's lights and fog, then restore the current area.
+          // Run draw with the hotel's lights and fog, then restore the current room.
           show(draw) {
             const shown = [glowLight, flashlight, ...remoteBeams.lights].map((light) => [light, light.visible]);
             const { fog: currentFog } = scene;
@@ -535,9 +535,9 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         preparing = null;
         steps.return();
       }
-      // One contiguous walkable area, with logical rooms selected by the actual position.
+      // One contiguous walkable room, with logical rooms selected by the actual position.
       // Every threshold owns a solid wall except the door opening.
-      const HOTEL_AREA = 'night-hotel';
+      const HOTEL_ROOM = 'night-hotel';
       function activeRooms() {
         if (!snapshot||builtSeed!==snapshot.seed) return [];
         const key = `${builtSeed}:${snapshot.start}:${snapshot.room}`;
@@ -547,7 +547,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
         return areaRooms;
       }
-      context.register('area', HOTEL_AREA, {
+      context.register('room', HOTEL_ROOM, {
         preview: previewRoom,
         get bounds() {
           const active = activeRooms();
@@ -584,7 +584,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       const roomProgress=at=>{const room=roomAt(at);return room?progressZ(room.layout,at):null;};
       const spawnYaw=room=>Math.PI+(room.layout.quarter??0)*Math.PI/2;
-      hooks.filter('area:visible', (visible, id) => visible || (id === HOTEL_AREA && inHotel()));
+      hooks.filter('room:visible', (visible, id) => visible || (id === HOTEL_ROOM && inHotel()));
       // Start a little further in than the threshold, as far as the aisle is clear,
       // so the camera has room between the avatar and the closed door.
       function startSpot(room) {
@@ -652,7 +652,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         hostWatch.reset();
         if (localRoom) {
           sound.play('door-close', 0.55);
-          portal.setArea(origin.area);
+          portal.setRoom(origin.room);
           position(origin.returnPosition, 0);
         }
         restoreView();
@@ -708,10 +708,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if(prior&&prior.seed===s.seed&&prior.attempt===s.attempt&&prior.backOpen!==true&&s.backOpen===true)playAt('door-open',rooms[s.start-2]?.exit??frontier.entrance,.8);
         if(prior&&prior.seed===s.seed&&prior.attempt===s.attempt&&prior.phase==='chase'&&s.room===prior.room+1)playAt('door-open',rooms[prior.room-1].exit,.9);
         const room = !localRoom || fresh ? frontier : roomAt(actor.position)??localRoom??rooms[snapshot.room-1];
-        if (!localRoom || fresh || portal.area() !== HOTEL_AREA) {
+        if (!localRoom || fresh || portal.room() !== HOTEL_ROOM) {
           localRoom = room;
           localHidden = false;
-          portal.setArea(HOTEL_AREA);
+          portal.setRoom(HOTEL_ROOM);
           if (travel?.kind === 'join-wait' && room.number===1) {
             position(localToWorld(room.layout,{x:room.layout.entryX,z:room.layout.depth/2-.15}),spawnYaw(room));
             // Walk clear of the door so the camera has room behind the avatar once it closes.
@@ -1010,7 +1010,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (data.kind === 'unhide' && run.state.party.find(([member]) => member === id)?.[1] !== data.index) return;
         const target = targetFor(room, data.kind, data.index);
         const remote = simulationPeers().find((p) => p.id === id);
-        const at = id === self() ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null;
+        const at = id === self() ? actor.position : remote?.action?.room === HOTEL_ROOM ? remote.position : null;
         if (!target || !at || distance(at, target) > (id === self() ? 1.6 : 2.15)) return;
         if(['key','side-key',...Object.keys(ITEM_CODES),'wrong-door','circuit'].includes(data.kind)&&!pickupReachable(room,at,target,run.state))return;
         if(data.kind==='hide'&&(!shortApproach(at,target,id===self()? .85 : 1.15)||!closetApproachClear(room,room.closets[data.index??0],at,run.state,id===self() ? .25 : .20)))return;
@@ -1019,7 +1019,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           // The transformed collider follows the actual door orientation even
           // after a quarter turn. Eliminated spectators cannot hold doors open.
           const inThreshold = pos => contains(door.collider,pos,.34);
-          if ((!isEliminated(run.state,self())&&inThreshold(actor.position)) || simulationPeers().some(p => p.action?.area === HOTEL_AREA && !isEliminated(run.state,p.id) && inThreshold(p.position))) return;
+          if ((!isEliminated(run.state,self())&&inThreshold(actor.position)) || simulationPeers().some(p => p.action?.room === HOTEL_ROOM && !isEliminated(run.state,p.id) && inThreshold(p.position))) return;
         }
         const outcome = run.act(id, data.kind, data.index, data.room);
         if (!outcome) return false;
@@ -1113,7 +1113,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         remotes = body ? [...list, body] : list;
       });
       if (companion) context.register('ai-game', TOPIC, createCompanionGame({
-        area: HOTEL_AREA,
+        room: HOTEL_ROOM,
         // Only the host moves the companion; it sends the body to the other peers.
         session: () => inHotel() && authority() && run ? {
           state: run.state, rooms: activeRooms(), room: localRoom, player: actor.position, playerBusy: Boolean(travel), playerId: self()
@@ -1175,7 +1175,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const remote = simulationPeers().find((p) => p.id === id);
           // The companion gives its place to a person when the party is full.
           if (run && companion && run.state.party.length >= MAX_PLAYERS && !run.state.party.some(([member]) => member === id)) run.remove(companion.id);
-          if (run && remote && entrances.some(e => remote.action?.area === e.area && distance(remote.position, e.entrance) < 2.3) && run.join(id)) publish();
+          if (run && remote && entrances.some(e => remote.action?.room === e.room && distance(remote.position, e.entrance) < 2.3) && run.join(id)) publish();
           else send('notice', { to: id });
         } else if(kind==='sync') {
           if(run?.state.party.some(([member])=>member===id)){
@@ -1248,7 +1248,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       context.register('interactable', TOPIC, {
         action() {
           if (!inHotel()) {
-            const entry = entrances.find(e => e.area === portal.area());
+            const entry = entrances.find(e => e.room === portal.room());
             return !travel && entry ? action(entry.entrance, 'open', t('hotel.name'), () => begin(entry), 1.4) : null;
           }
           const room = localRoom;
@@ -1509,7 +1509,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             if (isClosetHidden(hidden)) continue;
             const remote = simulationRemotes.find((p) => p.id === id);
             const local = id === self();
-            const at = local ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null;
+            const at = local ? actor.position : remote?.action?.room === HOTEL_ROOM ? remote.position : null;
             const prone = local ? player.movement.state.proneBlend : remote?.prone ?? 0;
             const heading = local ? actor.rotation.y : remote?.heading ?? 0;
             const seated = local ? sittingOnFloor() : remote?.seated ?? 0;
@@ -1524,7 +1524,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const partyPositions = livingMembers(run.state).map(([id, hidden]) => {
             const remote = simulationRemotes.find((p) => p.id === id);
             const local = id === self();
-            const at = local ? actor.position : remote?.action?.area === HOTEL_AREA ? remote.position : null;
+            const at = local ? actor.position : remote?.action?.room === HOTEL_ROOM ? remote.position : null;
             let covered = Boolean(hidden);
             if (isClosetHidden(hidden)) {
               const closet = rooms[closetRoom(hidden) - 1]?.closets[closetIndex(hidden)];
@@ -1877,7 +1877,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const seen = new Set();
         remoteBeams.begin();
         for (const remote of remotes) {
-          if (remote.action?.area !== HOTEL_AREA || isEliminated(snapshot,remote.id) || !(remote.action.hotelHeld||remote.action.hotelLight) || remote.action.hotelHidden) continue;
+          if (remote.action?.room !== HOTEL_ROOM || isEliminated(snapshot,remote.id) || !(remote.action.hotelHeld||remote.action.hotelLight) || remote.action.hotelHidden) continue;
           const code=remote.action.hotelHeld||'F';
           if(code!=='F'&&!remote.rightHand?.isObject3D)continue;
           seen.add(remote.id);

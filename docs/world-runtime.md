@@ -107,11 +107,11 @@ World Runtime は Three.js の Scene、Object3D、Vector3、DOM に依存しな�
 
 ## Room の概念
 
-Metaroom の設計上、Room は単なる室内の部屋ではなく、独立したワールドエリアを表す単位として検討する。Minecraft の Dimension に近い比喩だが、座標系、ロード境界、プレイヤー移動、シミュレーション分離、永続化の意味はまだ確定していない。
+Metaroom の設計上、Room は単なる室内の部屋ではなく、独立したワールド部屋を表す単位として検討する。Minecraft の Dimension に近い比喩だが、座標系、ロード境界、プレイヤー移動、シミュレーション分離、永続化の意味はまだ確定していない。
 
 - `RoomGroup`：複数 Room をまとめるグループ。空間的な親子関係とは限らない。
-- `Room`：独立したワールドエリア。
-- `SubRoom`：Room 内の子エリアを表す候補。単なる空間区画か、独立したインスタンス／シミュレーション境界かは未決定。
+- `Room`：独立したワールド部屋。
+- `SubRoom`：Room 内の子部屋を表す候補。単なる空間区画か、独立したインスタンス／シミュレーション境界かは未決定。
 
 現在のコードの `room` は `defineRoom()` によるコンテンツ登録単位、`area` は歩行範囲・衝突・表示・ロードの単位である。将来の Room / RoomGroup / SubRoom と同一視しない。概念を対応付ける前に、現在の room / area が担う責務を移行計画として整理する。
 
@@ -193,7 +193,7 @@ Component Type ID を wire format に含める設計は、Component Runtime と�
 
 - **RoomGroup**：複数 Room をまとめるワールド側の編成単位。
 - **ObjectGroup**：Room 内の Object / ObjectGroup をまとめるコンテンツ階層。建物、階、家具セットなど。
-- **Room**：ワールド上のエリア／実行単位として検討中の概念。
+- **Room**：ワールド上の部屋／実行単位として検討中の概念。
 - **Area / Level / Surface**：移動・衝突・支持面など空間問い合わせのための概念。ObjectGroup の階層とは独立。
 
 ObjectGroup は入れ子にできる。親 Group の Transform を子へ適用しつつ、子 Object は個別 ID と個別状態を維持する。親子関係は循環させず、Object / Group は一つの親だけを持つ。複数箇所で定義を再利用する仕組みは Group の多重所属ではなく Prefab / Package 参照として検討する。

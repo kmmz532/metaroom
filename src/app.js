@@ -17,7 +17,7 @@
 //   app.start(update): 描画ループを始める。毎フレーム update(dt) の後に emit('frame', dt, camera) を呼び、描画する。
 //     update は描画済みなら true、別のカメラを使うなら { camera, rendered } を返す
 //     update が描画を自分で行う場合は true を返す
-//     起動時と、表示するエリアが変わったときは、シェーダーが揃うまで前の画面のまま待つ（shader-readiness.js）
+//     起動時と、表示する部屋が変わったときは、シェーダーが揃うまで前の画面のまま待つ（shader-readiness.js）
 //   app.performance: 重さの計測（?debug のときだけ。performance-monitor.js）
 //   app.hitches(): 画面が引っかかったフレームの記録（hitch-log.js）
 import * as THREE from 'three';
@@ -40,7 +40,7 @@ import { createHitchLog } from './hitch-log.js';
 import { createShaderReadiness, isDrawingInBackground } from './shader-readiness.js';
 import { DEBUG_ENABLED } from './debug.js';
 import { createPerformanceMonitor } from './performance-monitor.js';
-import { loadArea } from './world/area-build.js';
+import { prepareRoom } from './world/area-build.js';
 import { createRenderQuality, RENDER_QUALITY_LEVELS } from './render-quality.js';
 import { createWaitingNotice } from './ui/waiting-notice.js';
 import { createDialog } from './ui/dialog.js';
@@ -144,7 +144,7 @@ export function createMetaroom({
   // シェーダーのエラーの確認は、初めて使うたびに GPU の返事を待って描画が止まるため、開発中だけ行う
   renderer.debug.checkShaderErrors = Boolean(import.meta.env?.DEV);
   const quality = createRenderQuality(renderer);
-  // 描画距離（カメラから何 m 先まで描くか）。エリアの標準の距離に、設定（render-distance に保存する）の倍率を掛ける
+  // 描画距離（カメラから何 m 先まで描くか）。部屋の標準の距離に、設定（render-distance に保存する）の倍率を掛ける
   const RENDER_DISTANCES = { near: 0.5, standard: 1, far: 2, max: 4 };
   const STANDARD_DISTANCE = 30;
   const renderDistance = {
@@ -155,7 +155,7 @@ export function createMetaroom({
       savePref('render-distance', v);
       this.apply();
     },
-    // 今いるエリアの標準の距離。省略すると既定に戻す
+    // 今いる部屋の標準の距離。省略すると既定に戻す
     standard: STANDARD_DISTANCE,
     apply(standard = this.standard) {
       this.standard = standard;
@@ -164,8 +164,8 @@ export function createMetaroom({
       camera.far = far;
       camera.updateProjectionMatrix();
     },
-    useArea(area) {
-      this.apply(area?.viewDistance ?? STANDARD_DISTANCE);
+    useRoom(room) {
+      this.apply(room?.viewDistance ?? STANDARD_DISTANCE);
     }
   };
   renderDistance.apply();
@@ -350,25 +350,25 @@ export function createMetaroom({
     });
 
   // ---- 引っかかりの防止と記録 ----
-  const shownAreas = () =>
-    host.registries.has('area')
+  const shownRooms = () =>
+    host.registries.has('room')
       ? host.registries
-          .of('area')
+          .of('room')
           .entries()
-          .filter(([, area]) => area.group?.visible)
+          .filter(([, room]) => room.group?.visible)
       : [];
   const readiness = createShaderReadiness({
     renderer,
     scene,
-    // 表示しているエリアの組み合わせと、その素材が届いたか。シェーダーが変わる設定（見た目など）は、フック render:key（書き換え）で加える
+    // 表示している部屋の組み合わせと、その素材が届いたか。シェーダーが変わる設定（見た目など）は、フック render:key（書き換え）で加える
     key: () =>
       hooks.applyFilters(
         'render:key',
-        shownAreas()
-          .map(([id, area]) => id + Number(loadArea(area)))
+        shownRooms()
+          .map(([id, room]) => id + Number(prepareRoom(room)))
           .join()
       ),
-    loading: () => shownAreas().some(([, area]) => !loadArea(area))
+    loading: () => shownRooms().some(([, room]) => !prepareRoom(room))
   });
   // 影などの効果の内側、鏡の描画の外側で待つ
   hooks.filter('render:frame', readiness.wrap, { priority: -50 });
@@ -386,7 +386,7 @@ export function createMetaroom({
   let debugActive = DEBUG_ENABLED;
   const monitor = createPerformanceMonitor({
         renderer,
-        place: () => host.plugins.get('portal')?.area?.() ?? shownAreas()[0]?.[0] ?? '',
+        place: () => host.plugins.get('portal')?.room?.() ?? shownRooms()[0]?.[0] ?? '',
         hitches: hitchLog.entries
       });
   monitor.setDetailedEnabled(debugActive);
@@ -641,9 +641,9 @@ export function createMetaroom({
       // Close transient UI while Plugin callbacks are still available.
       attempt(() => menu.dispose?.());
       attempt(() => dialog.closeDialog());
-      // Stop Player-owned background work before its Area / Plugin dependencies are unloaded.
+      // Stop Player-owned background work before its Room / Plugin dependencies are unloaded.
       attempt(() => services.player?.stopPresentationActivity?.());
-      attempt(() => services.player?.stopAreaWarmup?.());
+      attempt(() => services.player?.stopRoomWarmup?.());
       // Unload Plugins before the remaining Player resources: multiplayer and other consumers may still use Player APIs.
       attempt(() => host.dispose?.());
       // Player owns its input devices, Avatar resources and local scene group.

@@ -5,7 +5,7 @@ import { createRun } from '../plugins/night-hotel/game.js';
 import { transmit } from './hosted-state.mjs';
 
 test('息切れの動作は、ほかの参加者の画面のAI仲間にも届く', () => {
-  const net = transmit({ position: { x: 0, y: 0, z: 0 }, heading: 0, action: { id: 'hotel-exhaustion', area: 'night-hotel' } }, { pose: [] });
+  const net = transmit({ position: { x: 0, y: 0, z: 0 }, heading: 0, action: { id: 'hotel-exhaustion', room: 'night-hotel' } }, { pose: [] });
   assert.equal(net.action.id, 'hotel-exhaustion');
 });
 
@@ -17,7 +17,7 @@ test('AI仲間の息切れは、スタミナが尽きるたびに1回だけ知�
   const room = { number: 1, bounds, plan: {}, closets: [], colliders: [], drawers: [], circuits: [], sideDoors: [], exit: { x: 0, z: 90 }, spawn: { x: 0, z: 0 } };
   const heard = [];
   const game = createCompanionGame({
-    area: 'night-hotel', session: () => ({ state: run.state, rooms: [room], player: { x: 0, z: 50 }, playerId: 'local' }),
+    room: 'night-hotel', session: () => ({ state: run.state, rooms: [room], player: { x: 0, z: 50 }, playerId: 'local' }),
     join: () => true, act: () => false, boxes: () => [], reachable: () => true, exhausted: (at) => heard.push(at)
   });
   const body = { id: 'ai', position: { x: 0, y: 0, z: 0 } };

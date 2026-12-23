@@ -32,10 +32,10 @@ export function playerOptions(player) {
   };
 }
 
-// プレイヤーの座席・エリア・毎フレームの更新とつなぐ
+// プレイヤーの座席・部屋・毎フレームの更新とつなぐ
 export function connectPlayer(context, player, multiplayer) {
   const { hooks } = context;
-  const { areas } = player;
+  const { rooms } = player;
   let releaseRemoteRendering = null;
   let cancelRemoteBlinkWakeup = null;
   let remoteBlinkWakeupAt = null;
@@ -76,11 +76,11 @@ export function connectPlayer(context, player, multiplayer) {
   });
   // ほかの参加者が座っている椅子には座らない
   hooks.filter('player:seat-occupied', (taken, seat) => taken || multiplayer.isSeatOccupied(seat));
-  // いるエリアを送り、表示していないエリアにいる参加者は隠す
-  hooks.filter('multiplayer:action', (action) => ({ ...action, area: areas.currentId() ?? null }));
+  // いる部屋を送り、表示していない部屋にいる参加者は隠す
+  hooks.filter('multiplayer:action', (action) => ({ ...action, room: rooms.currentId() ?? null }));
   hooks.filter('multiplayer:receive-action', (action, raw) => ({
     ...action,
-    area: typeof raw.area === 'string' && areas.get(raw.area) ? raw.area : null
+    room: typeof raw.room === 'string' && rooms.get(raw.room) ? raw.room : null
   }));
   // 物を持つ腕の向きを送り、参加者のアバターに当てる
   hooks.filter('multiplayer:action', (action) => {
@@ -95,6 +95,6 @@ export function connectPlayer(context, player, multiplayer) {
   hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldAim: action?.heldAim, ...(action?.manualArm === true ? { manualArm: true, heldRight: 1 } : {}) }));
   hooks.guard(
     'multiplayer:remote-visible',
-    (remote) => !remote.action?.area || (areas.get(remote.action.area)?.group?.visible ?? true)
+    (remote) => !remote.action?.room || (rooms.get(remote.action.room)?.group?.visible ?? true)
   );
 }

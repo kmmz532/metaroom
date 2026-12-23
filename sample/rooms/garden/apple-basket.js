@@ -640,7 +640,7 @@ export function createAppleEatingAction(player = null) {
 export function createAppleBasketAiGame({
   ai,
   basket,
-  area,
+  room,
   world,
   now = () => performance.now(),
   radius = 7,
@@ -664,7 +664,7 @@ export function createAppleBasketAiGame({
     active() {
       const companion = ai?.();
       const actor = companion?.actor?.();
-      if (!actor || area?.() !== 'garden') {
+      if (!actor || room?.() !== 'garden') {
         if (state === 'eating') rest();
         return false;
       }

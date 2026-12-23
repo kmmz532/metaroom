@@ -6,7 +6,7 @@ import { createSampleNavigation } from './navigation.js';
 import * as THREE from 'three';
 import help from './plugins/help/index.js';
 import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
-import { installAiTestRoom, AI_TEST_AREA, AI_TEST_ORIGIN } from './rooms/ai-test-room/index.js';
+import { installAiTestRoom, AI_TEST_ROOM, AI_TEST_ORIGIN } from './rooms/ai-test-room/index.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
@@ -27,7 +27,7 @@ import pwaUpdate from './plugins/pwa-update/index.js';
 import sampleWorld from './plugins/sample-world/index.js';
 import trolley, { lang as trolleyLang } from './plugins/trolley/index.js';
 import { GATE_SITES } from './rooms/garden/gate-sites.js';
-import { FAMBIA_FACTORY_AREA, FAMBIA_FACTORY_ORIGIN } from './rooms/fambia-factory/index.js';
+import { FAMBIA_FACTORY_ROOM, FAMBIA_FACTORY_ORIGIN } from './rooms/fambia-factory/index.js';
 import assets, { shaders } from 'virtual:metaroom-assets';
 import avatars from 'virtual:metaroom-avatars';
 import audio from 'metaroom/plugins/audio';
@@ -39,7 +39,7 @@ import shaderStyles from 'metaroom/plugins/shaders';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
 import nightHotel, { lang as hotelLang } from './plugins/night-hotel/index.js';
 import whichShoji from './plugins/which-shoji/index.js';
-import { SHOJI_AREA } from './rooms/which-shoji/layout.js';
+import { SHOJI_ROOM } from './rooms/which-shoji/layout.js';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
@@ -116,19 +116,19 @@ const avatarName = document.getElementById('avatar-name-label');
 const resetAvatar = document.getElementById('btn-reset-avatar');
 const clothButton = document.getElementById('btn-cloth');
 let aiTestSeats = [];
-const areaSeats = () => {
-  const area = host.plugins.get('portal')?.area() ?? 'room';
-  const registered = host.registries.of('seat').values().map(entry => entry.seat ?? entry).filter(seat => seat.area === area) ?? [];
-  return [...(area === 'garden' ? garden.seats : area === AI_TEST_AREA ? aiTestSeats : area === 'room' ? seats : []), ...registered];
+const roomSeats = () => {
+  const room = host.plugins.get('portal')?.room() ?? 'room';
+  const registered = host.registries.of('seat').values().map(entry => entry.seat ?? entry).filter(seat => seat.room === room) ?? [];
+  return [...(room === 'garden' ? garden.seats : room === AI_TEST_ROOM ? aiTestSeats : room === 'room' ? seats : []), ...registered];
 };
 hooks.filter('floor:surface', (surface, { x, z }) =>
-  (host.plugins.get('portal')?.area() ?? 'room') === 'room' ? surfaceAt(x, z) : surface
+  (host.plugins.get('portal')?.room() ?? 'room') === 'room' ? surfaceAt(x, z) : surface
 );
 host.use(playerControl(app, {
   spawn: SPAWN.toArray(),
   ceiling: CEILING,
-  // 歩ける範囲と当たり判定は、上で登録したエリアから決まる
-  seats: areaSeats,
+  // 歩ける範囲と当たり判定は、上で登録した部屋から決まる
+  seats: roomSeats,
   prefPrefix: 'sample:',
   blocked: () => menu.state.open || Boolean(host.plugins.get('multiplayer')?.isPanelOpen?.()) || Boolean(host.plugins.get('chat')?.overlay?.isOpen?.()),
   avatar: {
@@ -158,7 +158,7 @@ host.use(expressionCustomize({ player: me }));
 // ポータルはプレイヤーを動かすため、createPlayer の後で使う
 host.use(
   portal({
-    area: 'room',
+    room: 'room',
     player: { group: player },
     view: { setYaw: (yaw) => me.view.setYaw(yaw) },
     posture: {
@@ -167,9 +167,9 @@ host.use(
       isProne: () => movement.isProne()
     },
     destinations,
-    portals: gates.map(({ id, pair, areas, gate, name }) => ({
+    portals: gates.map(({ id, pair, rooms, gate, name }) => ({
       id,
-      areas,
+      rooms,
       anchor: gate,
       name,
       reach: 0.5,
@@ -177,7 +177,7 @@ host.use(
       teleport: true,
       destinationRef: () => ({
         worldId: 'sample',
-        roomId: gates.find((g) => g.id === pair).areas[0],
+        roomId: gates.find((g) => g.id === pair).rooms[0],
         spawnId: `gate:${pair}`
       })
     }))
@@ -200,7 +200,7 @@ host.use(
         id: 'clubroom',
         url: 'https://osu-denken.net/clubroom-walkthrough/',
         carry: true,
-        area: 'garden',
+        room: 'garden',
         anchor: worldGate,
         reach: 0.5,
         auto: () => autoPortal,
@@ -211,7 +211,7 @@ host.use(
     arrive: ({ spawn }) => {
       const point = spawn === 'world-gate' ? { x: WORLD_GATE.x, z: WORLD_GATE.z + 1.2, yaw: 0 } : garden.spawnPoint(spawn);
       if (!point) return;
-      host.plugins.get('portal').setArea('garden');
+      host.plugins.get('portal').setRoom('garden');
       player.position.set(point.x, 0, point.z);
       player.rotation.y = point.yaw;
       me.view.setYaw(point.yaw);
@@ -249,14 +249,14 @@ host.use(
 const mp = host.plugins.get('multiplayer');
 // AIの仲間。設定画面で有効にするまで、姿・メニュー・会話モデルは用意しない
 const balls = () => ['ball', 'garden-ball-2'].map((id) => host.plugins.get(id)).filter(Boolean);
-host.use(aiCompanion({ avatars, seats: areaSeats, balls }));
+host.use(aiCompanion({ avatars, seats: roomSeats, balls }));
 // Register AI-test-room game adapters after ai-companion defines its ai-game registry.
 aiTestSeats = installAiTestRoom(app, gardenGroup, () => autoPortal, me);
 garden.installPlay({ player: me });
 host.use(nightHotel({
   roomGroup,
   extraEntrances: [{
-    area: 'garden',
+    room: 'garden',
     group: gardenGroup,
     entrance: { x: GARDEN.x + HOTEL_SITE.x, z: GARDEN.z + HOTEL_SITE.z + 1.35 },
     returnPosition: { x: GARDEN.x + HOTEL_SITE.x, z: GARDEN.z + HOTEL_SITE.z + 3.5 }
@@ -287,48 +287,48 @@ const canTravel = () => !portalApi.isUsing() && player.position.y === 0 &&
 function leaveStages() {
   me.interaction?.cancelApproach();
   host.plugins.get('night-hotel').leave();
-  host.plugins.get(SHOJI_AREA).leave();
+  host.plugins.get(SHOJI_ROOM).leave();
 }
 const { travelTo } = createSampleNavigation({
   places: {
     garden: { point: garden.spawnPoint('stage') },
     room: { point: SPAWN, yaw: 0 },
-    [AI_TEST_AREA]: { point: { x: AI_TEST_ORIGIN.x, z: AI_TEST_ORIGIN.z + 3.8 }, yaw: Math.PI },
-    [FAMBIA_FACTORY_AREA]: {
+    [AI_TEST_ROOM]: { point: { x: AI_TEST_ORIGIN.x, z: AI_TEST_ORIGIN.z + 3.8 }, yaw: Math.PI },
+    [FAMBIA_FACTORY_ROOM]: {
       point: { x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5 }, yaw: Math.PI }
   },
-  currentArea: 'room',
+  currentRoom: 'room',
   canTravel,
   isUsing: () => portalApi.isUsing(),
   apply: ({ destination, arrival }) => {
     leaveStages();
-    portalApi.setArea(destination.roomId);
+    portalApi.setRoom(destination.roomId);
     player.position.set(...arrival.position);
     player.rotation.y = arrival.yaw;
     me.view.setYaw(arrival.yaw);
   },
   onUnavailable: () => showToast(t('sample.location.unavailable'))
 });
-function visitHorror(area) {
-  if (portalApi.area() === area) return;
+function visitHorror(room) {
+  if (portalApi.room() === room) return;
   if (!canTravel()) {
     showToast(t('sample.location.unavailable'));
     return;
   }
   leaveStages();
-  if (!host.plugins.get(area).visitFirstRoom()) showToast(t('sample.location.unavailable'));
+  if (!host.plugins.get(room).visitFirstRoom()) showToast(t('sample.location.unavailable'));
 }
 hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' ? item : ({
   ...item,
   label: t('sample.menu.locations'),
   icon: 'map',
   children: () => [
-    { label: t('sample.location.garden'), icon: 'trees', active: portalApi.area() === 'garden', run: () => travelTo('garden') },
-    { label: t('sample.location.lobby'), icon: 'door-open', active: portalApi.area() === 'room', run: () => travelTo('room', { force: true }) },
-    { label: t('sample.location.aiTest'), icon: 'flask-conical', active: portalApi.area() === AI_TEST_AREA, run: () => travelTo(AI_TEST_AREA) },
-    { label: t('sample.location.factory'), icon: 'factory', active: portalApi.area() === FAMBIA_FACTORY_AREA, run: () => travelTo(FAMBIA_FACTORY_AREA) },
-    { label: t('sample.location.hotel'), icon: 'moon', active: portalApi.area() === 'night-hotel', run: () => visitHorror('night-hotel') },
-    { label: t('sample.location.shoji'), icon: 'door-open', active: portalApi.area() === SHOJI_AREA, run: () => visitHorror(SHOJI_AREA) },
+    { label: t('sample.location.garden'), icon: 'trees', active: portalApi.room() === 'garden', run: () => travelTo('garden') },
+    { label: t('sample.location.lobby'), icon: 'door-open', active: portalApi.room() === 'room', run: () => travelTo('room', { force: true }) },
+    { label: t('sample.location.aiTest'), icon: 'flask-conical', active: portalApi.room() === AI_TEST_ROOM, run: () => travelTo(AI_TEST_ROOM) },
+    { label: t('sample.location.factory'), icon: 'factory', active: portalApi.room() === FAMBIA_FACTORY_ROOM, run: () => travelTo(FAMBIA_FACTORY_ROOM) },
+    { label: t('sample.location.hotel'), icon: 'moon', active: portalApi.room() === 'night-hotel', run: () => visitHorror('night-hotel') },
+    { label: t('sample.location.shoji'), icon: 'door-open', active: portalApi.room() === SHOJI_ROOM, run: () => visitHorror(SHOJI_ROOM) },
     { label: t('sample.world.clubroom'), icon: 'globe', run: () => {
       if (!host.plugins.get('world-link').use('clubroom')) showToast(t('sample.location.unavailable'));
     } }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { installFambiaFactoryGameplay } from './gameplay.js';
 
-export const FAMBIA_FACTORY_AREA = 'fambia-factory';
+export const FAMBIA_FACTORY_ROOM = 'fambia-factory';
 export const FAMBIA_FACTORY_ORIGIN = { x: 400, z: -40 };
 export const FAMBIA_FACTORY_SIZE = 512;
 const HALF = FAMBIA_FACTORY_SIZE / 2;

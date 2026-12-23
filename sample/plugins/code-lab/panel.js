@@ -450,7 +450,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     ['キー入力', "if (await input.isKeyDown('Space')) console.log('Space!');\n"],
     ['UIパネル', "const panel = ui.panel({ title: 'マイゲーム' });\nawait panel.text('スコア: 0');\nawait panel.button('スタート', () => console.log('ゲーム開始！'));\n"],
     ['物理', "const ball = objects.sphere({ x: 0, y: 3, z: -3 });\nball.physics({ mass: 1, restitution: 0.7, friction: 0.3 });\nball.applyImpulse({ x: 1, y: 3, z: 0 });\n"],
-    ['本体API', "const portal = metaroom.plugins.get('portal');\nconsole.log(await portal.area());\n"]
+    ['本体API', "const portal = metaroom.plugins.get('portal');\nconsole.log(await portal.room());\n"]
   ]) {
     const chip = makeButton(label, 'rgba(23, 107, 99, 0.35)');
     chip.style.flex = '0 0 auto';

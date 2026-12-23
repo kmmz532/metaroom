@@ -159,29 +159,29 @@ context.hooks.on('frame', update, {
 | `interactable` | 調べる・座るなど、操作できる物 |
 | `lang` | 言語ファイルの内容 |
 | `movement` | 通常の移動に代わる動き（`{ active(), update(dt) }`）。`active()` が真の間、`update` が移動を引き受ける（ドアをくぐるなど） |
-| `area` | エリア（部屋・廊下など、歩ける1つの空間。後述） |
+| `room` | 部屋（部屋・廊下など、歩ける1つの空間。後述） |
 
-### エリア
+### 部屋
 
-エリアは、歩ける1つの空間を表す。`area` に次の値を登録する。
+部屋は、歩ける1つの空間を表す。`room` に次の値を登録する。空間としての概念はRoomだけとし、旧Areaは廃止した。
 
 | 項目 | 内容 |
 |---|---|
 | `bounds` | 歩ける範囲 `{ minX, maxX, minZ, maxZ }` |
 | `camera` | 省略可。`{ margin, bounds }`。`margin` はカメラが範囲の外へ出られる距離（既定 0）、`bounds` はカメラだけの範囲（既定は歩ける範囲） |
-| `colliders()` | 省略可。このエリアにいる間の当たり判定の箱の配列 |
-| `supports()` | 省略可。このエリアにいる間の乗れる箱の配列 |
+| `colliders()` | 省略可。この部屋にいる間の当たり判定の箱の配列 |
+| `supports()` | 省略可。この部屋にいる間の乗れる箱の配列 |
 | `viewDistance` | 省略可。描画距離の設定が `standard` のときに描く距離（m）。既定は30。遠くの建物まで見せる屋外などで指定する |
-| `group` | 省略可。このエリアの three.js のグループ。今いるエリアと、出入口を通って移る先のエリアだけを表示する。ほかのエリアも見せるときは、フック `area:visible`（書き換え。表示するかとエリアの ID）で `true` を返す |
-| `build()` | 省略可。中身を組み立てるジェネレーターを返す。createPlayer が起動後のフレームに分けて進め、終わる前にそのエリアへ入った場合は残りを一度に済ませる。当たり判定などの配列は、組み立てに合わせて要素を追加する |
+| `group` | 省略可。この部屋の three.js のグループ。今いる部屋と、出入口を通って移る先の部屋だけを表示する。ほかの部屋も見せるときは、フック `room:visible`（書き換え。表示するかと部屋の ID）で `true` を返す |
+| `build()` | 省略可。中身を組み立てるジェネレーターを返す。createPlayer が起動後のフレームに分けて進め、終わる前にその部屋へ入った場合は残りを一度に済ませる。当たり判定などの配列は、組み立てに合わせて要素を追加する |
 | `prepare()` | 省略可。表示する前に読み込む素材があれば、読み込んで Promise を返す。下記の先行準備の最初に呼ぶ |
-| `preview()` | 省略可。入るまで中身を作成しないエリアが、`group` の代わりに先行準備用の見本を返す（Promise も可）。値は `{ group, show(draw), dispose() }`。`group` はシーンに追加した見本、`show(draw)` はそのエリアのライトと霧を設定して `draw` を呼び、元に戻す関数、`dispose()` は準備の終了時に呼ぶ後始末とする |
+| `preview()` | 省略可。入るまで中身を作成しない部屋が、`group` の代わりに先行準備用の見本を返す（Promise も可）。値は `{ group, show(draw), dispose() }`。`group` はシーンに追加した見本、`show(draw)` はその部屋のライトと霧を設定して `draw` を呼び、元に戻す関数、`dispose()` は準備の終了時に呼ぶ後始末とする |
 
-createPlayer は、`group` か `preview` を持つ未表示のエリアについて、起動の3秒後からシェーダーの作成とテクスチャの転送を1フレームずつ進める。エリアを登録するだけで有効になり、初めて入ったときの停止を防ぐ。
+createPlayer は、`group` か `preview` を持つ未表示の部屋について、起動の3秒後からシェーダーの作成とテクスチャの転送を1フレームずつ進める。部屋を登録するだけで有効になり、初めて入ったときの停止を防ぐ。
 
-createPlayer は、今いるエリアの範囲にプレイヤーとカメラを収め、写真モードのカメラの範囲（`bounds` の既定）にも使う。今いるエリアは portal プラグインのエリアとし、portal がなければ最初に登録したエリアとする。出入口を通る間は、カメラの範囲を行き先のエリアへ滑らかに移す。エリアを1つも登録しなければ、範囲には収めない。`createAreas(host, { current, next })` で、createPlayer を使わずに作ることもできる。
+createPlayer は、今いる部屋の範囲にプレイヤーとカメラを収め、写真モードのカメラの範囲（`bounds` の既定）にも使う。今いる部屋は portal プラグインの部屋とし、portal がなければ最初に登録した部屋とする。出入口を通る間は、カメラの範囲を行き先の部屋へ滑らかに移す。部屋を1つも登録しなければ、範囲には収めない。`createRooms(host, { current, next })` で、createPlayer を使わずに作ることもできる。
 
-エリアどうしは portal プラグインの出入口でつなぐ。出入口は、ドアのように歩いて通り抜けるもののほか、`teleport: true` で離れた場所へすぐ移るもの（`facing(from)` で移った後の向き）にもできる。`auto: true` の出入口は、操作を選ばなくても `reach` の中に入っただけで使う。サンプルは、部屋と庭を楕円のポータルでつないでいる。
+部屋どうしは portal プラグインの出入口でつなぐ。出入口は、ドアのように歩いて通り抜けるもののほか、`teleport: true` で離れた場所へすぐ移るもの（`facing(from)` で移った後の向き）にもできる。`auto: true` の出入口は、操作を選ばなくても `reach` の中に入っただけで使う。サンプルは、部屋と庭を楕円のポータルでつないでいる。
 
 ### 物と部屋
 
@@ -192,7 +192,7 @@ createPlayer は、今いるエリアの範囲にプレイヤーとカメラを�
 | `object-type` | 物の種類（`{ create(params, def), traits? }`）。`create` は three.js のオブジェクトを返す。`traits` はその種類に既定で付ける性質。コアは見た目のない目印 `marker` を用意する（位置と性質だけを持つ物に使う） |
 | `object-trait` | 性質の処理（`{ apply({ id, instance, def, value, object, objects, label }) }`）。取り消す関数を返してもよい |
 | `object` | 置いた物（`{ type, position, rotation, params?, label?, <性質>: 値 }`）。`position` は `[x, z]` か `[x, y, z]`、`rotation` は度 |
-| `room` | 部屋（`defineRoom({ id, requires, objects, areas })`）。`loadRoom(room, { parent })` で物を置き、`areas` のエリアを `area` に登録する。`parent` を指定すると、その部屋の物をそのグループに入れる |
+| `room` | 部屋（`defineRoom({ id, requires, objects, bounds, group, ... })`）。空間性質は部屋自身が持ち、`loadRoom(room, { parent })` で部屋を `room` に登録して物を置く。旧 `areas` フィールドは理由付きで弾く。`parent` を指定すると、その部屋の物をそのグループに入れる |
 
 性質は、種類の `traits` に置いた物の指定を重ねて決める。`false` を指定すると、その性質を外す。metaroom は次の性質を用意する。「調べる」「画面を映す」など、そのほかの性質はプラグインが `object-trait` に登録する。
 
@@ -336,7 +336,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `multiplayer:send` | 通知 | `name`・`data`。出来事を参加者に送る。`data` は JSON にした長さが512文字以下の値 |
 | `multiplayer:event` | 通知 | `name`・`data`・`{ id, spatial(position) }`。参加者から出来事が届いたとき。`spatial` は位置から、聞く人に対する `{ gain, pan }` を求める |
 | `multiplayer:footstep` | 通知 | `run`・`side`・`{ gain, pan }`・床の種類。参加者が足を着いたとき。音量と左右は聞く人からの位置で求めた値 |
-| `portal:enter` | 通知 | `{ id, from, to }`。出入口を通り、エリアが変わったとき |
+| `portal:enter` | 通知 | `{ id, from, to }`。出入口を通り、部屋が変わったとき |
 | `portal:failed` | 通知 | `{ id, from, to, code }`。`destinationRef` が解決できず、その場に留まったとき |
 | `world-link:leave` | 判定 | 出入口。`false` を返すとほかのサーバーへ移らない |
 | `world-link:url` | 書き換え | 移る先の `URL` オブジェクトと出入口。送る値をクエリに追加できる |
@@ -351,7 +351,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `dialog:close` | 通知 | ダイアログの種類 |
 | `input:cancel` | 通知 | `{ reason }`（`blur`／`hidden`）。入力が途切れたとき。押しっぱなしの後始末に使う |
 | `escape` | 書き換え | 閉じたか。優先度（小さい順）で呼ばれ、手前のものが `true` を返す |
-| `area:enter`・`area:leave` | 通知 | `{ id, from }`・`{ id, to }`。今いるエリアが変わったとき（対で知らせる） |
+| `room:enter`・`room:leave` | 通知 | `{ id, from }`・`{ id, to }`。今いる部屋が変わったとき（対で知らせる） |
 
 ## 素材（assets）
 
@@ -482,7 +482,7 @@ host.use(codeLab({ x, z, group, examples, challenges, evaluateChallenge }));
 
 ## multiplayer プラグイン
 
-`multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有、共有状態とロックを扱う。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・エリア・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していないエリアにいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。`hostCharacter(id, read)` は、ホストが動かす、参加者ではない人物（AIの仲間など）を登録する。`read()` はホストで今の `{ position, heading, pose, action }` を返し、いない間は `null` を返す。状態は参加者と同じ形式と検査で送り、ほかの参加者は戻り値の `received()` で最後に届いた状態を得る。人数・一覧・アバターの共有には含めない。全員が同じ `id` で登録する。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
+`multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有、共有状態とロックを扱う。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・部屋・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していない部屋にいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。`hostCharacter(id, read)` は、ホストが動かす、参加者ではない人物（AIの仲間など）を登録する。`read()` はホストで今の `{ position, heading, pose, action }` を返し、いない間は `null` を返す。状態は参加者と同じ形式と検査で送り、ほかの参加者は戻り値の `received()` で最後に届いた状態を得る。人数・一覧・アバターの共有には含めない。全員が同じ `id` で登録する。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
 
 ```js
 host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.toolbar') }));
@@ -492,7 +492,7 @@ host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.t
 
 ## world-link プラグイン
 
-`world-link` は、ほかのサーバー（別の URL の metaroom）へ移る出入口を扱う。`links` の各要素は `{ id, url, spawn, area, anchor, reach, name, verb, auto, confirm, carry, newTab }` とする。出入口に近づいて操作するか、`auto: true` なら入っただけで移る。移る前に確認のダイアログを出し、このタブで移るか新しいタブで開くかを利用者が選択する（`confirm: false` で出さない。その場合は `newTab: true` で新しいタブを開く）。移る先の URL には、着く場所 `metaroom-spawn` と出発したページ `metaroom-from` を追加する。着いた側では `arrive({ spawn, from })` を最初の更新の前に呼び、URL からこれらの値を削除する。`area` を指定した出入口は、そのエリアにいる間だけ使用できる（今いるエリアは `currentArea()`、省略時は portal プラグインのエリア）。戻り値の API は `add(link)`（取り消す関数を返す）・`list()`・`use(id)`・`arrival()` とする。
+`world-link` は、ほかのサーバー（別の URL の metaroom）へ移る出入口を扱う。`links` の各要素は `{ id, url, spawn, room, anchor, reach, name, verb, auto, confirm, carry, newTab }` とする。出入口に近づいて操作するか、`auto: true` なら入っただけで移る。移る前に確認のダイアログを出し、このタブで移るか新しいタブで開くかを利用者が選択する（`confirm: false` で出さない。その場合は `newTab: true` で新しいタブを開く）。移る先の URL には、着く場所 `metaroom-spawn` と出発したページ `metaroom-from` を追加する。着いた側では `arrive({ spawn, from })` を最初の更新の前に呼び、URL からこれらの値を削除する。`room` を指定した出入口は、その部屋にいる間だけ使用できる（今いる部屋は `currentRoom()`、省略時は portal プラグインの部屋）。戻り値の API は `add(link)`（取り消す関数を返す）・`list()`・`use(id)`・`arrival()` とする。
 
 ### 設定とアバターの引き継ぎ
 
@@ -534,7 +534,7 @@ room.add(glass);
 
 `video-player` は `screen` の画面に YouTube・ニコニコ動画・HTTPS 動画ファイルを映す。`open(screenId, { title, settings })` は操作または表示設定を開く。`play(screenId, url)` は再生要求を開始し、使用できない URL なら `false` を返す。`stop(screenId)` は停止要求を開始する。操作結果（他の参加者との競合を含む）を待つには `await requestPlay(screenId, url)` / `await requestStop(screenId)` を使う。URL 判定は `mediaSource(url)` で行う。
 
-`enableSharedVideo(screenId)` で動画を共有する。URL・基準再生位置（秒）・一時停止・基準時刻（ミリ秒）を単一の共有状態としてホストから配信し、後から参加した端末やエリアへ戻った端末も現在位置へ追従する。共有操作（再生開始・停止・一時停止・シーク）は既存の共有ロックを取得し、ホストの確定を待って解放する。共有先への URL に認証情報・動画ファイルのクエリ/フラグメントは許可しない。非表示時はローカルのプレーヤーだけ破棄する。自動再生の失敗やローカルプレーヤー操作は共有状態を書き換えない。
+`enableSharedVideo(screenId)` で動画を共有する。URL・基準再生位置（秒）・一時停止・基準時刻（ミリ秒）を単一の共有状態としてホストから配信し、後から参加した端末や部屋へ戻った端末も現在位置へ追従する。共有操作（再生開始・停止・一時停止・シーク）は既存の共有ロックを取得し、ホストの確定を待って解放する。共有先への URL に認証情報・動画ファイルのクエリ/フラグメントは許可しない。非表示時はローカルのプレーヤーだけ破棄する。自動再生の失敗やローカルプレーヤー操作は共有状態を書き換えない。
 
 Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して移動した場合も共有動画の再生要求へ統合する。YouTube は公式 IFrame Player API、ニコニコは非公式の埋め込み postMessage プロトコルを使用する。ブラウザーの自動再生制限・埋め込み禁止・広告・バッファリング・端末時計の差によって再生位置や開始時刻がずれる場合がある。自動再生が拒否されたYouTube・直接動画はミュートでの再生を試みる。「この端末で再生を再試行」またはローカルプレーヤー操作で復帰できる場合がある。ニコニコの仕様変更により制御できなくなる可能性がある。共有操作は上記の専用ダイアログが対象であり、プレーヤー固有の音量・コメント・画質などは端末ごとの設定である。
 
@@ -594,7 +594,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | 表示 | 内容 |
 |---|---|
 | 上部の行 | 直近1秒のfps（描画を間引いている間は `idle`）、最長のフレーム間隔、CPU・描画・GPUの時間、描画呼び出し、三角形、JavaScriptのメモリー |
-| `[perf]` | エリアごとの平均・95パーセンタイル・最大。`interval` は間引いていないフレームの間隔、`cpu` は1フレームの処理全体、`render` はそのうちの描画の命令、`gpu` はGPUの処理時間、`calls`・`ktris` は鏡・水面・影を含む1フレームの合計、`scopes` は `render:frame` の計測ラッパーを通った回数 |
+| `[perf]` | 部屋ごとの平均・95パーセンタイル・最大。`interval` は間引いていないフレームの間隔、`cpu` は1フレームの処理全体、`render` はそのうちの描画の命令、`gpu` はGPUの処理時間、`calls`・`ktris` は鏡・水面・影を含む1フレームの合計、`scopes` は `render:frame` の計測ラッパーを通った回数 |
 | `[plugins]` | プラグインごとの1フレームあたりの平均・p95・最大。ほかのプラグインを呼び出した分は除く。`callMax` は単発Hook計測の最大値 |
 | `[longtasks]` | PerformanceObserver対応環境で検出した50 ms以上のLong Taskの開始時刻と継続時間。詳細計測中のみ記録する |
 | `[hitches]` | 停止したフレームの記録（`frame:hitch` と同じ） |
@@ -630,7 +630,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | 操作 | 35 | 感度・上下反転・しゃがみと走りのキー（押している間・押すたびに切り替え） |
 | キー設定 | 40 | キーの割り当て |
 
-描画距離は、今いるエリアの `viewDistance`（既定 30 m）に対する倍率とし、`near`（0.5倍）・`standard`（1倍）・`far`（2倍）・`max`（4倍）から選択する。既定は `standard` とする。最大フレームレートは `auto`（従来の間引き）・`30`・`60`・`unlimited` とする。UIの大きさは CSS の `zoom` で、`#canvas-container` と吹き出しを除く `body` の子要素に掛ける。拡大する要素の中で画面の大きさを基準にする長さ（`vw`・`vh`・`dvh`）は `var(--ui-scale)` で割る。
+描画距離は、今いる部屋の `viewDistance`（既定 30 m）に対する倍率とし、`near`（0.5倍）・`standard`（1倍）・`far`（2倍）・`max`（4倍）から選択する。既定は `standard` とする。最大フレームレートは `auto`（従来の間引き）・`30`・`60`・`unlimited` とする。UIの大きさは CSS の `zoom` で、`#canvas-container` と吹き出しを除く `body` の子要素に掛ける。拡大する要素の中で画面の大きさを基準にする長さ（`vw`・`vh`・`dvh`）は `var(--ui-scale)` で割る。
 
 動きを減らす設定は `metaroom/reduced-motion.js` の `reducedMotion.matches` で読む。`auto` は OS の設定に従う。CSS では `html[data-motion="reduce"]` を使用し、`@media (prefers-reduced-motion)` は使用しない。
 
@@ -640,7 +640,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 ## createMetaroom
 
-アプリの土台をまとめて作る。操作ガイドの `help` に文字列を渡す場合はプレーンテキストとして表示し、書式付きの内容はDOM Nodeまたは `(card) => void` の関数で渡す。言語、プラグインのホスト、描画（`scene`・`camera`・`renderer`）、画面の枠、通知、ダイアログ、キー操作（`createControls`）、設定画面、アクションメニューを返す。`start(update)` で描画ループを始め、毎フレーム `update(dt)` の後に `frame` フックを呼んで描画する。`update` が自分で描画した場合は `true` を返す。既定と別のカメラを使う場合は `{ camera, rendered }` を返す。`frame` フックと描画にはそのカメラを使用し、`rendered` が `true` であれば描画を省略する。部屋・物・プラグインはアプリが登録する。`start` は `simulation:tick` の時計も開始する。`stop()` は描画と時計を一時停止し、`start()` で再開できる。`dispose()` はアプリを終了し、Player・Plugin・予約描画・入力・UI・Rendererを解放する。終了後の `start()` はできない。起動時と、表示するエリアの組み合わせが変わったときは、表示する物の素材・シェーダー・テクスチャが揃うまで描画を待ち、前の画面を維持する（素材の読み込みは最長2秒、その後の準備は最長6秒。待っている間は `isPreparing()` が `true` を返し、移動の入力を受け付けない。0.25秒を超えて待つ場合は「読み込み中」を表示する。その間も入力と更新は続く。VRとレンダーターゲットへの描画は待たない）。`hitches()` は `frame:hitch` の記録を最大100件返す。`?debug` を付けた場合はコンソールにも出力する。描画・姿勢の補間・物理は `player:update` に残し、ネットワーク送信やゲームの進行には `simulation:tick` を使う。マルチプレイの `remoteStates()` は補間前の最新受信位置・姿勢を返す。ブラウザやOSがページを完全に停止した場合の動作は保証しない。
+アプリの土台をまとめて作る。操作ガイドの `help` に文字列を渡す場合はプレーンテキストとして表示し、書式付きの内容はDOM Nodeまたは `(card) => void` の関数で渡す。言語、プラグインのホスト、描画（`scene`・`camera`・`renderer`）、画面の枠、通知、ダイアログ、キー操作（`createControls`）、設定画面、アクションメニューを返す。`start(update)` で描画ループを始め、毎フレーム `update(dt)` の後に `frame` フックを呼んで描画する。`update` が自分で描画した場合は `true` を返す。既定と別のカメラを使う場合は `{ camera, rendered }` を返す。`frame` フックと描画にはそのカメラを使用し、`rendered` が `true` であれば描画を省略する。部屋・物・プラグインはアプリが登録する。`start` は `simulation:tick` の時計も開始する。`stop()` は描画と時計を一時停止し、`start()` で再開できる。`dispose()` はアプリを終了し、Player・Plugin・予約描画・入力・UI・Rendererを解放する。終了後の `start()` はできない。起動時と、表示する部屋の組み合わせが変わったときは、表示する物の素材・シェーダー・テクスチャが揃うまで描画を待ち、前の画面を維持する（素材の読み込みは最長2秒、その後の準備は最長6秒。待っている間は `isPreparing()` が `true` を返し、移動の入力を受け付けない。0.25秒を超えて待つ場合は「読み込み中」を表示する。その間も入力と更新は続く。VRとレンダーターゲットへの描画は待たない）。`hitches()` は `frame:hitch` の記録を最大100件返す。`?debug` を付けた場合はコンソールにも出力する。描画・姿勢の補間・物理は `player:update` に残し、ネットワーク送信やゲームの進行には `simulation:tick` を使う。マルチプレイの `remoteStates()` は補間前の最新受信位置・姿勢を返す。ブラウザやOSがページを完全に停止した場合の動作は保証しない。
 
 `modal` は画面（モニター・選択画面・パネルなど）を開いている間を表す。`open(id)`・`close(id)` で開閉し、`isOpen(id)` で確かめる。`id` を省略した `isOpen()` は、どれか1つでも開いているか、ダイアログを開いているときに `true` を返す。開閉はフック `modal:change` で知らせる。アクションメニューと createPlayer の部屋の操作は、開いている間は止まる。
 
@@ -656,7 +656,7 @@ import { attach, createAttachment } from 'metaroom';
 // 姿勢だけ欲しいとき・素のレコードのフィールドを生きた値にしたいとき
 const a = createAttachment({ parent: cart, local: { x: -0.35, y: 0.66, z: 0 }, localYaw: Math.PI / 2 });
 a.pose();      // { x, y, z, wz, yaw, faceYaw }
-const seat = a.bind({ area: 'garden', floorY: 0 },
+const seat = a.bind({ room: 'garden', floorY: 0 },
   { x: 'x', wz: 'z', seatY: 'y', faceYaw: 'yaw', approachYaw: 'yaw' });
 
 // 対象そのものを毎フレーム追従させたいとき
@@ -678,7 +678,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 |---|---|
 | `spawn` | 初期位置 `[x, y, z]` |
 | `ceiling` | 天井の高さ（m） |
-| `world` | `createMovement` の `world`（`clampToArea`・`colliders`・`supports`） |
+| `world` | `createMovement` の `world`（`clampToRoom`・`colliders`・`supports`） |
 | `seats` | 座れる椅子の一覧を返す関数。動く物の座席は下記の追従仕組みで親に取り付けると、`x` / `wz` / `seatY` / `faceYaw` が親の現在位置から計算され、座ったアバターが追従して移動先で降りられる（例: sample/plugins/trolley） |
 | `bounds` | 写真のカメラとカメラを収める範囲 `{ minX, maxX, minZ, maxZ }` を返す関数 |
 | `clampCamera` | カメラの位置を収める処理。省略すると `bounds` と天井から求める |
@@ -772,6 +772,8 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 | `equal(a, b)` | 値が変わったかの比較（省略可。既定は `Object.is`）。配列などを値で比べる場合に指定する |
 | `lock` | `true` にすると、ロックを持っている参加者だけが書き換えられる（省略可） |
 
+単純な値は宣言形の `context.shared.value(key, { initial, validate, onChange, equal })` で定義できる。戻り値は `{ get, set, dispose }` で、`set` は検証に通らなければ理由付きで失敗し、通れば `onChange` を呼ぶ。ほかの参加者から届いた値も同じ `onChange` に流れる。read/apply を手書きするのは、値の持ち主が別にある場合だけにする。
+
 ### 上部ツールバーの表示方法
 
 設定「上部のバー」の既定値は「自動」である。マウス操作では画面の上端へ移動したときに、タッチ操作では起動直後と上端のつまみを押したときに表示し、タッチ操作では4秒間触れないと非表示にする。「常に表示」では固定表示とし、バーの下端の位置をCSS変数 `--top-bar-inset` に設定する（それ以外では `0px`）。「非表示」では上端のつまみも含めて表示せず、アクションメニューの「設定」から変更する。プログラムからは `context.ui.frame.topBarMode()` と `context.ui.frame.setTopBarMode('auto' | 'always' | 'hidden')` を使用する。
@@ -827,7 +829,7 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 | `object-move` | 対象オブジェクトの配置変更・持ち運びと位置共有 |
 | `paint` | キャンバスへの描画。設定によりPNG画像を共有 |
 | `hologram` | screen 共通土台の派生（浮遊・半透明・発光・投影台座）。要素とクリックは screen と同じ |
-| `portal` | Area間の出入口、移動、エリア切り替え |
+| `portal` | 部屋間の出入口、移動、部屋切り替え |
 | `screen` | 表示面の共通土台。物体表面への映像・HTML要素・URLの表示と、要素（text / button / row / column / video / html 等）を貼れる表示面（createScreen） |
 | `spatial-pen` | 3D空間へのペン描画。multiplayer があれば描画状態を共有 |
 | `shaders` | マテリアル・画面効果などのシェーダー登録と編集 |
@@ -838,9 +840,9 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 
 `vfx` は上記のような登録型プラグインではなく、呼び出し側が Quarks を渡して使うパーティクル描画ヘルパー（`src/plugins/vfx/index.js`）。
 
-### Area間の移動（portal）
+### 部屋間の移動（portal）
 
-`portal` は `area` 登録先に登録したAreaを出入口で接続する。出入口は歩いて通過する形式と、`teleport: true` で即時移動する形式を選べる。`prepare` / `finish` でドアの開閉などの演出を差し込める。到着地点は `destination(from)` で直接返すか、`destinationRef(from)` でDestination（`{ worldId, roomId, spawnId }`）を指し、`destinations`（`createDestinationRegistry()`）の登録側に位置・向きを決めさせる。解決できなければその場に留まり `portal:failed` で理由を通知する。APIの実装は `src/plugins/portal/index.js`。
+`portal` は `room` 登録先に登録した部屋を出入口で接続する。現在地は `portal.room()` / `portal.setRoom(id)`、出入口の接続先は `rooms: [部屋, 部屋]`。出入口は歩いて通過する形式と、`teleport: true` で即時移動する形式を選べる。`prepare` / `finish` でドアの開閉などの演出を差し込める。到着地点は `destination(from)` で直接返すか、`destinationRef(from)` でDestination（`{ worldId, roomId, spawnId }`）を指し、`destinations`（`createDestinationRegistry()`）の登録側に位置・向きを決めさせる。解決できなければその場に留まり `portal:failed` で理由を通知する。APIの実装は `src/plugins/portal/index.js`。
 
 ### 物体表面の画面（screen / monitor）
 
@@ -852,8 +854,8 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 - `paint` は2Dキャンバスへの描画を提供する。`sharedKey` を指定した場合はPNGデータURLを共有する。
 - `screen` の表示面（`createScreen({ group, position, hooks, opacity, sides })`、`src/plugins/screen/surface.js`）は、空中にでも物体表面にでも置ける1枚の面に汎用要素を貼り付ける共通土台。要素は `text` / `button`（label、onClick 必須、tone、disabled）/ `row`（横並び、flex で幅比率）/ `column`（縦積み、入れ子可）/ `spacer` / `divider` / `video`（source は video要素・MediaStream・URL、fit: cover/contain。canvasへ描く）/ `html`（element / html文字列 / url のどれか1つを区画の矩形へ射影して重ねる入口。既存の物体表面screenの showElement/showUrl を区画単位にしたもの。`safety` は既定 `true` で、iframe は sandbox（スクリプト実行なし・httpsのみ）、DOM要素は複製して script・イベント属性・`javascript:` URL等を取り除く。その分スクリプトが要るページや生きたDOM要素は動かないため、自由度が要るときだけ `safety: false` で対策を外す。信頼できる内容だけに使うこと。名前は、仕組み名の `sandbox` ではDOM側の対策まで指せず、形容詞の `safe` は何が起きるか曖昧で、内容への信頼を表す `trusted` は `true` で対策が外れる向きが逆になるため `safety` とする）で、1枚に動画だけ・文字だけ・両方・区画分けもできる。見た目は生成オプションの `opacity`（透過率）/ `background` / `accent` / `sides`（`'both'` どちらからも読めて押せる、`'front'` 表だけ、`'double'` 裏は鏡像）で決め、配置・色・文字・要素ごとの draw によるカスタマイズは呼び出し側が持つ。未知のキーは理由付きエラー。クリックは `input:primary-start` フックで受け、`reach` の範囲内が反応する。描画は内容が変わったときだけ行い、`video` は canvas へ描かず VideoTexture の別メッシュで貼る（再生中も canvas 再描画なし）。html区画の射影はカメラか面が動いたときだけ。浮遊（上下動）はホログラムの性質で `floating` オプションで on/off でき、動きを減らす設定（reduced-motion）が有効なときは指定があっても止まる。内容の共有は使う側が共有状態から `setContent` を呼ぶ。screenプラグインのAPIからは `createSurface({...})` でも作れる。
 - `hologram` はその派生で、浮遊・半透明（opacity 0.92）・発光・投影台座を既定にしたもの（`createHologram`）。要素・レイアウト・クリック・裏表は screen と同じで、既定値は生成オプションで上書きできる。勉強クイズとSPIクイズはこの派生を使っている。
-- `spatial-pen` は3D空間に線を描く。Areaと範囲を指定し、multiplayer が利用可能なら描画やペンの所持状態を共有する。
-- `ball` はArea内のボール挙動を扱い、multiplayer / audio は任意で連携する。
+- `spatial-pen` は3D空間に線を描く。部屋と範囲を指定し、multiplayer が利用可能なら描画やペンの所持状態を共有する。
+- `ball` は部屋内のボール挙動を扱い、multiplayer / audio は任意で連携する。
 - `achievements` は解除済みIDを保存し、初回解除時に通知する。
 - `emotes` は設定ファイルで有効にしたエモートを `emote` 登録先へ登録する。
 

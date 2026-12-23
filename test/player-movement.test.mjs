@@ -14,7 +14,7 @@ function setup({ colliders = [], supports = [], canStandFromProne, sneakHeld = (
     radius: 0.25,
     world: {
       ceiling: 3,
-      clampToArea: () => true,
+      clampToRoom: () => true,
       colliders: () => {
         asked++;
         return colliders;

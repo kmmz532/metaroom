@@ -14,7 +14,6 @@ export default function lamp({ scene, position, sharedKey = 'lamp' }) {
     id: 'lamp',
     setup(context) {
       const { t } = context;
-      let on = true;
       const group = new THREE.Group();
       group.position.copy(position);
       const metal = new THREE.MeshStandardMaterial({ color: 0x6f5a3a, metalness: 0.6, roughness: 0.4 });
@@ -42,24 +41,28 @@ export default function lamp({ scene, position, sharedKey = 'lamp' }) {
       group.add(shade, light);
       scene.add(group);
 
-      function setOn(next) {
-        on = next;
-        light.visible = on;
-        shadeMaterial.emissiveIntensity = on ? 1 : 0;
-        context.hooks.emit('lamp:change', on);
-      }
+      // 共有値は宣言形（shared.value）で持つ。表示の更新は onChange だけに書く
+      const state = context.shared.value(sharedKey, {
+        initial: true,
+        validate: (v) => typeof v === 'boolean',
+        onChange(next) {
+          light.visible = next;
+          shadeMaterial.emissiveIntensity = next ? 1 : 0;
+          context.hooks.emit('lamp:change', next);
+        }
+      });
+      const setOn = (next) => state.set(next);
       context.register('interactable', 'lamp', {
         action: () => ({
           target: group.position,
           reach: 1.6,
-          verb: t(on ? 'lamp.off' : 'lamp.on'),
+          verb: t(state.get() ? 'lamp.off' : 'lamp.on'),
           name: t('lamp.name'),
-          run: () => setOn(!on)
+          run: () => setOn(!state.get())
         })
       });
-      context.shared.define(sharedKey, { read: () => on, apply: setOn, validate: (v) => typeof v === 'boolean' });
       context.onDispose(() => scene.remove(group));
-      return { isOn: () => on, setOn };
+      return { isOn: () => state.get(), setOn };
     }
   };
 }

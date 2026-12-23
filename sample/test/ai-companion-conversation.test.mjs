@@ -52,7 +52,7 @@ test('real garden bench dimensions: approach from behind, pick an available seat
   const body = createBody({ id: 'test', scene: new THREE.Scene(), player: { group: new THREE.Group() }, renderer: null, models: [], onStep() {} });
   await body.setAvatar(null);
   const friend = { position: new THREE.Vector3(from.x, 0, from.z), yaw: 0 };
-  const intent = { friend, action: { area: 'garden' } };
+  const intent = { friend, action: { room: 'garden' } };
   const walkingWorld = { boxes: () => kit.colliders, bounds };
   body.update(0, { ...intent, place: true }, walkingWorld);
   assert.ok(body.sit(chosen));

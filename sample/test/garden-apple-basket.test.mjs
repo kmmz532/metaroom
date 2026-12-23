@@ -251,12 +251,12 @@ test('MetAI walks to the basket, eats one apple and observes a cooldown', () => 
   const position = basket.root.position.clone();
   const actor = { position };
   const companion = { actor: () => actor, isAuto: () => true };
-  let area = 'garden';
+  let room = 'garden';
   let time = 0;
   const game = createAppleBasketAiGame({
     ai: () => companion,
     basket,
-    area: () => area,
+    room: () => room,
     world: () => ({ boxes: () => [], bounds: { minX: -30, maxX: 30, minZ: -60, maxZ: 10 } }),
     now: () => time
   });
@@ -280,7 +280,7 @@ test('MetAI walks to the basket, eats one apple and observes a cooldown', () => 
 
   companion.isAuto = () => false;
   assert.equal(game.active(), false);
-  area = 'lobby';
+  room = 'lobby';
   assert.equal(game.active(), false);
   basket.dispose();
 });

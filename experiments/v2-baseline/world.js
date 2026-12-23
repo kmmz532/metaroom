@@ -24,7 +24,7 @@ export const PROBES = {
 };
 
 export function createBaselineWorld(scene = new THREE.Scene(), runtime = createBaselineRuntime()) {
-  const areas = Object.fromEntries(Object.entries(AREAS).map(([id, bounds]) => {
+  const rooms = Object.fromEntries(Object.entries(AREAS).map(([id, bounds]) => {
     const group = new THREE.Group();
     group.name = id;
     scene.add(group);
@@ -32,7 +32,7 @@ export function createBaselineWorld(scene = new THREE.Scene(), runtime = createB
   }));
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   const materials = new Map();
-  function box(area, name, minX, maxX, minY, maxY, minZ, maxZ, color, { solid = false, support = false } = {}) {
+  function box(room, name, minX, maxX, minY, maxY, minZ, maxZ, color, { solid = false, support = false } = {}) {
     const data = { minX, maxX, minY, height: maxY, minZ, maxZ };
     if (support) Object.assign(data, { topY: maxY, id: name, levelId: name === 'lab-floor' ? 'ground' : name === 'lab-deck' ? 'upper' : name });
     if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({ color }));
@@ -40,12 +40,12 @@ export function createBaselineWorld(scene = new THREE.Scene(), runtime = createB
     mesh.name = name;
     mesh.position.set((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
     mesh.scale.set(maxX - minX, maxY - minY, maxZ - minZ);
-    areas[area].group.add(mesh);
-    if (solid) areas[area].colliders.push(data);
-    if (support) areas[area].supports.push(data);
+    rooms[room].group.add(mesh);
+    if (solid) rooms[room].colliders.push(data);
+    if (support) rooms[room].supports.push(data);
     return { mesh, data };
   }
-  for (const [id, { bounds: b }] of Object.entries(areas)) {
+  for (const [id, { bounds: b }] of Object.entries(rooms)) {
     box(id, id + '-floor', b.minX, b.maxX, -.15, 0, b.minZ, b.maxZ, 0x9ba7ad, { support: true });
     box(id, id + '-west', b.minX, b.minX + .15, 0, 3, b.minZ, b.maxZ, 0x64748b, { solid: true });
     box(id, id + '-east', b.maxX - .15, b.maxX, 0, 3, b.minZ, b.maxZ, 0x64748b, { solid: true });
@@ -64,7 +64,7 @@ export function createBaselineWorld(scene = new THREE.Scene(), runtime = createB
   for (const [floorY, supportId] of [[0, 'lab-floor'], [3, 'lab-deck']]) {
     const id = floorY ? 'upper-seat' : 'ground-seat';
     box('lab', id, -2.45, -1.55, floorY, floorY + .45, -3.35, -2.65, 0x36816d, { solid: true });
-    areas.lab.seats.push({ x: -2, z: -3, wz: -3, seatY: floorY + .45, floorY, supportId, faceYaw: 0, approachDistance: .65, label: id });
+    rooms.lab.seats.push({ x: -2, z: -3, wz: -3, seatY: floorY + .45, floorY, supportId, faceYaw: 0, approachDistance: .65, label: id });
   }
   // A large face, a small switch behind the dividing wall, and a crate.
   const board = box('lab', 'board', -4.4, -.4, .5, 1.7, 5.15, 5.25, 0x244256, { solid: true });
@@ -83,9 +83,9 @@ export function createBaselineWorld(scene = new THREE.Scene(), runtime = createB
   let moved = false;
   function renderDoor(value) {
     door.mesh.visible = !value;
-    const index = areas.annex.colliders.indexOf(doorData);
-    if (value && index >= 0) areas.annex.colliders.splice(index, 1);
-    else if (!value && index < 0) areas.annex.colliders.push(doorData);
+    const index = rooms.annex.colliders.indexOf(doorData);
+    if (value && index >= 0) rooms.annex.colliders.splice(index, 1);
+    else if (!value && index < 0) rooms.annex.colliders.push(doorData);
   }
   renderDoor(runtime.read(DOOR_ID).state.open);
   const unsubscribe = runtime.subscribe(event => {
@@ -96,7 +96,7 @@ export function createBaselineWorld(scene = new THREE.Scene(), runtime = createB
     if (disposed) return;
     disposed = true;
     unsubscribe();
-    for (const area of Object.values(areas)) area.group.removeFromParent();
+    for (const room of Object.values(rooms)) room.group.removeFromParent();
     geometry.dispose();
     for (const material of materials.values()) material.dispose();
   }
@@ -107,16 +107,16 @@ export function createBaselineWorld(scene = new THREE.Scene(), runtime = createB
     crate.data.minZ += dz;
     crate.data.maxZ += dz;
   }
-  return { scene, areas, board, toggle, crate, door, runtime, disposePresentation, moveCrate,
+  return { scene, rooms, board, toggle, crate, door, runtime, disposePresentation, moveCrate,
     presentationActive: () => !disposed,
     isOpen: () => runtime.read(DOOR_ID).state.open };
 }
 
-export function registerBaselineAreas(host, world) {
-  for (const [id, area] of Object.entries(world.areas)) {
-    host.registries.register('area', id, {
-      group: area.group, bounds: area.bounds,
-      colliders: () => area.colliders, supports: () => area.supports,
+export function registerBaselineRooms(host, world) {
+  for (const [id, room] of Object.entries(world.rooms)) {
+    host.registries.register('room', id, {
+      group: room.group, bounds: room.bounds,
+      colliders: () => room.colliders, supports: () => room.supports,
       ceilingAt: pos => id === 'lab' && pos.x >= -4.5 && pos.x <= 4.5 &&
         pos.z >= -5 && pos.z <= -1 && pos.y < 2.8 ? 2.8 : 6
     });
@@ -132,7 +132,7 @@ export const PORTALS = [
 // registry as the place menu when one is provided (V2-04).
 export function portalDefinitions(navigation = null) {
   return PORTALS.map(({ id, from, to, position }) => ({
-    id, areas: [from, to], anchor: position, reach: .6, name: to, verb: 'Enter',
+    id, rooms: [from, to], anchor: position, reach: .6, name: to, verb: 'Enter',
     teleport: true,
     destination: () => {
       const resolved = navigation?.arrival(to);
@@ -147,7 +147,7 @@ export function portalDefinitions(navigation = null) {
 }
 
 // Existing Plugin Host and SharedStates are entry points to the logical state.
-export function baselineDevice(world, activeArea, onChange = () => {}, { requestToggle = null } = {}) {
+export function baselineDevice(world, activeRoom, onChange = () => {}, { requestToggle = null } = {}) {
   return {
     id: 'baseline-device',
     setup(context) {
@@ -165,8 +165,8 @@ export function baselineDevice(world, activeArea, onChange = () => {}, { request
         validate: value => typeof value === 'boolean'
       });
       const change = () => requestToggle ? requestToggle() : applyDoorAction(runtime, 'toggle');
-      const action = (id, area, get) => {
-        const available = () => world.presentationActive() && activeArea() === area;
+      const action = (id, room, get) => {
+        const available = () => world.presentationActive() && activeRoom() === room;
         return context.register('interactable', id, {
           action: () => available() ? { ...get(), available } : null
         });

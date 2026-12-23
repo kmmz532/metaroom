@@ -27,8 +27,8 @@
 | Static Batching | 静的Meshの結合を独自実装 | BufferGeometryUtils等のAddon | 実装済み |
 | BatchedMesh | Metaroomでの利用は未確認 | Three.js本体に存在（r168にも含まれる） | Static Batchingとの比較候補 |
 | Occlusion Culling | 描画用の遮蔽カリングは未確認 | 一般的な自動Occlusion Cullingは提供されない | 独自方式が必要。優先度は計測後 |
-| Progressive Area Build | エリア構築を時間予算で分割 | アプリ側の責務 | 実装済み |
-| Area Warmup | 近隣エリア等のShader/Texture準備を少しずつ実行 | `compileAsync` 等の補助APIはあるが、優先度・段階制御はアプリ側 | 実装済み |
+| Progressive Area Build | 部屋構築を時間予算で分割 | アプリ側の責務 | 実装済み |
+| Area Warmup | 近隣部屋等のShader/Texture準備を少しずつ実行 | `compileAsync` 等の補助APIはあるが、優先度・段階制御はアプリ側 | 実装済み |
 | Asset Streaming / 距離別ロード | Area単位の構築・prepareはある。汎用距離ベースAsset Streamingは未確認 | Loaderは提供するがWorld Streamingはアプリ側 | 部分的 |
 | Texture Atlas | 汎用Atlas生成・自動統合は未確認 | UV/Texture機能はあるがAtlas生成は別途 | 必要性を計測 |
 | GPU圧縮Texture | KTX2/Basisの利用は未確認 | 公式Addon `KTX2Loader` | 導入候補 |
@@ -81,10 +81,10 @@
 
 これは単なるThree.jsのInstancingとは別の、Metaroom側の静的Geometry結合である。結合はDraw Callを減らせる一方、個別カリングの粒度や編集可能性を下げる場合がある。大きな範囲を一つにまとめすぎないこと。
 
-### 2.5 エリア構築・Warmup
+### 2.5 部屋構築・Warmup
 
 - `src/world/area-build.js`: Areaの `build()` ジェネレーターを時間予算内で進める。
-- `src/world/area-warmup.js`: 表示中エリアの負荷を優先しつつ、別エリアの構築・素材準備・Shader準備を少しずつ進める。Shader生成数と1ステップの時間に上限を設け、準備失敗は完了扱いにせず再試行可能にする。
+- `src/world/area-warmup.js`: 表示中部屋の負荷を優先しつつ、別部屋の構築・素材準備・Shader準備を少しずつ進める。Shader生成数と1ステップの時間に上限を設け、準備失敗は完了扱いにせず再試行可能にする。
 - 現在地の近隣Areaを優先できる `neighbors()` を持つ。
 
 これは**段階的Area構築と描画準備**であり、汎用の距離ベースAsset Streaming、メモリ上限管理、Texture mip streamingが完成しているという意味ではない。
@@ -144,7 +144,7 @@ Occlusion Cullingは、カメラから見て遮蔽物の後ろに完全に隠れ
 #### 既存構造で利用できる情報
 
 - `src/world/areas.js`: AreaごとにThree.js Groupを持てる。既定では現在のAreaと移動先Areaだけを表示し、それ以外を非表示にする。
-- `src/plugins/portal/index.js`: Portalが接続するAreaを `areas: [areaA, areaB]` で保持する。APIから `list()` で接続一覧を取得できる。
+- `src/plugins/portal/index.js`: Portalが接続するAreaを `rooms: [areaA, areaB]` で保持する。APIから `list()` で接続一覧を取得できる。
 - Portal APIは現在地、移動先、Portalの位置（anchor）を扱える。Player側のArea Warmupもこの接続情報から隣接Areaを優先している。
 - `docs/plugin-api.md` のArea契約では、Areaは部屋・廊下などの歩ける空間として定義される。
 
@@ -177,7 +177,7 @@ Occlusion Cullingは、カメラから見て遮蔽物の後ろに完全に隠れ
 
 - Portalの開口形状は、移動用 `anchor` とは別の任意情報とする。従来Portalは形状未指定でも動作し、未指定時はカリング対象にせず安全側へ倒す。
 - ドアなど開閉するPortalは、開口状態が変わったときに可視性キャッシュを無効化する。状態を取得できない間は開いているものとして扱う。
-- Area Visibilityの既存Hook `area:visible` との優先順位・合成規則を確認する。Pluginが明示的に表示させたAreaをOcclusion Cullingが勝手に隠さないようにする。
+- Area Visibilityの既存Hook `room:visible` との優先順位・合成規則を確認する。Pluginが明示的に表示させたAreaをOcclusion Cullingが勝手に隠さないようにする。
 - Portalを持たないArea、屋外、巨大な一室、透明・半透明の壁、鏡、窓、遠景は別扱いにする。Portal GraphだけをWorld全体へ強制しない。
 - 現在Area・移動先Area・カメラが境界をまたぐ遷移中は保守的に表示する。可視性の更新が遅れても一瞬消えないよう、ヒステリシスまたは短い猶予を設ける。
 - 可視性判定は描画可否だけを制御し、Simulation・Network・ゲーム進行を止めない。
@@ -203,7 +203,7 @@ Occlusion Cullingは、カメラから見て遮蔽物の後ろに完全に隠れ
 - 候補だが現在非表示のArea、および候補外なのに表示中のArea
 - 探索時間、Portal数、探索上限に達したか
 
-この処理は診断時にだけ実行し、Areaの表示状態やSceneを変更しない。既存の `area:visible` Hookにも介入しない。候補はPortalの接続グラフだけから求めるため、開口部が見えるか、扉が開いているか、壁に遮られているかは判定しない。したがって、候補数をそのまま「実際に見えるArea数」や「削減可能な描画数」と解釈してはならない。
+この処理は診断時にだけ実行し、Areaの表示状態やSceneを変更しない。既存の `room:visible` Hookにも介入しない。候補はPortalの接続グラフだけから求めるため、開口部が見えるか、扉が開いているか、壁に遮られているかは判定しない。したがって、候補数をそのまま「実際に見えるArea数」や「削減可能な描画数」と解釈してはならない。
 
 この段階では計測ロジックの単体テストまで。実際のRoomでの数値確認と、開口形状を使う次段階のPrototypeは未実施。
 

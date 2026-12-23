@@ -178,7 +178,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   });
 
   // Two-storey Golden Hall exterior. The upper level is a visual shell for now:
-  // this sample still uses a shared 2.8 m camera ceiling across all areas.
+  // this sample still uses a shared 2.8 m camera ceiling across all rooms.
   const upperBurgundy = material(0x421a30);
   const upperGlass = new THREE.MeshStandardMaterial({
     color: 0x526b79, emissive: 0x1c3447, emissiveIntensity: 0.45,
@@ -1017,7 +1017,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
 
   // garden/furniture.js registers three sit positions per sofa in decorKit.seats.
   // Forward them to installAiTestRoom(), whose returned seat list is consumed by
-  // createPlayer's normal seating interaction for this area.
+  // createPlayer's normal seating interaction for this room.
   seats.push(...upperKit.seats.map(seat => ({ ...seat, seatY: seat.seatY + CASINO_UPPER_FLOOR_Y })));
   // Forward the furniture kit's world-space sofa, planter and lantern bounds.
   colliders.push(...decorKit.colliders, ...upperKit.colliders.map(c => liftCasinoCollider(c)));
@@ -1340,7 +1340,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
 
   // A short lounge-settle gesture plays only for the six VIP sofa seats in this room.
   hooks.on('player:seated', seat => {
-    if (host?.plugins?.get('portal')?.area() !== 'ai-test-room' || seat?.kind !== 'sofa') return;
+    if (host?.plugins?.get('portal')?.room() !== 'ai-test-room' || seat?.kind !== 'sofa') return;
     const localX = seat.x - x, localZ = seat.wz - z;
     const vip = [-25, -16].some(center => Math.abs(localX - center) < 1.3) && Math.abs(localZ + 22.52) < 0.65 && seat.seatY > CASINO_UPPER_FLOOR_Y;
     if (vip) casinoAnimations.play('loungeSettle');

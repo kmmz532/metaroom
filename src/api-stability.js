@@ -106,10 +106,10 @@ export const API_STABILITY = Object.freeze({
   keyCapIcon: 'experimental',
   mouseRightIcon: 'experimental',
   renderActionPrompt: 'experimental',
-  // 操作候補・エリア・その他
+  // 操作候補・部屋・その他
   createActionFinder: 'experimental',
   createActions: 'experimental',
-  createAreas: 'experimental',
+  createRooms: 'experimental',
   createShaders: 'experimental',
   createElement: 'experimental',
   wrapAngle: 'experimental'

@@ -1,4 +1,4 @@
-// Registers the garden area with the app: meshes, area, daylight, equipment and interactions.
+// Registers the garden room with the app: meshes, room, daylight, equipment and interactions.
 // Placement lives here; the features themselves are plugins.
 import ball from 'metaroom/plugins/ball';
 import daylight from 'metaroom/plugins/daylight';
@@ -18,7 +18,7 @@ import { createFountainSound } from './fountain-sound.js';
 import { APPLE_COUNT, APPLE_EAT_ACTION_ID, APPLE_PICKUP_ACTION_ID, APPLE_RETURN_ACTION_ID, APPLE_HOLD_ACTION_ID, createAppleBasket, createAppleBasketInventory, createAppleEatingAction, createApplePickupAction, createAppleHoldingAction, setHeldAppleVisible, createAppleBasketAiGame } from './apple-basket.js';
 import { drawGardenMap } from './map.js';
 
-export const GARDEN_AREA = 'garden';
+export const GARDEN_ROOM = 'garden';
 // The hotel and the ryokan stay in sight from the far end of the garden.
 const VIEW_DISTANCE = 72;
 const at = (x, z, y) => (y === undefined ? { x: GARDEN.x + x, z: GARDEN.z + z } : { x: GARDEN.x + x, y, z: GARDEN.z + z });
@@ -27,7 +27,7 @@ export function installGarden(app, group) {
   const { host, hooks, dialog, showToast, t } = app;
   if (!host.plugins.has('water')) host.use(water({ prefPrefix: 'sample:' }));
   const garden = createGarden(group, { createWater: host.plugins.get('water').create });
-  // Hidden until the area system shows it, so lobby frames skip garden work.
+  // Hidden until the room system shows it, so lobby frames skip garden work.
   group.visible = false;
   const inGarden = () => group.visible;
   hooks.on('frame', garden.update, { active: inGarden });
@@ -41,7 +41,7 @@ export function installGarden(app, group) {
     active: inGarden
   }), { active: inGarden });
 
-  host.registries.register('area', GARDEN_AREA, {
+  host.registries.register('room', GARDEN_ROOM, {
     group, build: garden.build, prepare: garden.prepare,
     bounds: GARDEN_BOUNDS, viewDistance: VIEW_DISTANCE,
     // Garden is open air: do not inherit the sample lobby's 2.8 m ceiling.
@@ -102,10 +102,10 @@ export function installGarden(app, group) {
       button.onclick = () => {
         const portal = host.plugins.get('portal');
         const portalId = 'garden-map:' + id;
-        if (!portal || portal.area() !== GARDEN_AREA) return;
+        if (!portal || portal.room() !== GARDEN_ROOM) return;
         const point = spawnPoint(id);
         const remove = portal.add({
-          id: portalId, areas: [GARDEN_AREA, GARDEN_AREA],
+          id: portalId, rooms: [GARDEN_ROOM, GARDEN_ROOM],
           anchor: mapTarget, reach: 3, teleport: true,
           destination: () => point, facing: () => point.yaw
         });
@@ -119,7 +119,7 @@ export function installGarden(app, group) {
     mapView.open({ object: board, center: [0, 0, 0], size: [width, height] }, map);
   }
   host.registries.register('interactable', 'garden-equipment', {
-    action: () => inGarden() && host.plugins.get('portal')?.area() === GARDEN_AREA ? [
+    action: () => inGarden() && host.plugins.get('portal')?.room() === GARDEN_ROOM ? [
       {
         target: mapTarget,
         name: '庭園マップ', verb: 'マップを開く', reach: 2.4,
@@ -157,7 +157,7 @@ export function installGarden(app, group) {
     reflector.position.set(GARDEN.x + 18.05, 0.1, GARDEN.z);
     reflector.rotation.y = -Math.PI / 2;
     group.add(reflector);
-    const placed = { group, area: GARDEN_AREA, bounds: GARDEN_BOUNDS };
+    const placed = { group, room: GARDEN_ROOM, bounds: GARDEN_BOUNDS };
     const { penTable: pen, rack } = PLAY;
 
     // Share one basket count across the room. The basket sits on an existing mirror-lounge table.
@@ -175,8 +175,8 @@ export function installGarden(app, group) {
     const appleSnack = createAppleBasketAiGame({
       ai: () => host.plugins.get('ai-companion'),
       basket,
-      area: () => host.plugins.get('portal')?.area(),
-      world: () => ({ boxes: () => player.areas.colliders(), bounds: player.areas.bounds() })
+      room: () => host.plugins.get('portal')?.room(),
+      world: () => ({ boxes: () => player.rooms.colliders(), bounds: player.rooms.bounds() })
     });
     host.registries.register('ai-game', 'garden-apple-snack', appleSnack);
     let eating = false;
@@ -201,7 +201,7 @@ export function installGarden(app, group) {
     }, { active: () => eating || picking || returning });
     host.registries.register('interactable', 'garden-apple-basket', {
       action: () => {
-        if (!inGarden() || host.plugins.get('portal')?.area() !== GARDEN_AREA || eating || picking || returning) return null;
+        if (!inGarden() || host.plugins.get('portal')?.room() !== GARDEN_ROOM || eating || picking || returning) return null;
         if (basket.remaining === 0 && !appleInventory.holding) {
           return {
             target: basket.root.position,

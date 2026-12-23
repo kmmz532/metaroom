@@ -58,7 +58,7 @@
 - `layout.js` / `spatial.js`：番号・seedによる印・近隣室の範囲、Night Hotel共通の空間配置を使った実座標・扉・範囲・進行判定。
 - `materials.js`, `index.js`：和室、障子・衝突判定、宿帳、部屋の構築・解放。
 - `../../plugins/which-shoji/game.js`：ローカルのゲーム進行。
-- `../../plugins/which-shoji/index.js`：エリア・入退場・操作・中間地点・ゲーム同期。
+- `../../plugins/which-shoji/index.js`：部屋・入退場・操作・中間地点・ゲーム同期。
 - `../../plugins/which-shoji/companion-game.js` / `party.js`：MetAIの行動と参加者共通の怪異判定。
 - `../garden/ryokan.js`：庭園側の旅館外観。
 

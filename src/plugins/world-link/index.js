@@ -4,12 +4,12 @@
 // options
 //   links: 出入口の配列（後から add でも追加できる）。各要素は次のとおり
 //     id: 一意の名前 / url: 移る先の URL / spawn: 省略可。移る先で着く場所の名前
-//     area: 省略可。このエリアにいる間だけ使う / anchor: 近づく位置（three.js のオブジェクトか { x, z }）
+//     room: 省略可。この部屋にいる間だけ使う / anchor: 近づく位置（three.js のオブジェクトか { x, z }）
 //     reach: 使える距離（既定 0.62 m）/ name・verb: 操作の案内の文言（文字列か、文字列を返す関数）
 //     auto: true にすると、reach の中に入っただけで使う / confirm: false にすると、確認のダイアログを出さない
 //     carry: true にすると、設定と標準アバターを引き継ぐ（src/carry.js）。新しいタブで開くときは、ファイルのアバターも渡す
 //     newTab: true にすると、confirm: false のときに新しいタブで開く（確認のダイアログでは、利用者が選ぶ）
-//   player: { group } / currentArea(): 省略可。今いるエリア（既定は portal プラグインのエリア）
+//   player: { group } / currentRoom(): 省略可。今いる部屋（既定は portal プラグインの部屋）
 //   from: 省略可。出発したページとして送る URL（既定は今のページ。クエリは除く）
 //   arrive({ spawn, from }): 省略可。spawn か from を付けて開かれたとき、最初の更新の前に呼ぶ（プレイヤーを着いた場所に置くなど）
 //   navigate(url): 省略可。移る処理（既定は location.assign）
@@ -31,7 +31,7 @@ const call = (value) => (typeof value === 'function' ? value() : value);
 export default function worldLink({
   links = [],
   player: { group: player },
-  currentArea,
+  currentRoom,
   from,
   arrive,
   navigate = (url) => window.location.assign(url),
@@ -43,9 +43,9 @@ export default function worldLink({
     setup(context) {
       const { t, hooks } = context;
       links = [...links];
-      // portal プラグインもなければ、エリアを問わず使う
-      const portalArea = () => context.plugin('portal', { optional: true })?.area();
-      const area = () => (currentArea ? currentArea() : portalArea());
+      // portal プラグインもなければ、部屋を問わず使う
+      const portalRoom = () => context.plugin('portal', { optional: true })?.room();
+      const room = () => (currentRoom ? currentRoom() : portalRoom());
       const point = player.position.clone();
       const anchorOf = (link) => (link.anchor.getWorldPosition ? link.anchor.getWorldPosition(point) : link.anchor);
       const distanceTo = (link) => {
@@ -53,7 +53,7 @@ export default function worldLink({
         return Math.hypot(p.x - player.position.x, p.z - player.position.z);
       };
       const inReach = (link) =>
-        (!link.area || area() === undefined || link.area === area()) && distanceTo(link) <= (link.reach ?? 0.62);
+        (!link.room || room() === undefined || link.room === room()) && distanceTo(link) <= (link.reach ?? 0.62);
       let leaving = false;
       // 戻るボタンでこのページに戻ったとき（bfcache）は、また使えるようにする
       const reset = (e) => {

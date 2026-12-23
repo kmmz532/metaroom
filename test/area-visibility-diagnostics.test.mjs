@@ -1,24 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { measurePortalAreaCandidates } from '../src/world/area-visibility-diagnostics.js';
+import { measurePortalRoomCandidates } from '../src/world/area-visibility-diagnostics.js';
 
-const area = (visible = false) => ({ group: { visible } });
+const room = (visible = false) => ({ group: { visible } });
 
 test('Portal接続を深さ制限付きで探索し、実際の表示との差を返す', () => {
   let time = 10;
-  const result = measurePortalAreaCandidates({
-    areas: [
-      ['room', area(true)],
-      ['hall', area(false)],
-      ['garden', area(true)],
-      ['roof', area(false)],
-      ['remote', area(true)]
+  const result = measurePortalRoomCandidates({
+    rooms: [
+      ['room', room(true)],
+      ['hall', room(false)],
+      ['garden', room(true)],
+      ['roof', room(false)],
+      ['remote', room(true)]
     ],
     portals: [
-      { areas: ['room', 'hall'] },
-      { areas: ['hall', 'garden'] },
-      { areas: ['garden', 'roof'] },
-      { areas: ['missing', 'remote'] }
+      { rooms: ['room', 'hall'] },
+      { rooms: ['hall', 'garden'] },
+      { rooms: ['garden', 'roof'] },
+      { rooms: ['missing', 'remote'] }
     ],
     currentId: 'room',
     nextId: 'hall',
@@ -38,12 +38,12 @@ test('Portal接続を深さ制限付きで探索し、実際の表示との差�
 });
 
 test('未登録Area・不正なPortal・同一Area接続を無視する', () => {
-  const result = measurePortalAreaCandidates({
-    areas: [['room', area()]],
+  const result = measurePortalRoomCandidates({
+    rooms: [['room', room()]],
     portals: [
-      { areas: ['room', 'missing'] },
-      { areas: ['room', 'room'] },
-      { areas: ['room'] },
+      { rooms: ['room', 'missing'] },
+      { rooms: ['room', 'room'] },
+      { rooms: ['room'] },
       null
     ],
     currentId: 'room',
@@ -53,20 +53,20 @@ test('未登録Area・不正なPortal・同一Area接続を無視する', () => 
 });
 
 test('探索上限に達した場合は truncated を返す', () => {
-  const result = measurePortalAreaCandidates({
-    areas: [['a', area()], ['b', area()], ['c', area()]],
-    portals: [{ areas: ['a', 'b'] }, { areas: ['b', 'c'] }],
+  const result = measurePortalRoomCandidates({
+    rooms: [['a', room()], ['b', room()], ['c', room()]],
+    portals: [{ rooms: ['a', 'b'] }, { rooms: ['b', 'c'] }],
     currentId: 'a',
     maxDepth: 5,
-    maxAreas: 2
+    maxRooms: 2
   });
   assert.deepEqual(result.candidateIds, ['a', 'b']);
   assert.equal(result.truncated, true);
 });
 
 test('現在地と移動先が未登録なら候補を作らない', () => {
-  const result = measurePortalAreaCandidates({
-    areas: [['room', area()]],
+  const result = measurePortalRoomCandidates({
+    rooms: [['room', room()]],
     portals: [],
     currentId: 'missing'
   });

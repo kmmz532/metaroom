@@ -1,24 +1,24 @@
-// Portal の接続関係から、現在地の近くにある Area 候補を計測する。
+// Portal の接続関係から、現在地の近くにある Room 候補を計測する。
 // 開口部の可視性は判定せず、描画状態も変更しない。デバッグ用の診断に限定する。
 
 const defaultNow = () => (globalThis.performance?.now?.() ?? Date.now());
 
-export function measurePortalAreaCandidates({
-  areas = [],
+export function measurePortalRoomCandidates({
+  rooms = [],
   portals = [],
   currentId = null,
   nextId = null,
   maxDepth = 2,
-  maxAreas = 64,
+  maxRooms = 64,
   now = defaultNow
 } = {}) {
   const startedAt = now();
-  const areaEntries = Array.isArray(areas) ? areas : [...areas];
-  const known = new Map(areaEntries);
-  const adjacency = new Map(areaEntries.map(([id]) => [id, new Set()]));
+  const roomEntries = Array.isArray(rooms) ? rooms : [...rooms];
+  const known = new Map(roomEntries);
+  const adjacency = new Map(roomEntries.map(([id]) => [id, new Set()]));
 
   for (const portal of portals) {
-    const connected = portal?.areas;
+    const connected = portal?.rooms;
     if (!Array.isArray(connected) || connected.length !== 2) continue;
     const [a, b] = connected;
     if (!adjacency.has(a) || !adjacency.has(b) || a === b) continue;
@@ -27,7 +27,7 @@ export function measurePortalAreaCandidates({
   }
 
   const depthLimit = Number.isFinite(maxDepth) ? Math.max(0, Math.floor(maxDepth)) : 2;
-  const areaLimit = Number.isFinite(maxAreas) ? Math.max(1, Math.floor(maxAreas)) : 64;
+  const roomLimit = Number.isFinite(maxRooms) ? Math.max(1, Math.floor(maxRooms)) : 64;
   const queue = [];
   const candidateIds = new Set();
   for (const [id, depth] of [[currentId, 0], [nextId, currentId === null ? 0 : 1]]) {
@@ -43,7 +43,7 @@ export function measurePortalAreaCandidates({
     if (depth >= depthLimit) continue;
     for (const neighbor of adjacency.get(id) ?? []) {
       if (candidateIds.has(neighbor)) continue;
-      if (candidateIds.size >= areaLimit) {
+      if (candidateIds.size >= roomLimit) {
         truncated = true;
         break;
       }
@@ -54,7 +54,7 @@ export function measurePortalAreaCandidates({
   }
 
   const visibleIds = new Set(
-    areaEntries.filter(([, area]) => area?.group?.visible === true).map(([id]) => id)
+    roomEntries.filter(([, room]) => room?.group?.visible === true).map(([id]) => id)
   );
   const candidateNotVisibleIds = [...candidateIds].filter((id) => !visibleIds.has(id));
   const visibleOutsideCandidatesIds = [...visibleIds].filter((id) => !candidateIds.has(id));
@@ -63,7 +63,7 @@ export function measurePortalAreaCandidates({
     currentId,
     nextId,
     maxDepth: depthLimit,
-    maxAreas: areaLimit,
+    maxRooms: roomLimit,
     portalCount: portals.length,
     candidateIds: [...candidateIds],
     visibleIds: [...visibleIds],

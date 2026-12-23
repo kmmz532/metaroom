@@ -21,7 +21,7 @@ test('操作する人とAIは、同じ入力で同じ動きになる', () => {
 test('速さを渡した移動も、プレイヤーと同じ当たり判定で止まる', () => {
   const box = { minX: 1, maxX: 2, minZ: -1, maxZ: 1 };
   const ai = createCharacter({
-    movement: { world: { ceiling: 3, clampToArea: () => true, colliders: () => [box], supports: () => [] } }
+    movement: { world: { ceiling: 3, clampToRoom: () => true, colliders: () => [box], supports: () => [] } }
   });
   for (let i = 0; i < 120; i++) ai.step(1 / 60, worldMove(1, 0, { speed: 2 }));
   assert.ok(Math.abs(ai.actor.position.x - 0.75) < 1e-9);

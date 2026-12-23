@@ -44,7 +44,7 @@ Pluginのp95・最大値は、Pluginが実際に処理したフレーム時間�
 4. **Core区分**: update、visibility、area warmup、renderなど、実際に意味のある境界だけを計測する。細かすぎる計測で本来の負荷を増やさない。
 5. **GPU**: GPU timer queryのsupported / pending / disjoint / unavailableを区別し、CPUフレームと対応付ける。
 6. **Memory**: JS Heap、Texture/Geometryの数と推定容量、Resourceの増減を分ける。GPUメモリの推定を実測値として扱わない。
-7. **再現シナリオ**: 起動、エリア遷移、アバター読込、AI Companion、マルチプレイ参加・切断、PWA復帰を同じ条件で比較する。
+7. **再現シナリオ**: 起動、部屋遷移、アバター読込、AI Companion、マルチプレイ参加・切断、PWA復帰を同じ条件で比較する。
 
 ## 実装上の注意
 

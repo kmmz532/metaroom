@@ -25,7 +25,7 @@ import { createGalleryCredits, installGallerySigns } from './gallery-signs.js';
 import { createSharedExhibits } from './shared-exhibits.js';
 import { installCodeLab } from './code-lab.js';
 
-export const AI_TEST_AREA = 'ai-test-room';
+export const AI_TEST_ROOM = 'ai-test-room';
 export const AI_TEST_ORIGIN = { x: 80, z: -40 };
 const GATE = GATE_SITES['ai-test'], OUTSIDE = sitePoint(GATE, 0, 1.2);
 export const AI_TEST_GATE = { x: GARDEN.x + GATE.x, z: GARDEN.z + GATE.z };
@@ -39,7 +39,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   const text = (key, values) => t('sample.aiTest.' + key, values);
   // An exhibit the visitor can operate. describe() returns the target, reach, name, verb and run.
   const exhibit = (id, describe) => host.registries.register('interactable', id, {
-    action: () => (host.plugins.get('portal')?.area() === AI_TEST_AREA ? describe() : null)
+    action: () => (host.plugins.get('portal')?.room() === AI_TEST_ROOM ? describe() : null)
   });
   const group = new THREE.Group();
   group.visible = false;
@@ -219,7 +219,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installCasino(casinoContext);
   installShadowRelay(context);
   installGallerySigns(context);
-  host.registries.register('area', AI_TEST_AREA, {
+  host.registries.register('room', AI_TEST_ROOM, {
     group, bounds: AI_TEST_BOUNDS,
     colliders: () => colliders, supports: () => colliders,
     ceilingAt: pos => {
@@ -238,10 +238,10 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   exit.position.set(x, 0, z + 5);
   exit.rotation.y = Math.PI;
   group.add(exit);
-  portal.add({ id: 'to-ai-test-room', areas: ['garden', AI_TEST_AREA], anchor: entrance,
+  portal.add({ id: 'to-ai-test-room', rooms: ['garden', AI_TEST_ROOM], anchor: entrance,
     reach: 0.5, auto, teleport: true, name: t('sample.portal.aiTest'),
     destination: () => ({ x, z: z + 3.8 }), facing: () => Math.PI });
-  portal.add({ id: 'ai-test-room-to-garden', areas: [AI_TEST_AREA, 'garden'], anchor: exit,
+  portal.add({ id: 'ai-test-room-to-garden', rooms: [AI_TEST_ROOM, 'garden'], anchor: exit,
     reach: 0.5, auto, teleport: true, name: t('sample.portal.garden'),
     destination: () => ({ x: GARDEN.x + OUTSIDE.x, z: GARDEN.z + OUTSIDE.z }), facing: () => GATE.yaw });
   return seats;

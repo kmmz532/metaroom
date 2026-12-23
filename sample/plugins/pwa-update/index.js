@@ -19,7 +19,7 @@ export default function pwaUpdate() {
         label: t('sample.update.check'),
         icon: 'arrows-rotate',
         order: 31,
-        visible: () => Boolean(pwa) && context.plugin('portal', { optional: true })?.area() !== 'night-hotel',
+        visible: () => Boolean(pwa) && context.plugin('portal', { optional: true })?.room() !== 'night-hotel',
         run: async () => {
           try {
             const status = await pwa.update();

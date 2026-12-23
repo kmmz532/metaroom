@@ -10,7 +10,7 @@ import { requiresCover, shojiShelterContains } from '../../rooms/which-shoji/she
 import { fearAction, fearLevel } from '../night-hotel/api/fear-state.js';
 import { closetMotionFrame, fabricMotionFrame } from './shelter-motion.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
-import { ROOM_COUNT, SHOJI_AREA } from '../../rooms/which-shoji/layout.js';
+import { ROOM_COUNT, SHOJI_ROOM } from '../../rooms/which-shoji/layout.js';
 
 // Without an order, seconds given to the people to open the next door themselves.
 const HELP_DELAY = 10;
@@ -143,7 +143,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
       const level = contains(at) ? fearLevel(shojiFearPhase(fearRun, room, Boolean(run?.failureFor(body.id)), startled)) : 0;
       if (gesture && ((gesture.time -= dt) <= 0 || previousRun !== run || gesture.room !== room || observed && gesture.hold)) gesture = null;
       const base = {
-        order, say: [], action: { area: SHOJI_AREA, ...fearAction(level), ...(gesture && { id: gesture.id ?? 'hotel-reach', params: gesture.params }) },
+        order, say: [], action: { room: SHOJI_ROOM, ...fearAction(level), ...(gesture && { id: gesture.id ?? 'hotel-reach', params: gesture.params }) },
         // Respect the same expression preference as the hotel companion.
         present: (shown, { expressive }) => { if (!expressive) Object.assign(shown, fearAction(0)); }
       };
@@ -166,7 +166,7 @@ export function createShojiCompanion({ session, world, paused, join, leave, part
         const yaw = !down && friend ? friend.yaw : world.yaw(placementRoom);
         if (down) { stamina.reset(); task = null; deferred.clear(); clock = 0; exploration = null; }
         down = false; hiding = shelterMotion = gesture = refuge = null;
-        return { ...base, action: { area: SHOJI_AREA, ...fearAction(0) }, place: true, friend: { id: friend?.id, position: anchor, yaw: yaw ?? Math.PI } };
+        return { ...base, action: { room: SHOJI_ROOM, ...fearAction(0) }, place: true, friend: { id: friend?.id, position: anchor, yaw: yaw ?? Math.PI } };
       }
       // Nearby warnings are audible; distant encounters must not drive decisions.
       const rememberedDanger = Boolean(threatMemory);

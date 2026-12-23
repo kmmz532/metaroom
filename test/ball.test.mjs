@@ -39,7 +39,7 @@ function setup(t, colliders = [], storage = { x: 0, y: 0.6, z: 1 }, resolveColli
   const filters = {}, frames = [], items = {}, actor = new THREE.Group(), group = new THREE.Group();
   let holder = null;
   const context = {
-    plugin: name => (name === 'portal' ? { area: () => 'yard' } : null),
+    plugin: name => (name === 'portal' ? { room: () => 'yard' } : null),
     player: {
       group: actor, poseContext: () => null, movement: { isProne: () => false, jump: { active: false }, resolveCollisions },
       handItems: { available: id => !holder || holder === id, claim: id => ((holder ??= id) === id), release: id => { if (holder === id) holder = null; } }
@@ -49,7 +49,7 @@ function setup(t, colliders = [], storage = { x: 0, y: 0.6, z: 1 }, resolveColli
     register: (_kind, id, item) => { items[id] = item; },
     onDispose() {}
   };
-  const api = ball({ group, area: 'yard', storage, bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 }, colliders: () => colliders }).setup(context);
+  const api = ball({ group, room: 'yard', storage, bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 }, colliders: () => colliders }).setup(context);
   return { mesh: group.children[0], actor, items, filters, api, kick: () => { const item = items.ball.action(); assert.equal(item.verb, '蹴る'); return item.run(); }, act: () => items.ball.action(), run: seconds => { for (let i = 0; i < seconds * 60; i++) { if (items['ball.kick'].active()) items['ball.kick'].update(1 / 60); for (const fn of frames) fn(1 / 60); } } };
 }
 

@@ -100,6 +100,6 @@ test('restarting the baseline rebuilds presentation and collider from restored d
   const world = createBaselineWorld(undefined, restored);
   assert.equal(restored.read(DOOR_ID).version, 1);
   assert.equal(world.door.mesh.visible, false);
-  assert.equal(world.areas.annex.colliders.includes(world.door.data), false);
+  assert.equal(world.rooms.annex.colliders.includes(world.door.data), false);
   world.disposePresentation();
 });

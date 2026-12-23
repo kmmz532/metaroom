@@ -3,7 +3,7 @@
 //
 //   player: プレイヤーの Group / radius: 体の半径（m）
 //   world: {
-//     clampToArea(pos, radius): いる場所の範囲に収める。家具などの当たり判定を使う場所なら true を返す
+//     clampToRoom(pos, radius): いる場所の範囲に収める。家具などの当たり判定を使う場所なら true を返す
 //     colliders(): 当たり判定の箱の配列 { minX, maxX, minZ, maxZ, topY? }
 //     supports(): 乗れる箱の配列（topY を持つもの）
 //     ceiling: 天井の高さ
@@ -75,7 +75,7 @@ export function createMovement(ctx) {
   // colliders: 続けて何か所も調べるときに、一度求めた一覧を渡す（省略すると、そのつど求める）
   function resolveCollisions(pos, footY = 0, colliders = null, crawling = false, seated = false, step = 0) {
     const r = radius;
-    if (!world.clampToArea(pos, r)) return;
+    if (!world.clampToRoom(pos, r)) return;
     for (const c of colliders ?? world.colliders()) {
       if (crawling && c.pronePass) continue;
       if (seated && c.seatedPass && ctx.avatarHeight() * 0.70 <= c.clearance) continue;

@@ -1,5 +1,5 @@
 // マルチプレイのプラグイン。createPlayer の後に登録する。
-// アバター・送る姿勢・参加者の動かし方・座席・エリア・毎フレームの更新は createPlayer の戻り値（context.player）と、
+// アバター・送る姿勢・参加者の動かし方・座席・部屋・毎フレームの更新は createPlayer の戻り値（context.player）と、
 // チャットの表示は chat プラグイン（あれば）とつなぐ。
 // options は createMultiplayer と同じ（multiplayer.js の先頭に一覧がある）。指定した項目は既定のものを置き換える。
 // 戻り値の API: locks（共有のロック）・flush(key)・isConnected()・isHost()・selfId()・hostId()・isSeatOccupied(seat)・hostCharacter(id, read)・memberLabel(id)・members()・

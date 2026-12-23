@@ -10,7 +10,7 @@
 import { createDebugLog, createDebugPanel, DEBUG_ENABLED, debugButton, pickObject } from '../../debug.js';
 import { savePref } from '../../prefs.js';
 import { sceneStatistics } from '../../performance-monitor.js';
-import { measurePortalAreaCandidates } from '../../world/area-visibility-diagnostics.js';
+import { measurePortalRoomCandidates } from '../../world/area-visibility-diagnostics.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
@@ -67,23 +67,23 @@ export default function debug({ log: sharedLog = null } = {}) {
           ...top.map((entry) => `${entry.name}: ${entry.meshes} meshes, ${entry.triangles} tris`)
         ].join('\n');
       };
-      const portalAreaVisibility = () => {
+      const portalRoomVisibility = () => {
         const portal = context.plugin('portal', { optional: true });
-        const areas = context.registry('area');
-        if (!portal || areas.entries().length === 0) return null;
-        const currentId = portal.area();
-        return measurePortalAreaCandidates({
-          areas: areas.entries(),
+        const rooms = context.registry('room');
+        if (!portal || rooms.entries().length === 0) return null;
+        const currentId = portal.room();
+        return measurePortalRoomCandidates({
+          rooms: rooms.entries(),
           portals: portal.list(),
           currentId,
           nextId: portal.current()?.to ?? currentId
         });
       };
-      const portalAreaLine = () => {
-        const result = portalAreaVisibility();
-        if (!result) return '[portal-area-candidates] unavailable';
+      const portalRoomLine = () => {
+        const result = portalRoomVisibility();
+        if (!result) return '[portal-room-candidates] unavailable';
         return [
-          `[portal-area-candidates] ${result.candidateCount} candidates / ${result.visibleCount} visible`,
+          `[portal-room-candidates] ${result.candidateCount} candidates / ${result.visibleCount} visible`,
           `depth ${result.maxDepth}, ${result.searchMs.toFixed(3)} ms`,
           `candidate-not-visible ${result.candidateNotVisibleCount}`,
           `visible-outside-candidates ${result.visibleOutsideCandidatesCount}`,
@@ -93,8 +93,8 @@ export default function debug({ log: sharedLog = null } = {}) {
       const gpu = `gpu: ${gpuName(renderer)}`;
       const positionLine = () => {
         const pos = context.player?.position;
-        const area = context.plugin('portal', { optional: true })?.area?.() ?? '-';
-        return pos ? `pos: x ${pos.x.toFixed(2)} y ${pos.y.toFixed(2)} z ${pos.z.toFixed(2)} / area ${area}` : 'pos: -';
+        const room = context.plugin('portal', { optional: true })?.room?.() ?? '-';
+        return pos ? `pos: x ${pos.x.toFixed(2)} y ${pos.y.toFixed(2)} z ${pos.z.toFixed(2)} / room ${room}` : 'pos: -';
       };
       const renderLine = () => {
         const leases = rendering?.activeReasons?.join(', ') || 'none';
@@ -103,9 +103,9 @@ export default function debug({ log: sharedLog = null } = {}) {
         ).join(', ') || 'none';
         return `[render] ${rendering?.running ? 'running' : 'stopped'} / requested ${rendering?.requested ? 'yes' : 'no'} / leases ${leases} / hooks ${hooks}`;
       };
-      const report = () => [positionLine(), gpu, renderLine(), monitor.report({ recent: 120 }), portalAreaLine(), sceneLines()].join('\n');
+      const report = () => [positionLine(), gpu, renderLine(), monitor.report({ recent: 120 }), portalRoomLine(), sceneLines()].join('\n');
       // 表示中の文は毎秒作り直す。Portal候補の探索は計測のみで、group.visible は変更しない。
-      log.sections.push(({ live }) => (live ? [positionLine(), gpu, renderLine(), monitor.report(), portalAreaLine()].join('\n') : report()));
+      log.sections.push(({ live }) => (live ? [positionLine(), gpu, renderLine(), monitor.report(), portalRoomLine()].join('\n') : report()));
       log.details.push(() => ({
         gpu,
         rendering: {
@@ -118,7 +118,7 @@ export default function debug({ log: sharedLog = null } = {}) {
         },
         performance: monitor.data(),
         scene: sceneStatistics(scene, 50),
-        portalAreaVisibility: portalAreaVisibility()
+        portalRoomVisibility: portalRoomVisibility()
       }));
       const api = { log, get enabled() { return enabled; }, report, data: () => log.data(), reset: monitor.reset };
       globalThis.metaroomDebug = api;

@@ -322,7 +322,7 @@ export function createAvatarLoader({
     root.visible = false;
     useFloatJoints(root);
     try {
-      // 待つ間にエリアを移るとライトの数が変わり、別のシェーダーが要る。増えなくなるまで繰り返す
+      // 待つ間に部屋を移るとライトの数が変わり、別のシェーダーが要る。増えなくなるまで繰り返す
       for (let i = 0; i < 3; i++) {
         const known = new Set(renderer.info.programs);
         // まとめて作り始めると描画が止まるため、少しずつフレームを空けて頼む

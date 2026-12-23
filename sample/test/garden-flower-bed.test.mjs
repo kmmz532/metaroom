@@ -100,7 +100,7 @@ test('garden planters block walking, allow jumping onto the soil, and preserve w
   const player = new THREE.Group();
   const movement = createMovement({
     player, radius: 0.25,
-    world: { ceiling: 4, clampToArea: () => true, colliders: () => garden.colliders, supports: () => garden.supports },
+    world: { ceiling: 4, clampToRoom: () => true, colliders: () => garden.colliders, supports: () => garden.supports },
     avatarHeight: () => 1.6,
     view: { firstPerson: () => false, secondPerson: () => false, yaw: () => 0 },
     input: { sprintHeld: () => false, setSprintHeld() {}, sneakHeld: () => false, showCrouch() {}, showProne() {} },
@@ -142,7 +142,7 @@ test('visitors climb the fountain step, hop over its rim, wade to the baluster a
   const player = new THREE.Group();
   const movement = createMovement({
     player, radius: 0.25,
-    world: { ceiling: 20, clampToArea: () => true, colliders: () => near, supports: () => near.filter(box => box.topY !== undefined) },
+    world: { ceiling: 20, clampToRoom: () => true, colliders: () => near, supports: () => near.filter(box => box.topY !== undefined) },
     avatarHeight: () => 1.6,
     view: { firstPerson: () => false, secondPerson: () => false, yaw: () => 0 },
     input: { sprintHeld: () => false, setSprintHeld() {}, sneakHeld: () => false, showCrouch() {}, showProne() {} },

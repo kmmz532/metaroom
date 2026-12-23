@@ -1,7 +1,7 @@
 // 見えている物のシェーダーが揃うまで描画を待ち、揃ってから描く。
 // 描いた瞬間に作ると、1つずつ完成を待つため画面が固まる。先にまとめて作り始めると GPU が並列に進め、その間も操作を受け付ける。
 // 待つ間は前の画面が残る。包んだ関数は、描かなかったときに false を返す（レンダーターゲットに描いて画面へ写す効果は、false なら写さない）。
-// createMetaroom が組み込み、起動時と、表示するエリア（登録先 area の group）が変わったときに働く。
+// createMetaroom が組み込み、起動時と、表示する部屋（登録先 room の group）が変わったときに働く。
 import * as THREE from 'three';
 import { compileShadows, resetLights } from './shader-warmup.js';
 

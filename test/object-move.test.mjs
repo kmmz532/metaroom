@@ -14,19 +14,19 @@ function setup() {
   const objects = new Map([
     ['box', { id: 'box', group, target: { x: 0, z: 0, wz: 0 }, initial: [0, 0, 0], radius: 0.3, lift: 0.5 }]
   ]);
-  let area = 'home';
+  let room = 'home';
   const mover = createObjectMover({
     objects,
-    area: { halfW: 2, halfD: 2 },
-    areas: { hall: { bounds: { minX: 8, maxX: 12, minZ: -1, maxZ: 1 }, group: hall } },
-    currentArea: () => area,
+    room: { halfW: 2, halfD: 2 },
+    rooms: { hall: { bounds: { minX: 8, maxX: 12, minZ: -1, maxZ: 1 }, group: hall } },
+    currentRoom: () => room,
     colliders: [],
     player: () => new THREE.Group()
   });
-  return { mover, objects, group, home, hall, setArea: (id) => (area = id) };
+  return { mover, objects, group, home, hall, setRoom: (id) => (room = id) };
 }
 
-test('ほかのエリアに置き、元のエリアへ戻す', () => {
+test('ほかの部屋に置き、元の部屋へ戻す', () => {
   const { mover, group, home, hall } = setup();
   assert.equal(mover.validate('box', [11, 0, 0, 'hall']), true);
   assert.equal(mover.validate('box', [13, 0, 0, 'hall']), false);
@@ -41,12 +41,12 @@ test('ほかのエリアに置き、元のエリアへ戻す', () => {
   assert.deepEqual(mover.read('box'), [1, 1, 0, 'home']);
 });
 
-test('持っている物は今いるエリアに置く', () => {
-  const { mover, setArea } = setup();
-  setArea('hall');
+test('持っている物は今いる部屋に置く', () => {
+  const { mover, setRoom } = setup();
+  setRoom('hall');
   const v = mover.carryPlacement(new THREE.Vector3(10, 0, 0), 0, 0);
   assert.equal(v[3], 'hall');
-  setArea('home');
+  setRoom('home');
   assert.equal(mover.carryPlacement(new THREE.Vector3(0, 0, 0), 0, 0)[3], 'home');
 });
 
@@ -60,7 +60,7 @@ test('ホストが確かめた位置は、まだ動かしていない物と重�
   };
   const mover = createObjectMover({
     objects: new Map([item('a', 0), item('b', 1)]),
-    area: { halfW: 2, halfD: 2 },
+    room: { halfW: 2, halfD: 2 },
     colliders: [],
     player: () => new THREE.Group()
   });
@@ -89,7 +89,7 @@ test('1人称で向いていない方の物を持っても、物の向きは変�
   const view = Math.PI;
   const mover = createObjectMover({
     objects: new Map([['chair', { id: 'chair', group, target, initial: [0, 0.6, 0.3], radius: 0.3, lift: 0.5 }]]),
-    area: { halfW: 2, halfD: 2 },
+    room: { halfW: 2, halfD: 2 },
     colliders: [],
     player: () => player,
     facing: () => view,
@@ -124,7 +124,7 @@ test('canHandle が false の間は、持ち続けるが置けない', async () 
   player.position.z = -0.6;
   const mover = createObjectMover({
     objects,
-    area: { halfW: 3, halfD: 3 },
+    room: { halfW: 3, halfD: 3 },
     colliders: [],
     player: () => player,
     canHandle: () => handle,

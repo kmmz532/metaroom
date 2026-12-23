@@ -1,9 +1,9 @@
 // 重さの計測。?debug のときだけ createMetaroom が作り、debug プラグインが表示する。
-// フレームごとの時間を集め、今いるエリアごとにまとめる。1秒ごとの値も残す
+// フレームごとの時間を集め、今いる部屋ごとにまとめる。1秒ごとの値も残す
 //   frame(run, { paced }): 1フレームの処理を包む。paced は描画を意図して間引いているか（間隔を統計に入れない）
 //   measure(id, fn): プラグインの処理を包み、かかった時間を id ごとに足す（中で呼んだほかのプラグインの分は除く）
 //   render(draw): 描画の処理を包む / report(): 貼り付けやすい表 / data(): 保存用の値 / reset()
-const FRAMES = 6000; // エリアごとに残すフレーム数
+const FRAMES = 6000; // 部屋ごとに残すフレーム数
 const SECONDS = 1800; // 1秒ごとの値を残す数
 
 const round = (value, digits = 1) => (value === null || value === undefined ? null : Number(value.toFixed(digits)));

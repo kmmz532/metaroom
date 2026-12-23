@@ -85,7 +85,7 @@
 | input:sprint | 2 |
 | photo:start | 2 |
 | menu:items | 2 |
-| area:visible | 2 |
+| room:visible | 2 |
 | object:material | 2 |
 | chat:input | 2 |
 | daylight:change | 2 |
