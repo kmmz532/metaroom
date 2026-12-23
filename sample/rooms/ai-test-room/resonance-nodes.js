@@ -54,7 +54,7 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.font = '28px sans-serif';
     ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Walk to play; blue = edit, amber = replay', plateCanvas.width / 2, 140);
+    ctx.fillText('Walk to play; use Undo, Replay or Clear', plateCanvas.width / 2, 140);
   }
 
   const plateTexture = staticCanvasTexture(plateCanvas);
@@ -280,7 +280,7 @@ export function createResonanceNodes(THREE, options = {}) {
     });
   }
 
-  function restartEcho() {
+  function restartEcho(active = -1) {
     phraseStep = 0;
     echoTimer = 0;
     replayRequested = false;
@@ -291,7 +291,7 @@ export function createResonanceNodes(THREE, options = {}) {
     pulse.visible = false;
     echoRemaining = phrase.length * 2;
     quietTime = 0;
-    refreshScore();
+    refreshScore(active);
   }
 
   function undoNote() {
@@ -324,17 +324,7 @@ export function createResonanceNodes(THREE, options = {}) {
           nodes[removed.index].memory = 0;
         }
       }
-      phraseStep = 0;
-      echoTimer = 0;
-      replayRequested = false;
-      wasEchoing = false;
-      trail.visible = false;
-      trailFrom = -1;
-      trailDuration = 0;
-      pulse.visible = false;
-      echoRemaining = phrase.length * 2;
-      quietTime = 0;
-      refreshScore(phrase.length - 1);
+      restartEcho(phrase.length - 1);
     }
 
     playTone(node.freq, fromMemory ? 0.035 : 0.065);
