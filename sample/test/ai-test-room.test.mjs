@@ -81,9 +81,9 @@ test('Code Lab animates object position, rotation and scale on simulation ticks'
     }, { duration: 1, easing: 'linear' });
   `);
   assert.equal(group.children.length, 1);
-  hooks.emit('simulation:tick', 0.5);
+  for (let i = 0; i < 5; i++) hooks.emit('simulation:tick', 0.1);
   assert.ok(Math.abs(group.children[0].position.x - 1) < 1e-6);
-  hooks.emit('simulation:tick', 0.5);
+  for (let i = 0; i < 5; i++) hooks.emit('simulation:tick', 0.1);
   assert.equal(await execution, null);
   assert.ok(Math.abs(group.children[0].position.x - 2) < 1e-6);
   assert.ok(Math.abs(group.children[0].rotation.y - Math.PI / 2) < 1e-6);
