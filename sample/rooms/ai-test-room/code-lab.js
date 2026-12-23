@@ -20,6 +20,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   let cancelled = false;
   let activeWorker = null;
   let workerResolve = null;
+  let workerRunId = 0;
   const workerObjects = new Map();
   let move = { forward: 0, right: 0 };
   let moveRemaining = 0;
@@ -112,7 +113,6 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     moveResolve?.();
     moveResolve = null;
     moveReject = null;
-    workerObjects.clear();
     invalidate();
     const resolve = workerResolve;
     workerResolve = null;
@@ -169,9 +169,10 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         }
       };
       worker.onerror = (event) => finishWorker(new Error(event.message || 'Code Lab worker failed'));
-      worker.postMessage({ type: 'start', code: String(code) });
+      worker.postMessage({ type: 'start', code: String(code), runId: ++workerRunId });
     } catch (error) {
-      finishWorker(error);
+      if (activeWorker) finishWorker(error);
+      else { running = false; resolve(error); }
     }
   });
 
@@ -180,9 +181,14 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     objects: {
       box: (options) => createPrimitive('box', options),
       sphere: (options) => createPrimitive('sphere', options),
-      clear: () => { for (const object of [...objects]) {
-        group.remove(object); object.geometry.dispose(); object.material.dispose(); objects.delete(object);
-      } invalidate(); }
+      clear: () => {
+        for (const object of [...objects]) {
+          group.remove(object); object.geometry.dispose(); object.material.dispose(); objects.delete(object);
+        }
+        for (const handle of workerObjects.values()) handle.remove();
+        workerObjects.clear();
+        invalidate();
+      }
     },
     async run(code, { onLog = () => {} } = {}) {
       if (running) this.stop();
