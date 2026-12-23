@@ -1,44 +1,94 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  choiceRects, hitChoice, hologramLayout, hitRect, normalizeHologramContent
+  hologramLayout, hitRect, normalizeHologramContent
 } from '../src/plugins/hologram/index.js';
 
-test('hologram choices are laid out without overlap and hit-tested by UV', () => {
-  const rects = choiceRects(4);
-  assert.equal(rects.length, 4);
-  for (let i = 1; i < rects.length; i++)
-    assert.ok(rects[i].y >= rects[i - 1].y + rects[i - 1].height);
-  assert.equal(hitChoice(rects, 0.5, rects[0].y + rects[0].height / 2), 0);
-  assert.equal(hitChoice(rects, 0.5, rects[3].y + rects[3].height / 2), 3);
-  assert.equal(hitChoice(rects, 0.01, 0.5), -1);
-  assert.equal(hitChoice(rects, 0.5, 0.1), -1);
-  assert.deepEqual(choiceRects(0), []);
-  assert.throws(() => choiceRects(-1), /non-negative/);
+const quizElements = () => [
+  { type: 'text', text: '問題', size: 'title', align: 'center' },
+  { type: 'text', text: '本文' },
+  { type: 'row', children: [
+    { type: 'button', id: 'a', label: 'A' },
+    { type: 'button', id: 'b', label: 'B', tone: 'success', disabled: true }
+  ]},
+  { type: 'row', children: [
+    { type: 'button', id: 'c', label: 'C', tone: 'warning' },
+    { type: 'button', id: 'd', label: 'D', disabled: true }
+  ]},
+  { type: 'spacer' },
+  { type: 'button', id: 'next', label: '次へ' }
+];
+
+test('hologram generic elements are laid out without overlap', () => {
+  const entries = hologramLayout(quizElements());
+  const buttons = entries.filter((e) => e.element.type === 'button');
+  assert.deepEqual(buttons.map((b) => b.element.id), ['a', 'b', 'c', 'd', 'next']);
+  // row の中は横並び、次の row は下
+  assert.equal(buttons[0].rect.y, buttons[1].rect.y);
+  assert.ok(buttons[1].rect.x > buttons[0].rect.x);
+  assert.ok(buttons[2].rect.y > buttons[0].rect.y);
+  assert.ok(buttons[4].rect.y > buttons[3].rect.y);
+  for (const { rect } of entries) {
+    assert.ok(rect.x >= 0 && rect.x + rect.width <= 1);
+    assert.ok(rect.y >= 0 && rect.y + rect.height <= 1);
+  }
+  const rects = buttons.map((b) => b.rect);
+  assert.equal(hitRect(rects, 0.2, rects[0].y + rects[0].height / 2), 0);
+  assert.equal(hitRect(rects, 0.01, 0.5), -1);
+  assert.deepEqual(hologramLayout([]), []);
 });
 
-test('hologram layout puts choices in columns and actions below without overlap', () => {
-  const { choices, actions } = hologramLayout(4, 1, 2);
-  assert.equal(choices[0].y, choices[1].y);
-  assert.ok(choices[1].x > choices[0].x);
-  assert.ok(choices[2].y > choices[0].y);
-  const lastChoiceBottom = Math.max(...choices.map((r) => r.y + r.height));
-  assert.ok(actions[0].y >= lastChoiceBottom);
-  assert.equal(hitRect(actions, 0.5, actions[0].y + actions[0].height / 2), 0);
-  assert.throws(() => hologramLayout(4, 1, 0), /columns/);
+test('hologram row flex splits width by ratio', () => {
+  const entries = hologramLayout([
+    { type: 'row', children: [
+      { type: 'spacer' },
+      { type: 'button', id: 'go', label: 'Go', flex: 2 },
+      { type: 'spacer' }
+    ]}
+  ]);
+  const button = entries.find((e) => e.element.type === 'button');
+  assert.ok(button.rect.width > entries[0].rect.width * 1.9);
+  assert.ok(Math.abs(button.rect.x + button.rect.width / 2 - 0.5) < 0.001);
 });
 
-test('hologram content declares choice states and actions, rejecting bad declarations', () => {
+test('hologram content rejects bad element declarations with reasons', () => {
+  const content = normalizeHologramContent({ elements: quizElements() });
+  assert.equal(content.elements.length, 6);
+  assert.throws(() => normalizeHologramContent({ choices: ['A'] }), /elements|type/);
+  assert.throws(() => normalizeHologramContent({ elements: [{ type: 'choice', label: 'A' }] }), /type/);
+  assert.throws(() => normalizeHologramContent({ elements: [{ type: 'button', label: 'A' }] }), /id/);
+  assert.throws(() => normalizeHologramContent({ elements: [
+    { type: 'button', id: 'a', label: 'A' }, { type: 'button', id: 'a', label: 'B' }
+  ]}), /duplicated/);
+  assert.throws(() => normalizeHologramContent({ elements: [
+    { type: 'button', id: 'a', label: 'A', tone: 'correct' }
+  ]}), /tone/);
+  assert.throws(() => normalizeHologramContent({ elements: [{ type: 'text' }] }), /text/);
+  assert.throws(() => normalizeHologramContent({ elements: [{ type: 'row', children: [] }] }), /children/);
+});
+
+test('hologram caller customization: padding, width, style, custom draw', () => {
+  const draw = () => {};
   const content = normalizeHologramContent({
-    title: '問題', columns: 2,
-    choices: ['A', { label: 'B', state: 'correct' }, { label: 'C', state: 'mine' },
-      { label: 'D', state: 'disabled' }],
-    actions: [{ id: 'next', label: '次へ' }]
+    padding: 0.1, gap: 0.03,
+    elements: [
+      { type: 'text', text: '題', size: 'title', weight: 'normal', color: '#ff0',
+        style: { fontScale: 1.5 } },
+      { type: 'button', id: 'x', label: 'X', width: 0.4, alignSelf: 'center',
+        style: { fill: '#123', stroke: '#456', color: '#fff', radius: 4 }, draw }
+    ]
   });
-  assert.deepEqual(content.choices.map((c) => c.state),
-    ['normal', 'correct', 'mine', 'disabled']);
-  assert.deepEqual(content.actions, [{ id: 'next', label: '次へ', disabled: false }]);
-  assert.throws(() => normalizeHologramContent({ choices: [{ label: 'A', state: 'x' }] }), /state/);
-  assert.throws(() => normalizeHologramContent({ actions: [{ label: '次へ' }] }), /id/);
-  assert.throws(() => normalizeHologramContent({ choices: [{}] }), /label/);
+  assert.equal(content.padding, 0.1);
+  assert.equal(content.elements[0].weight, 'normal');
+  assert.equal(content.elements[1].style.fill, '#123');
+  assert.equal(content.elements[1].draw, draw);
+  const entries = hologramLayout(content);
+  const button = entries.find((e) => e.element.type === 'button');
+  assert.equal(button.rect.width, 0.4);
+  assert.ok(Math.abs(button.rect.x + button.rect.width / 2 - 0.5) < 0.001);
+  assert.equal(entries[0].rect.x, 0.1);
+  assert.throws(() => normalizeHologramContent({ padding: 0.6, elements: [] }), /padding/);
+  assert.throws(() => normalizeHologramContent({ elements: [
+    { type: 'button', id: 'x', label: 'X', draw: 'no' }
+  ]}), /draw/);
 });

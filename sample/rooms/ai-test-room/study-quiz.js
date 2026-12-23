@@ -39,44 +39,52 @@ export function installStudyQuiz({ host, x, z, group, box, material, exhibit, ho
       const p = localPlayer?.group?.position;
       return !p || (p.x - bx) ** 2 + (p.z - bz) ** 2 < 4.5 ** 2;
     },
-    onSelect: i => choose(i),
-    onAction: () => next()
+    onElement: id => (id.startsWith('choice-') ? choose(Number(id.slice(7))) : next())
   });
 
   const draw = () => {
     const q = questionId();
     const inQuestion = state.phase === 'question' || state.phase === 'reveal';
     const answered = state.answers[selfId()] !== undefined;
-    hologram.setContent({
-      title: text('quiz.title'),
-      meta: text('quiz.status', { level: state.level,
-        index: Math.min(state.index + 1, ROUND), total: ROUND }),
-      align: 'center',
-      columns: 2,
-      body: state.phase === 'idle' ? text('quiz.howto')
-        : state.phase === 'finished' ? text('quiz.finished') + '\n' +
-            state.players.slice().sort((a, b) => state.scores[b] - state.scores[a])
-              .map((id, i) => `${i + 1}. ${label(id)}  ${state.scores[id]}`).join('\n')
-        : text('quiz.q' + q),
-      note: inQuestion
-        ? (state.phase === 'reveal' ? text('quiz.reveal')
-          : text('quiz.answered', { answered: Object.keys(state.answers).length,
-            players: state.players.length, seconds: Math.ceil(state.timeLeft) })) +
-          '   ' + state.players.map(id => `${label(id)} ${state.scores[id]}`).join('   ')
-        : '',
-      choices: inQuestion ? LETTERS.map((letter, i) => ({
-        label: `${letter}. ${text('quiz.q' + q + '.' + i)}`,
-        accent: COLORS[i],
-        state: state.phase === 'reveal' && ANSWERS[q] === i ? 'correct'
-          : state.answers[selfId()] === i ? 'mine'
-          : state.phase === 'reveal' || answered ? 'disabled' : 'normal'
-      })) : [],
-      actions: state.phase === 'question' ? [] : [{
-        id: state.phase === 'reveal' ? 'next' : state.phase === 'finished' ? 'level-up' : 'start',
-        label: state.phase === 'reveal' ? text('quiz.next')
-          : state.phase === 'finished' ? text('quiz.levelUp') : text('quiz.start')
-      }]
+    const choiceButton = i => ({
+      type: 'button', id: 'choice-' + i,
+      label: `${LETTERS[i]}. ${text('quiz.q' + q + '.' + i)}`,
+      accent: COLORS[i], height: 0.13,
+      tone: state.phase === 'reveal' && ANSWERS[q] === i ? 'success'
+        : state.answers[selfId()] === i ? 'warning' : 'normal',
+      disabled: state.phase === 'reveal' || answered
     });
+    hologram.setContent({ elements: [
+      { type: 'text', text: text('quiz.title'), size: 'title', align: 'center' },
+      { type: 'text', size: 'small', align: 'center', color: '#38e0d0',
+        text: text('quiz.status', { level: state.level,
+          index: Math.min(state.index + 1, ROUND), total: ROUND }) },
+      { type: 'text', align: 'center', height: state.phase === 'finished' ? 0.34 : 0.15,
+        text: state.phase === 'idle' ? text('quiz.howto')
+          : state.phase === 'finished' ? text('quiz.finished') + '\n' +
+              state.players.slice().sort((a, b) => state.scores[b] - state.scores[a])
+                .map((id, i) => `${i + 1}. ${label(id)}  ${state.scores[id]}`).join('\n')
+          : text('quiz.q' + q) },
+      ...(inQuestion ? [
+        { type: 'text', size: 'small', align: 'center',
+          text: (state.phase === 'reveal' ? text('quiz.reveal')
+            : text('quiz.answered', { answered: Object.keys(state.answers).length,
+              players: state.players.length, seconds: Math.ceil(state.timeLeft) })) +
+            '   ' + state.players.map(id => `${label(id)} ${state.scores[id]}`).join('   ') },
+        { type: 'row', children: [choiceButton(0), choiceButton(1)] },
+        { type: 'row', children: [choiceButton(2), choiceButton(3)] }
+      ] : []),
+      ...(state.phase === 'question' ? [] : [
+        { type: 'row', children: [
+          { type: 'spacer' },
+          { type: 'button', flex: 2, height: 0.08,
+            id: state.phase === 'reveal' ? 'next' : state.phase === 'finished' ? 'level-up' : 'start',
+            label: state.phase === 'reveal' ? text('quiz.next')
+              : state.phase === 'finished' ? text('quiz.levelUp') : text('quiz.start') },
+          { type: 'spacer' }
+        ]}
+      ])
+    ]});
   };
   const broadcast = () => {
     draw();
