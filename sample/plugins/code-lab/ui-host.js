@@ -30,8 +30,13 @@ export function createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz,
         try {
           refresh();
         } catch (error) {
-          uiPanels.delete(id);
-          try { hologramPanel.dispose(); } catch {}
+          try {
+            hologramPanel.dispose();
+            uiPanels.delete(id);
+          } catch (cleanupError) {
+            // 破棄まで失敗した場合は管理情報を残し、runtime.dispose()で再試行する。
+            throw new AggregateError([error, cleanupError], 'Code Lab UI panel creation and cleanup failed');
+          }
           throw error;
         }
         return true;
