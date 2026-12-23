@@ -48,6 +48,7 @@ export { createActionFinder, createActions } from './interaction/actions.js';
 export { keyCapIcon, mouseRightIcon, renderActionPrompt } from './ui/action-prompt.js';
 export { createObjects, defineRoom } from './world/objects.js';
 export { WorldObject, StaticObject, Entity, EntityObject, AvatarEntity, attachSeat } from './world/world-object.js';
+export { attach, createAttachment } from './world/attachment.js';
 export { WorldRuntime } from './world/world-runtime.js';
 export { createWorldHost, createWorldReplica } from './world/world-sharing.js';
 export { createWorldSharingEndpoint, WORLD_SHARING_MESSAGES } from './world/world-sharing-endpoint.js';

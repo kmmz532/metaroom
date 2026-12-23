@@ -1,32 +1,26 @@
-import * as THREE from 'three';
+import { createAttachment } from './attachment.js';
 
-// 座席を動くオブジェクトに取り付ける。seat.anchor（Object3D）と
-// seat.local（anchorローカル座標の座面位置）・seat.localYaw を宣言すると、
-// x / wz / seatY / faceYaw はanchorの現在のワールド変換から毎回計算される。
-// 乗り物のように親が動いても、座席のワールド位置が古くならない。
-// 座った側（sitting）はこの現在値を毎フレーム読み直して追従する。
+// 座席を動くオブジェクトに取り付ける。座席専用の仕組みではなく、
+// 共通の追従（attachment.js）に座席のフィールド名を結び付けたもの。
+// anchor / local / localYaw を宣言すると x / wz / seatY / faceYaw は
+// 親の現在の姿勢から毎回計算され、座ったアバターが追従する。
 export function attachSeat(seat) {
-  if (!seat?.anchor) return seat;
-  const { anchor } = seat;
-  if (typeof anchor.localToWorld !== 'function' || !seat.local ||
-      ![seat.local.x, seat.local.y, seat.local.z].every(Number.isFinite))
-    throw new Error('anchored seat needs anchor Object3D and finite local {x, y, z}');
-  const world = () => {
-    anchor.updateWorldMatrix(true, false);
-    return anchor.localToWorld(new THREE.Vector3(seat.local.x, seat.local.y, seat.local.z));
-  };
-  const yaw = () => {
-    anchor.updateWorldMatrix(true, false);
-    const q = anchor.getWorldQuaternion(new THREE.Quaternion());
-    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
-    return Math.atan2(fwd.x, fwd.z) + (seat.localYaw ?? 0);
-  };
-  Object.defineProperties(seat, {
-    x: { enumerable: true, get: () => world().x },
-    wz: { enumerable: true, get: () => world().z },
-    seatY: { enumerable: true, get: () => world().y },
-    faceYaw: { enumerable: true, get: yaw },
-    approachYaw: { enumerable: true, get: () => yaw() + (seat.localApproachYaw ?? 0) }
+  if (!seat?.anchor && !seat?.parent) return seat;
+  if (!seat.local)
+    throw new Error('anchored seat needs anchor and finite local {x, y, z}');
+  const attachment = createAttachment({
+    parent: seat.parent ?? seat.anchor, local: seat.local, localYaw: seat.localYaw ?? 0
+  });
+  attachment.bind(seat, {
+    x: 'x', wz: 'z', seatY: 'y', faceYaw: 'yaw',
+    approachYaw: { from: 'yaw', offset: seat.localApproachYaw ?? 0 }
+  });
+  // 進行方向で向きを変える乗り物（トロッコ）が seat.localYaw を
+  // 書き換えられるよう、attachment へ通す。
+  Object.defineProperty(seat, 'localYaw', {
+    enumerable: true, configurable: true,
+    get: () => attachment.localYaw,
+    set: (value) => { attachment.localYaw = value; }
   });
   return seat;
 }

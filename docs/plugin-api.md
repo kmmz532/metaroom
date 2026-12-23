@@ -575,6 +575,30 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 アクションメニューは `host.menu` の `root` に登録した項目を並べる。開く操作 `menu` を `command` に登録し、`menuKey`（既定 `KeyR`。`null` で登録しない）を `keybind` に登録する。操作ガイドの操作 `help` も登録し、`helpKey`（既定 `KeyH`）を `keybind` に登録する。`menu.button`（既定 `btn-action-menu`）の要素を押すとメニューを開く。メニューには「設定」と「ツール → 操作ガイド」を加える（`menu: { items: false }` で加えない）。開くときはポインターロックを外し、閉じるときにフック `menu:relock` で知らせる。開けるかどうかはフック `menu:open`（判定）で決める。設定画面には「画質」と「キー設定」の節を加える。`settings: { quality: false, keys: false }` で加えないようにできる。
 
+## 追従（attachment）
+
+座席に限らず、動く親に対する相対位置を持つものは共通の追従仕組みで表す。乗り物の座席、運ばれる物、親に付いて動く表示・操作対象・当たり判定の位置などが対象で、プラグインごとに座標を書き換え続けない。親と相対位置（`local` / `localYaw`）を一度宣言すれば、ワールド位置・向きは親の現在の姿勢から毎回計算される。
+
+```js
+import { attach, createAttachment } from 'metaroom';
+
+// 姿勢だけ欲しいとき・素のレコードのフィールドを生きた値にしたいとき
+const a = createAttachment({ parent: cart, local: { x: -0.35, y: 0.66, z: 0 }, localYaw: Math.PI / 2 });
+a.pose();      // { x, y, z, wz, yaw, faceYaw }
+const seat = a.bind({ area: 'garden', floorY: 0 },
+  { x: 'x', wz: 'z', seatY: 'y', faceYaw: 'yaw', approachYaw: 'yaw' });
+
+// 対象そのものを毎フレーム追従させたいとき
+const handle = attach(child, { parent: cart, local: { x: 0, y: 1, z: 0 }, hooks: context.hooks });
+handle.detach();   // 追従を止める（最後の姿勢のまま）
+```
+
+- 親（`parent` / `anchor`）は `THREE.Object3D`（入れ子の親・回転・拡縮込み）、`{ position: {x, y, z}, yaw }` のような素の姿勢オブジェクト（`yaw` の代わりに `heading` / `rotation.y`、`{x, y, z, yaw}` でも可）、姿勢を返す関数のどれでもよい。
+- `attach` の対象は Object3D、`{position, rotation}`、`{x, y, z, yaw?}` の素のオブジェクト、姿勢を受け取る関数のどれでもよい。`followYaw: false` で向きは追従しない。`hooks` を渡さなければ `handle.update()` を自分で呼ぶ。
+- `bind(record, fields)` の `fields` は `{ キー: 'x'|'y'|'z'|'wz'|'yaw'|'faceYaw' }`、`{ キー: { from: 'yaw', offset } }`、`{ キー: (pose) => 値 }`。結び付けたレコードには `record.attachment` が入り、進行方向などで `record.attachment.localYaw` を変えられる。
+- `attachSeat({ anchor, local, localYaw })` は座席フィールドへの結び付けの省略形として残る。
+- 不正な宣言（親なし、有限でない `local`、未知のオプション・フィールド名）は理由付きエラー。黙って動かない形は作らない。
+
 ## createPlayer
 
 `createPlayer(app, options)` は、自分のアバターと、移動・座る・視点・視点入力・タッチ操作・写真モード・Webカメラ追跡をまとめて作る。`app` には `createMetaroom` の戻り値を渡す。
@@ -584,7 +608,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | `spawn` | 初期位置 `[x, y, z]` |
 | `ceiling` | 天井の高さ（m） |
 | `world` | `createMovement` の `world`（`clampToArea`・`colliders`・`supports`） |
-| `seats` | 座れる椅子の一覧を返す関数。動く物の座席は `attachSeat({ anchor, local: {x, y, z}, localYaw })` で親オブジェクトに取り付けると、`x` / `wz` / `seatY` / `faceYaw` が親の現在位置から計算され、座ったアバターが追従して移動先で降りられる（乗り物用。例: sample/plugins/trolley） |
+| `seats` | 座れる椅子の一覧を返す関数。動く物の座席は下記の追従仕組みで親に取り付けると、`x` / `wz` / `seatY` / `faceYaw` が親の現在位置から計算され、座ったアバターが追従して移動先で降りられる（例: sample/plugins/trolley） |
 | `bounds` | 写真のカメラとカメラを収める範囲 `{ minX, maxX, minZ, maxZ }` を返す関数 |
 | `clampCamera` | カメラの位置を収める処理。省略すると `bounds` と天井から求める |
 | `blocked` | 部屋の操作を止める間（メニューなど）に `true` を返す関数。`app.modal` で画面を開いている間（ダイアログを含む）は常に止める |

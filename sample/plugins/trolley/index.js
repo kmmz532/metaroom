@@ -3,7 +3,7 @@
 // 座ったアバターが動く座席に追従するのは sitting 側の仕事。
 import * as THREE from 'three';
 import { surface, surfaceUV } from '../../rooms/surfaces.js';
-import { attachSeat } from 'metaroom';
+import { createAttachment } from 'metaroom';
 import en_us from './lang/en_us.json';
 import ja_jp from './lang/ja_jp.json';
 
@@ -54,11 +54,13 @@ export default function trolley({ group }) {
       group.add(cart);
       // 2人分の座席（横並び、前向き）。車体と一緒に動く
       const cartSeats = [-0.24, 0.24].map((dz, i) => {
-        // 座席は車体に取り付ける。ワールド座標は車体の現在位置から
-        // 計算されるので、座ったアバターが置いていかれない。
-        const seat = attachSeat({ area: 'garden', anchor: cart,
-          local: { x: -0.35, y: 0.66, z: dz }, localYaw: Math.PI / 2,
-          floorY: 0, approachDistance: 1.1 });
+        // 座席は共通の追従仕組みで車体に取り付ける。ワールド座標は
+        // 車体の現在位置から計算されるので、座ったアバターが置いていかれない。
+        const attachment = createAttachment({ parent: cart,
+          local: { x: -0.35, y: 0.66, z: dz }, localYaw: Math.PI / 2 });
+        const seat = attachment.bind(
+          { area: 'garden', floorY: 0, approachDistance: 1.1 },
+          { x: 'x', wz: 'z', seatY: 'y', faceYaw: 'yaw', approachYaw: 'yaw' });
         context.register('seat', `trolley-${i}`, { seat });
         return { seat, dz };
       });
@@ -109,7 +111,7 @@ export default function trolley({ group }) {
         if (cart.position.x > TRACK_HALF) { cart.position.x = TRACK_HALF; dir = -1; }
         if (cart.position.x < -TRACK_HALF) { cart.position.x = -TRACK_HALF; dir = 1; }
         for (const { seat } of cartSeats)
-          seat.localYaw = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+          seat.attachment.localYaw = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         context.invalidate();
       });
       context.onDispose(() => {
