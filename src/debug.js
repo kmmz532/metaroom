@@ -85,7 +85,7 @@ export function createDebugLog({ enabled = DEBUG_ENABLED, renderer = null, forma
       ? entries.filter((e) => ['console', 'error', 'textureError'].includes(e.kind))
       : view === 'diag'
         ? entries.filter((e) => e.kind === 'console' && /^\[(bangs|paint)\]/.test(e.message))
-        : entries;
+        : view === 'perf' ? [] : entries;
     for (const e of shown) lines.push(...(formats[e.kind] || formatJson)(e));
     return ['```', ...lines, '```'].join(NL);
   };
