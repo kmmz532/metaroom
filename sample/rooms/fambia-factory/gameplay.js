@@ -25,8 +25,10 @@ const box = (parent, material, x, y, z, w, h, d, bevel = 0) => {
   return mesh;
 };
 
-export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t, origin, invalidate = () => {} }) {
-  const portal = () => host.plugins.get('portal');
+export function installFambiaFactoryGameplay({ group, context, origin }) {
+  const { hooks, t, invalidate = () => {} } = context;
+  const { showToast } = context.ui;
+  const portal = () => context.plugin('portal', { optional: true });
   const active = () => portal()?.room() === 'fambia-factory';
   const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.72, ...options });
   const steel = material(0x56636a, { metalness: 0.55, roughness: 0.38 });
@@ -37,7 +39,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
   const oreVein = material(0xc78b4b, { metalness: 0.35, roughness: 0.45 });
   const glow = material(0xff9b38, { emissive: 0xff5b12, emissiveIntensity: 1.5 });
   const colliders = [];
-  const factoryDefinitions = host.plugins.get('fambia-factory')?.getDefinitions?.();
+  const factoryDefinitions = context.plugin('fambia-factory', { optional: true })?.getDefinitions?.();
   const state = createFactoryState(factoryDefinitions);
   const { inventory, furnace, press } = state;
   // The starter installation is expressed on a grid; future placement tools can move these definitions.
@@ -173,7 +175,7 @@ export function installFambiaFactoryGameplay({ group, host, hooks, showToast, t,
     const translated = t(key);
     return translated === key ? item.replace(/-/g, ' ') : translated;
   };
-  const interact = (id, target, describe) => host.registries.register('interactable', id, {
+  const interact = (id, target, describe) => context.register('interactable', id, {
     action: () => active() ? ({ ...describe(), target, reach: 1.25 }) : null
   });
 

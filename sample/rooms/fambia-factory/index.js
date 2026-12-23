@@ -15,7 +15,7 @@ export const FAMBIA_FACTORY_BOUNDS = {
 
 // A deliberately spacious, mostly empty industrial plot. Future systems can
 // claim areas without having to resize or relocate the whole factory.
-export function createFambiaFactoryRoom(root, app) {
+export function createFambiaFactoryRoom(root, context) {
   const group = new THREE.Group();
   group.name = 'Fambia Factory';
   root.add(group);
@@ -43,7 +43,7 @@ export function createFambiaFactoryRoom(root, app) {
   // The initial footprint is intentionally simple; machines and props are
   // added by the room and its companion plugin as the world evolves.
   const colliders = [];
-  const gameplayColliders = installFambiaFactoryGameplay({ group, host: app.host, hooks: app.hooks, showToast: app.showToast, t: app.t, origin: FAMBIA_FACTORY_ORIGIN, invalidate: app.invalidate });
+  const gameplayColliders = installFambiaFactoryGameplay({ group, context, origin: FAMBIA_FACTORY_ORIGIN });
   colliders.push(...gameplayColliders);
   const spawn = { x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5, yaw: Math.PI };
 

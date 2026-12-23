@@ -23,10 +23,13 @@ export const GARDEN_ROOM = 'garden';
 const VIEW_DISTANCE = 72;
 const at = (x, z, y) => (y === undefined ? { x: GARDEN.x + x, z: GARDEN.z + z } : { x: GARDEN.x + x, y, z: GARDEN.z + z });
 
-export function installGarden(app, group) {
-  const { host, hooks, dialog, showToast, t } = app;
-  if (!host.plugins.has('water')) host.use(water({ prefPrefix: 'sample:' }));
-  const garden = createGarden(group, { createWater: host.plugins.get('water').create });
+export function installGarden(context, group) {
+  const { hooks, t } = context;
+  const { dialog, showToast, modal } = context.ui;
+  const { camera } = context.render;
+  const plugin = (id) => context.plugin(id, { optional: true });
+  if (!plugin('water')) context.use(water({ prefPrefix: 'sample:' }));
+  const garden = createGarden(group, { createWater: plugin('water').create });
   // Hidden until the room system shows it, so lobby frames skip garden work.
   group.visible = false;
   const inGarden = () => group.visible;
@@ -36,12 +39,12 @@ export function installGarden(app, group) {
   hooks.on('frame', createFountainSound({
     source: at(FOUNTAIN.x, FOUNTAIN.z),
     url: new URL('./assets/fountain.mp3', import.meta.url).href,
-    audio: () => host.plugins.get('audio'),
-    camera: app.camera,
+    audio: () => plugin('audio'),
+    camera,
     active: inGarden
   }), { active: inGarden });
 
-  host.registries.register('room', GARDEN_ROOM, {
+  context.register('room', GARDEN_ROOM, {
     group, build: garden.build, prepare: garden.prepare,
     bounds: GARDEN_BOUNDS, viewDistance: VIEW_DISTANCE,
     // Garden is open air: do not inherit the sample lobby's 2.8 m ceiling.
@@ -49,21 +52,21 @@ export function installGarden(app, group) {
     colliders: () => garden.colliders, supports: () => garden.supports
   });
 
-  if (!host.plugins.has('daylight')) host.use(daylight());
-  const sun = host.plugins.get('daylight');
+  if (!plugin('daylight')) context.use(daylight());
+  const sun = plugin('daylight');
   const sky = sun.createSky();
   sky.position.set(GARDEN.x, 0, GARDEN.z - 9);
   group.add(sky);
   garden.applyDaylight(sun.state());
   hooks.on('daylight:change', garden.applyDaylight);
 
-  if (!host.plugins.has('screen')) host.use(screen());
-  host.plugins.get('screen').add('garden-stage', { mesh: garden.screen, size: [STAGE.width, STAGE.height] });
-  if (!host.plugins.has('monitor')) host.use(monitor());
-  host.plugins.get('monitor').enableSharedUrl('garden-stage');
-  host.use(videoPlayer());
-  host.plugins.get('video-player').enableSharedVideo('garden-stage');
-  host.use(paint({
+  if (!plugin('screen')) context.use(screen());
+  plugin('screen').add('garden-stage', { mesh: garden.screen, size: [STAGE.width, STAGE.height] });
+  if (!plugin('monitor')) context.use(monitor());
+  plugin('monitor').enableSharedUrl('garden-stage');
+  context.use(videoPlayer());
+  plugin('video-player').enableSharedVideo('garden-stage');
+  context.use(paint({
     id: 'garden-paint',
     texture: garden.boardTexture,
     storageKey: 'sample:garden-board',
@@ -78,8 +81,8 @@ export function installGarden(app, group) {
   const screenTarget = at(STAGE.x, STAGE.z);
   const mapTarget = at(-4.4, 16.5);
   const mapView = createSurfaceView({
-    camera: app.camera, modal: app.modal, hooks, id: 'garden-map',
-    label: '庭園マップ', closeLabel: app.t('metaroom.dialog.close')
+    camera, modal, hooks, id: 'garden-map',
+    label: '庭園マップ', closeLabel: t('metaroom.dialog.close')
   });
   // The map is used on the notice board itself: the canvas and buttons cover its face exactly.
   function openMap() {
@@ -100,7 +103,7 @@ export function installGarden(app, group) {
       button.style.left = `${((x + w / 2) / canvas.width) * 100}%`;
       button.style.top = `${((y + h / 2) / canvas.height) * 100}%`;
       button.onclick = () => {
-        const portal = host.plugins.get('portal');
+        const portal = plugin('portal');
         const portalId = 'garden-map:' + id;
         if (!portal || portal.room() !== GARDEN_ROOM) return;
         const point = spawnPoint(id);
@@ -118,8 +121,8 @@ export function installGarden(app, group) {
     }
     mapView.open({ object: board, center: [0, 0, 0], size: [width, height] }, map);
   }
-  host.registries.register('interactable', 'garden-equipment', {
-    action: () => inGarden() && host.plugins.get('portal')?.room() === GARDEN_ROOM ? [
+  context.register('interactable', 'garden-equipment', {
+    action: () => inGarden() && plugin('portal')?.room() === GARDEN_ROOM ? [
       {
         target: mapTarget,
         name: '庭園マップ', verb: 'マップを開く', reach: 2.4,
@@ -132,7 +135,7 @@ export function installGarden(app, group) {
         reach: 1.25,
         label: 'Garden: Whiteboard',
         dialog: true,
-        run: () => host.plugins.get('garden-paint').open()
+        run: () => plugin('garden-paint').open()
       },
       {
         // Anywhere on the stage court in front of the screen.
@@ -142,18 +145,18 @@ export function installGarden(app, group) {
         reach: 7,
         label: 'Garden: Display',
         dialog: true,
-        run: () => host.plugins.get('video-player').open('garden-stage')
+        run: () => plugin('video-player').open('garden-stage')
       }
     ] : []
   });
-  host.use(memberBoard({ draw: garden.updateMembers, visible: inGarden }));
+  context.use(memberBoard({ draw: garden.updateMembers, visible: inGarden }));
 
   // Plugins that share state are installed after multiplayer, by the caller.
   function installPlay({ player } = {}) {
     if (!player?.playEmote) throw new Error('Garden play requires the local player');
 
-    host.use(mirror({ prefPrefix: 'sample:' }));
-    const reflector = host.plugins.get('mirror').create({ width: 8, height: 2.8, frame: 0x505b61 });
+    context.use(mirror({ prefPrefix: 'sample:' }));
+    const reflector = plugin('mirror').create({ width: 8, height: 2.8, frame: 0x505b61 });
     reflector.position.set(GARDEN.x + 18.05, 0.1, GARDEN.z);
     reflector.rotation.y = -Math.PI / 2;
     group.add(reflector);
@@ -163,22 +166,22 @@ export function installGarden(app, group) {
     // Share one basket count across the room. The basket sits on an existing mirror-lounge table.
     const basket = createAppleBasket(group, at(15.5, -2.35, 0.4));
     const appleInventory = createAppleBasketInventory(basket);
-    host.shared.value('garden.apple-basket', {
+    context.shared.value('garden.apple-basket', {
       get: () => basket.remaining,
       validate: value => Number.isInteger(value) && value >= 0 && value <= APPLE_COUNT,
       onChange: value => basket.setRemaining(value)
     });
-    host.registries.register('avatar-action', APPLE_EAT_ACTION_ID, () => createAppleEatingAction());
-    host.registries.register('avatar-action', APPLE_PICKUP_ACTION_ID, () => createApplePickupAction(null, basket.root.position));
-    host.registries.register('avatar-action', APPLE_RETURN_ACTION_ID, () => createApplePickupAction(null, basket.root.position, true));
-    host.registries.register('avatar-action', APPLE_HOLD_ACTION_ID, () => createAppleHoldingAction());
+    context.register('avatar-action', APPLE_EAT_ACTION_ID, () => createAppleEatingAction());
+    context.register('avatar-action', APPLE_PICKUP_ACTION_ID, () => createApplePickupAction(null, basket.root.position));
+    context.register('avatar-action', APPLE_RETURN_ACTION_ID, () => createApplePickupAction(null, basket.root.position, true));
+    context.register('avatar-action', APPLE_HOLD_ACTION_ID, () => createAppleHoldingAction());
     const appleSnack = createAppleBasketAiGame({
-      ai: () => host.plugins.get('ai-companion'),
+      ai: () => plugin('ai-companion'),
       basket,
-      room: () => host.plugins.get('portal')?.room(),
+      room: () => plugin('portal')?.room(),
       world: () => ({ boxes: () => player.rooms.colliders(), bounds: player.rooms.bounds() })
     });
-    host.registries.register('ai-game', 'garden-apple-snack', appleSnack);
+    context.register('ai-game', 'garden-apple-snack', appleSnack);
     let eating = false;
     let picking = false;
     let returning = false;
@@ -199,9 +202,9 @@ export function installGarden(app, group) {
       }
       if (eating && eatingTime >= 2.25) { eating = false; appleInventory.eat(); setHeldAppleVisible(player, false); }
     }, { active: () => eating || picking || returning });
-    host.registries.register('interactable', 'garden-apple-basket', {
+    context.register('interactable', 'garden-apple-basket', {
       action: () => {
-        if (!inGarden() || host.plugins.get('portal')?.room() !== GARDEN_ROOM || eating || picking || returning) return null;
+        if (!inGarden() || plugin('portal')?.room() !== GARDEN_ROOM || eating || picking || returning) return null;
         if (basket.remaining === 0 && !appleInventory.holding) {
           return {
             target: basket.root.position,
@@ -258,17 +261,17 @@ export function installGarden(app, group) {
         };
       }
     });
-    host.use(spatialPen({ ...placed, spawn: at(pen.x, pen.z, PEN_TRAY_Y + PEN_RADIUS) }));
-    host.use(spatialPen({ ...placed, key: 'garden-pen-2', spawn: at(pen.x + 0.35, pen.z, PEN_TRAY_Y + PEN_RADIUS), initialColor: 1 }));
-    host.use(spatialPen({ ...placed, key: 'garden-pen-3', spawn: at(pen.x - 0.35, pen.z, PEN_TRAY_Y + PEN_RADIUS), initialColor: 2 }));
+    context.use(spatialPen({ ...placed, spawn: at(pen.x, pen.z, PEN_TRAY_Y + PEN_RADIUS) }));
+    context.use(spatialPen({ ...placed, key: 'garden-pen-2', spawn: at(pen.x + 0.35, pen.z, PEN_TRAY_Y + PEN_RADIUS), initialColor: 1 }));
+    context.use(spatialPen({ ...placed, key: 'garden-pen-3', spawn: at(pen.x - 0.35, pen.z, PEN_TRAY_Y + PEN_RADIUS), initialColor: 2 }));
     const solids = [...garden.colliders];
     const colliders = () => {
       // The garden is built in steps, so its lists may still be growing.
       if (solids.length !== garden.colliders.length + garden.details.length) solids.splice(0, Infinity, ...garden.colliders, ...garden.details);
       return solids;
     };
-    host.use(ball({ ...placed, colliders, storage: at(rack.x - 0.4, rack.z, rackHeight(0.23)) }));
-    host.use(ball({
+    context.use(ball({ ...placed, colliders, storage: at(rack.x - 0.4, rack.z, rackHeight(0.23)) }));
+    context.use(ball({
       ...placed, colliders, id: 'garden-ball-2', label: '小さいボール',
       storage: at(rack.x + 0.4, rack.z, rackHeight(0.16)),
       restitution: 0.8, friction: 1.4, color: '#72a9df', radius: 0.16

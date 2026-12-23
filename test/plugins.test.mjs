@@ -526,7 +526,7 @@ test('no plugin uses the removed flat context entries (including destructuring)'
         if (match[1].includes(': {')) continue;
         if (new RegExp(`\\b(${flat})\\b`).test(match[1])) stale.push(`${root}/${entry} (destructured: ${match[1].trim()})`);
       }
-      for (const match of text.matchAll(/const \{([^}]*)\} = context/g)) {
+      for (const match of text.matchAll(/const \{([^}]*)\} = context(?![\w.])/g)) {
         if (match[1].includes(': {')) continue;
         if (new RegExp(`\\b(${flat})\\b`).test(match[1])) stale.push(`${root}/${entry} (destructured: ${match[1].trim()})`);
       }
