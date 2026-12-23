@@ -345,7 +345,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         level, (...values) => onLog({ level, text: values.map(format).join(' ') })
       ]));
       try {
-        const execute = new Function('avatar', 'objects', 'wait', 'console', '"use strict"; return (async () => {\n' + String(code) + '\n})();\\n//# sourceURL=metaroom-code-lab-user.js');
+        const execute = new Function('avatar', 'objects', 'wait', 'console', '"use strict"; return (async () => {\n' + String(code) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
         await execute(avatar, this.objects, wait, output);
         return null;
       } catch (error) {
