@@ -71,11 +71,44 @@ export function evaluateCodeLabChallenge(id, snap) {
   const boxes = snap?.boxes ?? 0, spheres = snap?.spheres ?? 0;
   const total = snap?.objectCount ?? (boxes + spheres);
   const top = snap?.maxTop ?? 0, spread = snap?.spread ?? 0;
+  const boxPositions = snap?.boxPositions ?? [];
+  const spherePositions = snap?.spherePositions ?? [];
   switch (id) {
-    case 'tower-5': return { passed: boxes >= 5 && top >= 2.5,
-      message: `箱 ${boxes}/5個・高さ ${top.toFixed(1)}/2.5m` };
-    case 'circle-8': return { passed: spheres >= 8 && spread >= 3,
-      message: `球 ${spheres}/8個・広がり ${spread.toFixed(1)}/3m` };
+    case 'tower-5': {
+      let tallestColumn = 0;
+      for (const base of boxPositions) {
+        const column = boxPositions
+          .filter(point => Math.abs(point.x - base.x) <= 0.35 && Math.abs(point.z - base.z) <= 0.35)
+          .map(point => point.y)
+          .sort((a, b) => a - b);
+        let current = 1;
+        for (let i = 1; i < column.length; i++) {
+          current = column[i] - column[i - 1] >= 0.45 && column[i] - column[i - 1] <= 0.85
+            ? current + 1 : 1;
+          tallestColumn = Math.max(tallestColumn, current);
+        }
+        tallestColumn = Math.max(tallestColumn, column.length ? 1 : 0);
+      }
+      const passed = boxes >= 5 && top >= 2.5 && tallestColumn >= 5;
+      return { passed, message: `箱 ${boxes}/5個・高さ ${top.toFixed(1)}/2.5m・連続 ${tallestColumn}/5段` };
+    }
+    case 'circle-8': {
+      const center = spherePositions.reduce((sum, point) => ({
+        x: sum.x + point.x / Math.max(1, spherePositions.length),
+        z: sum.z + point.z / Math.max(1, spherePositions.length)
+      }), { x: 0, z: 0 });
+      const angles = spherePositions.map(point => Math.atan2(point.z - center.z, point.x - center.x))
+        .sort((a, b) => a - b);
+      const radii = spherePositions.map(point => Math.hypot(point.x - center.x, point.z - center.z));
+      const maxGap = angles.length > 1
+        ? Math.max(...angles.map((angle, i) => (angles[(i + 1) % angles.length] - angle + Math.PI * 2) % (Math.PI * 2)))
+        : Math.PI * 2;
+      const radius = radii.length ? radii.reduce((sum, value) => sum + value, 0) / radii.length : 0;
+      const radialSpread = radii.length ? Math.max(...radii) - Math.min(...radii) : Infinity;
+      const circular = radius >= 1.5 && radialSpread <= 0.75 && maxGap <= Math.PI * 0.75;
+      const passed = spheres >= 8 && spread >= 3 && circular;
+      return { passed, message: `球 ${spheres}/8個・広がり ${spread.toFixed(1)}/3m` };
+    }
     case 'many-10': return { passed: total >= 10, message: `物 ${total}/10個` };
     default: return { passed: false, message: '未知の課題です' };
   }
@@ -824,14 +857,17 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     snapshot() {
       let boxes = 0, spheres = 0, maxTop = 0;
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      const boxPositions = [], spherePositions = [];
       for (const [mesh, body] of bodies) {
-        if (body.kind === 'sphere') spheres++; else boxes++;
+        const point = { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z };
+        if (body.kind === 'sphere') { spheres++; spherePositions.push(point); }
+        else if (body.kind === 'box') { boxes++; boxPositions.push(point); }
         maxTop = Math.max(maxTop, mesh.position.y + halfOf(mesh));
         minX = Math.min(minX, mesh.position.x); maxX = Math.max(maxX, mesh.position.x);
         minZ = Math.min(minZ, mesh.position.z); maxZ = Math.max(maxZ, mesh.position.z);
       }
       const spread = bodies.size ? Math.max(maxX - minX, maxZ - minZ) : 0;
-      return { objectCount: objects.size, boxes, spheres, maxTop, spread };
+      return { objectCount: objects.size, boxes, spheres, maxTop, spread, boxPositions, spherePositions };
     }
   };
   return api;
