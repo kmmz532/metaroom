@@ -60,7 +60,31 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   link.position.set(origin.x, 0.075, origin.z);
   link.visible = false;
   group.add(link);
+  // One marker per recorded second makes stationary portions of the route legible.
   const duration = 8;
+  const tickGeometry = new THREE.RingGeometry(0.055, 0.085, 12);
+  tickGeometry.rotateX(-Math.PI / 2);
+  const tickMaterial = new THREE.MeshBasicMaterial({ color: 0xffd28a, side: THREE.DoubleSide });
+  const ticks = Array.from({ length: duration }, () => {
+    const tick = new THREE.Mesh(tickGeometry, tickMaterial);
+    tick.visible = false;
+    group.add(tick);
+    return tick;
+  });
+  const updateTicks = samples => {
+    let cursor = 0;
+    ticks.forEach((tick, i) => {
+      const time = i + 1;
+      tick.visible = samples.length > 1 && samples[samples.length - 1].t >= time;
+      if (!tick.visible) return;
+      while (cursor + 1 < samples.length - 1 && samples[cursor + 1].t < time) cursor++;
+      const a = samples[cursor], b = samples[cursor + 1];
+      const k = (time - a.t) / (b.t - a.t);
+      tick.position.set(a.x + (b.x - a.x) * k, 0.08 + i * 0.001, a.z + (b.z - a.z) * k);
+      // Larger concentric rings distinguish successive seconds at the same location.
+      tick.scale.setScalar(1 + i * 0.35);
+    });
+  };
   let phase = 'idle', elapsed = 0, samples = [], cursor = 0, held = 0;
   const inside = p => p && Math.abs(p.y) < 0.8 &&
     Math.abs(p.x - origin.x) < 2 && Math.abs(p.z - origin.z) < 2.2;
@@ -69,6 +93,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   const reset = () => {
     phase = 'idle'; elapsed = 0; samples = []; cursor = 0; held = 0; ghost.visible = false;
     updateRoute(samples);
+    updateTicks(samples);
     clock.visible = false;
     link.visible = false;
     pads.forEach(pad => pad.material.emissive.setHex(0));
@@ -89,6 +114,8 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       ctx.fillText('Record 8 seconds on one pad.', w / 2, 116);
       ctx.fillText('Stand on the other during replay.', w / 2, 158);
       ctx.fillText('Hold both for 1 second.', w / 2, 200);
+      ctx.font = '22px sans-serif';
+      ctx.fillText('Gold rings mark each second.', w / 2, 235);
     }) }));
   sign.position.set(x + 17.85, 1.65, origin.z);
   sign.rotation.y = -Math.PI / 2;
@@ -124,6 +151,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       if (elapsed - samples[samples.length - 1].t >= 0.05 || elapsed === duration) {
         samples.push({ t: elapsed, x: p.x, z: p.z });
         updateRoute(samples);
+        updateTicks(samples);
       }
       if (elapsed === duration) {
         phase = 'replay'; elapsed = 0; cursor = 0;
