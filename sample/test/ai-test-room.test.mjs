@@ -4,6 +4,8 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { ROOMS, roomPoint } from '../rooms/ai-test-room/layout.js';
+import { createCodeLabRuntime } from '../rooms/ai-test-room/code-lab.js';
+import { createHooks } from '../../src/plugins.js';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 
@@ -24,6 +26,30 @@ test('AI test room extends the existing two columns with rooms I-L', () => {
   assert.equal(ROOMS.E.x, 12);
   assert.equal(ROOMS.H.z, -36);
   assert.equal(AI_TEST_BOUNDS.maxX, AI_TEST_ORIGIN.x + 30);
+});
+
+
+test('Code Lab runs JavaScript against the local avatar and creates disposable objects', async () => {
+  const hooks = createHooks();
+  const group = new THREE.Group();
+  const player = { group: new THREE.Group() };
+  const runtime = createCodeLabRuntime({ group, player, hooks });
+  const error = await runtime.run(`
+    const cube = objects.box({ x: 1, y: 0.5, z: -2, color: 0xffaa33 });
+    cube.move({ x: 1, y: 0, z: 0 });
+    cube.rotate(45);
+    cube.scale(1.5);
+    await avatar.turn(90);
+  `);
+  assert.equal(error, null);
+  assert.equal(group.children.length, 1);
+  assert.ok(Math.abs(group.children[0].position.x - 2) < 1e-6);
+  assert.ok(Math.abs(group.children[0].rotation.y - Math.PI / 4) < 1e-6);
+  assert.ok(Math.abs(group.children[0].scale.x - 1.5) < 1e-6);
+  assert.ok(Math.abs(player.group.rotation.y + Math.PI / 2) < 1e-6);
+  runtime.objects.clear();
+  assert.equal(group.children.length, 0);
+  runtime.dispose();
 });
 
 test('interaction reach is isolated by floor height', () => {
