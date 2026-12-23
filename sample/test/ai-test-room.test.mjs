@@ -359,3 +359,42 @@ test('a slot cabinet accepts only one spin until its reels stop', () => {
   slot.spinning = 0;
   assert.equal(tryStartCasinoSlotSpin(slot), true);
 });
+
+test('Code Lab examples all run and wait works without moving', async () => {
+  const { CODE_LAB_EXAMPLES } = await import('../rooms/ai-test-room/code-lab.js');
+  assert.ok(CODE_LAB_EXAMPLES.length >= 4);
+  for (const example of CODE_LAB_EXAMPLES) {
+    const hooks = createHooks();
+    const group = new THREE.Group();
+    const player = { group: new THREE.Group() };
+    const runtime = createCodeLabRuntime({ group, player, hooks });
+    const ticking = setInterval(() => hooks.emit('simulation:tick', 0.1), 5);
+    try {
+      assert.equal(await runtime.run(example.code), null, example.title);
+    } finally { clearInterval(ticking); runtime.dispose(); }
+  }
+});
+
+test('Code Lab worker exposes wait and surfaces object creation errors', async () => {
+  const messages = [];
+  const workerScope = { postMessage: message => messages.push(message) };
+  const source = readFileSync(new URL('../rooms/ai-test-room/code-lab.worker.js', import.meta.url), 'utf8');
+  runInNewContext(source, { self: workerScope });
+  workerScope.onmessage({ data: {
+    type: 'start', runId: 9,
+    code: "await wait(0.5); const b = objects.box({ x: 99 }); await b.move({ x: 1 });"
+  } });
+  await new Promise(resolve => setImmediate(resolve));
+  const waitCall = messages.find(m => m.type === 'call' && m.method === 'wait');
+  assert.ok(waitCall, 'wait is bridged to the host');
+  workerScope.onmessage({ data: { type: 'response', id: waitCall.id, value: true } });
+  await new Promise(resolve => setImmediate(resolve));
+  const createCall = messages.find(m => m.type === 'call' && m.method === 'objects.create');
+  assert.ok(createCall.id !== undefined, 'creation waits for a result so errors can surface');
+  workerScope.onmessage({ data: { type: 'response', id: createCall.id, error: 'x is out of range' } });
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  const complete = messages.at(-1);
+  assert.equal(complete.type, 'complete');
+  assert.match(complete.error.message, /out of range/);
+});

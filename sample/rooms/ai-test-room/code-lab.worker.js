@@ -54,12 +54,16 @@ let nextObjectId = 0;
 let objectPrefix = '';
 const createObject = (kind, options = {}) => {
   const id = objectPrefix + 'object-' + (++nextObjectId);
-  request('objects.create', { id, kind, options }, false);
+  // 生成は同期APIのまま裏で進めるが、失敗（上限・範囲外）は次の操作で
+  // ちゃんとエラーとして返るようにする。握り潰すと原因が分からない。
+  const created = request('objects.create', { id, kind, options });
+  created.catch(() => {});
+  const after = (method, args) => created.then(() => request(method, { id, ...args }));
   return {
-    move: (position = {}) => request('objects.move', { id, position }),
-    rotate: (degrees = 0) => request('objects.rotate', { id, degrees }),
-    scale: (value = 1) => request('objects.scale', { id, value }),
-    remove: () => request('objects.remove', { id })
+    move: (position = {}) => after('objects.move', { position }),
+    rotate: (degrees = 0) => after('objects.rotate', { degrees }),
+    scale: (value = 1) => after('objects.scale', { value }),
+    remove: () => after('objects.remove', {})
   };
 };
 const objects = {
@@ -70,8 +74,9 @@ const objects = {
 
 executeCode = async (source) => {
   try {
-    const execute = new Function('avatar', 'objects', 'console', '"use strict"; return (async () => {\n' + String(source) + '\n})();');
-    await execute(avatar, objects, consoleProxy);
+    const wait = (seconds = 1) => request('wait', { seconds });
+    const execute = new Function('avatar', 'objects', 'wait', 'console', '"use strict"; return (async () => {\n' + String(source) + '\n})();');
+    await execute(avatar, objects, wait, consoleProxy);
     send({ type: 'complete', error: null });
   } catch (error) {
     send({ type: 'complete', error: { message: String(error?.message || error), stack: String(error?.stack || '') } });

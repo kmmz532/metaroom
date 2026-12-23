@@ -1,13 +1,41 @@
 import * as THREE from 'three';
 import { createHologram } from 'metaroom/plugins/hologram/index.js';
 
-const SAMPLE = `// アバターを前に進めて、箱を置いてみよう
+// 例は「歩く→繰り返し→関数」の順に少しずつ概念が増える。
+export const CODE_LAB_EXAMPLES = [
+  { title: 'はじめの一歩', code: `// アバターを前に進めて、箱を置いてみよう
 await avatar.walk(2);
 const box = objects.box({ x: 0, y: 0.5, z: -2, color: 0x39d5ff });
 await avatar.turn(90);
 await avatar.walk(1);
 box.move({ x: 1, y: 0, z: 0 });
-`;
+console.log('できた！');
+` },
+  { title: '塔を積む', code: `// 繰り返しで塔を積もう。色も少しずつ変える
+for (let i = 0; i < 6; i++) {
+  objects.box({ x: 0, y: 0.35 + i * 0.68, z: -3, color: 0x2266ff + i * 0x221100 });
+  await wait(0.25);
+}
+console.log('6段積んだ');
+` },
+  { title: '円を描く', code: `// 球を円形に並べる。sin / cos が使える
+for (let i = 0; i < 12; i++) {
+  const a = i / 12 * Math.PI * 2;
+  objects.sphere({ x: Math.cos(a) * 2.2, y: 0.6, z: -3 + Math.sin(a) * 2.2, color: 0xff77cc });
+  await wait(0.15);
+}
+` },
+  { title: '四角く歩く', code: `// 関数にすると同じ動きを使い回せる
+async function side() {
+  await avatar.walk(1.2);
+  await avatar.turn(90);
+}
+for (let i = 0; i < 4; i++) await side();
+console.log('一周した');
+` }
+];
+const SAMPLE = CODE_LAB_EXAMPLES[0].code;
+const DRAFT_KEY = 'metaroom.code-lab.draft';
 
 const clampNumber = (value, min, max, label) => {
   const n = Number(value);
@@ -60,9 +88,21 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     turn: async (degrees = 90) => {
       if (!running || cancelled) throw new Error('Execution stopped');
       const angle = clampNumber(degrees, -3600, 3600, 'degrees') * Math.PI / 180;
-      player.group.rotation.y -= angle;
-      invalidate();
-      await Promise.resolve();
+      // 瞬間移動だと向きが変わったことが分かりにくいので、少し時間をかけて回す。
+      const from = player.group.rotation.y;
+      const duration = Math.min(900, Math.max(120, Math.abs(degrees) / 270 * 1000));
+      const startedAt = Date.now();
+      await new Promise((resolve, reject) => {
+        const step = () => {
+          if (cancelled || !running) return reject(new Error('Execution stopped'));
+          const t = Math.min(1, (Date.now() - startedAt) / duration);
+          player.group.rotation.y = from - angle * (1 - (1 - t) ** 3);
+          invalidate();
+          if (t < 1) setTimeout(step, 16);
+          else resolve();
+        };
+        step();
+      });
     },
     position: () => player.group.position.toArray()
   };
@@ -136,6 +176,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
           case 'avatar.strafe': return avatar.strafe(args.seconds, args.direction);
           case 'avatar.turn': return avatar.turn(args.degrees);
           case 'avatar.position': return avatar.position();
+          case 'wait': return wait(args.seconds);
           case 'objects.create': {
             const handle = createPrimitive(args.kind, args.options);
             workerObjects.set(args.id, handle);
@@ -257,12 +298,13 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       offMove?.();
       offTick?.();
     },
-    get running() { return running; }
+    get running() { return running; },
+    get objectCount() { return objects.size; }
   };
   return api;
 }
 
-export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invalidate = () => {} }) {
+export function installCodeLab({ x, z, group, hooks, localPlayer, camera, nameplate, invalidate = () => {} }) {
   if (!localPlayer?.group) return null;
   const bx = x + 27, bz = z - 2.5;
   const hologram = createHologram({
@@ -278,8 +320,25 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
   const sandbox = new THREE.Group();
   sandbox.position.set(x + 27, 0, z - 2.5);
   group.add(sandbox);
+  // 置いた物の座標が読めるよう、床に1m格子と原点の印を出す。
+  const grid = new THREE.GridHelper(6, 6, 0x5de3c1, 0x2a5a66);
+  grid.position.set(0, 0.02, -3);
+  grid.material.transparent = true;
+  grid.material.opacity = 0.4;
+  sandbox.add(grid);
+  const originMark = new THREE.Mesh(
+    new THREE.RingGeometry(0.16, 0.22, 24),
+    new THREE.MeshBasicMaterial({ color: 0x5de3c1, transparent: true, opacity: 0.8, side: THREE.DoubleSide })
+  );
+  originMark.rotation.x = -Math.PI / 2;
+  originMark.position.set(0, 0.03, 0);
+  sandbox.add(originMark);
+  nameplate?.(29.45, 0.62, -2.15, 0);
   const runtime = createCodeLabRuntime({ group: sandbox, player: localPlayer, hooks, invalidate });
-  const draft = { code: SAMPLE };
+  let saved = null;
+  try { saved = globalThis.localStorage?.getItem(DRAFT_KEY); } catch { /* 保存できない環境では初期例 */ }
+  const draft = { code: saved || SAMPLE };
+  let exampleIndex = Math.max(0, CODE_LAB_EXAMPLES.findIndex(e => e.code === draft.code));
 
   // エディター本体をDOMで作り、ホログラムのhtml領域へそのまま投影する。
   // ダイアログは使わず、パネル上で編集・実行・停止まで完結させる。
@@ -320,7 +379,13 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     return button;
   };
   const execute = makeButton('▶ 実行', '#176b63');
+  const nextExample = makeButton('次の例', 'transparent');
+  const clearObjects = makeButton('物を消す', 'transparent');
   const reset = makeButton('コード例を読み込む', 'transparent');
+  for (const b of [nextExample, clearObjects]) {
+    b.style.flex = '0 0 auto'; b.style.padding = '7px 9px';
+    b.style.borderColor = '#426174'; b.style.color = '#b9d8e5'; b.style.fontWeight = 'normal';
+  }
   reset.style.flex = '0 0 auto';
   reset.style.padding = '7px 9px';
   reset.style.borderColor = '#426174';
@@ -348,28 +413,66 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
   });
   execute.setAttribute('aria-label', 'JavaScriptを実行');
-  controls.append(execute);
+  controls.append(execute, nextExample, clearObjects);
   toolbar.append(controls, reset);
   editor.append(area, toolbar, shortcut, output, statusLine);
   const syncDraft = () => {
     draft.code = area.value;
-    reset.hidden = draft.code === SAMPLE;
+    reset.hidden = draft.code === CODE_LAB_EXAMPLES[exampleIndex].code;
+    try { globalThis.localStorage?.setItem(DRAFT_KEY, draft.code); } catch { /* 保存は任意 */ }
   };
   area.addEventListener('input', syncDraft);
   // キー入力をゲーム側へ流さない。エディター操作中の移動・ショートカット誤爆を防ぐ。
   for (const type of ['keydown', 'keyup', 'keypress']) area.addEventListener(type, event => event.stopPropagation());
-  for (const control of [execute, reset]) {
+  for (const control of [execute, reset, nextExample, clearObjects]) {
     control.addEventListener('pointerdown', event => event.stopPropagation());
     control.addEventListener('click', event => event.stopPropagation());
   }
-  reset.addEventListener('click', () => {
-    area.value = SAMPLE;
-    draft.code = SAMPLE;
-    reset.hidden = true;
-    output.textContent = 'コード例を読み込みました';
-    statusLine.textContent = 'コード例を読み込みました';
+  const loadExample = (index) => {
+    exampleIndex = ((index % CODE_LAB_EXAMPLES.length) + CODE_LAB_EXAMPLES.length) % CODE_LAB_EXAMPLES.length;
+    const example = CODE_LAB_EXAMPLES[exampleIndex];
+    area.value = example.code;
+    syncDraft();
+    const message = '例「' + example.title + '」(' + (exampleIndex + 1) + '/' + CODE_LAB_EXAMPLES.length + ')';
+    output.textContent = message;
+    statusLine.textContent = message;
+    status(message);
     area.focus();
+  };
+  reset.addEventListener('click', () => loadExample(exampleIndex));
+  nextExample.addEventListener('click', () => loadExample(exampleIndex + 1));
+  clearObjects.addEventListener('click', () => {
+    runtime.objects.clear();
+    statusLine.textContent = '置いた物を消しました';
+    status('置いた物を消しました');
+    invalidate();
   });
+  // スマホで記号を打つのが大変なので、よく使う行をカーソル位置へ挿入できる。
+  const snippets = document.createElement('div');
+  Object.assign(snippets.style, { display: 'flex', gap: '6px', flexWrap: 'wrap', flex: '0 0 auto' });
+  for (const [label, text] of [
+    ['歩く', 'await avatar.walk(1);\n'],
+    ['回る', 'await avatar.turn(90);\n'],
+    ['箱', "objects.box({ x: 0, y: 0.5, z: -2 });\n"],
+    ['球', "objects.sphere({ x: 0, y: 0.5, z: -2 });\n"],
+    ['待つ', 'await wait(0.5);\n'],
+    ['表示', "console.log('');\n"]
+  ]) {
+    const chip = makeButton(label, 'rgba(23, 107, 99, 0.35)');
+    chip.style.flex = '0 0 auto';
+    chip.style.padding = '5px 10px';
+    chip.style.fontSize = '12px';
+    chip.addEventListener('pointerdown', event => event.stopPropagation());
+    chip.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const at = area.selectionStart ?? area.value.length;
+      area.setRangeText(text, at, area.selectionEnd ?? at, 'end');
+      syncDraft();
+      area.focus();
+    });
+    snippets.append(chip);
+  }
+  editor.insertBefore?.(snippets, toolbar);
   area.addEventListener('keydown', (event) => {
     if (event.key === 'Tab') {
       event.preventDefault();
@@ -403,9 +506,12 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, camera, invali
       output.textContent = lines.slice(-31).join('\n');
       output.scrollTop = output.scrollHeight;
     }});
+    const lineMatch = error && String(error.stack || '').match(/<anonymous>:(\d+):\d+/);
+    const line = lineMatch ? Math.max(1, Number(lineMatch[1]) - 1) : null;
     const message = error
-      ? (error.message === 'Execution stopped' ? '停止しました' : 'エラー: ' + String(error.message || error).slice(0, 90))
-      : '実行完了';
+      ? (error.message === 'Execution stopped' ? '停止しました'
+        : 'エラー' + (line ? ' (' + line + '行目)' : '') + ': ' + String(error.message || error).slice(0, 80))
+      : '実行完了' + (runtime.objectCount ? '（物 ' + runtime.objectCount + '個）' : '');
     execute.disabled = false;
     execute.textContent = '▶ 実行';
     execute.style.background = '#176b63';
