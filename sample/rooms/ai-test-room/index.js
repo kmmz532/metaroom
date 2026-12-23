@@ -29,7 +29,7 @@ export const AI_TEST_ORIGIN = { x: 80, z: -40 };
 const GATE = GATE_SITES['ai-test'], OUTSIDE = sitePoint(GATE, 0, 1.2);
 export const AI_TEST_GATE = { x: GARDEN.x + GATE.x, z: GARDEN.z + GATE.z };
 export const AI_TEST_BOUNDS = {
-  minX: AI_TEST_ORIGIN.x - 56, maxX: AI_TEST_ORIGIN.x + 18,
+  minX: AI_TEST_ORIGIN.x - 56, maxX: AI_TEST_ORIGIN.x + 30,
   minZ: AI_TEST_ORIGIN.z - 70, maxZ: AI_TEST_ORIGIN.z + 6
 };
 
