@@ -7,10 +7,15 @@ const request = (method, args = {}, waitForResult = true) => {
   if (id !== undefined) {
     return new Promise((resolve, reject) => {
       pending.set(id, { resolve, reject });
-      send({ type: 'call', id, method, args });
+      try { send({ type: 'call', id, method, args }); }
+      catch (error) {
+        pending.delete(id);
+        reject(error);
+      }
     });
   }
-  send({ type: 'call', method, args });
+  try { send({ type: 'call', method, args }); }
+  catch (error) { return Promise.reject(error); }
   return Promise.resolve();
 };
 
