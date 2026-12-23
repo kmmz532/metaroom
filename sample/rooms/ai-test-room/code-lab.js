@@ -23,10 +23,10 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   let moveResolve = null;
   let moveReject = null;
   const objects = new Set();
-  const offMove = hooks.filter('input:move', (input) => running && moveRemaining > 0
+  const offMove = hooks?.filter?.('input:move', (input) => running && moveRemaining > 0
     ? { forward: input.forward + move.forward, right: input.right + move.right }
     : input, { priority: -100 });
-  const offTick = hooks.on('simulation:tick', (dt) => {
+  const offTick = hooks?.on?.('simulation:tick', (dt) => {
     if (!running || moveRemaining <= 0) return;
     const elapsed = Math.min(dt, 0.1);
     moveRemaining = moveRemaining <= elapsed + 1e-9 ? 0 : moveRemaining - elapsed;
