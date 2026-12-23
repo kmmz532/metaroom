@@ -81,12 +81,13 @@ export function resolvePluginGroup(group, availablePlugins, {
       return;
     }
     visiting.push(id);
+    const declaredRequires = plugin.requires ?? [];
     const manifestRequires = plugin.manifest?.requires?.plugins ?? [];
-    const requires = [...new Set([...(plugin.requires ?? []), ...manifestRequires])];
-    if (!Array.isArray(requires) || requires.some(dependency => typeof dependency !== 'string')) {
+    if (!Array.isArray(declaredRequires) || !Array.isArray(manifestRequires) ||
+        [...declaredRequires, ...manifestRequires].some(dependency => typeof dependency !== 'string')) {
       problems.push('invalid-dependencies:' + id);
     } else {
-      for (const dependency of requires) visit(dependency);
+      for (const dependency of new Set([...declaredRequires, ...manifestRequires])) visit(dependency);
     }
     visiting.pop();
     if (!visited.has(id)) {
