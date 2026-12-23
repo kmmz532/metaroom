@@ -154,7 +154,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, dialog, camera
   const hologram = createHologram({
     group, hooks, camera, width: 3.6, height: 2.5, reach: 5,
     position: new THREE.Vector3(bx, 1.85, bz),
-    rotationY: Math.PI,
+    rotationY: 0,
     accent: '#5de3c1',
     canClick: () => {
       const p = localPlayer.group.position;
@@ -181,6 +181,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, dialog, camera
     status('実行中…');
     const error = await runtime.run(draft.code);
     status(error ? 'エラー: ' + String(error.message || error).slice(0, 90) : '実行完了');
+    return error;
   }
   function stop() {
     runtime.stop();
@@ -205,6 +206,7 @@ export function installCodeLab({ x, z, group, hooks, localPlayer, dialog, camera
     const save = () => { draft.code = area.value; };
     execute.addEventListener('click', async () => {
       save();
+      dialog.closeDialog();
       output.textContent = '実行中…';
       const error = await run();
       output.textContent = error ? String(error.message || error) : '実行完了';
