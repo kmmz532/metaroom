@@ -170,6 +170,31 @@ test('shared.value は宣言形で共有でき、不正値は理由付きで弾�
   assert.deepEqual(host.shared.keys(), []);
 });
 
+test('shared.value は lock/accept を持ち、同じ値では onChange せず、宣言ミスを弾く', () => {
+  const host = createPluginHost();
+  const seen = [];
+  const handle = host.shared.value('door', {
+    initial: 0,
+    validate: (v) => Number.isInteger(v),
+    accept: (v) => v >= 0,
+    lock: true,
+    onChange: (v, source) => seen.push([v, source])
+  });
+  handle.set(0);
+  assert.deepEqual(seen, []);
+  handle.set(1);
+  host.shared.get('door').apply(1);
+  host.shared.get('door').apply(2);
+  assert.deepEqual(seen, [[1, 'local'], [2, 'remote']]);
+  assert.equal(host.shared.get('door').lock, true);
+  assert.equal(host.shared.get('door').accept(-1), false);
+  assert.throws(() => host.shared.value('x', { initial: 'a', validate: (v) => typeof v === 'number' }), /初期値/);
+  assert.throws(() => host.shared.value('y', { initial: 0, onChnage() {} }), /不明な項目 onChnage/);
+  assert.throws(() => host.shared.define('z', { read: () => 0, apply() {}, bogus: 1 }), /不明な項目 bogus/);
+  assert.throws(() => host.shared.define('w', { read: () => 0 }), /read と apply/);
+  handle.dispose();
+});
+
 test('フックは優先度順に呼び、filter は値を書き換え、guard は取りやめを判定する', () => {
   const host = createPluginHost();
   const order = [];

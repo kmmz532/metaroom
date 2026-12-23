@@ -249,8 +249,13 @@ export function createHooks() {
 // マルチプレイで共有する状態。key ごとに read（送る値）・apply（受け取った値）・validate（検証）を持つ
 export function createSharedStates() {
   const states = new Map();
-  function define(key, spec) {
+  const DEFINE_KEYS = ['read', 'apply', 'validate', 'accept', 'equal', 'lock'];
+  function define(key, spec = {}) {
     if (states.has(key)) throw new Error(`共有状態 ${key} はすでに定義されています`);
+    for (const name of Object.keys(spec))
+      if (!DEFINE_KEYS.includes(name)) throw new Error(`共有状態 ${key} の宣言に不明な項目 ${name} があります`);
+    if (typeof spec.read !== 'function' || typeof spec.apply !== 'function')
+      throw new Error(`共有状態 ${key} には read と apply が必要です`);
     states.set(key, { validate: () => true, ...spec });
     return () => states.delete(key);
   }
@@ -262,19 +267,34 @@ export function createSharedStates() {
     keys: () => [...states.keys()],
     // 宣言形の共有値。read/apply/validate を手書きせず、初期値と検証と変化時の処理だけ書く。
     // 戻り値 { get, set, dispose }。set は検証に通れば値を変えて onChange を呼ぶ（通らなければ理由付きで失敗）
-    value(key, { initial, validate = () => true, onChange = () => {}, equal } = {}) {
+    value(key, spec = {}) {
+      const VALUE_KEYS = ['initial', 'validate', 'accept', 'onChange', 'equal', 'lock'];
+      for (const name of Object.keys(spec))
+        if (!VALUE_KEYS.includes(name)) throw new Error(`共有状態 ${key} の宣言に不明な項目 ${name} があります`);
+      const { initial, validate = () => true, accept, onChange = () => {}, equal, lock } = spec;
+      if (!validate(initial)) throw new Error(`共有状態 ${key} の初期値が不正です`);
+      const same = equal ?? Object.is;
       let current = initial;
-      const apply = (next) => {
+      // source は 'local'（自分の set）か 'remote'（ほかの参加者から届いた値）
+      const apply = (next, source = 'remote') => {
+        if (same(current, next)) return current;
         current = next;
-        onChange(next);
+        onChange(next, source);
+        return current;
       };
-      const dispose = define(key, { read: () => current, apply, validate, ...(equal ? { equal } : {}) });
+      const dispose = define(key, {
+        read: () => current,
+        apply: (next) => apply(next, 'remote'),
+        validate,
+        ...(accept ? { accept } : {}),
+        ...(equal ? { equal } : {}),
+        ...(lock ? { lock } : {})
+      });
       return {
         get: () => current,
         set(next) {
           if (!validate(next)) throw new Error(`共有状態 ${key} の値が不正です`);
-          apply(next);
-          return current;
+          return apply(next, 'local');
         },
         dispose
       };

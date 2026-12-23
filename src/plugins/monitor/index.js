@@ -20,8 +20,7 @@ export default function monitor(options = {}) {
     setup(context) {
       const screens = context.plugin('screen');
       const owned = new Map();
-      const sharedUrls = new Map();
-      const sharedOff = new Map();
+      const sharedStates = new Map();
       const captures = new Map();
       const pendingCaptures = new Map();
       let disposed = false;
@@ -50,14 +49,14 @@ export default function monitor(options = {}) {
         const player = context.plugin('video-player', { optional: true });
         const browser = createScreenBrowser(url, {
           t: overrides.t ?? options.t ?? context.t,
-          onShare: sharedOff.has(id) ? async (url) => {
+          onShare: sharedStates.has(id) ? async (url) => {
             const source = mediaSource(url);
             if (source && source.kind !== 'video' && player) return player.requestPlay(id, url);
             const safe = sharedUrl(url);
-            if (safe) sharedUrls.set(id, safe);
+            if (safe) sharedStates.get(id).set(safe);
             return !!safe;
           } : null,
-          onUnshare: sharedOff.has(id) ? () => sharedUrls.set(id, null) : null,
+          onUnshare: sharedStates.has(id) ? () => sharedStates.get(id).set(null) : null,
           onCapture: navigator.mediaDevices?.getDisplayMedia ? () => shareScreen(id) : null,
           onPlay: overrides.onPlay ?? (player ? url => player.requestPlay(id, url) : undefined),
           mediaSource: overrides.mediaSource ?? options.mediaSource ?? mediaSource
@@ -79,13 +78,13 @@ export default function monitor(options = {}) {
         } catch { return null; }
       }
       function enableSharedUrl(id) {
-        if (sharedOff.has(id)) return;
-        sharedOff.set(id, context.shared.define('monitor.' + id + '.url', {
-          read: () => sharedUrls.get(id) ?? null,
+        if (sharedStates.has(id)) return;
+        sharedStates.set(id, context.shared.value('monitor.' + id + '.url', {
+          initial: null,
           validate: value => value === null || sharedUrl(value) === value,
-          apply: value => {
-            if ((sharedUrls.get(id) ?? null) === value) return;
-            sharedUrls.set(id, value);
+          // 自分が開いた画面はすでに表示されているので、開き直すのは届いた値のときだけ
+          onChange: (value, source) => {
+            if (source !== 'remote') return;
             if (value) open(id, value);
             else close(id);
           }
@@ -146,10 +145,10 @@ export default function monitor(options = {}) {
         pendingCaptures.clear();
         for (const id of new Set([...owned.keys(), ...captures.keys(), ...remoteDisplays.keys()])) close(id);
         remoteStreams.clear();
-        for (const off of sharedOff.values()) off();
-        sharedOff.clear();
+        for (const state of sharedStates.values()) state.dispose();
+        sharedStates.clear();
       });
-      return { open, close, enableSharedUrl, unshareUrl: id => { if (sharedOff.has(id)) sharedUrls.set(id, null); }, shareScreen, showRemote, remoteScreens: () => [...remoteStreams.keys()] };
+      return { open, close, enableSharedUrl, unshareUrl: id => { sharedStates.get(id)?.set(null); }, shareScreen, showRemote, remoteScreens: () => [...remoteStreams.keys()] };
     }
   };
 }
