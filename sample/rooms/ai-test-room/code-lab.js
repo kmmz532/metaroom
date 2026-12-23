@@ -111,7 +111,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       const token = {};
       this.token = token;
       try {
-        const execute = new Function('avatar', 'objects', 'wait', '"use strict"; return (async () => {\\n' + String(code) + '\\n})();');
+        const execute = new Function('avatar', 'objects', 'wait', '"use strict"; return (async () => {\n' + String(code) + '\n})();');
         await execute(avatar, this.objects, wait);
         return null;
       } catch (error) {
