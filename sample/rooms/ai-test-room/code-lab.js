@@ -88,6 +88,14 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   let moveResolve = null;
   let moveReject = null;
   const objects = new Set();
+  const pressedKeys = new Set();
+  const isEditorTarget = target => Boolean(target?.closest?.('.code-lab-hologram-editor') || target?.isContentEditable || ['INPUT', 'TEXTAREA'].includes(target?.tagName));
+  const onKeyDown = event => { if (!isEditorTarget(event.target)) { pressedKeys.add(event.code); pressedKeys.add(event.key); } };
+  const onKeyUp = event => { pressedKeys.delete(event.code); pressedKeys.delete(event.key); };
+  const onWindowBlur = () => pressedKeys.clear();
+  globalThis.addEventListener?.('keydown', onKeyDown);
+  globalThis.addEventListener?.('keyup', onKeyUp);
+  globalThis.addEventListener?.('blur', onWindowBlur);
   const activeAnimations = new Map();
   const easingFunctions = {
     linear: t => t, easeIn: t => t * t,
@@ -348,6 +356,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
           case 'avatar.strafe': return avatar.strafe(args.seconds, args.direction);
           case 'avatar.turn': return avatar.turn(args.degrees);
           case 'avatar.position': return avatar.position();
+          case 'input.isKeyDown': return pressedKeys.has(String(args.key));
           case 'metaroom.call': {
             if (!host?.plugins?.get) throw new Error('Metaroom host API is unavailable');
             const pluginName = String(args.plugin || '');
@@ -429,7 +438,9 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   };
   const api = {
     avatar,
+    input: { isKeyDown: key => pressedKeys.has(String(key)) },
     metaroom,
+    input: { isKeyDown: key => pressedKeys.has(String(key)) },
     objects: {
       box: (options) => createPrimitive('box', options),
       sphere: (options) => createPrimitive('sphere', options),
@@ -464,8 +475,8 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
         level, (...values) => onLog({ level, text: values.map(format).join(' ') })
       ]));
       try {
-        const execute = new Function('avatar', 'objects', 'wait', 'console', 'metaroom', '"use strict"; return (async () => {\n' + String(code) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
-        await execute(avatar, this.objects, wait, output, metaroom);
+        const execute = new Function('avatar', 'objects', 'wait', 'console', 'metaroom', 'input', '"use strict"; return (async () => {\n' + String(code) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
+        await execute(avatar, this.objects, wait, output, metaroom, this.input);
         return null;
       } catch (error) {
         return error;
@@ -508,6 +519,10 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       this.objects.clear();
       offMove?.();
       offTick?.();
+      globalThis.removeEventListener?.('keydown', onKeyDown);
+      globalThis.removeEventListener?.('keyup', onKeyUp);
+      globalThis.removeEventListener?.('blur', onWindowBlur);
+      pressedKeys.clear();
     },
     get running() { return running; },
     get objectCount() { return objects.size; },
@@ -754,6 +769,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     ['待つ', 'await wait(0.5);\n'],
     ['表示', "console.log('');\n"],
     ['アニメ', "const orb = objects.sphere({ x: 0, y: 1, z: -3 });\nawait orb.animate({ position: { x: 2, y: 1, z: -3 }, rotation: { y: 360 }, scale: 1.5 }, { duration: 2, easing: 'easeInOut' });\n"],
+    ['キー入力', "if (await input.isKeyDown('Space')) console.log('Space!');\n"],
     ['本体API', "const portal = metaroom.plugins.get('portal');\nconsole.log(await portal.area());\n"]
   ]) {
     const chip = makeButton(label, 'rgba(23, 107, 99, 0.35)');
