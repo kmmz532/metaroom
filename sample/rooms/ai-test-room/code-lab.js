@@ -20,6 +20,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   let cancelled = false;
   let activeWorker = null;
   let workerResolve = null;
+  let workerTimeout = null;
   let workerRunId = 0;
   const workerObjects = new Map();
   let move = { forward: 0, right: 0 };
@@ -67,6 +68,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   };
   const createPrimitive = (kind, options = {}) => {
     if (!running || cancelled) throw new Error('Execution stopped');
+    if (objects.size >= 100) throw new Error('Code Lab object limit reached (100)');
     const x = clampNumber(options.x ?? 0, -5, 5, 'x');
     const y = clampNumber(options.y ?? 0.5, 0.05, 5, 'y');
     const z = clampNumber(options.z ?? -2, -8, 2, 'z');
@@ -106,6 +108,8 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   const finishWorker = (error) => {
     const worker = activeWorker;
     activeWorker = null;
+    if (workerTimeout !== null) clearTimeout(workerTimeout);
+    workerTimeout = null;
     worker?.terminate();
     running = false;
     move = { forward: 0, right: 0 };
@@ -125,6 +129,7 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
       const worker = new Worker(new URL('./code-lab.worker.js', import.meta.url), { type: 'module' });
       activeWorker = worker;
       workerResolve = resolve;
+      workerTimeout = setTimeout(() => finishWorker(new Error('Execution timed out after 60 seconds')), 60_000);
       const dispatch = async (method, args) => {
         switch (method) {
           case 'avatar.walk': return avatar.walk(args.seconds);
