@@ -108,6 +108,24 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       reach: 1.1, name, verb, run,
     }));
   });
+  // Manual composition lets visitors take their time between notes.
+  const modeButton = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.18, 0.42),
+    new THREE.MeshStandardMaterial({ color: 0x81c784, emissive: 0x81c784, emissiveIntensity: 0.35 })
+  );
+  modeButton.position.set(1.95, 0.85, -3.3);
+  resonance.group.add(modeButton);
+  exhibit('ai-test-resonance-mode', () => ({
+    target: { x: resonance.group.position.x + modeButton.position.x, z: resonance.group.position.z + modeButton.position.z },
+    reach: 0.8,
+    name: resonance.isAutoEcho() ? 'Automatic echo' : 'Manual composition',
+    verb: resonance.isAutoEcho() ? 'Switch to manual' : 'Switch to automatic',
+    run: () => {
+      const automatic = resonance.toggleAutoEcho();
+      modeButton.material.color.setHex(automatic ? 0x81c784 : 0x9575cd);
+      modeButton.material.emissive.setHex(automatic ? 0x81c784 : 0x9575cd);
+    },
+  }));
   // Memory controls occupy a second row, outside the pitch ring.
   for (let slot = 0; slot < 3; slot++) {
     for (const save of [true, false]) {
