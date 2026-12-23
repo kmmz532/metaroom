@@ -91,6 +91,22 @@ test('Code Lab animates object position, rotation and scale on simulation ticks'
   runtime.dispose();
 });
 
+test('Code Lab stop cancels an active object animation', async () => {
+  const group = new THREE.Group();
+  const runtime = createCodeLabRuntime({ group, player: { group: new THREE.Group() } });
+  const logs = [];
+  const execution = runtime.run(`
+    const orb = objects.sphere();
+    await orb.animate({ position: { x: 3, y: 1, z: -2 } }, { duration: 5 });
+    console.log('must not run');
+  `, { onLog: entry => logs.push(entry) });
+  runtime.stop();
+  const error = await execution;
+  assert.equal(error?.message, 'Execution stopped');
+  assert.deepEqual(logs, []);
+  runtime.dispose();
+});
+
 test('Code Lab worker bridges avatar calls and console output', async () => {
   const messages = [];
   const workerScope = { postMessage: message => messages.push(message) };
