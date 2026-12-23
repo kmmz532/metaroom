@@ -125,6 +125,44 @@ test('Code Lab stop rejects a pending movement and prevents later statements', a
   runtime.dispose();
 });
 
+test('Code Lab worker failures stop movement and release the runtime', async () => {
+  const OriginalWorker = globalThis.Worker;
+  class FakeWorker {
+    constructor() { FakeWorker.latest = this; }
+    postMessage() {}
+    terminate() { this.terminated = true; }
+  }
+  globalThis.Worker = FakeWorker;
+  try {
+    for (const fail of [
+      worker => worker.onerror({ message: 'worker crashed' }),
+      worker => worker.onmessageerror()
+    ]) {
+      const hooks = createHooks();
+      const runtime = createCodeLabRuntime({
+        group: new THREE.Group(), player: { group: new THREE.Group() }, hooks
+      });
+      const execution = runtime.run('await avatar.walk(5);');
+      const worker = FakeWorker.latest;
+      worker.onmessage({ data: {
+        type: 'call', id: 1, method: 'avatar.walk', args: { seconds: 5 }
+      } });
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(hooks.applyFilters('input:move', { forward: 0, right: 0 }).forward, 1);
+      fail(worker);
+      const error = await execution;
+      assert.ok(error instanceof Error);
+      assert.equal(runtime.running, false);
+      assert.equal(worker.terminated, true);
+      assert.equal(hooks.applyFilters('input:move', { forward: 0, right: 0 }).forward, 0);
+      runtime.dispose();
+    }
+  } finally {
+    if (OriginalWorker === undefined) delete globalThis.Worker;
+    else globalThis.Worker = OriginalWorker;
+  }
+});
+
 test('interaction reach is isolated by floor height', () => {
   const groundPlayer = { x: 0, y: 0, z: 0 };
   const upperSeat = { x: 0.5, y: CASINO_UPPER_FLOOR_Y + 0.54, z: 0 };
