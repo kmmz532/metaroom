@@ -342,6 +342,12 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     resolve?.(error || null);
   };
   const runInWorker = (code, onLog) => new Promise((resolve) => {
+    if (activeWorker) {
+      activeWorker.terminate();
+      activeWorker = null;
+      uiHost?.dispose?.();
+      workerObjects.clear();
+    }
     running = true;
     cancelled = false;
     try {
@@ -412,7 +418,17 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
           });
         } else if (data.type === 'complete') {
           const error = data.error ? Object.assign(new Error(data.error.message), { stack: data.error.stack }) : null;
-          finishWorker(error);
+          if (!error && uiHost?.hasPanels?.()) {
+            if (workerTimeout !== null) clearTimeout(workerTimeout);
+            workerTimeout = null;
+            running = false;
+            move = { forward: 0, right: 0 };
+            moveRemaining = 0;
+            invalidate();
+            const done = workerResolve;
+            workerResolve = null;
+            done?.(null);
+          } else finishWorker(error);
         }
       };
       worker.onerror = (event) => finishWorker(new Error(event.message || 'Code Lab worker failed'));
@@ -542,6 +558,9 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
     },
     dispose() {
       this.stop();
+      if (activeWorker) { activeWorker.terminate(); activeWorker = null; }
+      if (workerTimeout !== null) clearTimeout(workerTimeout);
+      workerTimeout = null;
       this.objects.clear();
       offMove?.();
       offTick?.();
@@ -655,6 +674,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
       uiPanels.delete(id);
       return true;
     },
+    hasPanels() { return uiPanels.size > 0; },
     dispose() { for (const id of [...uiPanels.keys()]) this.removePanel(id); }
   };
   const runtime = createCodeLabRuntime({ group: sandbox, player: localPlayer, hooks, host, uiHost, invalidate });
