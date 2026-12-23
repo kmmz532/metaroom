@@ -735,3 +735,24 @@ test('Code Lab UI callbacks can use avatar APIs after the main program completes
   assert.equal(logs.at(-1).text, 'walked');
   runtime.dispose();
 });
+
+test('Code Lab worker reports uncloneable API arguments instead of hanging', async () => {
+  const messages = [];
+  const workerScope = {
+    postMessage(message) {
+      if (message.type === 'call') throw new Error('DataCloneError');
+      messages.push(message);
+    }
+  };
+  const source = readFileSync(new URL('../rooms/ai-test-room/code-lab.worker.js', import.meta.url), 'utf8');
+  runInNewContext(source, { self: workerScope });
+  await workerScope.onmessage({ data: {
+    type: 'start',
+    runId: 12,
+    code: "await metaroom.call('plugin', 'method', () => {});"
+  } });
+  await new Promise(resolve => setImmediate(resolve));
+  const complete = messages.find(message => message.type === 'complete');
+  assert.ok(complete);
+  assert.match(complete.error.message, /DataCloneError/);
+});
