@@ -40,6 +40,11 @@ test('PluginGroup reports missing dependencies and cycles before loading code', 
   assert.match(cycle.problems[0], /dependency-cycle:a -> b -> a/);
 });
 
+test('PluginGroup managers share ownership state for the same host', () => {
+  const host = createPluginHost();
+  assert.equal(createPluginGroupManager(host), createPluginGroupManager(host));
+});
+
 test('PluginGroup installs and unloads shared dependencies by reference count', async () => {
   const host = createPluginHost();
   const manager = createPluginGroupManager(host);
