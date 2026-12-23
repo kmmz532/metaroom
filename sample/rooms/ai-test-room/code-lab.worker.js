@@ -22,7 +22,7 @@ const panelCallbackIds = new Map();
 let nextUiCallback = 0;
 let nextPanelId = 0;
 
-self.onmessage = ({ data }) => {
+self.onmessage = async ({ data }) => {
   if (data.type === 'start' && !started) {
     started = true;
     objectPrefix = String(data.runId || 'run') + '-';
