@@ -50,6 +50,7 @@ const avatar = {
   turn: (degrees = 90) => request('avatar.turn', { degrees }),
   position: () => request('avatar.position')
 };
+const input = { isKeyDown: key => request('input.isKeyDown', { key }) };
 const metaroom = {
   call: (plugin, method, ...args) => request('metaroom.call', { plugin, method, args }),
   plugins: {
@@ -93,8 +94,8 @@ const objects = {
 executeCode = async (source) => {
   try {
     const wait = (seconds = 1) => request('wait', { seconds });
-    const execute = new Function('avatar', 'objects', 'wait', 'console', 'metaroom', '"use strict"; return (async () => {\n' + String(source) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
-    await execute(avatar, objects, wait, consoleProxy, metaroom);
+    const execute = new Function('avatar', 'objects', 'wait', 'console', 'metaroom', 'input', '"use strict"; return (async () => {\n' + String(source) + '\n})();\n//# sourceURL=metaroom-code-lab-user.js');
+    await execute(avatar, objects, wait, consoleProxy, metaroom, input);
     send({ type: 'complete', error: null });
   } catch (error) {
     send({ type: 'complete', error: { message: String(error?.message || error), stack: String(error?.stack || '') } });
