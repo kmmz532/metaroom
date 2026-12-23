@@ -5,7 +5,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_AREA, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { ROOMS, roomPoint } from '../rooms/ai-test-room/layout.js';
-import { createCodeLabRuntime, evaluateCodeLabChallenge, getCodeLabErrorLine } from '../rooms/ai-test-room/code-lab.js';
+import { createCodeLabRuntime, evaluateCodeLabChallenge, getCodeLabErrorLine, getCodeLabCompletions, applyCodeLabEditorKey } from '../rooms/ai-test-room/code-lab.js';
 import { createHooks } from '../../src/plugins.js';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
@@ -31,7 +31,44 @@ test('AI test room extends the existing two columns with rooms I-L', () => {
 
 
 
-test('Code Lab maps generated worker stack traces to editor source lines', () => {
+
+test('Code Lab editor auto-pairs brackets and quotes, skips closing pairs and indents blocks', () => {
+  const createArea = (value, start = value.length, end = start) => ({
+    value, selectionStart: start, selectionEnd: end,
+    setRangeText(text, from, to) {
+      this.value = this.value.slice(0, from) + text + this.value.slice(to);
+      this.selectionStart = this.selectionEnd = from + text.length;
+    },
+    setSelectionRange(from, to) { this.selectionStart = from; this.selectionEnd = to; }
+  });
+  const press = (area, key, extra = {}) => {
+    const event = { key, shiftKey: false, preventDefault() { this.prevented = true; }, ...extra };
+    applyCodeLabEditorKey(area, event);
+    return event;
+  };
+  const paren = createArea('call');
+  press(paren, '(');
+  assert.equal(paren.value, 'call()');
+  assert.equal(paren.selectionStart, 5);
+  const quote = createArea('const name = ');
+  press(quote, "'");
+  assert.equal(quote.value, "const name = ''");
+  assert.equal(quote.selectionStart, 13);
+  const block = createArea('if (true) {}', 11);
+  press(block, 'Enter');
+  assert.equal(block.value, 'if (true) {\\n  \\n}');
+  assert.equal(block.selectionStart, 14);
+  const nested = createArea('  work();', 9);
+  press(nested, 'Enter');
+  assert.equal(nested.value, '  work();\\n  ');
+});
+
+test('Code Lab completion suggests available APIs and filters by typed prefix', () => {
+  assert.deepEqual(getCodeLabCompletions('objects.', 8).map(item => item.label), ['box', 'sphere', 'cylinder', 'cone', 'torus']);
+  assert.deepEqual(getCodeLabCompletions('avatar.w', 8).map(item => item.label), ['walk']);
+  assert.ok(getCodeLabCompletions('con', 3).some(item => item.label === 'const'));
+});
+\ntest('Code Lab maps generated worker stack traces to editor source lines', () => {
   assert.equal(getCodeLabErrorLine({ stack: 'Error: boom\n    at eval (metaroom-code-lab-user.js:5:9)' }), 2);
   assert.equal(getCodeLabErrorLine({ stack: 'Error: boom\n    at eval (<anonymous>:7:2)' }), 4);
   assert.equal(getCodeLabErrorLine(new Error('no stack location')), null);
