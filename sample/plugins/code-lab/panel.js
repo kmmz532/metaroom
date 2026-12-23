@@ -249,13 +249,20 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   });
   for (const layer of [highlight, area]) { layer.style.left = '38px'; layer.style.width = 'calc(100% - 38px)'; }
   codeSurface.append(lineNumbers, highlight, area);
+  // input と keyup/click は同じ編集内容に対して連続発火する。
+  // 行番号とシンタックスハイライトは本文が変わったときだけ再生成する。
+  let decoratedCode = null;
   const refreshEditorDecorations = () => {
-    lineNumbers.textContent = area.value.split('\n').map((_, i) => i + 1).join('\n');
+    const code = area.value;
+    if (code !== decoratedCode) {
+      decoratedCode = code;
+      lineNumbers.textContent = code.split('\\n').map((_, i) => i + 1).join('\\n');
+      highlight.innerHTML = highlightCodeLabSyntax(code) + (code.endsWith('\\n') ? ' ' : '');
+    }
     lineNumbers.scrollTop = area.scrollTop;
-    highlight.innerHTML = highlightCodeLabSyntax(area.value) + (area.value.endsWith('\\n') ? ' ' : '');
     highlight.scrollTop = area.scrollTop;
     highlight.scrollLeft = area.scrollLeft;
-    const signature = getCodeLabSignatureHelp(area.value, area.selectionStart ?? area.value.length);
+    const signature = getCodeLabSignatureHelp(code, area.selectionStart ?? code.length);
     signatureHelp.textContent = signature || '';
     signatureHelp.style.display = signature ? 'block' : 'none';
   };
