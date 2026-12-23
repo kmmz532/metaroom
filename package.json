@@ -10,6 +10,7 @@
     "./*": "./src/*",
     "./world": "./src/world/index.js",
     "./plugin-host": "./src/plugins.js",
+    "./plugin-group": "./src/plugin-group.js",
     "./default-avatars": "./src/avatar/default-models.js"
   },
   "files": [
