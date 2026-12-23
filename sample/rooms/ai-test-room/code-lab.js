@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { createHologram } from 'metaroom/plugins/hologram/index.js';
 
-// 例は「歩く→繰り返し→関数」の順に少しずつ概念が増える。import { CODE_LAB_EXAMPLES, CODE_LAB_CHALLENGES, SAMPLE, evaluateCodeLabChallenge } from './code-lab-content.js';
+// 例は「歩く→繰り返し→関数」の順に少しずつ概念が増える。
+import { CODE_LAB_EXAMPLES, CODE_LAB_CHALLENGES, SAMPLE, evaluateCodeLabChallenge } from './code-lab-content.js';
 import {
   getCodeLabCompletions, getCodeLabSignatureHelp,
   highlightCodeLabSyntax, applyCodeLabEditorKey
