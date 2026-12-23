@@ -500,6 +500,15 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   kit.solid(-54.45, -41, 0.2, 3.8, { minY: 0.6, topY: 1.16 });
   nameplate?.(-54.32, 0.95, -41, Math.PI / 2, 'by GPT');
 
+  // A low meadow frames the western boundary between the overlook and rain garden.
+  // Leave the west-side rain garden approach and the overlook stairs unobstructed.
+  kit.ground(-52.2, -48.5, 3.6, 6.0, garden.grass, 0.018);
+  for (const [dx, dz, variant] of [
+    [-53.3, -46.5, 0], [-51.4, -48.1, 1], [-53.1, -50.5, 2]
+  ]) shrub(kit, garden, dx, dz, variant);
+  tree(kit, garden, -52.8, -48.6, { height: 2.7, crown: 1.4, leaves: 2 });
+  nameplate?.(-51.0, 0.65, -46.1, 0, 'by GPT');
+
   colliders.push(...kit.colliders);
   seats.push(...kit.seats);
 
