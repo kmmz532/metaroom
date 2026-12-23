@@ -56,7 +56,7 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.font = '20px sans-serif';
     ctx.fillText('Walk to play; use Undo, Replay or Clear', plateCanvas.width / 2, 140);
     ctx.fillStyle = '#4fc3f7';
-    ctx.fillText('Blue ring: phrase recorded', plateCanvas.width / 2, 170);
+    ctx.fillText('Blue ring: add notes to your phrase', plateCanvas.width / 2, 170);
     ctx.fillStyle = '#ffb74d';
     ctx.fillText('Amber ring: replaying', plateCanvas.width / 2, 198);
   }
