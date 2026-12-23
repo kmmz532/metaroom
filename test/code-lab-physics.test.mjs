@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCodeLabPhysics } from '../sample/rooms/ai-test-room/code-lab-physics.js';
+import { createCodeLabPhysics } from '../src/plugins/code-lab/physics.js';
 
 const clampNumber = (value, min, max, label) => {
   const number = Number(value);

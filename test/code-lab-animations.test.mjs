@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCodeLabAnimations } from '../sample/rooms/ai-test-room/code-lab-animations.js';
+import { createCodeLabAnimations } from '../src/plugins/code-lab/animations.js';
 
 const clampNumber = (value, min, max, label) => {
   const number = Number(value);

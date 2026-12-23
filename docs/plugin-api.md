@@ -469,6 +469,16 @@ host.use(playerControl(app, { autoUpdate: true }));
 const me = host.plugins.get('player-control');
 ```
 
+## code-lab プラグイン
+
+`code-lab` はワールド内でJavaScriptを書いて実行できる標準プラグイン（`metaroom/plugins/code-lab`）。エディタ（補完・署名ヘルプ・シンタックスハイライト）、worker実行系、簡易物理、アニメーション、実行中UIホスト、コード共有、課題判定の仕組みはプラグイン側にあり、例題・課題の中身は利用側が `examples` / `challenges` / `evaluateChallenge` で渡す。`storageKey` で下書き・クリア保存先、`shareChannel` で共有チャンネルを分けられる。部品だけ使う場合は `createCodeLabRuntime` / `createCodeLabPhysics` / `createCodeLabAnimations` / `createCodeLabUIHost` やエディタ関数を個別に import できる。
+
+```js
+import codeLab from 'metaroom/plugins/code-lab';
+host.use(codeLab({ x, z, group, examples, challenges, evaluateChallenge }));
+```
+
+
 ## multiplayer プラグイン
 
 `multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有、共有状態とロックを扱う。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・エリア・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していないエリアにいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。`hostCharacter(id, read)` は、ホストが動かす、参加者ではない人物（AIの仲間など）を登録する。`read()` はホストで今の `{ position, heading, pose, action }` を返し、いない間は `null` を返す。状態は参加者と同じ形式と検査で送り、ほかの参加者は戻り値の `received()` で最後に届いた状態を得る。人数・一覧・アバターの共有には含めない。全員が同じ `id` で登録する。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
