@@ -216,27 +216,36 @@ export function createCodeLabRuntime({ THREE: three = THREE, group, player, hook
   };
   const finishWorker = (error) => {
     const worker = activeWorker;
-    const keepWorkerForUi = !error && Boolean(uiHost?.hasPanels?.());
+    let finalError = error || null;
+    const cleanup = (operation) => {
+      try { operation(); }
+      catch (cleanupError) { finalError ||= cleanupError; }
+    };
+    let keepWorkerForUi = false;
+    if (!error) {
+      try { keepWorkerForUi = Boolean(uiHost?.hasPanels?.()); }
+      catch (checkError) { finalError = checkError; }
+    }
     activeWorker = null;
     if (workerTimeout !== null) clearTimeout(workerTimeout);
     workerTimeout = null;
-    worker?.terminate();
-    if (error) {
-      animations.clear(error);
-      uiHost?.dispose?.();
+    if (worker) cleanup(() => worker.terminate());
+    if (finalError) {
+      cleanup(() => animations.clear(finalError));
+      cleanup(() => uiHost?.dispose?.());
     }
-    if (!keepWorkerForUi) workerObjects.clear();
+    if (!keepWorkerForUi || finalError) workerObjects.clear();
     running = false;
     move = { forward: 0, right: 0 };
     moveRemaining = 0;
-    const settleMove = error ? moveReject : moveResolve;
+    const settleMove = finalError ? moveReject : moveResolve;
     moveResolve = null;
     moveReject = null;
-    settleMove?.(error ? new Error('Execution stopped') : undefined);
-    invalidate();
+    settleMove?.(finalError ? new Error('Execution stopped') : undefined);
+    cleanup(invalidate);
     const resolve = workerResolve;
     workerResolve = null;
-    resolve?.(error || null);
+    resolve?.(finalError);
   };
   const runInWorker = (code, onLog) => new Promise((resolve) => {
     if (activeWorker) {
