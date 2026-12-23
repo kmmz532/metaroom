@@ -91,7 +91,13 @@ const ui = {
         return enqueue('ui.add', { element: { type: 'button', label: String(label), callbackId } });
       },
       clear: () => { for (const callbackId of panelCallbackIds.get(id) || []) uiCallbacks.delete(callbackId); panelCallbackIds.set(id, new Set()); return enqueue('ui.clear'); },
-      remove: () => { for (const callbackId of panelCallbackIds.get(id) || []) uiCallbacks.delete(callbackId); panelCallbackIds.delete(id); return enqueue('ui.remove'); }
+      remove: () => {
+        for (const callbackId of panelCallbackIds.get(id) || []) uiCallbacks.delete(callbackId);
+        panelCallbackIds.delete(id);
+        return enqueue('ui.remove').then(() => {
+          if (panelCallbackIds.size === 0) send({ type: 'ui-panels-idle' });
+        });
+      }
     };
   }
 };
