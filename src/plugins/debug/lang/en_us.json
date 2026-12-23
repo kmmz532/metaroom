@@ -1,5 +1,7 @@
 {
   "metaroom.debug.reset": "Reset",
+  "metaroom.debug.performance": "Performance",
+  "metaroom.debug.all": "All logs",
   "metaroom.debug.save": "Save",
   "metaroom.debug.settings": "Debug",
   "metaroom.debug.panel": "Debug display",
