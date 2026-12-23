@@ -115,10 +115,27 @@ export function createSitting({
       return;
     }
     Object.assign(sitState, { active: true, phase: 'approach', seat });
-    const front = seatFront(seat);
-    sitState.front.set(front.x, actor.position.y, front.z);
+    sitState.front.set(0, actor.position.y, 0);
+    refreshSeatTargets(true);
     // 机の下に入り込まないよう、振り向く位置は当たり判定の外に置く
     movement.resolveCollisions(sitState.front, actor.position.y);
+  }
+  // 座席の現在位置から、立つ位置（front）と座る位置（seatPos）を読み直す。
+  // 座席が動くオブジェクトに取り付けられている（attachSeat）場合や、
+  // 座席の座標が書き換えられた場合、座ったアバターは座席に追従する。
+  // 静止した座席では何もしない（当たり判定で寄せたfrontを戻さないため）。
+  function refreshSeatTargets(force = false) {
+    const seat = sitState.seat;
+    if (!seat || seat.floor) return;
+    const now = { x: seat.x, wz: seat.wz, seatY: seat.seatY, faceYaw: seat.faceYaw };
+    const prev = sitState.seatSnapshot;
+    if (!force && prev && prev.x === now.x && prev.wz === now.wz &&
+        prev.seatY === now.seatY && prev.faceYaw === now.faceYaw) return;
+    if (prev) sitState.front.y += now.seatY - prev.seatY;
+    sitState.seatSnapshot = now;
+    const front = seatFront(seat);
+    sitState.front.x = front.x;
+    sitState.front.z = front.z;
     // 股関節を座面中心より少し背もたれ寄りに置き、太ももの厚み分だけ浮かせる
     const back = seat.frontEdgeDistance === undefined ? 0.05 : -Math.max(0, seat.frontEdgeDistance - Math.max(0.04, hipY() * 0.28));
     sitState.seatPos.set(
@@ -137,6 +154,7 @@ export function createSitting({
   function cancel() {
     sitState.active = false;
     sitState.phase = 'none';
+    sitState.seatSnapshot = null;
   }
   // 座るキー: 近くに椅子があればそこへ、なければ床に座る。座っていれば立つ
   function toggle({ allowSeats = true } = {}) {
@@ -162,6 +180,7 @@ export function createSitting({
   }
   // 座る・立つ動作を進める。歩いて椅子へ向かっている間は true を返す（歩行ポーズに使う）
   function update(dt, wantsToMove) {
+    if (sitState.active) refreshSeatTargets();
     switch (sitState.phase) {
       case 'approach': {
         // 移動の入力があれば座るのをやめる
@@ -202,7 +221,12 @@ export function createSitting({
       }
       case 'seated':
         if (wantsToMove) standUp();
-        else placeOnSitCurve(1); // 動く座席（乗り物）に追従する
+        else {
+          // 動く座席（乗り物）に追従する。位置はrefreshSeatTargetsが
+          // 座席の現在値で更新済み。向きも座席の向きに合わせる。
+          if (!sitState.seat.floor) turnToward(sitState.seat.faceYaw, dt, 6);
+          placeOnSitCurve(1);
+        }
         return false;
       case 'rise':
         sitState.t = Math.min(1, sitState.t + dt / RISE_DURATION);

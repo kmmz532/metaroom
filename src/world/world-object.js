@@ -1,3 +1,36 @@
+import * as THREE from 'three';
+
+// 座席を動くオブジェクトに取り付ける。seat.anchor（Object3D）と
+// seat.local（anchorローカル座標の座面位置）・seat.localYaw を宣言すると、
+// x / wz / seatY / faceYaw はanchorの現在のワールド変換から毎回計算される。
+// 乗り物のように親が動いても、座席のワールド位置が古くならない。
+// 座った側（sitting）はこの現在値を毎フレーム読み直して追従する。
+export function attachSeat(seat) {
+  if (!seat?.anchor) return seat;
+  const { anchor } = seat;
+  if (typeof anchor.localToWorld !== 'function' || !seat.local ||
+      ![seat.local.x, seat.local.y, seat.local.z].every(Number.isFinite))
+    throw new Error('anchored seat needs anchor Object3D and finite local {x, y, z}');
+  const world = () => {
+    anchor.updateWorldMatrix(true, false);
+    return anchor.localToWorld(new THREE.Vector3(seat.local.x, seat.local.y, seat.local.z));
+  };
+  const yaw = () => {
+    anchor.updateWorldMatrix(true, false);
+    const q = anchor.getWorldQuaternion(new THREE.Quaternion());
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+    return Math.atan2(fwd.x, fwd.z) + (seat.localYaw ?? 0);
+  };
+  Object.defineProperties(seat, {
+    x: { enumerable: true, get: () => world().x },
+    wz: { enumerable: true, get: () => world().z },
+    seatY: { enumerable: true, get: () => world().y },
+    faceYaw: { enumerable: true, get: yaw },
+    approachYaw: { enumerable: true, get: () => yaw() + (seat.localApproachYaw ?? 0) }
+  });
+  return seat;
+}
+
 // Runtime identity of a single placed object. Not a persisted or network ID.
 // The symbol travels with copied runtime records, but not with JSON data.
 const OBJECT = Symbol('worldObject');
@@ -14,6 +47,7 @@ export class WorldObject {
   }
 
   addSeat(seat) {
+    attachSeat(seat);
     if (!seat || ![seat.x, seat.wz, seat.seatY].every(Number.isFinite))
       throw new Error(`seat needs finite x, wz, seatY (object ${this.id})`);
     seat.floorY ??= 0;
