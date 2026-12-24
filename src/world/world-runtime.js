@@ -245,31 +245,37 @@ export class WorldRuntime {
   reparentGroup(id, parentId, options) {
     if (this.#executing) return refused('world-action-in-progress');
     this.#restoreClosed = true;
-    const result = this.#groups.reparentGroup(id, parentId, options);
-    if (!result.ok) return result;
-    const notificationErrors = this.#notify(Object.freeze({ worldId: this.id, eventType: 'group-reparented', group: result.group }));
-    return { ...result, notificationErrors };
+    try {
+      const result = this.#groups.reparentGroup(id, parentId, options);
+      if (!result.ok) return result;
+      const notificationErrors = this.#notify(Object.freeze({ worldId: this.id, eventType: 'group-reparented', group: result.group }));
+      return { ...result, notificationErrors };
+    } catch { return refused('invalid-transform'); }
   }
 
   reparentObject(id, parentGroupId, options) {
     if (this.#executing) return refused('world-action-in-progress');
     if (!this.#records.has(id)) return refused('unknown-object');
     this.#restoreClosed = true;
-    const result = this.#groups.reparentObject(id, parentGroupId, options);
-    if (!result.ok) return result;
-    const notificationErrors = this.#notify(Object.freeze({
-      worldId: this.id, eventType: 'object-reparented', objectId: id, placement: result.placement
-    }));
-    return { ...result, notificationErrors };
+    try {
+      const result = this.#groups.reparentObject(id, parentGroupId, options);
+      if (!result.ok) return result;
+      const notificationErrors = this.#notify(Object.freeze({
+        worldId: this.id, eventType: 'object-reparented', objectId: id, placement: result.placement
+      }));
+      return { ...result, notificationErrors };
+    } catch { return refused('invalid-transform'); }
   }
 
   ungroup(id) {
     if (this.#executing) return refused('world-action-in-progress');
     this.#restoreClosed = true;
-    const result = this.#groups.ungroup(id);
-    if (!result.ok) return result;
-    const notificationErrors = this.#notify(Object.freeze({ worldId: this.id, eventType: 'group-ungrouped', ...result }));
-    return { ...result, notificationErrors };
+    try {
+      const result = this.#groups.ungroup(id);
+      if (!result.ok) return result;
+      const notificationErrors = this.#notify(Object.freeze({ worldId: this.id, eventType: 'group-ungrouped', ...result }));
+      return { ...result, notificationErrors };
+    } catch { return refused('invalid-transform'); }
   }
 
   applyAction(worldAction) {

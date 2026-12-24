@@ -118,9 +118,11 @@ export class WorldGroupRegistry {
       const world = this.#groupWorld(id);
       transform = relative(this.#parentWorld(parentId), world);
     }
-    const next = groupRecord(id, parentId, transform);
-    this.#groups.set(id, next);
-    return { ok: true, group: next };
+    try {
+      const next = groupRecord(id, parentId, transform);
+      this.#groups.set(id, next);
+      return { ok: true, group: next };
+    } catch { return fail('invalid-transform'); }
   }
   reparentObject(objectId, parentGroupId, { mode = 'keep-world' } = {}) {
     if (parentGroupId !== null && !this.#groups.has(parentGroupId)) return fail('unknown-group');
@@ -131,25 +133,31 @@ export class WorldGroupRegistry {
       const world = this.objectWorldTransform(objectId);
       transform = relative(this.#parentWorld(parentGroupId), world);
     }
-    const next = Object.freeze({ parentGroupId, transform });
-    this.#placements.set(objectId, next);
-    return { ok: true, placement: next };
+    try {
+      const next = Object.freeze({ parentGroupId, transform });
+      this.#placements.set(objectId, next);
+      return { ok: true, placement: next };
+    } catch { return fail('invalid-transform'); }
   }
   ungroup(id) {
     const group = this.#groups.get(id);
     if (!group) return fail('unknown-group');
     const children = this.groups().filter(item => item.parentId === id);
     const objects = [...this.#placements].filter(([, placement]) => placement.parentGroupId === id);
-    for (const child of children) {
-      const result = this.reparentGroup(child.id, group.parentId, { mode: 'keep-world' });
-      if (!result.ok) return result;
-    }
-    for (const [objectId] of objects) {
-      const result = this.reparentObject(objectId, group.parentId, { mode: 'keep-world' });
-      if (!result.ok) return result;
-    }
-    this.#groups.delete(id);
-    return { ok: true, groupId: id, movedGroups: children.length, movedObjects: objects.length };
+    try {
+      const parentWorld = this.#parentWorld(group.parentId);
+      const nextGroups = children.map(child => groupRecord(
+        child.id, group.parentId, relative(parentWorld, this.#groupWorld(child.id))
+      ));
+      const nextObjects = objects.map(([objectId]) => [objectId, Object.freeze({
+        parentGroupId: group.parentId,
+        transform: relative(parentWorld, this.objectWorldTransform(objectId))
+      })]);
+      for (const child of nextGroups) this.#groups.set(child.id, child);
+      for (const [objectId, placement] of nextObjects) this.#placements.set(objectId, placement);
+      this.#groups.delete(id);
+      return { ok: true, groupId: id, movedGroups: children.length, movedObjects: objects.length };
+    } catch { return fail('invalid-transform'); }
   }
   removeObject(objectId) { this.#placements.delete(objectId); }
 
