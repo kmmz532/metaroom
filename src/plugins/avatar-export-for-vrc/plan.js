@@ -9,9 +9,10 @@ const supportedChoices = new Set(['top', 'bottom', 'eyes', 'hair']);
 
 // Colour zones live inside shared material textures, split by a mask image
 // (red channel = zone index + 1, green = mixed zone, blue = mix ratio).
-// The exported texture is baked neutral (white zones, shade only) and the
-// Unity side multiplies each zone by a material colour, so a radial menu
-// parameter per zone can rotate its hue in VRChat. Expression parameters
+// The exported texture has the current colours and paint and is shown with
+// MToon. Only the optional colour menu needs the mask: the Unity side then
+// repaints each zone from its initial colour to a material colour, which a
+// radial menu parameter per zone rotates in VRChat. Expression parameters
 // have a 256-bit budget: int/float cost 8 bits, bool 1. Zones worn at
 // export time get a parameter first; the rest follow in definition order
 // until the budget runs out. Zones without a parameter keep their initial
@@ -239,7 +240,7 @@ function emoteParameter(vrcEmotes, emotes) {
 }
 
 // What the export dialog can switch off. Everything is included by default.
-export const FEATURES = Object.freeze({ expressionMenu: true, gestures: true, colors: true, vrcEmotes: true });
+export const FEATURES = Object.freeze({ expressionMenu: true, gestures: true, colors: false, vrcEmotes: true });
 
 // VRChat hand gestures: 1 fist, 2 open hand, 3 point, 4 victory,
 // 5 rock'n'roll, 6 hand gun, 7 thumbs up. 0 (neutral) has no expression.
@@ -406,11 +407,11 @@ export async function createVrcInput({ source, value, definition, name, label, e
   plan.materials = plan.materials.filter(({ name: material }) => usedMaterials.has(material));
   for (const color of plan.colors) color.materials = color.materials.filter((material) => usedMaterials.has(material));
   plan.colors = plan.colors.filter(({ materials }) => materials.length);
-  // Bake every zone neutral (shade only); the Unity material colour per
-  // zone restores the initial colour and the radial menu rotates it.
-  // Quest bakes the current colours and paint; PC bakes zones neutral for
-  // the radial colour menu. Both keep the included variants switchable.
-  const model = await exportCustomizedVrm(sourceBytes, value, { preserveChoices: true, neutralColors: !quest,
+  const zoned = new Set(plan.materials.map(({ name: material }) => material));
+  // Without the colour menu every material stays MToon.
+  if (!colorMenu) plan.materials = [];
+  // Bake the current colours and paint and keep the included variants switchable.
+  const model = await exportCustomizedVrm(sourceBytes, value, { preserveChoices: true,
     encodeTexture: dryRun ? async (image) => image : encodeTexture });
   const bytes = await model.arrayBuffer();
   let result;
@@ -424,7 +425,7 @@ export async function createVrcInput({ source, value, definition, name, label, e
       if (!masks.get(material)) throw new Error(`Colour mask is missing for material ${material}`);
     // Drop unused outfits and merge the rest to fit the PC Good rank.
     const { optimizeForPc } = await import('./pc-model.js');
-    result = await optimizeForPc(bytes, { ...usage, masks, images, dryRun });
+    result = await optimizeForPc(bytes, { ...usage, zoned, masks, images, dryRun });
     if (!dryRun) for (const material of plan.materials) material.mask = base64(masks.get(material.name));
   }
   plan.layers = layersWithShapes(plan.layers, usage.switched);

@@ -100,23 +100,6 @@ async function bakePng(image, mask, recolor) {
   }
 }
 
-// Neutral shade for VRChat zone colours: grey by the original luminance
-// relative to the zone's base colour, so multiplying by the zone colour in
-// Unity restores the initial appearance without double tinting pale zones.
-function recolorNeutral(pixels, mask, base) {
-  const luminance = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
-  for (let i = 0; i < pixels.length; i += 4) {
-    const zone = mask[i];
-    if (!zone) continue;
-    const mixed = mask[i + 1];
-    const ratio = mixed ? mask[i + 2] / 255 : 0;
-    const a = base[zone].map((channel, c) => channel + ((base[mixed]?.[c] ?? channel) - channel) * ratio);
-    const shade = luminance(pixels[i], pixels[i + 1], pixels[i + 2]) / Math.max(1, luminance(a[0], a[1], a[2]));
-    const grey = shade <= 1 ? 255 * shade : 255;
-    pixels[i] = pixels[i + 1] = pixels[i + 2] = grey;
-  }
-}
-
 // 材質を使うプリミティブの UV 三角形（ペイントを同じ島に閉じ込めるため）
 function uvTriangles(model, views, materialIndex) {
   const read = (accessorIndex) => {
@@ -154,7 +137,7 @@ function uvTriangles(model, views, materialIndex) {
   return triangles;
 }
 
-async function bakeColors(model, binary, views, definition, colors, paint, append, encodeTexture, neutral = false) {
+async function bakeColors(model, binary, views, definition, colors, paint, append, encodeTexture) {
   const { base, target, changed } = customizationPalette(definition.zones, colors);
   const readImage = (index, type) => {
     const { byteOffset = 0, byteLength } = model.bufferViews[index];
@@ -167,7 +150,7 @@ async function bakeColors(model, binary, views, definition, colors, paint, appen
     const layer = definition.masks?.[material.name];
     const strokes = (paint ?? []).filter((stroke) => stroke.material === material.name);
     if (!worn.has(index) || !layer ||
-        (!neutral && !layer.zones.some((zone) => colors[zone]) && !strokes.length)) continue;
+        (!layer.zones.some((zone) => colors[zone]) && !strokes.length)) continue;
     const legacy = model.extensions.VRM?.materialProperties?.[index]?.textureProperties;
     const baseColor = material.pbrMetallicRoughness?.baseColorTexture;
     const original = model.textures[legacy?._MainTex ?? baseColor?.index];
@@ -177,8 +160,7 @@ async function bakeColors(model, binary, views, definition, colors, paint, appen
       throw new Error('KTX2 textures cannot be recoloured for VRM export');
     const png = await encodeTexture(readImage(image.bufferView, image.mimeType), readImage(layer.view, 'image/png'),
       (pixels, mask, width, height) => {
-        if (neutral) recolorNeutral(pixels, mask, base);
-        else recolorPixels(pixels, pixels.slice(), mask, base, target, changed);
+        recolorPixels(pixels, pixels.slice(), mask, base, target, changed);
         const basePixels = pixels.slice();
         const triangles = strokes.length ? uvTriangles(model, views, index) : [];
         const uvMask = triangles.length ? createUvIslandMask(triangles, width, height) : null;
@@ -217,7 +199,7 @@ function restoreVrmMaterialNames(model) {
 }
 
 // Bake directly into the source VRM so its expressions, springs and license metadata survive.
-export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePng, preserveChoices = false, neutralColors = false } = {}) {
+export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePng, preserveChoices = false } = {}) {
   const { model, binary } = readVrm(bytes);
   restoreVrmMaterialNames(model);
   const source = model.extras?.customize;
@@ -238,7 +220,7 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
   }
   const hidden = preserveChoices ? null : applyShape(model, definition, settings, (index) => views[index], append);
   useFloatUvs(model, binary, append);
-  await bakeColors(model, binary, views, definition, settings.colors, settings.paint, append, encodeTexture, neutralColors);
+  await bakeColors(model, binary, views, definition, settings.colors, settings.paint, append, encodeTexture);
   if (preserveChoices) return packVrm(model, chunks, length);
   delete model.extras.customize;
   // The thumbnail shows the original outfit; drop it when anything changed.

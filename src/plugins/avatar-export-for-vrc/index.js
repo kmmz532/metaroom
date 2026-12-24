@@ -37,7 +37,7 @@ export const lang = {
     'avatarExportForVrc.features': 'VRChat内の操作',
     'avatarExportForVrc.features.expressionMenu': '表情のメニュー',
     'avatarExportForVrc.features.gestures': 'ハンドジェスチャーの表情',
-    'avatarExportForVrc.features.colors': '色の変更（PC版のみ）',
+    'avatarExportForVrc.features.colors': '色の変更（PC版のみ、陰影が簡略化されます）',
     'avatarExportForVrc.features.vrcEmotes': 'VRChat標準のエモート',
     'avatarExportForVrc.emotes': 'MetaRoomのエモート',
     'avatarExportForVrc.rank': 'パフォーマンスランクの見込み',
@@ -74,7 +74,7 @@ export const lang = {
     'avatarExportForVrc.features': 'Controls in VRChat',
     'avatarExportForVrc.features.expressionMenu': 'Expression menu',
     'avatarExportForVrc.features.gestures': 'Hand gesture expressions',
-    'avatarExportForVrc.features.colors': 'Colour changes (PC only)',
+    'avatarExportForVrc.features.colors': 'Colour changes (PC only, simplified shading)',
     'avatarExportForVrc.features.vrcEmotes': 'Standard VRChat emotes',
     'avatarExportForVrc.emotes': 'MetaRoom emotes',
     'avatarExportForVrc.rank': 'Estimated performance rank',
@@ -165,13 +165,13 @@ export default function avatarExportForVrc({ player: { avatar } }) {
           extras.append(group);
           return list;
         };
-        const checked = () => el('input', '', { type: 'checkbox', checked: true });
-        const features = switches(text('features'), Object.keys(FEATURES).map((id) => (
-          { id, label: text(`features.${id}`), input: checked() })));
+        const checkbox = (checked) => el('input', '', { type: 'checkbox', checked });
+        const features = switches(text('features'), Object.entries(FEATURES).map(([id, on]) => (
+          { id, label: text(`features.${id}`), input: checkbox(on) })));
         const emotes = switches(text('emotes'), [
           ...registry('emote').values().map((def) => ({ label: def.label, def })),
           ...plugin('emote-customize', { optional: true })?.presets() ?? []
-        ].map((emote) => ({ ...emote, input: checked() })));
+        ].map((emote) => ({ ...emote, input: checkbox(true) })));
         const controls = [...features, ...emotes].map(({ input }) => input);
 
         const rank = el('table', 'vrc-export-rank');

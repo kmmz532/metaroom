@@ -50,7 +50,7 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   }
   walk(new Map(initial), 0);
 
-  const bundle = await createVrcInput({ source: new Blob([bytes]), value, definition: source, name: 'Voxel', label, encodeTexture, images, include: 'all' });
+  const bundle = await createVrcInput({ source: new Blob([bytes]), value, definition: source, name: 'Voxel', label, encodeTexture, images, include: 'all', features: { colors: true } });
   const exported = readModel(Buffer.from(bundle.vrm, 'base64'));
   // Unity/UniVRM uses generic "Model N" names when VRM 0.x glTF material
   // names are absent; the exporter must restore the canonical VRM names.
@@ -81,7 +81,7 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   assert.equal(standard.parameters.find(({ id }) => id === 'hair').initial, 0);
   // Colour zones: one radial parameter per zone within the 256-bit budget,
   // initial colour from the MetaRoom value, mask per material, and the
-  // exported texture baked neutral so the material colour restores it.
+  // exported texture painted with that colour.
   assert.equal(bundle.version, 2);
   assert.ok(bundle.facePlan.expressions.some(({ preset }) => preset === 'joy'));
   const manualFace = bundle.parameters.find(({ name }) => name === 'MetaRoom/Face/Manual');
@@ -124,7 +124,7 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
     const at = (Math.floor(y * texture.info.height / mask.info.height) * texture.info.width +
       Math.floor(x * texture.info.width / mask.info.width)) * 4;
     const [r, g, b] = texture.data.subarray(at, at + 3);
-    assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 2, `neutral shade ${r},${g},${b}`);
+    assert.ok(r > g + 40 && r > b + 40, `painted red ${r},${g},${b}`);
     if (++sampled >= 200) break;
   }
   assert.ok(sampled > 0);
@@ -152,7 +152,7 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   // because VRChat syncs cross-platform parameters by position. Choices and
   // parts switch through the same shapes as PC. The model is merged and reduced to the mobile Medium rank.
   const quest = await createVrcInput({
-    source: new Blob([bytes]), value, definition: source, name: 'Voxel Quest', label, encodeTexture, images, include: 'all', quest: true
+    source: new Blob([bytes]), value, definition: source, name: 'Voxel Quest', label, encodeTexture, images, include: 'all', quest: true, features: { colors: true }
   });
   assert.equal(quest.quest, true);
   assert.deepEqual(quest.parameters, bundle.parameters);
@@ -455,8 +455,8 @@ test('VRChat exporter transfers MToon surface properties and reports the convers
   assert.match(source, /var cutoff = variant == "Cutout" \? "" :/);
   assert.match(source, /ShaderUtil\.CompilePass\(probe, pass, true\)[\s\S]*ShaderUtil\.ShaderHasError\(shader\)/);
   assert.match(source, /WorldNormalVector\(IN, o\.Normal\)/);
-  assert.match(source, /o\.Shade = tex2D\(_ShadeTexture, shadeUv\)\.rgb \* _ShadeColor\.rgb/);
-  assert.match(source, /half3 light = lerp\(s\.Shade, fixed3\(1,1,1\), toon\) \* gi\.light\.color/);
+  assert.match(source, /o\.Shade = Repaint\(tex2D\(_ShadeTexture, shadeUv\)\.rgb, from, to\) \* _ShadeColor\.rgb/);
+  assert.match(source, /c\.rgb = lerp\(s\.Shade, s\.Albedo, toon\) \* min\(light, 1\.0\)/);
   assert.match(source, /var rimTexture = material\.HasProperty\("_RimTexture"\)/);
   assert.match(source, /material\.SetTexture\("_RimTexture", rimTexture\)/);
   assert.match(source, /var sphereAdd = material\.HasProperty\("_SphereAdd"\)/);
@@ -511,8 +511,7 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(source.includes('MetaRoom/Generate VRChat Avatar'));
   assert.ok(source.includes('MetaRoom/Generate PC + Quest Avatars'));
   assert.ok(source.includes('ShowGenerated(Generate(pcInput), Generate(questInput))'));
-  assert.ok(source.includes('private static bool Generate('));
-  assert.ok(source.includes('if (showCompletionDialog)'));
+  assert.ok(source.includes('private static string Generate('));
   assert.ok(source.includes('MetaRoom → Upload Selected Avatar (Current Platform)'));
   assert.ok(source.includes('The matching Quest JSON was not found'));
   assert.ok(source.includes('MetaRoom/Upload Selected Avatar (Current Platform)'));
@@ -570,7 +569,7 @@ test('VRChat export includes only the chosen outfits and stays within the target
   const definition = readModel(bytes).extras.customize;
   const value = { choices: { top: 'kimono' } };
   const run = (options) => createVrcInput({
-    source: new Blob([bytes]), value, definition, name: 'kernel', label: (_, item) => item.id, encodeTexture, images, dryRun: true, ...options
+    source: new Blob([bytes]), value, definition, name: 'kernel', label: (_, item) => item.id, encodeTexture, images, dryRun: true, features: { colors: true }, ...options
   });
   const hides = ({ layers }) => new Set(layers.flatMap(({ shapes }) => shapes).filter((name) => name.startsWith('Hide ')));
   const choice = ({ parameters }, name) => parameters.find(({ id, toggle }) => id === name && !toggle);
@@ -610,4 +609,31 @@ test('VRChat zone shader paints received shadows with the shade colour', async (
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   // An attenuated light colour would leave shadows black.
   assert.match(source, /half shadow = data\.atten;\s+data\.atten = 1\.0;\s+gi = UnityGlobalIllumination/);
+});
+
+test('VRChat export keeps the MToon materials and their textures without the colour menu', async () => {
+  const bytes = await readFile(new URL('../avatars/kernel.vrm', import.meta.url));
+  const original = readModel(bytes);
+  const bundle = await createVrcInput({ source: new Blob([bytes]), value: { choices: {} }, definition: original.extras.customize,
+    name: 'kernel', label: (_, item) => item.id, encodeTexture, images });
+  assert.deepEqual(bundle.colors, []);
+  assert.deepEqual(bundle.materials, []);
+  assert.equal(rankOf(bundle.stats, 'pc').rank, 'Good');
+  const exported = readModel(Buffer.from(bundle.vrm, 'base64'));
+  const texture = (model, data, name) => {
+    const properties = model.extensions.VRM.materialProperties.find((entry) => entry.name === name);
+    assert.equal(properties.shader, 'VRM/MToon');
+    const { byteOffset = 0, byteLength } = model.bufferViews[model.images[model.textures[properties.textureProperties._MainTex].source].bufferView];
+    const start = 28 + data.readUInt32LE(12) + byteOffset;
+    return data.subarray(start, start + byteLength);
+  };
+  // The eye reflection (lens) must not be merged into the effect material.
+  for (const name of ['face', 'lens', 'hair', 'clothes'])
+    assert.ok(texture(exported, Buffer.from(bundle.vrm, 'base64'), name).equals(texture(original, bytes, name)), name);
+});
+
+test('VRChat exporter only makes MToon skip the hidden parts', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  assert.match(source, /o\.pos = dot\(v\.normal, v\.normal\) < 0\.25 \? 0 : projectedVertex;/);
+  assert.match(source, /SetupZoneMaterials\(root, data, folder\);\s+SetupMToonMaterials\(root, folder\);/);
 });

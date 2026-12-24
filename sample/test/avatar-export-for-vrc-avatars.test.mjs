@@ -16,7 +16,7 @@ async function verify(id) {
   const definition = readModel(bytes).extras.customize;
   for (const quest of [false, true]) {
     const bundle = await createVrcInput({
-      source: new Blob([bytes]), value, definition, name: id, label: (_, item) => item.id, encodeTexture, images, quest
+      source: new Blob([bytes]), value, definition, name: id, label: (_, item) => item.id, encodeTexture, images, quest, features: { colors: true }
     });
     const bits = bundle.parameters.reduce((sum, parameter) => sum + (parameter.toggle ? 1 : 8), 0) +
       bundle.colors.length * 8;

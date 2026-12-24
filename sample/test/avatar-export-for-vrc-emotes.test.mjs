@@ -128,5 +128,4 @@ test('VRChat export lists both emote sets and leaves out the controls that are s
   assert.equal(emotesOf(none), undefined);
   assert.ok(!none.parameters.some(({ name }) => name === 'MetaRoom/Face/Manual'));
   assert.deepEqual(none.colors, []);
-  assert.ok(none.materials.length > 0, 'zones keep their fixed colours');
 });

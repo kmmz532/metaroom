@@ -539,7 +539,11 @@ namespace MetaRoom
                 descriptor.MouthOpenBlendShapeName = "a";
             }
             if (data.quest) SetupQuestMaterials(root, folder);
-            else if (data.materials != null) SetupZoneMaterials(root, data, folder);
+            else
+            {
+                if (data.materials != null) SetupZoneMaterials(root, data, folder);
+                SetupMToonMaterials(root, folder);
+            }
             SetupPhysBones(root, data);
             var fx = BuildController(root, data, folder, root.GetComponent<VRMBlendShapeProxy>());
             // Without MetaRoom emotes the avatar keeps VRChat's default Action layer.
@@ -1446,8 +1450,9 @@ namespace MetaRoom
         }
 
         // Colour zones share material textures, so per-zone colour needs the
-        // mask in the shader: the exported texture is neutral shade, and each
-        // zone is multiplied by its _ZoneColor<index> material colour.
+        // mask in the shader: each zone is repainted from its initial colour
+        // (_ZoneBase<index>) to its _ZoneColor<index> material colour.
+        // Without the colour menu there are no entries and MToon stays.
         private static void SetupZoneMaterials(GameObject root, Input data, string folder)
         {
             var shaders = new Dictionary<string, Shader>();
@@ -1549,6 +1554,7 @@ namespace MetaRoom
                     {
                         if (!ColorUtility.TryParseHtmlString(zone.color, out var zoneColor))
                             throw new InvalidDataException("Invalid zone colour: " + zone.color);
+                        material.SetColor("_ZoneBase" + zone.index, zoneColor);
                         material.SetColor("_ZoneColor" + zone.index, zoneColor);
                     }
                     EditorUtility.SetDirty(material);
@@ -1557,16 +1563,86 @@ namespace MetaRoom
             LogMToonConversion(converted);
         }
 
+        // "Hide" blend shapes fold a part into the body and shorten its normals. A skirt around
+        // both legs would still show between the knees, so MToon has to skip those triangles.
+        // This is UniVRM's own MToon (MIT) with that single change.
+        private static void SetupMToonMaterials(GameObject root, string folder)
+        {
+            var materials = root.GetComponentsInChildren<Renderer>(true).SelectMany(renderer => renderer.sharedMaterials)
+                .Where(material => material && material.shader.name == "VRM/MToon").Distinct().ToArray();
+            if (materials.Length == 0) return;
+            var shader = WriteMToonShader(Path.GetDirectoryName(AssetDatabase.GetAssetPath(materials[0].shader)), folder);
+            foreach (var material in materials)
+            {
+                var queue = material.renderQueue;
+                material.shader = shader;
+                material.renderQueue = queue;
+                EditorUtility.SetDirty(material);
+            }
+        }
+
+        private static Shader WriteMToonShader(string source, string folder)
+        {
+            string Replace(string text, string from, string to)
+            {
+                if (!text.Contains(from)) throw new InvalidDataException("Unsupported UniVRM MToon shader. Install UniVRM 0.128.1.");
+                return text.Replace(from, to);
+            }
+            void Write(string name, string text)
+            {
+                File.WriteAllText(Path.GetFullPath(folder + "/" + name), text);
+                AssetDatabase.ImportAsset(folder + "/" + name);
+            }
+            string Read(string name) => File.ReadAllText(Path.GetFullPath(source + "/" + name)).Replace("\r\n", "\n");
+            // MToon normalizes the normals first, so mark the hidden vertices before that.
+            const string normalize = "v.normal = normalize(v.normal);";
+            const string mark = "v.normal = dot(v.normal, v.normal) < 0.25 ? 0 : normalize(v.normal);";
+            Write("MToonCore.cginc", Replace(Read("MToonCore.cginc"), "o.pos = projectedVertex;",
+                "o.pos = dot(v.normal, v.normal) < 0.25 ? 0 : projectedVertex;"));
+            Write("MToonSM3.cginc", Replace(Read("MToonSM3.cginc"), normalize, mark));
+            Write("MToonSM4.cginc", Replace(Read("MToonSM4.cginc"), normalize, mark));
+            var main = Replace(Read("MToon.shader"), "Shader \"VRM/MToon\"", "Shader \"MetaRoom/MToon\"");
+            main = Replace(main, "#pragma vertex vertShadowCaster", "#pragma vertex vert");
+            main = Replace(main, "#pragma fragment fragShadowCaster", "#pragma fragment frag");
+            main = Replace(main, "#include \"UnityStandardShadow.cginc\"", @"#include ""UnityCG.cginc""
+            sampler2D _MainTex; float4 _MainTex_ST; fixed4 _Color; half _Cutoff;
+            struct v2f { V2F_SHADOW_CASTER; float2 uv : TEXCOORD1; };
+            v2f vert(appdata_full v)
+            {
+                v2f o;
+                TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+                if (dot(v.normal, v.normal) < 0.25) o.pos = 0;
+                o.uv = TRANSFORM_TEX(v.texcoord, _MainTex);
+                return o;
+            }
+            float4 frag(v2f i) : SV_Target
+            {
+                #if defined(_ALPHATEST_ON)
+                    clip(tex2D(_MainTex, i.uv).a * _Color.a - _Cutoff);
+                #elif defined(_ALPHABLEND_ON)
+                    clip(tex2D(_MainTex, i.uv).a * _Color.a - 0.5);
+                #endif
+                SHADOW_CASTER_FRAGMENT(i)
+            }");
+            Write("MToon.shader", main);
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(folder + "/MToon.shader");
+            if (!shader || ShaderUtil.ShaderHasError(shader)) throw new InvalidDataException("The MToon shader does not compile.");
+            return shader;
+        }
+
         private static Shader WriteZoneShader(string folder, string variant)
         {
             var properties = new StringBuilder();
             var uniforms = new StringBuilder();
             var zoneColors = new StringBuilder();
+            var zoneBases = new StringBuilder();
             for (var i = 0; i <= 32; i++)
             {
                 properties.AppendLine($"        _ZoneColor{i} (\"Zone {i}\", Color) = (1,1,1,1)");
-                uniforms.AppendLine($"        fixed4 _ZoneColor{i};");
+                properties.AppendLine($"        _ZoneBase{i} (\"Zone {i} Initial\", Color) = (1,1,1,1)");
+                uniforms.AppendLine($"        half4 _ZoneColor{i}, _ZoneBase{i};");
                 if (i > 0) zoneColors.AppendLine($"            if (index == {i}) return _ZoneColor{i};");
+                if (i > 0) zoneBases.AppendLine($"            if (index == {i}) return _ZoneBase{i};");
             }
             var pragma = variant == "Transparent" ? "surface surf Toon alpha:fade"
                 : variant == "Cutout" ? "surface surf Toon alphatest:_Cutoff" : "surface surf Toon";
@@ -1654,10 +1730,42 @@ namespace MetaRoom
                 -centered.x * sine + centered.y * cosine);
             return rotated + 0.5 + float2(_UvAnimScrollX, _UvAnimScrollY) * _Time.y * mask;
         }}
-        fixed4 ZoneColor(float value)
+        half4 ZoneColor(float value)
         {{
             int index = (int)round(value * 255.0);
-{zoneColors}            return fixed4(1,1,1,1);
+{zoneColors}            return half4(1,1,1,1);
+        }}
+        half4 ZoneBase(float value)
+        {{
+            int index = (int)round(value * 255.0);
+{zoneBases}            return half4(1,1,1,1);
+        }}
+        half3 ToSrgb(half3 color)
+        {{
+            #ifdef UNITY_COLORSPACE_GAMMA
+                return color;
+            #else
+                return LinearToGammaSpace(color);
+            #endif
+        }}
+        // The same repainting as recolorPixels in MetaRoom (appearance-model.js), which works on
+        // sRGB values. The picture is unchanged while the target is the initial colour.
+        half3 Repaint(half3 source, half3 from, half3 to)
+        {{
+            source = ToSrgb(source);
+            half3 weights = half3(0.299, 0.587, 0.114);
+            half3 change = abs(from - to);
+            half keep = saturate(1.0 - max(change.r, max(change.g, change.b)) * 255.0 / 96.0);
+            half shade = dot(source, weights) / max(1.0 / 255.0, dot(from, weights));
+            half lighten = saturate((shade - 1.0) * 0.5);
+            half3 before = shade <= 1.0 ? from * shade : lerp(from, 1.0, lighten);
+            half3 after = shade <= 1.0 ? to * shade : lerp(to, 1.0, lighten);
+            half3 result = saturate(after + (source - before) * keep);
+            #ifdef UNITY_COLORSPACE_GAMMA
+                return result;
+            #else
+                return GammaToLinearSpace(result);
+            #endif
         }}
         // Paired with LightingToon_GI below, so it must take the UnityGI form.
         half4 LightingToon(SurfaceOutputToon s, half3 viewDir, UnityGI gi)
@@ -1668,12 +1776,13 @@ namespace MetaRoom
                 // keeps them in the specular term, which this shader does not use otherwise.
                 toon *= gi.indirect.specular.r;
             #endif
-            half3 light = lerp(s.Shade, fixed3(1,1,1), toon) * gi.light.color;
+            half3 light = gi.light.color;
             #ifdef UNITY_LIGHT_FUNCTION_APPLY_INDIRECT
                 light += gi.indirect.diffuse;
             #endif
             half4 c;
-            c.rgb = s.Albedo * min(light, 1.0);
+            // As in MToon, the shade colour replaces the lit colour.
+            c.rgb = lerp(s.Shade, s.Albedo, toon) * min(light, 1.0);
             c.a = s.Alpha;
             return c;
         }}
@@ -1698,11 +1807,12 @@ namespace MetaRoom
             float2 rimUv = AnimateMToonUv(IN.uv_RimTexture, uvAnimationMask);
             fixed4 main = tex2D(_MainTex, mainUv);
             fixed4 mask = tex2D(_MaskTex, IN.uv_MainTex);
-            fixed3 zone = lerp(ZoneColor(mask.r).rgb, ZoneColor(mask.g).rgb, mask.b);
-            o.Albedo = main.rgb * zone * _Color.rgb;
+            half3 from = lerp(ToSrgb(ZoneBase(mask.r).rgb), ToSrgb(ZoneBase(mask.g).rgb), mask.b);
+            half3 to = lerp(ToSrgb(ZoneColor(mask.r).rgb), ToSrgb(ZoneColor(mask.g).rgb), mask.b);
+            o.Albedo = Repaint(main.rgb, from, to) * _Color.rgb;
             o.Normal = UnpackScaleNormal(tex2D(_BumpMap, bumpUv), _BumpScale);
             o.Emission = tex2D(_EmissionMap, emissionUv).rgb * _EmissionColor.rgb;
-            o.Shade = tex2D(_ShadeTexture, shadeUv).rgb * _ShadeColor.rgb;
+            o.Shade = Repaint(tex2D(_ShadeTexture, shadeUv).rgb, from, to) * _ShadeColor.rgb;
             half fresnel = pow(saturate(1.0 - dot(normalize(o.Normal), normalize(IN.viewDir)) + _RimLift),
                 max(0.01, _RimFresnelPower));
             float3 worldNormal = WorldNormalVector(IN, o.Normal);

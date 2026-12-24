@@ -31,8 +31,8 @@ async function textureMegabytes(sizes, masks) {
 }
 
 // dropped: 使わないメッシュ / switched: 表示を切り替えるメッシュ / keep・bake: 残すモーフと焼き込むモーフ
-// masks: 色を変えられる材質の名前 → 色分けの絵 / dryRun: 作り直さずに、性能の見込みだけを返す
-export async function optimizeForPc(bytes, { dropped, switched, keep, bake, masks, images: codec = canvasImages, dryRun = false }) {
+// zoned: 色の部分を持つ材質の名前 / masks: VRChat内で色を変える材質の名前 → 色分けの絵 / dryRun: 作り直さずに、性能の見込みだけを返す
+export async function optimizeForPc(bytes, { dropped, switched, keep, bake, zoned, masks, images: codec = canvasImages, dryRun = false }) {
   const vrm = await openVrm(bytes);
   const { model } = vrm;
   const anchors = anchorsOf(model);
@@ -41,9 +41,9 @@ export async function optimizeForPc(bytes, { dropped, switched, keep, bake, mask
   const properties = model.extensions.VRM.materialProperties;
   const materials = new Set(read.map((part) => part.material));
   const nameOf = (material) => properties[material].name;
-  // 色を変えない半透明の絵（頬の赤みや汗）は、1つの材質にまとめる
+  // 色の部分を持たない半透明の絵（頬の赤みや汗）は、1つの材質にまとめる
   const effects = new Set([...materials].filter((material) =>
-    properties[material].floatProperties._BlendMode >= 2 && !masks.has(nameOf(material))));
+    properties[material].floatProperties._BlendMode >= 2 && !zoned.has(nameOf(material))));
   const { tints, opened, openedBy } = readTints(model, effects, bindings);
   const source = moveWeights(read, moved).filter((part) => !opened.has(part.material) || openedBy(part));
   // 表情の動く範囲だけを別のメッシュにして、残りの負荷を減らす

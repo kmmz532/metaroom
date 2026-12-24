@@ -2,7 +2,7 @@
 
 Unity側のUPMパッケージは `com.metaroom.vrchat-exporter/`（Exporter本体は `com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs` が唯一の正本）。
 
-標準アバター4体（Kernel / Shell / Pixel / Voxel）が対象で、PC 向けと Quest（Android）向けの2種類を書き出せる。MetaRoom で選んだ衣装・目・部位・色を初期状態にする。VRChat の Expressions Menu では上半身、下半身、目、前髪、部位の表示を切り替えられ、「Colors / 色」から各色の部分の色相をラジアルで回せる（初期位置が MetaRoom の色。PC 版のみ）。各選択は保存・同期される。色のパラメータは 256 ビットの予算内に収め、着ている部分を優先する。ペイントは部分の色に染まる。
+標準アバター4体（Kernel / Shell / Pixel / Voxel）が対象で、PC 向けと Quest（Android）向けの2種類を書き出せる。MetaRoom で選んだ衣装・目・部位・色を初期状態にする。VRChat の Expressions Menu では上半身、下半身、目、前髪、部位の表示を切り替えられ、書き出し時に「色の変更」を有効にした場合は「Colors / 色」から各色の部分の色相をラジアルで回せる（初期位置が MetaRoom の色。PC 版のみ）。各選択は保存・同期される。色のパラメータは 256 ビットの予算内に収め、着ている部分を優先する。ペイントは部分の色に染まる。
 
 1. Metaroom の「アバター → VRChat向けに書き出す」を開き、出力する版（PC・Quest・両方）と、含める衣装・髪型（着ているものだけ・選んだものを追加・すべて）を選んで保存する。画面に、設定に応じた性能ランクの見込みを表示する。両方を保存した場合は、同じリンクIDが付く。
 2. ZIPを展開し、付属の `Install-MetaroomVccTemplate.bat` をダブルクリックする。既存のVCC Avatarテンプレートを元に、Metaroom ExporterとUniVRM 0.128.1の依存関係を組み込んだユーザーテンプレートを作成する。
@@ -22,14 +22,14 @@ Install-MetaroomVccTemplate.bat -ProjectPath "C:/path/to/UnityProject"
 
 生成処理はVCCプロジェクト内で完結する。VRChatアップロードに不要な中間FBX・unitypackage・Complete ZIPは生成しない。
 
-色の部分を持つマテリアルは、生成時に作るマスク付きシェーダー（MetaRoom/ZoneColor）を使う。MToon の互換性は次のとおり。
+PC版の材質は、UniVRMのMToonで表示する。生成時に作る写し（MetaRoom/MToon）は、非表示にして体の内側へ畳んだ面を描画しない点だけが元のMToonと異なる。書き出し時に「色の変更」を有効にした場合（既定は無効）に限り、色の部分を持つ材質にマスク付きシェーダー（MetaRoom/ZoneColor）を使用する。テクスチャは元の色のまま保持し、メニューで色を変えたときに、初期の色との差に応じて塗り替える。ZoneColorとMToonの互換性は次のとおり。
 
 | MToon機能 | 現行の扱い |
 |---|---|
 | Main Texture / Base Color | 維持 |
 | Alpha / Cutout / Render Queue / Cull | 近似して維持 |
 | Outline companion | UniVRM が分離した別マテリアルを元の MToon shader のまま維持 |
-| Shade Texture / Shade Color | 対応（Shade Texture × Shade ColorをToon照明の影側へ適用。MToonのShift / Toony / Shading Grade等は未対応） |
+| Shade Texture / Shade Color | 対応（影側をShade Texture × Shade Colorで描画。MToonのShift / Toony / Shading Grade等は未対応） |
 | Normal Map | 対応（テクスチャとBump Scaleを引き継ぐ簡易Tangent-space normal） |
 | Rim | 基本対応（Rim Texture / Color、Fresnel Power、Lift、Lighting Mixを発光項として適用） |
 | Emission | 対応（Emission Map × Emission Color） |
