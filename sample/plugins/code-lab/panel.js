@@ -77,13 +77,14 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     section.append(title, description);
     docs.append(section);
   };
-  addDoc('objects', 'box / sphere / cylinder / cone / torus で3Dオブジェクトを作成。move・rotate・scale・color・animate・physics で操作。');
-  addDoc('avatar', 'walk(距離) / strafe(距離) / turn(角度) / position() でアバターを動かす。');
-  addDoc('input', "await input.isKeyDown('Space') でキー入力を調べる。");
-  addDoc('ui', "ui.panel({ title }) でワールド内にUIを作成。panel.text() / panel.button() が使える。");
-  addDoc('wait / console', "await wait(秒) で待機。console.log() で実行ログを表示。");
-  addDoc('JavaScript', 'const / let / if / else / for / while / function / async / await が使える。配列・Math・文字列も利用可能。');
-  addDoc('例', 'objects.sphere({ x: 0, y: 1, z: -3 });');
+  addDoc('1. アバター', 'avatar.walk(秒) / avatar.strafe(秒, left|right) / avatar.turn(度) / avatar.position()。移動は await で待てます。');
+  addDoc('2. 3Dオブジェクト', 'objects.box / sphere / cylinder / cone / torus で作成。戻り値から move・rotate・scale・color・opacity・animate・physics・remove を呼べます。');
+  addDoc('3. 入力と時間', "await input.isKeyDown('Space') でキー状態を取得。await wait(秒) で待機。console.log / warn / error でログを出します。");
+  addDoc('4. ワールド内UI', "ui.panel({ title }) でパネルを作成。await panel.text(text) / await panel.button(label, callback) / await panel.remove()。");
+  addDoc('5. Metaroom本体API', "本体プラグインも呼び出せます。例: const portal = metaroom.plugins.get('portal'); await portal.room();");
+  addDoc('6. 本体APIの別の書き方', "metaroom.call('portal', 'room') でも同じです。対象プラグインが読み込まれ、メソッドが公開されている必要があります。");
+  addDoc('7. 実行環境', '対応環境ではWorkerで実行。DOM・window・THREEの直接操作は不可。プラグインAPIへ渡せるのは受け渡し可能なデータです。');
+  addDoc('8. JavaScript', '通常のJavaScript構文、配列、オブジェクト、関数、for / if、async / await、Mathを利用できます。詳しい一覧はリポジトリのCode Lab READMEを参照。');
   const addDocInsert = (label, code) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -105,10 +106,12 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     });
     docs.append(button);
   };
-  addDocInsert('箱を作る', "objects.box({ x: 0, y: 0.5, z: -2 });\n");
+  addDocInsert('箱を作る', "const box = objects.box({ x: 0, y: 0.5, z: -2 });\n");
   addDocInsert('球を作る', "objects.sphere({ x: 0, y: 1, z: -3 });\n");
   addDocInsert('アバターを歩かせる', 'await avatar.walk(1);\n');
   addDocInsert('繰り返し', 'for (let i = 0; i < 5; i++) {\n  objects.box({ x: i, y: 0.5, z: -3 });\n}\n');
+  addDocInsert('Metaroom本体API', "const portal = metaroom.plugins.get('portal');\nconsole.log(await portal.room());\n");
+  addDocInsert('本体APIを直接呼ぶ', "console.log(await metaroom.call('portal', 'room'));\n");
   docsHologram.setContent({ padding: 0.04, gap: 0.02, elements: [
     { type: 'html', element: docs, safety: false, interactive: true, height: 0.94 }
   ] });
@@ -464,8 +467,17 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
   });
   execute.setAttribute('aria-label', '実行');
-  controls.append(execute, nextExample, clearObjects, challengeButton, hintButton, shareButton, sharedButton);
-  toolbar.append(controls, reset);
+  const moreActions = document.createElement('details');
+  Object.assign(moreActions.style, { flex: '0 0 auto', border: '1px solid #24485a', borderRadius: '6px', background: 'rgba(6, 17, 27, 0.72)' });
+  const moreSummary = document.createElement('summary');
+  moreSummary.textContent = 'その他の操作';
+  Object.assign(moreSummary.style, { padding: '6px 9px', color: '#9bbac7', fontSize: '12px', cursor: 'pointer' });
+  const advancedControls = document.createElement('div');
+  Object.assign(advancedControls.style, { display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '6px' });
+  advancedControls.append(clearObjects, hintButton, shareButton, sharedButton, reset);
+  moreActions.append(moreSummary, advancedControls);
+  controls.append(execute, nextExample, challengeButton);
+  toolbar.append(controls, moreActions);
   const syncDraft = () => {
     draft.code = area.value;
     reset.hidden = draft.code === CODE_LAB_EXAMPLES[exampleIndex].code;
@@ -509,17 +521,9 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   for (const [label, text] of [
     ['歩く', 'await avatar.walk(1);\n'],
     ['回る', 'await avatar.turn(90);\n'],
-    ['箱', "objects.box({ x: 0, y: 0.5, z: -2 });\n"],
+    ['箱', "const box = objects.box({ x: 0, y: 0.5, z: -2 });\n"],
     ['球', "objects.sphere({ x: 0, y: 0.5, z: -2 });\n"],
-    ['円柱', "objects.cylinder({ x: 0, y: 0.5, z: -2 });\n"],
-    ['円すい', "objects.cone({ x: 0, y: 0.5, z: -2 });\n"],
-    ['ドーナツ', "objects.torus({ x: 0, y: 0.8, z: -2 });\n"],
     ['待つ', 'await wait(0.5);\n'],
-    ['表示', "console.log('');\n"],
-    ['アニメ', "const orb = objects.sphere({ x: 0, y: 1, z: -3 });\nawait orb.animate({ position: { x: 2, y: 1, z: -3 }, rotation: { y: 360 }, scale: 1.5 }, { duration: 2, easing: 'easeInOut' });\n"],
-    ['キー入力', "if (await input.isKeyDown('Space')) console.log('Space!');\n"],
-    ['UIパネル', "const panel = ui.panel({ title: 'マイゲーム' });\nawait panel.text('スコア: 0');\nawait panel.button('スタート', () => console.log('ゲーム開始！'));\n"],
-    ['物理', "const ball = objects.sphere({ x: 0, y: 3, z: -3 });\nball.physics({ mass: 1, restitution: 0.7, friction: 0.3 });\nball.applyImpulse({ x: 1, y: 3, z: 0 });\n"],
     ['本体API', "const portal = metaroom.plugins.get('portal');\nconsole.log(await portal.room());\n"]
   ]) {
     const chip = makeButton(label, 'rgba(23, 107, 99, 0.35)');
