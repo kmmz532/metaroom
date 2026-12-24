@@ -54,7 +54,7 @@ test('restore rejects incompatible snapshots atomically and permits retry before
     [{ ...snapshot, worldId: 'other' }, 'world-mismatch'],
     [{ ...snapshot, schemaVersion: 3 }, 'unsupported-snapshot-version'],
     [{ ...snapshot, definitionVersion: 2 }, 'definition-version-mismatch'],
-    [{ ...snapshot, objects: [snapshot.objects[0]] }, 'object-set-mismatch'],
+    [{ ...snapshot, objects: [snapshot.objects[0]], placements: snapshot.placements.filter(item => item.objectId === snapshot.objects[0].id) }, 'object-set-mismatch'],
     [{ ...snapshot, objects: [snapshot.objects[0], snapshot.objects[0]] }, 'invalid-snapshot'],
     [{ ...snapshot, objects: [snapshot.objects[0], { ...snapshot.objects[1], typeId: 'door' }] }, 'object-set-mismatch'],
     [{ ...snapshot, objects: [snapshot.objects[0], { ...snapshot.objects[1], state: { count: -1 } }] }, 'invalid-state']
@@ -214,7 +214,7 @@ test('ObjectGroup hierarchy composes transforms and reparents without moving obj
   const runtime = counterWorld('group-world');
   runtime.createGroup({ id: 'building', transform: { position: { x: 10, y: 0, z: 0 }, yaw: 0, scale: 2 } });
   runtime.createGroup({ id: 'floor', parentId: 'building', transform: { position: { x: 0, y: 0, z: 3 } } });
-  runtime.setObjectTransform('counter-a', { position: { x: 1, y: 0, z: 0 } });
+  runtime.setObjectTransform('counter-a', { position: { x: 12, y: 0, z: 6 } });
   const before = runtime.objectWorldTransform('counter-a');
   assert.ok(Math.abs(before.position.x - 12) < 1e-9);
   assert.ok(Math.abs(before.position.z - 6) < 1e-9);
