@@ -174,11 +174,16 @@ test('dynamic snapshot restore rejects unknown types and invalid state without p
   const invalid = { ...before, objects: [
     ...before.objects,
     { id: 'unknown', typeId: 'missing-type', version: 0, state: {} }
+  ], placements: [
+    ...before.placements,
+    { objectId: 'unknown', parentGroupId: null, transform: {} }
   ] };
   assert.equal(runtime.restoreSnapshot(invalid).code, 'object-set-mismatch');
   assert.deepEqual(runtime.createSnapshot(), before);
   const badState = { ...before, objects: [
     { id: 'new', typeId: 'counter', version: 0, state: { count: -1 } }
+  ], placements: [
+    { objectId: 'new', parentGroupId: null, transform: {} }
   ] };
   assert.equal(runtime.restoreSnapshot(badState).code, 'invalid-state');
   assert.deepEqual(runtime.createSnapshot(), before);
@@ -247,9 +252,12 @@ test('ObjectGroup hierarchy round-trips through snapshots and validates atomical
   const restored = counterWorld('group-snapshot');
   assert.equal(restored.restoreSnapshot(decoded.snapshot).ok, true);
   assert.deepEqual(restored.createSnapshot(), snapshot);
-  const before = restored.createSnapshot();
+  const invalidTarget = counterWorld('group-snapshot');
+  const beforeInvalid = invalidTarget.createSnapshot();
   const invalid = { ...snapshot, groups: [...snapshot.groups, { id: 'cycle', parentId: 'cycle', transform: {} }] };
-  assert.equal(restored.restoreSnapshot(invalid).code, 'invalid-snapshot');
+  assert.equal(invalidTarget.restoreSnapshot(invalid).code, 'invalid-snapshot');
+  assert.deepEqual(invalidTarget.createSnapshot(), beforeInvalid);
+  const before = restored.createSnapshot();
   assert.deepEqual(restored.createSnapshot(), before);
 });
 
