@@ -37,7 +37,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     const count = Math.min(samples.length, 256);
     for (let i = 0; i < count; i++) {
       routePositions[i * 3] = samples[i].x;
-      routePositions[i * 3 + 1] = 0.065;
+      routePositions[i * 3 + 1] = 0.065 + samples[i].y;
       routePositions[i * 3 + 2] = samples[i].z;
     }
     routeGeometry.attributes.position.needsUpdate = true;
@@ -80,7 +80,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       while (cursor + 1 < samples.length - 1 && samples[cursor + 1].t < time) cursor++;
       const a = samples[cursor], b = samples[cursor + 1];
       const k = (time - a.t) / (b.t - a.t);
-      tick.position.set(a.x + (b.x - a.x) * k, 0.08 + i * 0.001, a.z + (b.z - a.z) * k);
+      tick.position.set(a.x + (b.x - a.x) * k, 0.08 + i * 0.001 + a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
       // Larger concentric rings distinguish successive seconds at the same location.
       tick.scale.setScalar(1 + i * 0.35);
     });
@@ -115,7 +115,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       ctx.fillText('Stand on the other during replay.', w / 2, 158);
       ctx.fillText('Hold both for 1 second.', w / 2, 200);
       ctx.font = '22px sans-serif';
-      ctx.fillText('Gold rings mark each second.', w / 2, 235);
+      ctx.fillText('Gold rings mark each second in 3D.', w / 2, 235);
     }) }));
   sign.position.set(x + 17.85, 1.65, origin.z);
   sign.rotation.y = -Math.PI / 2;
