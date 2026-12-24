@@ -49,7 +49,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     font: '14px/1.6 sans-serif', pointerEvents: 'auto'
   });
   const docsTitle = document.createElement('h3');
-  docsTitle.textContent = 'APIガイド';
+  docsTitle.textContent = 'API';
   Object.assign(docsTitle.style, { margin: '0 0 8px', color: '#9bcaff', fontSize: '18px' });
   docs.append(docsTitle);
   const addDoc = (heading, body) => {
@@ -167,17 +167,6 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     '.code-lab-hologram-editor ::-webkit-scrollbar-thumb,.code-lab-hologram-docs::-webkit-scrollbar-thumb{background:#2a5a66;border-radius:4px}'
   ].join('');
   editor.append(panelStyle);
-  const tabs = document.createElement('div');
-  Object.assign(tabs.style, { display: 'flex', gap: '6px', flex: '0 0 auto' });
-  const editorTab = document.createElement('button');
-  const docsTab = document.createElement('button');
-  for (const [button, label] of [[editorTab, 'エディター'], [docsTab, 'APIガイド']]) {
-    button.type = 'button';
-    button.textContent = label;
-    Object.assign(button.style, { flex: '1', padding: '7px 10px', border: '1px solid #426174', borderRadius: '5px', color: '#b9d8e5', background: '#102b3b', font: 'bold 13px sans-serif', cursor: 'pointer' });
-    button.addEventListener('pointerdown', event => event.stopPropagation());
-    button.addEventListener('click', event => event.stopPropagation());
-  }
   const workspace = document.createElement('div');
   Object.assign(workspace.style, { display: 'flex', flex: '1 1 0', minHeight: '0', flexDirection: 'column', gap: '8px' });
   Object.assign(docs.style, { display: 'none', flex: '1 1 0', minHeight: '0', width: '100%', overflowY: 'auto', height: '0', padding: '12px 16px', font: '14px/1.6 sans-serif' });
@@ -185,30 +174,8 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     const isDocs = tab === 'docs';
     workspace.style.display = isDocs ? 'none' : 'flex';
     docs.style.display = isDocs ? 'block' : 'none';
-    editorTab.style.background = isDocs ? '#102b3b' : '#176b63';
-    docsTab.style.background = isDocs ? '#176b63' : '#102b3b';
-    editorTab.style.color = isDocs ? '#b9d8e5' : '#ffffff';
-    docsTab.style.color = isDocs ? '#ffffff' : '#b9d8e5';
   };
-  editorTab.addEventListener('click', () => showTab('editor'));
-  docsTab.addEventListener('click', () => showTab('docs'));
-  tabs.append(editorTab, docsTab);
-
-  const header = document.createElement('div');
-  Object.assign(header.style, { display: 'flex', alignItems: 'center', gap: '8px', flex: '0 0 auto' });
-  const statusDot = document.createElement('span');
-  Object.assign(statusDot.style, {
-    width: '10px', height: '10px', borderRadius: '50%', flex: '0 0 auto',
-    background: '#5de3c1', boxShadow: '0 0 8px #5de3c1'
-  });
-  const headerTitle = document.createElement('strong');
-  headerTitle.textContent = 'CODE LAB';
-  Object.assign(headerTitle.style, { color: '#a8f5df', fontSize: '15px', letterSpacing: '0.14em' });
-  const headerSub = document.createElement('span');
-  headerSub.textContent = 'JavaScriptで3Dを動かそう';
-  Object.assign(headerSub.style, { color: '#9bbac7', fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
-  header.append(statusDot, headerTitle, headerSub);
-  const setStatusDot = (color) => { statusDot.style.background = color; statusDot.style.boxShadow = '0 0 8px ' + color; };
+  const setStatusDot = () => {};
   const area = document.createElement('textarea');
   area.value = draft.code;
   area.spellcheck = false;
@@ -344,10 +311,9 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     return button;
   };
   const execute = makeButton('▶ 実行', '#176b63');
-  execute.style.flex = '1 1 100%';
+  execute.style.flex = '1';
   execute.style.minHeight = '44px';
   execute.style.fontSize = '16px';
-  execute.style.order = '-1';
   const challengeButton = makeButton('ミッション 0/3', 'transparent');
   const hintButton = makeButton('ヒント', 'transparent');
   hintButton.hidden = true;
@@ -462,7 +428,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   reset.hidden = true;
   reset.title = '現在のコードを最初のコード例に置き換えます';
   const output = document.createElement('pre');
-  output.textContent = '実行結果はここに表示されます';
+  output.textContent = '';
   Object.assign(output.style, {
     boxSizing: 'border-box', flex: '0 0 58px', minHeight: '58px',
     margin: '0', padding: '7px 9px', overflow: 'auto',
@@ -472,23 +438,47 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'
   });
   const statusLine = document.createElement('output');
-  statusLine.textContent = 'JavaScriptを編集して実行できます';
+  statusLine.textContent = '';
   Object.assign(statusLine.style, {
     flex: '0 0 auto', minHeight: '16px', color: '#a8f5df',
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
   });
   execute.setAttribute('aria-label', '実行');
   const moreActions = document.createElement('details');
-  Object.assign(moreActions.style, { flex: '0 0 auto', border: '1px solid #24485a', borderRadius: '6px', background: 'rgba(6, 17, 27, 0.72)' });
+  Object.assign(moreActions.style, { position: 'relative', flex: '0 0 auto' });
   const moreSummary = document.createElement('summary');
-  moreSummary.textContent = 'その他の操作';
-  Object.assign(moreSummary.style, { padding: '6px 9px', color: '#9bbac7', fontSize: '12px', cursor: 'pointer' });
+  moreSummary.textContent = '⋯';
+  moreSummary.setAttribute('aria-label', 'メニュー');
+  Object.assign(moreSummary.style, {
+    display: 'grid', placeItems: 'center', listStyle: 'none',
+    width: '36px', height: '36px', border: '1px solid #426174',
+    borderRadius: '6px', color: '#b9d8e5', background: '#102b3b',
+    fontSize: '20px', lineHeight: '1', cursor: 'pointer'
+  });
   const advancedControls = document.createElement('div');
-  Object.assign(advancedControls.style, { display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '6px' });
-  advancedControls.append(clearObjects, hintButton, shareButton, sharedButton, reset);
+  Object.assign(advancedControls.style, {
+    position: 'absolute', zIndex: '20', top: 'calc(100% + 5px)', right: '0',
+    display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px',
+    minWidth: '210px', padding: '8px', border: '1px solid #426174',
+    borderRadius: '7px', background: '#081a29', boxShadow: '0 8px 24px rgba(0,0,0,.4)'
+  });
+  const editorTab = makeButton('エディター', 'transparent');
+  const docsTab = makeButton('API', 'transparent');
+  for (const button of [editorTab, docsTab, nextExample, challengeButton, clearObjects, hintButton, shareButton, sharedButton, reset]) {
+    button.style.flex = '1 1 auto';
+    button.style.minWidth = '0';
+    button.style.padding = '6px 8px';
+    button.style.fontSize = '12px';
+    button.style.borderColor = '#29485b';
+    button.style.color = '#b9d8e5';
+    button.style.fontWeight = 'normal';
+  }
+  editorTab.addEventListener('click', () => { showTab('editor'); moreActions.open = false; });
+  docsTab.addEventListener('click', () => { showTab('docs'); moreActions.open = false; });
+  advancedControls.append(editorTab, docsTab, nextExample, challengeButton, clearObjects, hintButton, shareButton, sharedButton, reset);
   for (const type of ['pointerdown', 'click']) moreSummary.addEventListener(type, event => event.stopPropagation());
   moreActions.append(moreSummary, advancedControls);
-  controls.append(execute, nextExample, challengeButton);
+  controls.append(execute);
   toolbar.append(controls, moreActions);
   const syncDraft = () => {
     draft.code = area.value;
@@ -527,8 +517,8 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     status('置いた物を消しました');
     invalidate();
   });
-  workspace.append(toolbar, codeSurface, signatureHelp, completionList, statusLine, output);
-  editor.append(header, tabs, workspace, docs);
+  workspace.append(codeSurface, signatureHelp, completionList, statusLine, output);
+  editor.append(toolbar, workspace, docs);
   showTab('editor');
   // モバイルでは実行ボタンを常にコード欄の上に表示する。
   area.addEventListener('keydown', (event) => {
