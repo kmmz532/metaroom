@@ -138,6 +138,28 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     verb: 'Change speed',
     run: () => resonance.cyclePlaybackRate(),
   }));
+  // Label the two outer controls just like the central editing buttons.
+  for (const [button, title] of [[modeButton, 'Mode'], [tempoButton, 'Speed']]) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#182b38';
+    ctx.fillRect(0, 0, 256, 96);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 48px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, 128, 48);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.58, 0.22),
+      new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
+    );
+    label.position.set(button.position.x, 1.12, button.position.z);
+    resonance.group.add(label);
+  }
   // Memory controls occupy a second row, outside the pitch ring.
   for (let slot = 0; slot < 3; slot++) {
     for (const save of [true, false]) {
