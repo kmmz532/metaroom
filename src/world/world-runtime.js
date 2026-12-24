@@ -5,6 +5,16 @@ import { normalizeWorldSnapshot, WORLD_SNAPSHOT_SCHEMA_VERSION } from './world-s
 const refused = code => ({ ok: false, code });
 const WORLD_ACTION_FIELDS = Object.freeze(['worldId', 'objectId', 'actionType', 'expectedVersion', 'payload']);
 
+function normalizeHandlers(actions) {
+  const handlers = new Map();
+  for (const [actionType, handler] of Object.entries(actions ?? {})) {
+    if (!validId(actionType) || typeof handler?.validate !== 'function' || typeof handler?.apply !== 'function')
+      throw new Error('Invalid WorldAction definition');
+    handlers.set(actionType, Object.freeze({ validate: handler.validate, apply: handler.apply }));
+  }
+  return handlers;
+}
+
 // Owns the authoritative in-process state of registered logical objects.
 // No rendering, input, transport, storage or application-level access policy.
 export class WorldRuntime {
@@ -12,6 +22,7 @@ export class WorldRuntime {
   #definitionVersion;
   #restoreClosed = false;
   #records = new Map();
+  #types = new Map();
   #listeners = new Set();
   #executing = false;
 
@@ -25,26 +36,71 @@ export class WorldRuntime {
   get id() { return this.#id; }
   get definitionVersion() { return this.#definitionVersion; }
 
-  registerObject({ id, typeId, initialState, validate, actions }) {
-    if (this.#executing) throw new Error('Cannot register objects during a world operation');
-    if (!validId(id) || !validId(typeId) || this.#records.has(id)) throw new Error('Invalid or duplicate world object ID');
-    if (typeof validate !== 'function') throw new Error('World object state validator is required');
+  #validateInitialState(validate, initialState) {
     const state = immutableData(initialState);
     this.#executing = true;
     try {
       if (validate(state) !== true) throw new Error('Invalid initial object state');
     } finally { this.#executing = false; }
-    const handlers = new Map();
-    for (const [actionType, handler] of Object.entries(actions ?? {})) {
-      if (!validId(actionType) || typeof handler?.validate !== 'function' || typeof handler?.apply !== 'function')
-        throw new Error('Invalid WorldAction definition');
-      handlers.set(actionType, Object.freeze({ validate: handler.validate, apply: handler.apply }));
-    }
+    return state;
+  }
+
+  #record(id, typeId, state, validate, handlers) {
     const instance = new WorldObject(id, typeId);
     const current = Object.freeze({ id, typeId, version: 0, state });
-    this.#records.set(id, { instance, current, validate, handlers });
     instance.activate();
-    return instance;
+    return { instance, current, validate, handlers };
+  }
+
+  registerObjectType({ typeId, validate, actions }) {
+    if (this.#executing) throw new Error('Cannot register object types during a world operation');
+    if (!validId(typeId) || this.#types.has(typeId) || typeof validate !== 'function')
+      throw new Error('Invalid or duplicate world object type');
+    this.#types.set(typeId, Object.freeze({ validate, handlers: normalizeHandlers(actions) }));
+    return this;
+  }
+
+  // Register a known object instance. Existing callers can keep defining rules
+  // per instance; reusable types are opt-in through registerObjectType().
+  registerObject({ id, typeId, initialState, validate, actions }) {
+    if (this.#executing) throw new Error('Cannot register objects during a world operation');
+    if (!validId(id) || !validId(typeId) || this.#records.has(id)) throw new Error('Invalid or duplicate world object ID');
+    if (typeof validate !== 'function') throw new Error('World object state validator is required');
+    const state = this.#validateInitialState(validate, initialState);
+    const record = this.#record(id, typeId, state, validate, normalizeHandlers(actions));
+    this.#records.set(id, record);
+    return record.instance;
+  }
+
+  // Create another instance from a reusable, data-only object type definition.
+  createObject({ id, typeId, initialState }) {
+    if (this.#executing) throw new Error('Cannot create objects during a world operation');
+    if (!validId(id) || this.#records.has(id)) throw new Error('Invalid or duplicate world object ID');
+    const definition = this.#types.get(typeId);
+    if (!definition) throw new Error('Unknown world object type');
+    const state = this.#validateInitialState(definition.validate, initialState);
+    const record = this.#record(id, typeId, state, definition.validate, definition.handlers);
+    this.#records.set(id, record);
+    return record.instance;
+  }
+
+  removeObject(id) {
+    if (this.#executing) return refused('world-action-in-progress');
+    const record = this.#records.get(id);
+    if (!record) return refused('unknown-object');
+    this.#restoreClosed = true;
+    record.instance.dispose();
+    this.#records.delete(id);
+    const event = Object.freeze({
+      worldId: this.id, eventType: 'object-removed',
+      object: Object.freeze({ id: record.current.id, typeId: record.current.typeId, version: record.current.version })
+    });
+    let notificationErrors = 0;
+    for (const entry of [...this.#listeners]) {
+      try { entry.listener(event); }
+      catch { notificationErrors++; }
+    }
+    return { ok: true, event, notificationErrors };
   }
 
   object(id) { return this.#records.get(id)?.instance; }
@@ -68,8 +124,8 @@ export class WorldRuntime {
     });
   }
 
-  // Restore only during initialization, before the first action or subscription.
-  // Validate every record before committing any of them.
+  // Restore during initialization only. Known reusable types can reconstruct
+  // missing instances; all records are validated before any mutation is committed.
   restoreSnapshot(input) {
     if (this.#executing || this.#restoreClosed) return refused('restore-not-available');
     this.#executing = true;
@@ -79,18 +135,37 @@ export class WorldRuntime {
       const { snapshot } = result;
       if (snapshot.worldId !== this.id) return refused('world-mismatch');
       if (snapshot.definitionVersion !== this.definitionVersion) return refused('definition-version-mismatch');
-      if (snapshot.objects.length !== this.#records.size) return refused('object-set-mismatch');
       const changes = [];
+      const retainedIds = new Set();
       for (const object of snapshot.objects) {
-        const record = this.#records.get(object.id);
-        if (!record?.instance.active || record.current.typeId !== object.typeId) return refused('object-set-mismatch');
+        const existing = this.#records.get(object.id);
+        const definition = this.#types.get(object.typeId);
+        if (existing && existing.current.typeId !== object.typeId) return refused('object-set-mismatch');
+        if (!existing && !definition) return refused('object-set-mismatch');
+        const validate = existing?.validate ?? definition.validate;
+        const handlers = existing?.handlers ?? definition.handlers;
         try {
           const state = immutableData(object.state);
-          if (record.validate(state) !== true) return refused('invalid-state');
-          changes.push([record, Object.freeze({ ...object, state })]);
+          if (validate(state) !== true) return refused('invalid-state');
+          const current = Object.freeze({ ...object, state });
+          changes.push({ id: object.id, existing, current, validate, handlers });
+          retainedIds.add(object.id);
         } catch { return refused('invalid-state'); }
       }
-      for (const [record, current] of changes) record.current = current;
+
+      // Commit only after the complete snapshot and every type-specific state pass.
+      for (const [id, record] of this.#records) {
+        if (!retainedIds.has(id)) {
+          record.instance.dispose();
+          this.#records.delete(id);
+        }
+      }
+      for (const change of changes) {
+        if (change.existing) change.existing.current = change.current;
+        else this.#records.set(change.id, this.#record(
+          change.id, change.current.typeId, change.current.state, change.validate, change.handlers
+        ));
+      }
       this.#restoreClosed = true;
       return { ok: true };
     } finally { this.#executing = false; }
@@ -139,8 +214,6 @@ export class WorldRuntime {
       const current = Object.freeze({ ...previous, version: previous.version + 1, state: next });
       const event = Object.freeze({ worldId: this.id, eventType: 'object-state-changed', actionType, object: current });
       record.current = current;
-      // Commit precedes notification. One failing observer must not prevent
-      // other observers from receiving the committed event.
       let notificationErrors = 0;
       for (const entry of [...this.#listeners]) {
         try { entry.listener(event); }

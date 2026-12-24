@@ -33,6 +33,22 @@ const result = runtime.applyAction({
 // 拒否は { ok: false, code }。code例: version-conflict, unknown-object,
 // unknown-world-action, invalid-payload, invalid-state, world-mismatch
 runtime.subscribe(event => { /* 確定Eventだけが届く */ });
+// Reusable type definitions allow dynamic instances with independent IDs.
+runtime.registerObjectType({
+  typeId: 'counter',
+  validate: state => Number.isInteger(state.count) && state.count >= 0,
+  actions: {
+    increment: {
+      validate: payload => payload === null,
+      apply: state => ({ count: state.count + 1 })
+    }
+  }
+});
+const counter = runtime.createObject({
+  id: 'counter-2', typeId: 'counter', initialState: { count: 0 }
+});
+runtime.removeObject(counter.id); // emits object-removed and disposes the runtime identity
+
 const snapshot = runtime.createSnapshot();
 ```
 

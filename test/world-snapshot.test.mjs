@@ -103,3 +103,83 @@ test('restarting the baseline rebuilds presentation and collider from restored d
   assert.equal(world.rooms.annex.colliders.includes(world.door.data), false);
   world.disposePresentation();
 });
+
+
+test('registered object types create and remove independent instances', () => {
+  const runtime = new WorldRuntime('dynamic-world');
+  runtime.registerObjectType({
+    typeId: 'counter',
+    validate: state => Number.isSafeInteger(state?.count) && state.count >= 0,
+    actions: {
+      increment: { validate: payload => payload === null, apply: state => ({ count: state.count + 1 }) }
+    }
+  });
+  const first = runtime.createObject({ id: 'counter-a', typeId: 'counter', initialState: { count: 0 } });
+  const second = runtime.createObject({ id: 'counter-b', typeId: 'counter', initialState: { count: 4 } });
+  assert.equal(first.active, true);
+  assert.equal(second.active, true);
+  const result = runtime.applyAction({
+    worldId: runtime.id, objectId: 'counter-b', actionType: 'increment', expectedVersion: 0, payload: null
+  });
+  assert.equal(result.object.state.count, 5);
+  const removed = runtime.removeObject('counter-a');
+  assert.equal(removed.ok, true);
+  assert.equal(first.disposed, true);
+  assert.equal(runtime.object('counter-a'), undefined);
+  assert.equal(runtime.removeObject('counter-a').code, 'unknown-object');
+  assert.deepEqual(runtime.createSnapshot().objects.map(object => object.id), ['counter-b']);
+});
+
+test('snapshot restore recreates and removes dynamic instances atomically', () => {
+  const original = new WorldRuntime('dynamic-restore');
+  original.registerObjectType({
+    typeId: 'counter',
+    validate: state => Number.isSafeInteger(state?.count) && state.count >= 0,
+    actions: {
+      increment: { validate: payload => payload === null, apply: state => ({ count: state.count + 1 }) }
+    }
+  });
+  original.createObject({ id: 'counter-a', typeId: 'counter', initialState: { count: 2 } });
+  original.createObject({ id: 'counter-b', typeId: 'counter', initialState: { count: 7 } });
+  const snapshot = original.createSnapshot();
+
+  const restored = new WorldRuntime('dynamic-restore');
+  restored.registerObjectType({
+    typeId: 'counter',
+    validate: state => Number.isSafeInteger(state?.count) && state.count >= 0,
+    actions: {
+      increment: { validate: payload => payload === null, apply: state => ({ count: state.count + 1 }) }
+    }
+  });
+  restored.createObject({ id: 'temporary', typeId: 'counter', initialState: { count: 99 } });
+  assert.equal(restored.restoreSnapshot(snapshot).ok, true);
+  assert.equal(restored.object('temporary'), undefined);
+  assert.equal(restored.object('counter-a').active, true);
+  assert.equal(restored.read('counter-a').state.count, 2);
+  assert.equal(restored.read('counter-b').state.count, 7);
+  assert.deepEqual(restored.createSnapshot(), snapshot);
+  assert.equal(restored.applyAction({
+    worldId: restored.id, objectId: 'counter-a', actionType: 'increment', expectedVersion: 0, payload: null
+  }).object.state.count, 3);
+});
+
+test('dynamic snapshot restore rejects unknown types and invalid state without partial mutation', () => {
+  const runtime = new WorldRuntime('dynamic-atomic');
+  runtime.registerObjectType({
+    typeId: 'counter', validate: state => Number.isSafeInteger(state?.count) && state.count >= 0,
+    actions: {}
+  });
+  runtime.createObject({ id: 'existing', typeId: 'counter', initialState: { count: 1 } });
+  const before = runtime.createSnapshot();
+  const invalid = { ...before, objects: [
+    ...before.objects,
+    { id: 'unknown', typeId: 'missing-type', version: 0, state: {} }
+  ] };
+  assert.equal(runtime.restoreSnapshot(invalid).code, 'object-set-mismatch');
+  assert.deepEqual(runtime.createSnapshot(), before);
+  const badState = { ...before, objects: [
+    { id: 'new', typeId: 'counter', version: 0, state: { count: -1 } }
+  ] };
+  assert.equal(runtime.restoreSnapshot(badState).code, 'invalid-state');
+  assert.deepEqual(runtime.createSnapshot(), before);
+});

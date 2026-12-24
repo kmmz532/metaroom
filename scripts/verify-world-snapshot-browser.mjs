@@ -39,10 +39,10 @@ async function view(page) {
   return page.evaluate(() => {
     const { world } = globalThis.baseline;
     const door = world.runtime.read('annex-door');
-    const label = world.areas.lab.group.getObjectByName('baseline-door-state-label');
+    const label = world.rooms.lab.group.getObjectByName('baseline-door-state-label');
     return {
       open: door.state.open, version: door.version, visible: world.door.mesh.visible,
-      collider: world.areas.annex.colliders.includes(world.door.data),
+      collider: world.rooms.annex.colliders.includes(world.door.data),
       label: label.material.map.image.toDataURL()
     };
   });
