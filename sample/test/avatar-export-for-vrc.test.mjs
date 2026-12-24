@@ -533,6 +533,10 @@ test('VRChat plans for every default avatar stay inside the parameter budget', a
       assert.ok(bits <= 256, `${id} quest=${quest} bits ${bits}`);
       assert.equal(new Set(bundle.parameters.map(({ name }) => name)).size, bundle.parameters.length);
       assert.ok(bundle.physBones.length > 0, `${id} physBones`);
+      // Unity looks up every layer node by name and fails on a missing one.
+      const names = readModel(Buffer.from(bundle.vrm, 'base64')).nodes.map(({ name }) => name);
+      for (const node of bundle.layers.flatMap(({ nodes }) => nodes))
+        assert.equal(names.filter((name) => name === node).length, 1, `${id} node ${node}`);
     }
   }
 });

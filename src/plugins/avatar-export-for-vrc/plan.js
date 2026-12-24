@@ -379,12 +379,30 @@ async function maskImages(definition, sourceBytes, materials) {
   return masks;
 }
 
+// Outfit definitions are shared between avatars, so one may name a mesh that
+// this model does not have. Unity rejects unknown nodes; drop them here.
+function withExistingNodes(definition, model) {
+  const existing = new Set(model.nodes.filter(({ mesh }) => mesh !== undefined).map(({ name }) => name));
+  const keep = (item) => {
+    const result = { ...item };
+    for (const key of ['nodes', 'covers'])
+      if (item[key]) result[key] = item[key].filter((name) => existing.has(name));
+    return result;
+  };
+  return {
+    ...definition,
+    choices: definition.choices.map((choice) => ({ ...choice, options: choice.options.map(keep) })),
+    toggles: definition.toggles.map(keep)
+  };
+}
+
 export async function createVrcInput({ source, value, definition, name, label, encodeTexture, quest = false }) {
   const { exportCustomizedVrm } = await import('../avatar-customize/vrm-export.js');
   // Read the VRM face inventory before planning appearance parameters so
   // its manual-expression selector can reserve its 8-bit sync budget.
   const sourceBytes = await source.arrayBuffer();
   const sourceModel = parseModel(sourceBytes).model;
+  definition = withExistingNodes(definition, sourceModel);
   const facePlan = createVrcFacePlan(sourceModel);
   const manualExpressions = facePlan.expressions.filter(({ custom, preset, bindCount, materialValueCount }) =>
     (bindCount > 0 || materialValueCount > 0) && (custom || ['joy', 'angry', 'sorrow', 'fun'].includes(preset)));
