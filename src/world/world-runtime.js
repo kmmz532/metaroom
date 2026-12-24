@@ -60,30 +60,32 @@ export class WorldRuntime {
     return notificationErrors;
   }
 
-  #record(id, typeId, state, validate, handlers, dynamic = false) {
+  #record(id, typeId, state, validate, handlers, dynamic = false, cloneState = null) {
     const instance = new WorldObject(id, typeId);
     const current = Object.freeze({ id, typeId, version: 0, state });
     instance.activate();
-    return { instance, current, validate, handlers, dynamic };
+    return { instance, current, validate, handlers, dynamic, cloneState };
   }
 
-  registerObjectType({ typeId, validate, actions }) {
+  registerObjectType({ typeId, validate, actions, cloneState = null }) {
     if (this.#executing) throw new Error('Cannot register object types during a world operation');
-    if (!validId(typeId) || this.#types.has(typeId) || typeof validate !== 'function')
+    if (!validId(typeId) || this.#types.has(typeId) || typeof validate !== 'function' ||
+        (cloneState !== null && typeof cloneState !== 'function'))
       throw new Error('Invalid or duplicate world object type');
-    this.#types.set(typeId, Object.freeze({ validate, handlers: normalizeHandlers(actions) }));
+    this.#types.set(typeId, Object.freeze({ validate, handlers: normalizeHandlers(actions), cloneState }));
     return this;
   }
 
   // Register a known object instance. Existing callers can keep defining rules
   // per instance; reusable types are opt-in through registerObjectType().
-  registerObject({ id, typeId, initialState, validate, actions }) {
+  registerObject({ id, typeId, initialState, validate, actions, cloneState = null }) {
     if (this.#executing) throw new Error('Cannot register objects during a world operation');
     if (!validId(id) || !validId(typeId) || this.#records.has(id) || this.#groups.hasGroup(id))
       throw new Error('Invalid or duplicate world object ID');
-    if (typeof validate !== 'function') throw new Error('World object state validator is required');
+    if (typeof validate !== 'function' || (cloneState !== null && typeof cloneState !== 'function'))
+      throw new Error('World object state validator and cloneState must be functions');
     const state = this.#validateInitialState(validate, initialState);
-    const record = this.#record(id, typeId, state, validate, normalizeHandlers(actions));
+    const record = this.#record(id, typeId, state, validate, normalizeHandlers(actions), false, cloneState);
     this.#records.set(id, record);
     this.#groups.setObjectTransform(id, {});
     return record.instance;
@@ -97,7 +99,7 @@ export class WorldRuntime {
     const definition = this.#types.get(typeId);
     if (!definition) throw new Error('Unknown world object type');
     const state = this.#validateInitialState(definition.validate, initialState);
-    const record = this.#record(id, typeId, state, definition.validate, definition.handlers, true);
+    const record = this.#record(id, typeId, state, definition.validate, definition.handlers, true, definition.cloneState);
     this.#records.set(id, record);
     this.#groups.setObjectTransform(id, {});
     this.#notify(Object.freeze({ worldId: this.id, eventType: 'object-created', object: record.current }));
@@ -167,11 +169,12 @@ export class WorldRuntime {
         if (!existing && !definition) return refused('object-set-mismatch');
         const validate = existing?.validate ?? definition.validate;
         const handlers = existing?.handlers ?? definition.handlers;
+        const cloneState = existing?.cloneState ?? definition.cloneState;
         try {
           const state = immutableData(object.state);
           if (validate(state) !== true) return refused('invalid-state');
           const current = Object.freeze({ ...object, state });
-          changes.push({ id: object.id, existing, current, validate, handlers });
+          changes.push({ id: object.id, existing, current, validate, handlers, cloneState });
           retainedIds.add(object.id);
         } catch { return refused('invalid-state'); }
       }
@@ -192,7 +195,7 @@ export class WorldRuntime {
       for (const change of changes) {
         if (change.existing) change.existing.current = change.current;
         else this.#records.set(change.id, this.#record(
-          change.id, change.current.typeId, change.current.state, change.validate, change.handlers, true
+          change.id, change.current.typeId, change.current.state, change.validate, change.handlers, true, change.cloneState
         ));
       }
       this.#groups.restore(hierarchy);
@@ -267,6 +270,40 @@ export class WorldRuntime {
       }));
       return { ...result, notificationErrors };
     } catch { return refused('invalid-transform'); }
+  }
+
+
+  cloneGroup(id, { groupIds = {}, objectIds = {} } = {}) {
+    if (this.#executing) return refused('world-action-in-progress');
+    this.#restoreClosed = true;
+    this.#executing = true;
+    try {
+      const plan = this.#groups.prepareCloneGroup(id, { groupIds, objectIds });
+      if (!plan.ok) return plan;
+      const records = [];
+      for (const [sourceId, newId] of Object.entries(plan.objectIds)) {
+        const source = this.#records.get(sourceId);
+        if (!source || !source.dynamic) return refused('object-not-cloneable');
+        let state;
+        try {
+          state = immutableData(source.cloneState
+            ? source.cloneState(source.current.state, { groupIds: plan.groupIds, objectIds: plan.objectIds })
+            : source.current.state);
+          if (source.validate(state) !== true) return refused('invalid-clone-state');
+        } catch { return refused('invalid-clone-state'); }
+        records.push([newId, this.#record(
+          newId, source.current.typeId, state, source.validate, source.handlers, true, source.cloneState
+        )]);
+      }
+      this.#groups.commitClone(plan);
+      for (const [objectId, record] of records) this.#records.set(objectId, record);
+      const event = Object.freeze({
+        worldId: this.id, eventType: 'group-cloned', sourceGroupId: id,
+        groupIds: plan.groupIds, objectIds: plan.objectIds
+      });
+      const notificationErrors = this.#notify(event);
+      return { ok: true, groupId: plan.groupIds[id], groupIds: plan.groupIds, objectIds: plan.objectIds, event, notificationErrors };
+    } finally { this.#executing = false; }
   }
 
   ungroup(id) {

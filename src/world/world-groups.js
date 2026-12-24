@@ -163,6 +163,59 @@ export class WorldGroupRegistry {
       return { ok: true, groupId: id, movedGroups: children.length, movedObjects: objects.length };
     } catch { return fail('invalid-transform'); }
   }
+
+  prepareCloneGroup(id, { groupIds = {}, objectIds = {} } = {}) {
+    const source = this.#groups.get(id);
+    if (!source) return fail('unknown-group');
+    const descendants = new Set([id]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const group of this.#groups.values()) {
+        if (group.parentId !== null && descendants.has(group.parentId) && !descendants.has(group.id)) {
+          descendants.add(group.id);
+          changed = true;
+        }
+      }
+    }
+    const memberObjects = [...this.#placements]
+      .filter(([, placement]) => placement.parentGroupId !== null && descendants.has(placement.parentGroupId))
+      .map(([objectId]) => objectId);
+    const groupEntries = [...descendants].map(oldId => [oldId, groupIds[oldId]]);
+    const objectEntries = memberObjects.map(oldId => [oldId, objectIds[oldId]]);
+    const plainMap = value => value && typeof value === 'object' && !Array.isArray(value) &&
+      (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+    if (!plainMap(groupIds) || !plainMap(objectIds) ||
+        Object.keys(groupIds).length !== groupEntries.length ||
+        Object.keys(objectIds).length !== objectEntries.length ||
+        groupEntries.some(([oldId, newId]) => !Object.hasOwn(groupIds, oldId) || !validId(newId)) ||
+        objectEntries.some(([oldId, newId]) => !Object.hasOwn(objectIds, oldId) || !validId(newId)))
+      return fail('invalid-clone-ids');
+    const allNewIds = [...groupEntries.map(([, newId]) => newId), ...objectEntries.map(([, newId]) => newId)];
+    if (new Set(allNewIds).size !== allNewIds.length ||
+        allNewIds.some(newId => this.#groups.has(newId) || this.#placements.has(newId)))
+      return fail('duplicate-clone-id');
+    const newGroups = [...descendants].map(oldId => {
+      const current = this.#groups.get(oldId);
+      const parentId = oldId === id ? source.parentId : groupIds[current.parentId];
+      return groupRecord(groupIds[oldId], parentId, current.transform);
+    });
+    const newPlacements = memberObjects.map(oldId => {
+      const current = this.#placements.get(oldId);
+      return [objectIds[oldId], Object.freeze({
+        parentGroupId: groupIds[current.parentGroupId], transform: current.transform
+      })];
+    });
+    return {
+      ok: true, sourceGroupId: id, groupIds: Object.freeze({ ...groupIds }),
+      objectIds: Object.freeze({ ...objectIds }), groups: newGroups, placements: newPlacements
+    };
+  }
+  commitClone(plan) {
+    for (const group of plan.groups) this.#groups.set(group.id, group);
+    for (const [objectId, placement] of plan.placements) this.#placements.set(objectId, placement);
+  }
+
   removeObject(objectId) { this.#placements.delete(objectId); }
 
   snapshot(objectIds) {

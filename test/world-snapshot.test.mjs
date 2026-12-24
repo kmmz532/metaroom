@@ -274,3 +274,48 @@ test('legacy schema v1 snapshots migrate to an identity ObjectGroup hierarchy', 
   assert.deepEqual(decoded.snapshot.groups, []);
   assert.equal(decoded.snapshot.placements.length, current.objects.length);
 });
+
+
+test('ObjectGroup cloning assigns new IDs and remaps type-specific internal references', () => {
+  const runtime = new WorldRuntime('group-clone');
+  runtime.registerObjectType({
+    typeId: 'linked',
+    validate: state => typeof state.name === 'string' && (state.target === null || typeof state.target === 'string'),
+    cloneState: (state, { objectIds }) => ({
+      ...state, target: state.target === null ? null : objectIds[state.target] ?? state.target
+    }),
+    actions: {}
+  });
+  runtime.createGroup({ id: 'root' });
+  runtime.createGroup({ id: 'nested', parentId: 'root', transform: { position: { x: 2, y: 0, z: 0 } } });
+  runtime.createObject({ id: 'one', typeId: 'linked', initialState: { name: 'one', target: 'two' } });
+  runtime.createObject({ id: 'two', typeId: 'linked', initialState: { name: 'two', target: 'one' } });
+  runtime.reparentObject('one', 'root', { mode: 'keep-local' });
+  runtime.reparentObject('two', 'nested', { mode: 'keep-local' });
+  const result = runtime.cloneGroup('root', {
+    groupIds: { root: 'root-copy', nested: 'nested-copy' },
+    objectIds: { one: 'one-copy', two: 'two-copy' }
+  });
+  assert.equal(result.ok, true);
+  assert.equal(runtime.group('nested-copy').parentId, 'root-copy');
+  assert.equal(runtime.read('one-copy').state.target, 'two-copy');
+  assert.equal(runtime.read('two-copy').state.target, 'one-copy');
+  assert.deepEqual(runtime.objectWorldTransform('two-copy'), runtime.objectWorldTransform('two'));
+  assert.equal(runtime.read('one-copy').version, 0);
+  assert.equal(runtime.cloneGroup('root', {
+    groupIds: { root: 'duplicate-root', nested: 'nested-copy' },
+    objectIds: { one: 'duplicate-one', two: 'duplicate-two' }
+  }).code, 'duplicate-clone-id');
+});
+
+test('ObjectGroup clone rejects fixed objects and incomplete ID maps without partial changes', () => {
+  const runtime = counterWorld('group-clone-atomic');
+  runtime.createGroup({ id: 'root' });
+  runtime.reparentObject('counter-a', 'root', { mode: 'keep-local' });
+  const before = runtime.createSnapshot();
+  assert.equal(runtime.cloneGroup('root', {
+    groupIds: { root: 'copy-root' }, objectIds: { 'counter-a': 'copy-counter' }
+  }).code, 'object-not-cloneable');
+  assert.equal(runtime.cloneGroup('root', { groupIds: {}, objectIds: {} }).code, 'invalid-clone-ids');
+  assert.deepEqual(runtime.createSnapshot(), before);
+});
