@@ -35,7 +35,7 @@ export const AI_TEST_BOUNDS = {
 };
 
 export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = null) {
-  const { host, scene, hooks, t, invalidate } = app;
+  const { host, scene, hooks, t } = app;
   const text = (key, values) => t('sample.aiTest.' + key, values);
   // An exhibit the visitor can operate. describe() returns the target, reach, name, verb and run.
   const exhibit = (id, describe) => host.registries.register('interactable', id, {
@@ -208,7 +208,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   const colliders = [];
   const seats = [];
   const { credit, nameplate } = createGalleryCredits({ x, z, group, wood, canvasTexture });
-  const shared = createSharedExhibits({ hooks, multiplayer: () => host.plugins.get('multiplayer'), invalidate });
+  const shared = createSharedExhibits({ entities: app.entities });
   const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, localPlayer, isNearby, credit, nameplate, shared };
   const { sculpture, display } = installCommonExhibits(context);
   installScienceExhibits({ ...context, sculpture, display });

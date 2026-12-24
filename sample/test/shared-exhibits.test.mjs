@@ -1,67 +1,47 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createRoom } from '../../test/support/entity-room.mjs';
 import { createSharedExhibits } from '../rooms/ai-test-room/shared-exhibits.js';
 
-function fakePair() {
-  const sides = [{ handlers: [] }, { handlers: [] }];
-  const hooksFor = index => ({
-    on: (name, handler) => sides[index].handlers.push([name, handler]),
-    emit: (name, eventName, data) => {
-      if (name !== 'multiplayer:send') return;
-      const from = index === 0 ? 'host-peer' : 'guest-peer';
-      for (const [hook, handler] of sides[1 - index].handlers)
-        if (hook === 'multiplayer:event')
-          handler(eventName, JSON.parse(JSON.stringify(data)), { id: from });
-    }
-  });
-  const mpFor = (selfId, isHost) => () => ({
-    isConnected: () => true, isHost: () => isHost, selfId: () => selfId,
-    hostId: () => 'host-peer', members: () => ['host-peer', 'guest-peer']
-  });
-  return { hooksFor, mpFor };
-}
+const party = options => createRoom((_place, one) => {
+  one.exhibits = createSharedExhibits({ entities: one.service });
+}, options);
 
-test('shared exhibits converge through host authority, late join included', async () => {
-  const { hooksFor, mpFor } = fakePair();
-  const host = createSharedExhibits({ hooks: hooksFor(0), multiplayer: mpFor('host-peer', true) });
-  host.poll();
-  await host.cycle('weather-dome', 'weather');
-  await host.cycle('weather-dome', 'weather');
-  await host.toggle('aquarium', 'feeding');
-
-  const guest = createSharedExhibits({ hooks: hooksFor(1), multiplayer: mpFor('guest-peer', false) });
-  const seen = [];
-  guest.bind('weather-dome', state => seen.push(state.weather));
-  guest.poll(); // join snapshot
-  assert.equal(guest.state('weather-dome').weather, 2);
+test('exhibits converge for the host, a guest and a late guest', () => {
+  const room = party();
+  room.host.exhibits.cycle('weather-dome', 'weather');
+  room.host.exhibits.toggle('aquarium', 'feeding');
+  room.run(20);
+  const guest = room.screens.a.exhibits;
+  assert.equal(guest.state('weather-dome').weather, 1);
   assert.equal(guest.state('aquarium').feeding, true);
 
-  await guest.cycle('workshop', 'scene');
-  await guest.cycle('workshop', 'ripple1');
-  assert.equal(host.state('workshop').scene, 1);
-  assert.equal(host.state('workshop').ripple1, 1);
-  assert.deepEqual(guest.state('workshop'), host.state('workshop'));
-
-  await guest.cycle('diary', 'page');
-  await guest.cycle('science', 'harmonic');
-  await guest.cycle('science', 'moire');
-  await guest.toggle('science', 'pendulumPhase');
-  assert.equal(host.state('diary').page, 1);
-  assert.equal(host.state('science').harmonic, 1);
-  assert.equal(host.state('science').moire, 1);
-  assert.equal(host.state('science').pendulumPhase, true);
-  assert.deepEqual(guest.state('science'), host.state('science'));
-
-  await guest.cycle('globe-browser', 'season');
-  assert.equal(host.state('globe-browser').season, 1);
-  assert.deepEqual(guest.state('globe-browser'), host.state('globe-browser'));
-  assert.ok(seen.includes(2));
+  guest.cycle('workshop', 'scene');
+  guest.cycle('workshop', 'ripple1');
+  guest.toggle('science', 'pendulumPhase');
+  room.run(20);
+  const late = room.join('late').exhibits;
+  room.run(40);
+  for (const id of ['weather-dome', 'aquarium', 'workshop', 'science']) {
+    assert.deepEqual({ ...guest.state(id) }, { ...room.host.exhibits.state(id) });
+    assert.deepEqual({ ...late.state(id) }, { ...room.host.exhibits.state(id) });
+  }
+  assert.equal(late.state('workshop').ripple1, 1);
+  assert.equal(late.state('science').pendulumPhase, true);
 });
 
-test('shared exhibits work locally without multiplayer', async () => {
-  const local = createSharedExhibits({
-    hooks: { on: () => {}, emit: () => {} }, multiplayer: () => null
-  });
-  await local.cycle('aquarium', 'theme');
-  assert.equal(local.state('aquarium').theme, 1);
+test('a binding is applied at once and on every change, and modes wrap around', () => {
+  const room = party();
+  const seen = [];
+  room.host.exhibits.bind('diary', state => seen.push(state.page));
+  for (let i = 0; i < 3; i++) { room.host.exhibits.cycle('diary', 'page'); room.run(1); }
+  assert.deepEqual(seen, [0, 1, 2, 0]);
+});
+
+test('an unknown field is refused and changes nothing', async () => {
+  const room = party();
+  const results = [room.host.exhibits.cycle('diary', 'unknown'), room.host.exhibits.toggle('diary', 'page')];
+  room.run(1);
+  for (const { ok } of await Promise.all(results)) assert.equal(ok, false);
+  assert.equal(room.host.exhibits.state('diary').page, 0);
 });
