@@ -46,7 +46,7 @@ MToon 表面マテリアルを置換する際は、UV Animation は Scroll X/Y�
 
 | 機能 | 現行の出力 | 対応状況 |
 |---|---|---|
-| 手動表情 / Gesture | FX Animator、手動 Int Toggle、右手優先・左手 fallback | 実装済み・Unityでの生成は確認済み、再生とVRChat上の動作は未検証 |
+| 手動表情 / Gesture | FX Animator、手動 Int Toggle、右手優先・左手 fallback | 実装済み。Unityでの生成と、Quest 版（Kernel・全衣装）の衣装・部位・表情・Gesture の再生は確認済み（2026-12-24、SDK 3.10.7）。VRChat上の動作は未検証 |
 | Blink | PC は Face Tracking の EyeClosedLeft/Right、Quest は共通 `blink` のみ | 部分対応 |
 | Eye Look | Humanoid の左右 Eye ボーンによる Bone Rotation | 両ボーンがある場合のみ |
 | Lip Sync | `a` 1形状の Jaw Flap | 簡易対応 |
