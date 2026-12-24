@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { setupNaturalPoseAndBones } from '@metaroom/avatar/avatar-bones.js';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { applyHeadPose } from '../../src/avatar/joint-pose.js';
+import { applyBodyPose } from '../../src/avatar/pose.js';
 import { bakeEmotes } from '../../src/plugins/avatar-export-for-vrc/emotes.js';
 import { createVrcInput } from '../../src/plugins/avatar-export-for-vrc/plan.js';
 import { motionDefinition } from '../../src/plugins/emote-customize/motion.js';
@@ -44,10 +49,57 @@ test('MetaRoom emotes are baked onto the VRM bones as seamless loops', () => {
   const wave = posed(baked, 'wave', 0.25);
   assert.ok(wave.at('rightHand').y > wave.at('rightLowerArm').y + 0.1, 'the waving forearm is raised');
   assert.ok(wave.at('leftHand').y < wave.at('leftUpperArm').y - 0.2, 'the other arm hangs');
+  const hips = model.nodes[model.extensions.VRM.humanoid.humanBones.find(({ bone }) => bone === 'hips').node];
+  for (const [i, value] of hips.translation.entries())
+    assert.ok(Math.abs(baked.emotes[0].hipPositions[i] - value) < 0.03, 'the hips stay in place');
   const point = posed(baked, 'point', 0);
   assert.ok(point.at('rightHand').z < point.at('rightUpperArm').z - 0.25, 'the arm points forward');
-  const clap = posed(baked, 'clap', 0.75);
-  assert.ok(clap.at('leftHand').distanceTo(clap.at('rightHand')) < 0.15, 'the hands meet');
+});
+
+// Load the skeleton the way the app does, without the meshes and textures that need a browser.
+async function onScreen() {
+  const nodes = model.nodes.map(({ mesh, skin, ...node }) => node);
+  const { blendShapeMaster, firstPerson, materialProperties, secondaryAnimation, ...VRM } = model.extensions.VRM;
+  const { asset, scene, scenes } = model;
+  const loader = new GLTFLoader().register((parser) => new VRMLoaderPlugin(parser));
+  const { vrm } = (await loader.parseAsync(JSON.stringify({ asset, scene, scenes, nodes, extensionsUsed: ['VRM'],
+    extensions: { VRM } }), '')).userData;
+  VRMUtils.rotateVRM0(vrm);
+  const root = new THREE.Group();
+  const actor = new THREE.Group();
+  actor.add(root.add(vrm.scene));
+  actor.updateMatrixWorld(true);
+  const rig = setupNaturalPoseAndBones(vrm.scene, vrm);
+  const at = (bone) => vrm.humanoid.getRawBoneNode(bone).getWorldPosition(new THREE.Vector3());
+  const hipY = at('hips').y;
+  return (def, t) => {
+    const emote = { id: 'emote', def, t, params: null, blend: 1 };
+    applyBodyPose(0, 0, 0, 0, 0, 0, { root, actor, rig, emote, hipY });
+    applyHeadPose(rig, root, emote);
+    vrm.humanoid.update();
+    actor.updateMatrixWorld(true);
+    return at;
+  };
+}
+
+test('baked emotes match the pose shown in MetaRoom', async () => {
+  const pose = await onScreen();
+  const custom = { ...motionDefinition({ step: 0.4, repeat: 2, frames: [
+    { leftUpperArm: [0, 0, 90], rightUpperLeg: [-60, 0, 0], head: [0, 30, 0], leftIndex: [80, 80, 0] },
+    { spine: [20, 0, 0], leftUpperLeg: [-40, 0, 0], leftLowerLeg: [60, 0, 0], hips: [10, 20, 0] }] }), period: 0.8 };
+  const emotes = [...own, { id: 'custom', def: custom }];
+  const baked = bakeEmotes(model, emotes);
+  for (const { id, def } of emotes)
+    for (const ratio of [0, 0.25, 0.5, 0.75]) {
+      const steps = baked.emotes.find((emote) => emote.id === id).hipPositions.length / 3 - 1;
+      const at = pose(def, Math.round(steps * ratio) * def.period / steps);
+      const actual = posed(baked, id, ratio);
+      for (const bone of ['hips', 'head', 'leftHand', 'rightHand', 'leftFoot', 'rightFoot', 'leftToes', 'leftIndexDistal']) {
+        const expected = at(bone);
+        const distance = actual.at(bone).distanceTo(new THREE.Vector3(-expected.x, expected.y, -expected.z));
+        assert.ok(distance < 0.001, `${id} ${ratio} ${bone}: ${distance}`);
+      }
+    }
 });
 
 test('custom emotes keep their legs on the floor and carry the body offset in the hips', () => {

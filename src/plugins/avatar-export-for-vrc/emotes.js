@@ -25,7 +25,6 @@ function createBody(model) {
   });
   for (const [i, { children = [] }] of model.nodes.entries()) for (const child of children) nodes[i].add(nodes[child]);
   const scene = new THREE.Group();
-  scene.rotation.y = Math.PI; // VRM 0.x は後ろ（-Z）を向いている
   scene.add(...nodes.filter(({ parent }) => !parent));
   const root = new THREE.Group();
   const actor = new THREE.Group();
@@ -35,6 +34,8 @@ function createBody(model) {
     [bone.replace(/Thumb(Proximal|Intermediate)$/, (_, part) => THUMB[part]), { node: nodes[node] }]));
   const humanoid = new VRMHumanoid(bones);
   scene.add(humanoid.normalizedHumanBonesRoot);
+  // VRM 0.x は後ろ（-Z）を向いている。正規化した骨は回す前の向きを基準に作るため、VRMHumanoid の作成後に回す
+  scene.rotation.y = Math.PI;
   actor.updateMatrixWorld(true);
   const rig = setupNaturalPoseAndBones(scene, { humanoid });
   const hips = bones.hips.node;
