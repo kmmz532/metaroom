@@ -32,6 +32,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   const hologram = createHologram({
     group, hooks, camera, width: 4.8, height: 3.1, reach: 5,
     includeTransparentOccluders: true,
+    occlusionRoots: [localPlayer.group],
     position: new THREE.Vector3(bx, 1.85, bz),
     rotationY: 0,
     accent: '#5de3c1',
