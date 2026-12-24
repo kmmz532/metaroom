@@ -9,6 +9,7 @@ export function createResonanceNodes(THREE, options = {}) {
     position = { x: 6.5, y: 0, z: -6.5 },
     radius = 2.4,
     nodeCount = 7,
+    playAudioTone = () => {},
   } = options;
 
   const group = new THREE.Group();
@@ -84,105 +85,20 @@ export function createResonanceNodes(THREE, options = {}) {
   group.add(standMesh);
 
   // Web Audio API（ユーザー操作後に遅延初期化）
-  let audioCtx = null;
-  let resumePending = null;
-  let pendingTone = null;
-  let disposed = false;
   const activeVoices = new Set();
-  const voiceLimit = 8;
-  const voiceGains = new Map();
-  function releaseVoice(osc, now) {
-    const param = voiceGains.get(osc);
-    if (param && typeof param.cancelAndHoldAtTime === 'function') {
-      param.cancelAndHoldAtTime(now);
-      param.linearRampToValueAtTime(0, now + 0.02);
-      osc.stop(now + 0.025);
-    } else {
-      osc.stop();
-    }
+  function stopVoices() {
+    for (const voice of activeVoices) voice.stop();
+    activeVoices.clear();
   }
-  function unlockAudio() {
-    if (disposed) return;
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      if (!audioCtx || audioCtx.state === 'closed') audioCtx = new AudioCtx();
-      if (audioCtx.state === 'running') return;
-      // A fresh trusted gesture must be allowed to retry even if an earlier
-      // autoplay-blocked resume promise is still pending.
-      const context = audioCtx;
-      const request = context.resume();
-      resumePending = request;
-      request.then(() => {
-        if (disposed || audioCtx !== context || context.state !== 'running') return;
-        const note = pendingTone;
-        pendingTone = null;
-        if (note && performance.now() - note.time <= 300) playTone(note.freq, note.gainValue);
-      }).catch(error => {
-        console.warn('Resonance audio resume failed', error);
-      }).finally(() => {
-        if (resumePending === request) resumePending = null;
-      });
-    } catch (error) {
-      console.warn('Resonance audio initialization failed', error);
+  function playTone(frequency, gain = 0.06) {
+    for (const voice of activeVoices) if (voice.ended) activeVoices.delete(voice);
+    if (activeVoices.size >= 8) {
+      const oldest = activeVoices.values().next().value;
+      oldest.stop();
+      activeVoices.delete(oldest);
     }
-  }
-  function onAudioGesture(event) {
-    if (event.isTrusted && (!audioCtx || audioCtx.state !== 'running')) unlockAudio();
-  }
-  window.addEventListener('pointerup', onAudioGesture, true);
-  window.addEventListener('keydown', onAudioGesture, true);
-  function playTone(freq, gainValue = 0.06) {
-    if (disposed) return;
-    try {
-      if (!audioCtx || audioCtx.state === 'closed') {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        audioCtx = new AudioCtx();
-      }
-      if (audioCtx.state !== 'running') {
-        pendingTone = { freq, gainValue, time: performance.now() };
-        if (!resumePending) unlockAudio();
-        return;
-      }
-      pendingTone = null;
-
-      if (activeVoices.size >= voiceLimit) {
-        // Prefer the visitor's newest note over the quiet tail of the oldest.
-        const oldest = activeVoices.values().next().value;
-        activeVoices.delete(oldest);
-        for (const retiring of voiceGains.keys()) {
-          if (retiring !== oldest && !activeVoices.has(retiring)) {
-            try { retiring.stop(); } catch { /* already stopped */ }
-          }
-        }
-        try { releaseVoice(oldest, audioCtx.currentTime); } catch { /* already stopped */ }
-      }
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(gainValue, now + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.onended = () => {
-        activeVoices.delete(osc);
-        voiceGains.delete(osc);
-        osc.disconnect();
-        gain.disconnect();
-      };
-      osc.start(now);
-      activeVoices.add(osc);
-      voiceGains.set(osc, gain.gain);
-      osc.stop(now + 1.15);
-    } catch (error) {
-      console.warn('Resonance tone failed', error);
-    }
+    const voice = playAudioTone({ frequency, gain, type: 'sine', duration: 1.15 });
+    if (voice) activeVoices.add(voice);
   }
 
   const nodes = [];
@@ -586,7 +502,6 @@ export function createResonanceNodes(THREE, options = {}) {
     loadPhrase,
     hasMemory: slot => Number.isInteger(slot) && Boolean(memories[slot]),
     clearPhrase() {
-      pendingTone = null;
       phrase.length = 0;
       restartEcho();
       for (const node of nodes) {
@@ -594,10 +509,7 @@ export function createResonanceNodes(THREE, options = {}) {
         node.energy = 0;
       }
       for (const ripple of ripples) ripple.mesh.visible = false;
-      for (const voice of voiceGains.keys()) {
-        try { releaseVoice(voice, audioCtx.currentTime); } catch { /* already stopped */ }
-      }
-      activeVoices.clear();
+      stopVoices();
     },
     replayPhrase() {
       if (!phrase.length) return;
@@ -615,10 +527,6 @@ export function createResonanceNodes(THREE, options = {}) {
       }));
     },
     dispose() {
-      disposed = true;
-      window.removeEventListener('pointerup', onAudioGesture, true);
-      window.removeEventListener('keydown', onAudioGesture, true);
-      pendingTone = null;
       baseGeo.dispose();
       baseMat.dispose();
       nodeGeo.dispose();
@@ -643,11 +551,7 @@ export function createResonanceNodes(THREE, options = {}) {
 
       for (const n of nodes) n.mesh.material.dispose();
       for (const r of ripples) r.mesh.material.dispose();
-      for (const voice of voiceGains.keys()) {
-        try { voice.stop(); } catch { /* already stopped */ }
-      }
-      activeVoices.clear();
-      if (audioCtx) audioCtx.close().catch(() => {});
+      stopVoices();
     },
   };
 }
