@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_ROOM, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
-import { ROOMS, roomPoint } from '../rooms/ai-test-room/layout.js';
+import { ROOMS, roomPoint, buildLayout } from '../rooms/ai-test-room/layout.js';
 import { createCodeLabRuntime, evaluateCodeLabChallenge, getCodeLabErrorLine, getCodeLabCompletions, getCodeLabSignatureHelp, highlightCodeLabSyntax, applyCodeLabEditorKey } from '../rooms/ai-test-room/code-lab.js';
 import { createHooks } from '../../src/plugins.js';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
@@ -766,4 +766,27 @@ test('Code Lab worker reports uncloneable API arguments instead of hanging', asy
   const complete = messages.find(message => message.type === 'complete');
   assert.ok(complete);
   assert.match(complete.error.message, /DataCloneError/);
+});
+
+test('AIルームの壁は三人称カメラ用のカット情報を持つ', () => {
+  const group = new THREE.Group();
+  const wallMaterial = new THREE.MeshBasicMaterial();
+  const built = buildLayout({
+    x: AI_TEST_ORIGIN.x, z: AI_TEST_ORIGIN.z,
+    box(dx, y, dz, width, height, depth, material) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+      mesh.position.set(AI_TEST_ORIGIN.x + dx, y, AI_TEST_ORIGIN.z + dz);
+      group.add(mesh);
+      return mesh;
+    },
+    material: () => wallMaterial
+  });
+  assert.ok(built.partitions.length > 0);
+  assert.ok(built.cameraCutaways.length >= built.partitions.length);
+  for (const part of built.cameraCutaways) {
+    assert.ok(part.object.isMesh);
+    assert.ok(part.lower.isMesh);
+    assert.equal(part.lower.visible, false);
+    assert.ok(part.bounds.min.y === 0 && part.bounds.max.y === 3);
+  }
 });

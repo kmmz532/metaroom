@@ -32,6 +32,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   const hologram = createHologram({
     group, hooks, camera, width: 4.8, height: 3.1, reach: 5,
     includeTransparentOccluders: true,
+    occlusionRoots: [localPlayer.group],
     position: new THREE.Vector3(bx, 1.85, bz),
     rotationY: 0,
     accent: '#5de3c1',
@@ -43,14 +44,31 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   const docs = document.createElement('div');
   docs.className = 'code-lab-hologram-docs';
   Object.assign(docs.style, {
-    boxSizing: 'border-box', width: '100%', height: '100%', overflowY: 'auto',
+    boxSizing: 'border-box', width: '100%', height: '100%', display: 'block', overflowY: 'auto',
     padding: '12px', color: '#e8f4ff', background: 'rgba(7, 17, 34, 0.97)',
-    font: '14px/1.6 sans-serif', pointerEvents: 'auto'
+    font: '14px/1.6 sans-serif', pointerEvents: 'auto', visibility: 'hidden'
   });
   const docsTitle = document.createElement('h3');
-  docsTitle.textContent = 'APIガイド';
+  docsTitle.textContent = 'API';
   Object.assign(docsTitle.style, { margin: '0 0 8px', color: '#9bcaff', fontSize: '18px' });
   docs.append(docsTitle);
+  let docsHologram = null;
+  const docsClose = document.createElement('button');
+  docsClose.type = 'button';
+  docsClose.textContent = '×';
+  docsClose.setAttribute('aria-label', '閉じる');
+  Object.assign(docsClose.style, {
+    position: 'sticky', top: '0', float: 'right', margin: '0 0 8px 8px',
+    width: '30px', height: '30px', border: '1px solid #426174',
+    borderRadius: '5px', color: '#d9f7ff', background: '#102b3b',
+    font: '18px sans-serif', cursor: 'pointer'
+  });
+  docsClose.addEventListener('click', event => {
+    event.stopPropagation();
+    if (docsHologram) docsHologram.root.visible = false;
+    docs.style.visibility = 'hidden';
+  });
+  docs.append(docsClose);
   const addDoc = (heading, body) => {
     const section = document.createElement('section');
     Object.assign(section.style, {
@@ -101,6 +119,24 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   addDocInsert('繰り返し', 'for (let i = 0; i < 5; i++) {\n  objects.box({ x: i, y: 0.5, z: -3 });\n}\n');
   addDocInsert('Metaroom本体API', "const portal = metaroom.plugins.get('portal');\nconsole.log(await portal.room());\n");
   addDocInsert('本体APIを直接呼ぶ', "console.log(await metaroom.call('portal', 'room'));\n");
+
+  docsHologram = createHologram({
+    group, hooks, camera, width: 2.65, height: 2.9, reach: 5,
+    includeTransparentOccluders: true,
+    occlusionRoots: [localPlayer.group],
+    position: new THREE.Vector3(bx + 3.75, 1.85, bz - 0.15),
+    rotationY: 0,
+    accent: '#79b8ff',
+    canClick: () => {
+      const p = localPlayer.group.position;
+      const dx = p.x - (bx + 3.75), dz = p.z - (bz - 0.15);
+      return dx * dx + dz * dz < 25;
+    }
+  });
+  docsHologram.setContent({ padding: 0.04, gap: 0.02, elements: [
+    { type: 'html', element: docs, safety: false, interactive: true, height: 0.94 }
+  ] });
+  docsHologram.root.visible = false;
   const sandbox = new THREE.Group();
   sandbox.position.set(x + 27, 0, z - 2.5);
   group.add(sandbox);
@@ -166,48 +202,9 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     '.code-lab-hologram-editor ::-webkit-scrollbar-thumb,.code-lab-hologram-docs::-webkit-scrollbar-thumb{background:#2a5a66;border-radius:4px}'
   ].join('');
   editor.append(panelStyle);
-  const tabs = document.createElement('div');
-  Object.assign(tabs.style, { display: 'flex', gap: '6px', flex: '0 0 auto' });
-  const editorTab = document.createElement('button');
-  const docsTab = document.createElement('button');
-  for (const [button, label] of [[editorTab, 'エディター'], [docsTab, 'APIガイド']]) {
-    button.type = 'button';
-    button.textContent = label;
-    Object.assign(button.style, { flex: '1', padding: '7px 10px', border: '1px solid #426174', borderRadius: '5px', color: '#b9d8e5', background: '#102b3b', font: 'bold 13px sans-serif', cursor: 'pointer' });
-    button.addEventListener('pointerdown', event => event.stopPropagation());
-    button.addEventListener('click', event => event.stopPropagation());
-  }
   const workspace = document.createElement('div');
   Object.assign(workspace.style, { display: 'flex', flex: '1 1 0', minHeight: '0', flexDirection: 'column', gap: '8px' });
-  Object.assign(docs.style, { display: 'none', flex: '1 1 0', minHeight: '0', width: '100%', overflowY: 'auto', height: '0', padding: '12px 16px', font: '14px/1.6 sans-serif' });
-  const showTab = (tab) => {
-    const isDocs = tab === 'docs';
-    workspace.style.display = isDocs ? 'none' : 'flex';
-    docs.style.display = isDocs ? 'block' : 'none';
-    editorTab.style.background = isDocs ? '#102b3b' : '#176b63';
-    docsTab.style.background = isDocs ? '#176b63' : '#102b3b';
-    editorTab.style.color = isDocs ? '#b9d8e5' : '#ffffff';
-    docsTab.style.color = isDocs ? '#ffffff' : '#b9d8e5';
-  };
-  editorTab.addEventListener('click', () => showTab('editor'));
-  docsTab.addEventListener('click', () => showTab('docs'));
-  tabs.append(editorTab, docsTab);
-
-  const header = document.createElement('div');
-  Object.assign(header.style, { display: 'flex', alignItems: 'center', gap: '8px', flex: '0 0 auto' });
-  const statusDot = document.createElement('span');
-  Object.assign(statusDot.style, {
-    width: '10px', height: '10px', borderRadius: '50%', flex: '0 0 auto',
-    background: '#5de3c1', boxShadow: '0 0 8px #5de3c1'
-  });
-  const headerTitle = document.createElement('strong');
-  headerTitle.textContent = 'CODE LAB';
-  Object.assign(headerTitle.style, { color: '#a8f5df', fontSize: '15px', letterSpacing: '0.14em' });
-  const headerSub = document.createElement('span');
-  headerSub.textContent = 'JavaScriptで3Dを動かそう';
-  Object.assign(headerSub.style, { color: '#9bbac7', fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
-  header.append(statusDot, headerTitle, headerSub);
-  const setStatusDot = (color) => { statusDot.style.background = color; statusDot.style.boxShadow = '0 0 8px ' + color; };
+  const setStatusDot = () => {};
   const area = document.createElement('textarea');
   area.value = draft.code;
   area.spellcheck = false;
@@ -328,9 +325,9 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     completionList.style.flexWrap = 'wrap';
   };
   const toolbar = document.createElement('div');
-  Object.assign(toolbar.style, { display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: '6px', flex: '0 0 auto' });
+  Object.assign(toolbar.style, { display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: '8px', flex: '0 0 auto' });
   const controls = document.createElement('div');
-  Object.assign(controls.style, { display: 'flex', flexWrap: 'wrap', gap: '6px', flex: '0 0 auto', minWidth: '0', width: '100%' });
+  Object.assign(controls.style, { display: 'flex', flexWrap: 'nowrap', gap: '6px', flex: '1 1 auto', minWidth: '0', width: 'auto' });
   const makeButton = (label, background) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -343,10 +340,9 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     return button;
   };
   const execute = makeButton('▶ 実行', '#176b63');
-  execute.style.flex = '1 1 100%';
+  execute.style.flex = '1';
   execute.style.minHeight = '44px';
   execute.style.fontSize = '16px';
-  execute.style.order = '-1';
   const challengeButton = makeButton('ミッション 0/3', 'transparent');
   const hintButton = makeButton('ヒント', 'transparent');
   hintButton.hidden = true;
@@ -461,7 +457,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   reset.hidden = true;
   reset.title = '現在のコードを最初のコード例に置き換えます';
   const output = document.createElement('pre');
-  output.textContent = '実行結果はここに表示されます';
+  output.textContent = '';
   Object.assign(output.style, {
     boxSizing: 'border-box', flex: '0 0 58px', minHeight: '58px',
     margin: '0', padding: '7px 9px', overflow: 'auto',
@@ -471,23 +467,49 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'
   });
   const statusLine = document.createElement('output');
-  statusLine.textContent = 'JavaScriptを編集して実行できます';
+  statusLine.textContent = '';
   Object.assign(statusLine.style, {
     flex: '0 0 auto', minHeight: '16px', color: '#a8f5df',
     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
   });
   execute.setAttribute('aria-label', '実行');
   const moreActions = document.createElement('details');
-  Object.assign(moreActions.style, { flex: '0 0 auto', border: '1px solid #24485a', borderRadius: '6px', background: 'rgba(6, 17, 27, 0.72)' });
+  Object.assign(moreActions.style, { position: 'relative', flex: '0 0 auto' });
   const moreSummary = document.createElement('summary');
-  moreSummary.textContent = 'その他の操作';
-  Object.assign(moreSummary.style, { padding: '6px 9px', color: '#9bbac7', fontSize: '12px', cursor: 'pointer' });
+  moreSummary.textContent = '⋯';
+  moreSummary.setAttribute('aria-label', 'メニュー');
+  Object.assign(moreSummary.style, {
+    display: 'grid', placeItems: 'center', listStyle: 'none',
+    width: '36px', height: '36px', border: '1px solid #426174',
+    borderRadius: '6px', color: '#b9d8e5', background: '#102b3b',
+    fontSize: '20px', lineHeight: '1', cursor: 'pointer'
+  });
   const advancedControls = document.createElement('div');
-  Object.assign(advancedControls.style, { display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '6px' });
-  advancedControls.append(clearObjects, hintButton, shareButton, sharedButton, reset);
+  Object.assign(advancedControls.style, {
+    position: 'absolute', zIndex: '20', top: 'calc(100% + 5px)', right: '0',
+    display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px',
+    minWidth: '210px', padding: '8px', border: '1px solid #426174',
+    borderRadius: '7px', background: '#081a29', boxShadow: '0 8px 24px rgba(0,0,0,.4)'
+  });
+  const docsToggle = makeButton('API', 'transparent');
+  for (const button of [docsToggle, nextExample, challengeButton, clearObjects, hintButton, shareButton, sharedButton, reset]) {
+    button.style.flex = '1 1 auto';
+    button.style.minWidth = '0';
+    button.style.padding = '6px 8px';
+    button.style.fontSize = '12px';
+    button.style.borderColor = '#29485b';
+    button.style.color = '#b9d8e5';
+    button.style.fontWeight = 'normal';
+  }
+  docsToggle.addEventListener('click', () => {
+    docsHologram.root.visible = !docsHologram.root.visible;
+    docs.style.visibility = docsHologram.root.visible ? 'visible' : 'hidden';
+    moreActions.open = false;
+  });
+  advancedControls.append(docsToggle, nextExample, challengeButton, clearObjects, hintButton, shareButton, sharedButton, reset);
   for (const type of ['pointerdown', 'click']) moreSummary.addEventListener(type, event => event.stopPropagation());
   moreActions.append(moreSummary, advancedControls);
-  controls.append(execute, nextExample, challengeButton);
+  controls.append(execute);
   toolbar.append(controls, moreActions);
   const syncDraft = () => {
     draft.code = area.value;
@@ -526,9 +548,8 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     status('置いた物を消しました');
     invalidate();
   });
-  workspace.append(toolbar, codeSurface, signatureHelp, completionList, statusLine, output);
-  editor.append(header, tabs, workspace, docs);
-  showTab('editor');
+  workspace.append(codeSurface, signatureHelp, completionList, statusLine, output);
+  editor.append(toolbar, workspace);
   // モバイルでは実行ボタンを常にコード欄の上に表示する。
   area.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.code === 'Space') {
@@ -628,6 +649,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
       offMultiplayer?.();
       runtime.dispose();
       hologram.dispose();
+      docsHologram?.dispose();
       group.remove(sandbox);
       sandbox.traverse(object => {
         object.geometry?.dispose?.();

@@ -20,6 +20,7 @@ export function installCodeLabRoom(app, aiTestGroup, auto = true, localPlayer = 
   const trim = new THREE.MeshStandardMaterial({ color: 0x5de3c1, roughness: 0.55 });
   const floor = new THREE.MeshStandardMaterial({ color: 0x344b59, roughness: 0.92 });
   const colliders = [];
+  const cameraCutaways = [];
   const box = (px, py, pz, width, height, depth, material) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
     mesh.position.set(px, py, pz);
@@ -27,12 +28,26 @@ export function installCodeLabRoom(app, aiTestGroup, auto = true, localPlayer = 
     group.add(mesh);
     return mesh;
   };
+  const wallBox = (px, py, pz, width, height, depth) => {
+    const object = box(px, py, pz, width, height, depth, wall);
+    const minY = py - height / 2;
+    const lower = box(px, minY + 0.14, pz, width, 0.28, depth, wall);
+    lower.visible = false;
+    cameraCutaways.push({
+      object, lower,
+      bounds: {
+        min: { x: px - width / 2, y: minY, z: pz - depth / 2 },
+        max: { x: px + width / 2, y: py + height / 2, z: pz + depth / 2 }
+      }
+    });
+    return object;
+  };
   box(x + 28, -0.1, z - 2.5, 16, 0.2, 12, floor);
-  box(x + 28, 3, z - 8.5, 16, 6, 0.2, wall);
-  box(x + 36, 1.5, z - 2.5, 0.2, 3, 12, wall);
-  box(x + 28, 1.5, z + 3.5, 16, 3, 0.2, wall);
-  box(x + 20, 1.5, z - 6.5, 0.2, 4, 4, wall);
-  box(x + 20, 1.5, z + 1.5, 0.2, 4, 4, wall);
+  wallBox(x + 28, 3, z - 8.5, 16, 6, 0.2);
+  wallBox(x + 36, 1.5, z - 2.5, 0.2, 3, 12);
+  wallBox(x + 28, 1.5, z + 3.5, 16, 3, 0.2);
+  wallBox(x + 20, 1.5, z - 6.5, 0.2, 4, 4);
+  wallBox(x + 20, 1.5, z + 1.5, 0.2, 4, 4);
   box(x + 28, 0.04, z - 8.36, 16, 0.08, 0.08, trim);
   for (const [px, pz, width, depth] of [
     [x + 28, z - 8.5, 16, 0.2], [x + 36, z - 2.5, 0.2, 12],
@@ -45,6 +60,7 @@ export function installCodeLabRoom(app, aiTestGroup, auto = true, localPlayer = 
 
   host.registries.register('room', CODE_LAB_ROOM, {
     group, bounds: CODE_LAB_BOUNDS,
+    cameraCutaway: { parts: cameraCutaways },
     colliders: () => colliders, supports: () => colliders,
     ceilingAt: () => 6
   });

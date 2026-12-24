@@ -24,11 +24,15 @@ test('Code Lab is isolated in a lightweight room with two-way portals', () => {
   assert.equal(rooms.get(CODE_LAB_ROOM).group, result.group);
   assert.equal(result.group.visible, false);
   assert.deepEqual(rooms.get(CODE_LAB_ROOM).bounds, CODE_LAB_BOUNDS);
+  assert.equal(rooms.get(CODE_LAB_ROOM).cameraCutaway.parts.length, 5);
+  assert.ok(rooms.get(CODE_LAB_ROOM).cameraCutaway.parts.every(part =>
+    part.object.isMesh && part.lower.isMesh && part.lower.visible === false
+  ));
   assert.equal(installOptions.group, result.group);
   assert.notEqual(installOptions.group, aiTestGroup);
   assert.equal(installOptions.localPlayer, player);
   assert.equal(installOptions.storageKey, 'metaroom.code-lab-room');
-  assert.ok(result.group.children.length < 12);
+  assert.ok(result.group.children.length < 18);
   assert.equal(aiTestGroup.children.length, 1);
   assert.deepEqual(portals.map(entry => entry.id), ['ai-test-room-to-code-lab', 'code-lab-to-ai-test-room']);
   assert.deepEqual(portals.map(entry => entry.rooms), [

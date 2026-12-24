@@ -17,11 +17,22 @@ export function buildLayout({ x, z, box, material }) {
   const eastFloors = [material(0x655b70), material(0x626d55), material(0x70665b), material(0x526e70)];
   const learningFloors = [material(0x526b68), material(0x5c7168), material(0x536b78), material(0x657064)];
   const partitions = [];
-  const partition = (dx, dz, w, d) => {
-    box(dx, 1.5, dz, w, 3, d, wall);
-    partitions.push({ minX: x + dx - w / 2, maxX: x + dx + w / 2,
-      minZ: z + dz - d / 2, maxZ: z + dz + d / 2, topY: 3 });
+  const cameraCutaways = [];
+  const wallPart = (dx, dz, w, d) => {
+    const object = box(dx, 1.5, dz, w, 3, d, wall);
+    const lower = box(dx, 0.14, dz, w, 0.28, d, wall);
+    lower.visible = false;
+    const bounds = {
+      min: { x: x + dx - w / 2, y: 0, z: z + dz - d / 2 },
+      max: { x: x + dx + w / 2, y: 3, z: z + dz + d / 2 }
+    };
+    cameraCutaways.push({ object, lower, bounds });
+    return {
+      minX: bounds.min.x, maxX: bounds.max.x,
+      minZ: bounds.min.z, maxZ: bounds.max.z, topY: bounds.max.y
+    };
   };
+  const partition = (dx, dz, w, d) => partitions.push(wallPart(dx, dz, w, d));
   for (let row = 0; row < 4; row++) {
     const centerZ = -12 * row;
     box(0, -0.1, centerZ, 12, 0.2, 12, roomFloors[row]);
@@ -31,14 +42,14 @@ export function buildLayout({ x, z, box, material }) {
       // West doorway connects room B to the new casino wing.
       for (const side of [-1, 1]) {
         const dz = centerZ + side * 3.9;
-        box(-6.05, 1.5, dz, 0.1, 3, 4.2, wall);
+        wallPart(-6.05, dz, 0.1, 4.2);
         box(-5.96, 0.12, dz, 0.08, 0.24, 4.2, trim);
       }
     } else {
-      box(-6.05, 1.5, centerZ, 0.1, 3, 12, wall);
+      wallPart(-6.05, centerZ, 0.1, 12);
       box(-5.96, 0.12, centerZ, 0.08, 0.24, 12, trim);
     }
-    box(30.05, 1.5, centerZ, 0.1, 3, 12, wall);
+    wallPart(30.05, centerZ, 0.1, 12);
     box(29.96, 0.12, centerZ, 0.08, 0.24, 12, trim);
     // Offset the east-west openings away from existing wall exhibits and furniture.
     const openingZ = centerZ + (row < 2 ? 3.8 : 0);
@@ -56,7 +67,7 @@ export function buildLayout({ x, z, box, material }) {
       const width = 6 - halfOpening;
       for (const side of [-1, 1]) partition(centerX + side * (6 + halfOpening) / 2, boundaryZ, width, 0.1);
     }
-    for (const edgeZ of [6.05, -42.05]) box(centerX, 1.5, edgeZ, 12, 3, 0.1, wall);
+    for (const edgeZ of [6.05, -42.05]) wallPart(centerX, edgeZ, 12, 0.1);
   }
   // Give each threshold a visible architectural frame without narrowing the opening.
   const lintel = material(0x526a72);
@@ -206,5 +217,5 @@ export function buildLayout({ x, z, box, material }) {
       leaf.rotation.z = side * 0.48;
     }
   }
-  return partitions;
+  return { partitions, cameraCutaways };
 }
