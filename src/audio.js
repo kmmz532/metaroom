@@ -202,6 +202,7 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
       oscillator.onended = () => { oscillator.disconnect(); level.disconnect(); };
       oscillator.start(now);
       oscillator.stop(now + length);
+      return { stop() { try { oscillator.stop(); } catch { /* already stopped */ } }, get ended() { return context.currentTime >= now + length; } };
     },
     volume: () => volume,
     playLoop,
