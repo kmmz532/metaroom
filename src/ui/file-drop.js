@@ -17,19 +17,16 @@ export function bindFileDrop({ overlay, onFiles, target = window }) {
     depth = 0;
     overlay?.classList.add('hidden');
   };
-  target.addEventListener('dragenter', (e) => {
-    e.preventDefault();
-    depth++;
-    overlay?.classList.remove('hidden');
-  });
-  target.addEventListener('dragleave', (e) => {
-    e.preventDefault();
-    if (--depth <= 0) hide();
-  });
-  target.addEventListener('dragover', (e) => e.preventDefault());
-  target.addEventListener('drop', (e) => {
-    e.preventDefault();
+  const handlers = {
+    dragenter: (e) => { e.preventDefault(); depth++; overlay?.classList.remove('hidden'); },
+    dragleave: (e) => { e.preventDefault(); if (--depth <= 0) hide(); },
+    dragover: (e) => e.preventDefault(),
+    drop: (e) => { e.preventDefault(); hide(); if (e.dataTransfer?.files) onFiles(e.dataTransfer.files); }
+  };
+  for (const [type, handler] of Object.entries(handlers)) target.addEventListener(type, handler);
+  // 戻り値は解除用（プラグインを外したときに受け付けも止める）
+  return () => {
+    for (const [type, handler] of Object.entries(handlers)) target.removeEventListener(type, handler);
     hide();
-    if (e.dataTransfer?.files) onFiles(e.dataTransfer.files);
-  });
+  };
 }

@@ -41,6 +41,8 @@ import chat, { lang as chatLang } from './plugins/chat/index.js';
 import multiplayer, { lang as multiplayerLang } from './plugins/multiplayer/index.js';
 import settings from './plugins/settings/index.js';
 import photo from './plugins/photo/index.js';
+import help from './plugins/help/index.js';
+import avatarBar from './plugins/avatar-bar/index.js';
 
 export * from './index.js';
 export * as THREE from 'three';
@@ -64,7 +66,9 @@ function defaultDefinitions() {
       create: (options, app) => chat({ toolbar: app.frame.toolbar, ...options })
     },
     { id: 'settings', create: (options) => settings(options) },
+    { id: 'help', create: (options) => help(options) },
     { id: 'photo', afterPlayer: true, create: (options) => photo(options) },
+    { id: 'avatar-bar', afterPlayer: true, create: (options) => avatarBar(options) },
     {
       id: 'multiplayer',
       lang: multiplayerLang,

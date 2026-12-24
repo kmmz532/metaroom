@@ -38,8 +38,7 @@
   // デフォルトアバター一覧が欲しい場合は別タグを読み込む:
   // <script src="https://kmmz.jp/metaroom/metaroom-default-avatars.min.js"></script>
   // avatar: { defaultModels: MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS }
-  // 上部のバーにモデル読込などのボタンを足す
-  Metaroom.installAvatarBar(app, player);
+  // アバターバー（モデル読込等）は既定プラグイン avatar-bar が出す
   app.start((dt) => { box.rotation.y += dt; });
 </script>
 </body>

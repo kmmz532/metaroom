@@ -83,10 +83,12 @@ Core自体はプラグイン0個でも動く土台のままで、npm版・sample
 | `chat-markdown` | チャットのMarkdown表示 | `createMetaroom` |
 | `chat` | チャット画面・吹き出し（topbarにボタン） | `createMetaroom` |
 | `settings` | 設定画面への入口（topbar右端の歯車ボタン） | `createMetaroom` |
+| `help` | 操作ガイド（中身＋topbarの「操作」ボタン） | `createMetaroom` |
 | `photo` | 写真モードへの入口（右下の「写真」ボタン） | `createPlayer` の直後 |
+| `avatar-bar` | アバターバー（モデル読込・フォルダ・衣装切替・標準に戻す・名前・ドロップ読み込み） | `createPlayer` の直後 |
 | `multiplayer` | ルーム作成・参加、参加者表示、共有状態・ロック（topbarにボタン） | `createPlayer` の直後 |
 
-`photo` と `multiplayer` はプレイヤーが要るので `createPlayer`（または
+`photo`・`avatar-bar`・`multiplayer` はプレイヤーが要るので `createPlayer`（または
 `playerControlPlugin`）の直後に入る。入るまでは
 `app.pendingDefaultPlugins` に出る。共有状態（`context.shared.value`）は
 この既定の `multiplayer` が参加者へ同期するので、URLプラグイン側で
@@ -322,7 +324,6 @@ VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` �
         url: 'https://example.com/my-avatar.vrm' }
     ] }
   });
-  Metaroom.installAvatarBar(app, player);
   app.start();
 </script>
 ```
@@ -348,9 +349,12 @@ VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` �
 置き場所だけ差し替えられる。npm利用時は `metaroom/default-avatars` 入口から
 同じ一覧をimportできる。
 
-上部のバー（topbar）のアバター読み込みボタン（モデル読込・フォルダ・
-衣装切替・標準に戻す・アバター名）は `installAvatarBar` で足せる。
-HTML に要素を書く必要はない。自分のモデルは topbar の「モデル読込」から
+上部のバー（topbar）のアバターバー（モデル読込・フォルダ・衣装切替・
+標準に戻す・アバター名・画面へのドロップ読み込み）は、全部入り版では
+既定プラグイン `avatar-bar` が `createPlayer` の直後に出す。HTML に要素を
+書く必要はない。外す場合は `plugins: { exclude: ['avatar-bar'] }`。
+軽い版やnpm版では `metaroom/plugins/avatar-bar` を自分で登録するか、
+従来の `Metaroom.installAvatarBar(app, player)` でも同じ一式を出せる。自分のモデルは topbar の「モデル読込」から
 選ぶか、`player.avatar.pickFiles()` / `player.avatar.loadFiles(files)` で
 読み込む。
 

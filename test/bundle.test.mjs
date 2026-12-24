@@ -45,7 +45,7 @@ test('script-tag example uses the published single file', () => {
   assert.match(html, /url: 'https:\/\/kmmz\.jp\/metaroom\/avatars\/pixel\.vrm'/);
   assert.match(html, /metaroom-default-avatars\.min\.js/);
   assert.doesNotMatch(html, /defaultModels: Metaroom\.DEFAULT_AVATAR_MODELS/);
-  assert.match(html, /Metaroom\.installAvatarBar\(app, player\)/);
+  assert.doesNotMatch(html, /installAvatarBar\(app, player\)/); // avatar-bar既定プラグインが出す
   // プラグインはURLで指定する例（同梱の plugin.js）
   assert.match(html, /plugins: \['\.\/plugin\.js'\]/);
   assert.match(read('examples/script-tag/plugin.js'), /export default function helloPlugin/);

@@ -4,15 +4,12 @@ import './style.css';
 import { createMetaroom } from 'metaroom';
 import { createSampleNavigation } from './navigation.js';
 import * as THREE from 'three';
-import help from './plugins/help/index.js';
 import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
 import { installAiTestRoom, AI_TEST_ROOM, AI_TEST_ORIGIN } from './rooms/ai-test-room/index.js';
 import { installCodeLabRoom, CODE_LAB_ROOM, CODE_LAB_ORIGIN } from './rooms/code-lab-room/index.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
-import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
-import { bindFileDrop, bindFileInputs } from 'metaroom/ui/file-drop.js';
 import aiCompanion, { lang as aiCompanionLang } from './plugins/ai-companion/index.js';
 import avatarCustomize, { lang as avatarCustomizeLang } from 'metaroom/plugins/avatar-customize';
 import avatarExportForVrc, { lang as avatarExportForVrcLang } from 'metaroom/plugins/avatar-export-for-vrc';
@@ -36,6 +33,8 @@ import { lang as paintLang } from 'metaroom/plugins/paint';
 import debug from 'metaroom/plugins/debug';
 import settingsPlugin from 'metaroom/plugins/settings';
 import photoPlugin from 'metaroom/plugins/photo';
+import helpPlugin from 'metaroom/plugins/help';
+import avatarBarPlugin from 'metaroom/plugins/avatar-bar';
 import portal from 'metaroom/plugins/portal';
 import playerControl from 'metaroom/plugins/player-control';
 import shaderStyles from 'metaroom/plugins/shaders';
@@ -90,10 +89,8 @@ const menu = app.menu;
 host.use(debug());
 host.use(pwaUpdate());
 const { log: debugLog, enabled: debugging } = host.plugins.get('debug');
-host.use(help({frame}));
-frame.toolbar.append(document.getElementById('toolbar-items').content.cloneNode(true));
 host.use(settingsPlugin({ label: t('sample.menu.settings') }));
-frame.addButton({ area: 'toolbarEnd', id: 'btn-help', label: t('sample.bar.help'), onClick: () => frame.toggleHelp() });
+host.use(helpPlugin());
 frame.addButton({ area: 'action', id: 'btn-action', className: 'hidden' });
 frame.addButton({ area: 'action', id: 'btn-sit-sub', className: 'hidden' });
 frame.addButton({ area: 'view', id: 'btn-action-menu', label: t('sample.menu.title'), shortcut: 'menu' });
@@ -113,9 +110,6 @@ host.use(audio({ volumeKey: 'sample:volume', effects: { 'audio/ball-bounce': { u
 // ---- プレイヤー（metaroom の createPlayer。アバター・移動・座る・視点・写真・Webカメラ追跡） ----
 // アバターは VRM・GLB・FBX・MMD・ZIP・unitypackage・フォルダを読み込める
 const SPAWN = new THREE.Vector3(0, 0, 2);
-const avatarName = document.getElementById('avatar-name-label');
-const resetAvatar = document.getElementById('btn-reset-avatar');
-const clothButton = document.getElementById('btn-cloth');
 let aiTestSeats = [];
 const roomSeats = () => {
   const room = host.plugins.get('portal')?.room() ?? 'room';
@@ -137,17 +131,14 @@ host.use(playerControl(app, {
     defaultModels: new URLSearchParams(location.search).has('noavatar') ? [] : avatars,
     debug: debugging,
     debugLog,
-    session: { dbName: 'metaroom-sample', cookieName: 'metaroom_sample_avatar' },
-    onChange({ name, isDefault, hasClothVariants }) {
-      avatarName.textContent = name;
-      resetAvatar.classList.toggle('hidden', isDefault);
-      clothButton.classList.toggle('hidden', !hasClothVariants);
-    }
+    session: { dbName: 'metaroom-sample', cookieName: 'metaroom_sample_avatar' }
   },
   photo: { filePrefix: 'metaroom-sample' }
 }));
 const me = host.plugins.get('player-control');
 host.use(photoPlugin({ label: t('sample.bar.photo') }));
+// アバターバー（モデル読込・フォルダ・衣装・標準に戻す・名前・ドロップ）
+host.use(avatarBarPlugin());
 const { avatar, movement, sitState } = me;
 const player = me.group;
 host.registries.register('debug-pick', 'avatar', () => avatar.root);
@@ -221,13 +212,6 @@ host.use(
   })
 );
 
-avatarName.textContent = avatar.name;
-const avatarInput = document.getElementById('avatar-input');
-avatarInput.accept = AVATAR_FILE_ACCEPT;
-resetAvatar.addEventListener('click', () => avatar.reset());
-clothButton.addEventListener('click', () => avatar.cycleClothTexture());
-bindFileInputs([avatarInput, document.getElementById('avatar-folder')], (files) => avatar.loadFiles(files));
-bindFileDrop({ overlay: document.getElementById('drop-overlay'), onFiles: (files) => avatar.loadFiles(files) });
 // アバターの復元・標準モデルの読み込みは createPlayer が自動で始める
 
 // ---- プラグイン ----
@@ -339,7 +323,7 @@ hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' 
   ]
 })));
 host.menu.add('tools', () => [
-  { label: t('sample.menu.avatar'), icon: 'user-gear', order: 20, dialog: true, run: () => avatarInput.click() },
+  { label: t('sample.menu.avatar'), icon: 'user-gear', order: 20, dialog: true, run: () => avatar.pickFiles() },
   {
     label: t('sample.menu.avatarReset'),
     icon: 'rotate-left',

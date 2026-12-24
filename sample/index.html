@@ -13,23 +13,6 @@
   </head>
   <body>
     <div id="canvas-container"></div>
-    <!-- 上部のバー・通知・右下のボタン列は main.js の createFrame が作る。上部のバーの左に並べる項目 -->
-    <template id="toolbar-items">
-      <label class="btn btn-blue">
-        <i class="icon fa-solid fa-upload" aria-hidden="true"></i>
-        <span data-t="sample.bar.load"></span>
-        <input id="avatar-input" type="file" multiple hidden />
-      </label>
-      <label class="btn btn-indigo">
-        <i class="icon fa-solid fa-folder-open" aria-hidden="true"></i>
-        <span data-t="sample.bar.folder"></span>
-        <input id="avatar-folder" type="file" webkitdirectory directory multiple hidden />
-      </label>
-      <button id="btn-cloth" class="btn btn-amber hidden" type="button" data-t="sample.bar.cloth"></button>
-      <button id="btn-reset-avatar" class="btn btn-slate hidden" type="button" data-t="sample.bar.reset"></button>
-      <span id="avatar-name-label"></span>
-    </template>
-    <div id="drop-overlay" class="hidden"><div data-t="sample.avatar.drop"></div></div>
     <div id="joystick-base" aria-hidden="true"><div id="joystick-knob"></div></div>
     <div id="touch-actions" class="touch-controls">
       <button id="btn-touch-sit" class="btn" type="button" data-t="sample.touch.sit"></button>

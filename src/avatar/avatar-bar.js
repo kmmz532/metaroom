@@ -8,9 +8,9 @@
 //   Metaroom.installAvatarBar(app, player);
 //
 // 戻り値は片付け用の関数（ボタンと名前表示を外す）。
-import { bindFileInputs } from '../ui/file-drop.js';
+import { bindFileDrop, bindFileInputs } from '../ui/file-drop.js';
 
-export function installAvatarBar(app, player) {
+export function installAvatarBar(app, player, { drop = true } = {}) {
   const avatar = player?.avatar;
   if (!app?.frame?.addButton || !avatar?.pickFiles)
     throw new Error('installAvatarBar: app (createMetaroom) and player (createPlayer) are required');
@@ -65,14 +65,35 @@ export function installAvatarBar(app, player) {
   app.frame.toolbar.append(name);
   elements.push(cloth, reset, name);
 
+  // 画面へのドロップでも読み込める（案内表示付き）。既に案内要素があればそれを使う
+  let unbindDrop = null;
+  if (drop) {
+    let overlay = document.getElementById('drop-overlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'drop-overlay';
+      overlay.className = 'hidden';
+      const text = document.createElement('div');
+      text.textContent = t('metaroom.avatar.bar.drop');
+      overlay.append(text);
+      document.body.append(overlay);
+      elements.push(overlay);
+    }
+    unbindDrop = bindFileDrop({ overlay, onFiles: (files) => avatar.loadFiles(files) });
+  }
+
   const off = app.hooks?.on('avatar:change', (state) => {
     name.textContent = state.name;
     reset.classList.toggle('hidden', state.isDefault);
     cloth.classList.toggle('hidden', !state.hasClothVariants);
   });
 
-  return () => {
+  const dispose = () => {
     off?.();
+    unbindDrop?.();
     for (const element of elements) element.remove();
   };
+  // プラグイン形（avatar-bar）から要素を触れるように、片付け関数に付けて返す
+  dispose.elements = { load, folder, cloth, reset, name };
+  return dispose;
 }

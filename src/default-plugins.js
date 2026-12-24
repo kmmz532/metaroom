@@ -10,7 +10,7 @@
 //     avatar-customize等はplayerと保存先の判断が要るので入れない）
 //   - 引数なしで正しく動く。設定が要るものは plugins.options で渡せる
 //
-// photo と multiplayer は context.player が要るため、createMetaroom の時点では入れず
+// photo・avatar-bar・multiplayer は context.player が要るため、createMetaroom の時点では入れず
 // createPlayer の直後に入れる（afterPlayer）。それまでは pending として見える。
 
 export const DEFAULT_PLUGIN_IDS = Object.freeze([
@@ -21,7 +21,9 @@ export const DEFAULT_PLUGIN_IDS = Object.freeze([
   'chat-markdown',
   'chat',
   'settings',
+  'help',
   'photo',
+  'avatar-bar',
   'multiplayer'
 ]);
 

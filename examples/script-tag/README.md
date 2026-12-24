@@ -30,7 +30,6 @@
         url: 'https://example.com/my-avatar.vrm' }
     ] }
   });
-  Metaroom.installAvatarBar(app, player);
   app.start();
 </script>
 ```

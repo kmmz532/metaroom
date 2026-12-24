@@ -618,6 +618,14 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 `photo` は写真モードへの入口（右下のボタン列の「写真」ボタン `btn-photo`）を出す。写真モードそのものはplayer-control側にあり、このプラグインを外すとボタンだけが消える（キーやメニューからは切り替えられる）。`createPlayer` の後に登録する。オプションは `buttonId`（既定 `btn-photo`。`null` でボタンを作らない）と `label`。既に同じidのボタンがあればそれを使う。戻り値の API は `toggle()`・`button`・`state`。全部入り版では `createPlayer` の直後に既定で入り、`plugins: { exclude: ['photo'] }` で外せる。
 
+## help プラグイン
+
+`help` は操作ガイドの中身（キーボード・マウス／タッチの一覧）と topbar の「操作」ボタン（`btn-help`）を出す。カードの土台と開閉キー（`KeyH`）はCore側にあり、このプラグインを外すと中身とボタンが消える。オプションは `buttonId`（既定 `btn-help`。`null` でボタンを作らない）と `label`。戻り値の API は `toggle()` と `button`。全部入り版では既定で入り、`plugins: { exclude: ['help'] }` で外せる。
+
+## avatar-bar プラグイン
+
+`avatar-bar` は topbar のアバターバー一式を出す。ボタン1個だけではなく、モデル読込・フォルダ・衣装切替・標準に戻す・現在のアバター名表示・画面へのドロップ読み込み（案内表示付き）までを持つ。アバターの読み込み自体はplayer-control側で、外すと一式が消える（`player.avatar.pickFiles()` 等のAPIは残る）。`createPlayer` の後に登録する。オプションは `drop`（既定 `true`。`false` でドロップ読み込みを付けない）。戻り値の API は `elements`（各ボタンと名前表示）と `dispose()`。全部入り版では `createPlayer` の直後に既定で入り、`plugins: { exclude: ['avatar-bar'] }` で外せる。従来の `installAvatarBar(app, player)` も同じ一式を出す互換入口として残る。
+
 ## debug プラグイン
 
 `debug` は、URL に `?debug=1`（または `#debug`）を付けたときに、詳細な重さの計測と記録のパネルを有効にする。付けないときは詳細計測・表示を行わないが、フレーム停止を見つける軽量なヒッチ検出は継続する。`?debug=0` は無効とする。`debug({ log })` の `log` を省略すると、記録先を新たに作成する。
