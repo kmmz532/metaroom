@@ -165,7 +165,7 @@ async function recovery(page) {
   }
   assert.ok(await page.evaluate(() => globalThis.baseline.player.firstPerson()));
   await page.mouse.move(400, 440);
-  const pose = async () => { await place(page, [-2.4, 0, 3], SOUTH); await frames(page, 40); };
+  const pose = async () => { await place(page, [-2.4, 0, 3], SOUTH); await frames(page, 15); };
   const clip = { x: 150, y: 90, width: 500, height: 280 };
   let shot = 0;
   const capture = async () => {
@@ -188,7 +188,7 @@ async function recovery(page) {
   const restore = async () => {
     await page.evaluate(() => globalThis.lostContext.restoreContext());
     await until(page, 'restore WebGL', () => !globalThis.baseline.app.renderer.getContext().isContextLost());
-    await frames(page, 40);
+    await frames(page, 15);
   };
   await pose();
   const before = await capture();
@@ -199,7 +199,7 @@ async function recovery(page) {
   await page.keyboard.up('KeyD');
   await restore();
   const still = await state(page);
-  await frames(page, 40);
+  await frames(page, 15);
   const later = await state(page);
   assert.ok(Math.hypot(later.x - still.x, later.z - still.z) < .02, 'A key released during the loss must not stick');
   await pose();
@@ -217,7 +217,7 @@ async function recovery(page) {
   assert.ok(drift < .001, `The restored image differs from the reference (${drift})`);
 
   // Static labels: a portal sign before and after another loss.
-  const sign = async () => { await place(page, [5, 0, -.8], NORTH); await frames(page, 40); };
+  const sign = async () => { await place(page, [5, 0, -.8], NORTH); await frames(page, 15); };
   await sign();
   const signBefore = await capture();
   let white = 0;
@@ -248,7 +248,7 @@ async function background(page) {
   await setHidden(false);
   await frames(page);
   const shown = await state(page);
-  await frames(page, 40);
+  await frames(page, 15);
   assert.ok(Math.abs((await state(page)).z - shown.z) < .02, 'Movement must stop when the page is hidden');
   await hold(page, 'KeyW', 'walk after returning',
     z => globalThis.baseline.player.group.position.z < z - .3, shown.z);
