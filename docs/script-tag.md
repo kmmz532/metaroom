@@ -383,8 +383,6 @@ VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` �
 既定プラグイン `avatar-loader` が `createPlayer` の直後に出す。HTML に要素を
 書く必要はない。外す場合は `plugins: { exclude: ['avatar-loader'] }`。
 軽い版やnpm版では `metaroom/plugins/avatar-loader` を自分で登録する。
-旧入口 `Metaroom.installAvatarBar(app, player)` は非推奨の互換として残してあり、
-書いてあっても壊れない（既に入っていれば何もしない）。新しいHTMLでは書かない。
 自分のモデルは topbar の「モデル読込」から
 選ぶか、`player.avatar.pickFiles()` / `player.avatar.loadFiles(files)` で
 読み込む。

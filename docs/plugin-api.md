@@ -815,7 +815,50 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 
 設定（`config/chat.json`）の `nameStorageKey` で、表示名を保存するキーを指定する。既定値は `metaroom:player-name` である。既存のアプリから移行する場合は、従来のキーを指定すると保存済みの表示名を引き継げる。
 
+## 共有する物
+
+参加者全員で共有する物は、`context.entities` に置く。規則と見た目を分けて書く。通信を扱うコードは不要である。
+
+```js
+import { EntityObject, ObjectView } from 'metaroom';
+
+class Lamp extends EntityObject {
+  static state = { on: true };
+  static actions = { toggle: { label: '点灯切替' } };
+  toggle() { this.state.on = !this.state.on; }
+}
+
+class LampView extends ObjectView {
+  constructor(lamp) { super(lamp); this.add(this.light = new THREE.PointLight()); }
+  update() { this.light.visible = this.object.state.on; }
+}
+
+// setup(context) の中
+const lamp = new Lamp();
+context.entities.place('lamp', lamp, { position, view: new LampView(lamp), label: 'ランプ' });
+```
+
+- `static state` は最初の状態とする。JSONにできる値だけを入れる。共有・保存されるのは `state` と位置・向き・速度だけである。全員に届くため、秘密の値を入れない。
+- `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞）、`reach`（距離、既定 1.6 m）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
+- 操作を断る場合は `return this.refuse('理由')` とする。理由は操作した参加者へ通知される。
+- 時間で変化する物は `tick(dt)` に書く。静止中に処理を止めるため、必要な間だけ `true` を返す `awake()` を併せて書く。
+- 状態と位置を変更できるのは、操作・`tick`・`playerLeft(player)` の中だけである。外から変更するとエラーになる。
+- 規則の中では `Math.random()` と現在時刻を使用せず、`this.world.random()` と `this.world.time`（秒）を使用する。Three.jsとDOMにも依存しない。規則の中で例外が発生すると、変更は取り消される。
+- 継承した `state` と `actions` は親の分と合わさる。複数の種類の物に付ける動作は `Component` を継承して書き、物の `components` に並べる。付属の部品に `metaroom/plugins/objects/holdable.js`（持つ・置く・投げる）と `metaroom/plugins/objects/rolling.js`（転がる）がある。
+- 音などの一時的な表示は、状態に回数を持たせ、`update()` で変化を検出して出す。
+
+| 名前 | 内容 |
+|---|---|
+| `place(id, 物, { position, yaw, view, parent, label, prompts })` | 物を置く。`position` は世界座標とする。`id` は全員で同じ値とする。`prompts: false` で操作の案内を出さない。取り除く関数を返し、プラグインを外すと自動で取り除く |
+| `perform(物または id, 操作名, 値)` | 操作を実行する。自分の画面での結果 `{ ok, reason }` を返す。ほかの参加者と競合した場合は、後から確定した状態へ戻る |
+| `get(id)` / `selfId` | 置いた物 / 自分の参加者ID |
+| `save()` / `load(data)` | 全部の物の状態の保存と復元。参加中の部屋ではHostだけが復元できる |
+
+ルームへの参加・退出の際、参加者が持っている物は手を離れる。物は、全員の画面で同じ `id` と同じ `class` で置く。
+
 ## 共有状態
+
+未移行の機能のために残している従来の方式である。新しい機能では[共有する物](#共有する物)を使用する。
 
 `context.shared.define(key, spec)` で、参加者と共有する状態を定義する。`spec` には次の関数を渡す。
 
@@ -828,7 +871,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 | `equal(a, b)` | 値が変わったかの比較（省略可。既定は `Object.is`）。配列などを値で比べる場合に指定する |
 | `lock` | `true` にすると、ロックを持っている参加者だけが書き換えられる（省略可） |
 
-単純な値は宣言形の `context.shared.value(key, { initial, get, validate, accept, onChange, equal, lock, notifyOnEqual })` で定義できる。戻り値は `{ get, set, dispose }` で、`set` は検証に通らなければ理由付きで失敗し、通れば `onChange(value, 'local')` を呼ぶ。ほかの参加者から届いた値は `onChange(value, 'remote')` に流れる。同じ値（`equal` で比較）では `onChange` を呼ばない。初期値が `validate` に通らない場合と、宣言に不明な項目がある場合は、定義した時点で理由付きで失敗する。`define` 側も不明な項目と `read`/`apply` の欠けを定義時点で弾く。値の持ち主が別にある場合は `initial` の代わりに `get: () => 現在値` を渡す（送る値と比較はその都度 `get()` で読む。`initial` とは併用できない）。値が同じでも「届いたこと」自体で分岐する持ち主（ballの受信フラグ等）は `notifyOnEqual: true` で同じ値でも `onChange` を受ける。read/apply を手書きするのは、ロック付きトランザクションとして編集する video-player のような場合だけにする。
+単純な値は宣言形の `context.shared.value(key, { initial, get, validate, accept, onChange, equal, lock, notifyOnEqual })` で定義できる。戻り値は `{ get, set, dispose }` で、`set` は検証に通らなければ理由付きで失敗し、通れば `onChange(value, 'local')` を呼ぶ。ほかの参加者から届いた値は `onChange(value, 'remote')` に流れる。同じ値（`equal` で比較）では `onChange` を呼ばない。初期値が `validate` に通らない場合と、宣言に不明な項目がある場合は、定義した時点で理由付きで失敗する。`define` 側も不明な項目と `read`/`apply` の欠けを定義時点で弾く。値の持ち主が別にある場合は `initial` の代わりに `get: () => 現在値` を渡す（送る値と比較はその都度 `get()` で読む。`initial` とは併用できない）。値が同じでも「届いたこと」自体で分岐する持ち主は `notifyOnEqual: true` で同じ値でも `onChange` を受ける。read/apply を手書きするのは、ロック付きトランザクションとして編集する video-player のような場合だけにする。
 
 ### 上部ツールバーの表示方法
 

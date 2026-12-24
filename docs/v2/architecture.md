@@ -119,7 +119,7 @@ Local proofの公開契約を以下に固定する。DTOはJSONデータであ�
 
 ### V2-06のSnapshot（初期実装）
 
-- `WorldRuntime.createSnapshot()` は不変の論理データを返す。schema v2は `{ schemaVersion, worldId, definitionVersion, objects, groups, placements }`。ObjectのState/Version、ObjectGroupの親子階層・ローカルTransform、Object配置を保存する。schema v1はGroupなし・ルート配置として読み込む。
+- `WorldRuntime.createSnapshot()` は不変の論理データを返す。schema v2は `{ schemaVersion, worldId, definitionVersion, objects, groups, placements }`。ObjectのState/Version、ObjectGroupの親子階層・ローカルTransform、Object配置を保存する。
 - `restoreSnapshot(snapshot)` は初期化段階（最初のWorldAction・Event購読より前）に限り成功できる。固定Objectの存在、動的Object Type、全State、Group参照・循環・Transformを検証し、全件成功時にのみ置換する。復元自体は実行中のEventを発行しない。購読側は復元済みStateから構築する。
 - `world-snapshot.js` はJSONの変換・検証・上限を担当する。未知の版、破損、重複IDを拒否する。定義版が異なる場合の自動移行は行わない。
 - `platform/world-snapshot-store.js` はIndexedDBへの保存と取得を担当する。保存版はObjectのVersionとは別で、同一トランザクションで比較し、古い保存版による上書きを拒否する。Runtimeは保存先を知らない。

@@ -55,7 +55,7 @@ const snapshot = runtime.createSnapshot();
 - `registerObjectType({ typeId, validate, actions })`: 型ごとのState検証とWorldActionを登録する。
 - `createObject({ id, typeId, initialState })`: 登録済みの型から個体を生成し、`object-created` Eventを通知する。
 - `removeObject(id)`: 個体を破棄してレジストリから除去し、`object-removed` Eventを通知する。
-- Snapshot schema v2はObjectGroup階層とObject配置も保存し、旧schema v1はルート配置へ移行する。Snapshot復元は初期化時のみ許可する。登録済みTypeから不足個体を再生成し、Snapshotに存在しない個体を破棄する。型未登録・State不正を含む場合は一切変更しない。既存の `registerObject` は個体単位のルール定義として維持する。
+- Snapshot schema v2はObjectGroup階層とObject配置も保存する。Snapshot復元は初期化時のみ許可する。登録済みTypeから不足個体を再生成し、Snapshotに存在しない個体を破棄する。型未登録・State不正を含む場合は一切変更しない。既存の `registerObject` は個体単位のルール定義として維持する。
 - `validate(state)` はbooleanを返す。例外方式ではない。
 - action handlerは `{ validate(payload), apply(state, payload) }`。payload検証はhandler、State検証はRuntimeが担う。
 - 上限到達など「変えない」場合は同じStateを返すとno-op（`changed: false`、version不変）。拒否したい場合はpayload検証で落とすか、そもそも操作候補を出さない。
@@ -196,7 +196,6 @@ Component Type ID を wire format に含める設計は、Component Runtime と�
 ## 未決事項
 
 - Room / RoomGroup / SubRoom の空間・ロード・シミュレーション上の意味
-- WorldObject / StaticObject / Entity / EntityObject / AvatarEntity の具体的な責務
 - どの既存 object trait を Component に移す価値があるか
 - Command の適用主体、権限モデル、拒否理由
 - P2P とサーバーのデータ別ルーティング

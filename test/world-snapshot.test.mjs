@@ -52,6 +52,7 @@ test('restore rejects incompatible snapshots atomically and permits retry before
   const before = fresh.createSnapshot();
   for (const [input, code] of [
     [{ ...snapshot, worldId: 'other' }, 'world-mismatch'],
+    [{ ...snapshot, schemaVersion: 1 }, 'unsupported-snapshot-version'],
     [{ ...snapshot, schemaVersion: 3 }, 'unsupported-snapshot-version'],
     [{ ...snapshot, definitionVersion: 2 }, 'definition-version-mismatch'],
     [{ ...snapshot, objects: [snapshot.objects[0]], placements: snapshot.placements.filter(item => item.objectId === snapshot.objects[0].id) }, 'object-set-mismatch'],
@@ -260,21 +261,6 @@ test('ObjectGroup hierarchy round-trips through snapshots and validates atomical
   const before = restored.createSnapshot();
   assert.deepEqual(restored.createSnapshot(), before);
 });
-
-test('legacy schema v1 snapshots migrate to an identity ObjectGroup hierarchy', () => {
-  const runtime = counterWorld('legacy-group');
-  const current = runtime.createSnapshot();
-  const legacy = {
-    schemaVersion: 1, worldId: current.worldId, definitionVersion: current.definitionVersion,
-    objects: current.objects
-  };
-  const decoded = decodeWorldSnapshot(JSON.stringify(legacy));
-  assert.equal(decoded.ok, true);
-  assert.equal(decoded.snapshot.schemaVersion, 2);
-  assert.deepEqual(decoded.snapshot.groups, []);
-  assert.equal(decoded.snapshot.placements.length, current.objects.length);
-});
-
 
 test('ObjectGroup cloning assigns new IDs and remaps type-specific internal references', () => {
   const runtime = new WorldRuntime('group-clone');

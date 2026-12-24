@@ -90,28 +90,6 @@ function installTopbarButtons(frame, hooks, t, avatar, drop) {
   return dispose;
 }
 
-// 旧入口 installAvatarBar(app, player) の互換。avatar-loader プラグイン化で
-// 一度消したが、消した行が残るHTMLでは app.start() に届かず真っ暗になるため、
-// 非推奨の互換として戻す。既定プラグインで既に入っていればそれを返し、
-// 無ければ avatar-loader を登録する（exclude 済みなら理由付きエラー）。
-let warnedInstallAvatarBar = false;
-export function installAvatarBar(app, player, options = {}) {
-  if (!app?.host?.use || !app.host.plugins)
-    throw new Error('installAvatarBar: createMetaroom の app を渡してください');
-  if (!player?.avatar?.pickFiles)
-    throw new Error('installAvatarBar: createPlayer の戻り値を第2引数に渡してください');
-  if (!warnedInstallAvatarBar) {
-    warnedInstallAvatarBar = true;
-    console.warn(
-      '[metaroom] installAvatarBar は非推奨です。' +
-        '全部入り版では avatar-loader が既定で入るので、この行は消してください'
-    );
-  }
-  if (app.host.plugins.has('avatar-loader')) return app.host.plugins.get('avatar-loader');
-  app.host.use(avatarLoader(options));
-  return app.host.plugins.get('avatar-loader');
-}
-
 export default function avatarLoader(options = {}) {
   const { drop = true, ...unknown } = options;
   if (Object.keys(unknown).length)

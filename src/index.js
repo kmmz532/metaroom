@@ -22,8 +22,6 @@ export { createMovement, SPEEDS } from './player/movement.js';
 export { createPlayer } from './player/player.js';
 export { default as playerControlPlugin } from './plugins/player-control/index.js';
 export { AVATAR_FILE_ACCEPT, createAvatarLoader } from './plugins/avatar-loader/loader.js';
-// 非推奨の互換入口（avatar-loader プラグインが既定で入る。旧HTMLを壊さないため残す）
-export { installAvatarBar } from './plugins/avatar-loader/index.js';
 export { createDefaultAvatars } from './avatar/default-avatars.js';
 export { createDialog } from './ui/dialog.js';
 export { createFrame } from './ui/frame.js';

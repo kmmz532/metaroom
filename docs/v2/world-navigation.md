@@ -8,6 +8,8 @@ MetaRoomのWorldを一つのWebサイト・ドメイン・運営者の内部に�
 
 現行sampleには「電研部室」のMetaRoomへ移動するPortalの例がある。`world-link` Pluginがブラウザーのページ遷移で移動し、到着場所・出発元・（指定時は）設定と標準アバターを引き継ぐ。移動先のコードは移動先のページで動く。これは現行の体験・実装を確認する起点とし、v2で必要となる外部ドメイン間の接続契約や安全性が既に完成しているとはみなさない。
 
+2026-12-24に、World間の移動はブラウザーのページ遷移（`world-link`）を標準と決定した。移動先のコードは移動先のページで動作するため、運営者間でコードとデータを隔離できる。同じ画面のまま接続先を切り替える方式は後の候補とし、以下の4章以降はその検討資料とする。
+
 ## 2. Minecraft BungeeCord / Velocityとの関係
 
 BungeeCordは複数のMinecraft Serverの前段に立つProxyで、プレイヤー接続をBackend Serverへ中継し、PortalやPlugin操作によるServer間移動を実現する考え方を持つ。Velocityも同種のProxyとして複数Backendへの接続やプレイヤー情報の転送を扱う。

@@ -82,25 +82,10 @@ World、Room、Entity、Avatar、Door、Chairなどは、責務と振る舞い�
 
 ## 3. Objectの分類
 
-~~~text
-WorldObject
-├── StaticObject
-└── Entity
-    ├── EntityObject
-    └── AvatarEntity
-~~~
+- **EntityObject**（`src/world/entity/entity-object.js`）：状態と操作を持ち、参加者全員で共有する物。「〜の一種」は継承、「〜できる」は `Component` で表す。書き方は[プラグインAPI](../plugin-api.md#共有する物)を参照する。
+- **WorldObject**（`src/world/world-object.js`）：Roomに配置した固定の物。ID、型ID、座席、当たり判定を持つ。`createObjects` が生成・破棄を管理する。
 
-- **WorldObject**：ID、型、所属など、共通する情報を持つ基底候補。
-- **StaticObject**：固定レイアウトの一部で、個体Entityとして管理する必要がない物。
-- **Entity**：個別ID、状態、生成・破棄、操作、Simulationを独立管理する存在。
-- **EntityObject**：家具、アイテム、装置などAvatar以外のEntity。
-- **AvatarEntity**：プレイヤーやNPCのキャラクターEntity。
-
-Static / Entityは動くかどうかだけで分けない。固定ドアでも、独立した状態・同期・権限が必要ならEntityの候補になる。
-
-**初期実装**: `src/world/world-object.js` の `WorldObject` は配置個体のID、型IDと生成・有効・破棄を表す。既存 `createObjects` の配置レコードが個体を保持し、標準TraitのCollider・座席・可動物を `instance.bind(resource)` で同じ個体に結び付ける。これは同一プロセス内の資源所属であり、ユーザー所有権、ネットワークの世代ID、保存用状態ではない。描画物・Traitの正本化はV2-05以降の検証対象とする。StaticObject/Entity/EntityObject/AvatarEntityの継承階層は `src/world/world-object.js` に導入済み。座席・当たり判定はObjectが持ち（`addSeat` / `addCollider`）、部屋は集めて管理する。
-
-共有状態を変更する操作は、必要に応じてWorldActionを発行し、RuntimeまたはAuthorityが検証・確定する。Entityメソッドが表示や共有状態を直接書き換えることを前提にしない。
+動くかどうかでは分けない。固定された扉でも、状態を共有する場合はEntityObjectとする。アバターは `src/player/character.js` が扱い、EntityObjectには含めない。
 
 ## 4. ObjectGroup
 
@@ -109,7 +94,7 @@ ObjectGroupは、建物、階、内装、家具セット、機械などをまと
 ~~~text
 Room
 └── Casino (ObjectGroup)
-    ├── Foundation (StaticObject)
+    ├── Foundation (WorldObject)
     ├── FirstFloor (ObjectGroup)
     │   ├── Furniture (ObjectGroup)
     │   │   ├── Table (EntityObject)
@@ -117,7 +102,7 @@ Room
     │   └── Entrance (ObjectGroup)
     │       └── Door (EntityObject)
     └── SecondFloor (ObjectGroup)
-        ├── Floor (StaticObject)
+        ├── Floor (WorldObject)
         └── Stair (EntityObject)
 ~~~
 
@@ -166,7 +151,7 @@ Componentは複数型で再利用され、独立した状態・設定・ライ�
 
 論理的なObjectGroupやEntityをThree.js Group / Object3Dそのものとして保存・通信しない。Client Runtimeが論理データから表示階層を構築する。静的階層はロード時に解決し、変更されたTransformを必要な範囲で反映する。
 
-AvatarEntityはEntityの一種として識別・所属・基本状態を持つ。モデル、Rig、アニメーション、表情はClient側のAvatar Runtimeが扱う。同期方式は [replication-and-presentation.md](replication-and-presentation.md)、共通RuntimeとFormat Providerの境界は [core-boundaries.md](core-boundaries.md) を参照。
+アバターは識別・所属・基本状態を持つが、EntityObjectには含めない。モデル、Rig、アニメーション、表情はClient側のAvatar Runtimeが扱う。同期方式は [replication-and-presentation.md](replication-and-presentation.md)、共通RuntimeとFormat Providerの境界は [core-boundaries.md](core-boundaries.md) を参照。
 
 ## 8. 検証項目
 

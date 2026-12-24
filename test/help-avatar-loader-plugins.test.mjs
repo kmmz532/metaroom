@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import help from '../src/plugins/help/index.js';
-import avatarLoader, { installAvatarBar } from '../src/plugins/avatar-loader/index.js';
+import avatarLoader from '../src/plugins/avatar-loader/index.js';
 
 function fakeElement(tag = 'div') {
   return {
@@ -95,25 +95,4 @@ test('avatar-loaderプラグインは読込一式を出し、外すと消える'
     if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
     if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
   }
-});
-
-test('旧入口 installAvatarBar は壊れず、既に入っていればそれを返す', () => {
-  const player = { avatar: { pickFiles() {} } };
-  const existing = { elements: {} };
-  let used = 0;
-  const app = { host: {
-    plugins: new Map([['avatar-loader', existing]]),
-    use() { used++; }
-  } };
-  assert.equal(installAvatarBar(app, player), existing);
-  assert.equal(used, 0);
-  // 無ければ avatar-loader を登録する
-  const app2 = { host: {
-    plugins: new Map(),
-    use(plugin) { used++; this.plugins.set(plugin.id, { elements: {} }); }
-  } };
-  assert.ok(installAvatarBar(app2, player).elements);
-  assert.equal(used, 1);
-  assert.throws(() => installAvatarBar(null, player), /app を渡して/);
-  assert.throws(() => installAvatarBar(app, null), /createPlayer の戻り値/);
 });

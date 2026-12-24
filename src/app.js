@@ -207,10 +207,9 @@ export function createMetaroom({
       savePref('frame-rate', v);
     }
   };
-  // オンデマンド描画は既定で有効。旧ベンチマーク設定は新設定が未保存の場合だけ移行元として読む。
-  const legacyRenderIdle = loadPref('disable-render-idle', false, (v) => typeof v === 'boolean');
+  // オンデマンド描画は既定で有効
   const onDemandRendering = {
-    value: loadPref('on-demand-rendering', !legacyRenderIdle, (v) => typeof v === 'boolean'),
+    value: loadPref('on-demand-rendering', true, (v) => typeof v === 'boolean'),
     set(v) {
       this.value = Boolean(v);
       savePref('on-demand-rendering', this.value);
