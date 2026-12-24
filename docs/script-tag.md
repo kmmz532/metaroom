@@ -4,7 +4,8 @@
 見た目（標準HUDの topbar・ダイアログ・設定画面など）は別ファイルの CSS で配信する。
 
 最小の形（歩けるプレイヤー付き）。`createPlayer` に `autoUpdate: true` を
-渡すと毎フレームの更新が自動で登録されるので、`app.start()` だけでよい。
+渡すと毎フレームの更新が自動で登録され、描画ループも始まる
+（`app.start()` は後から呼んでもよい）。
 付けない場合は `app.start((dt) => player.update(dt))` と自分で渡す。
 
 ```html
@@ -354,7 +355,10 @@ VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` �
 標準に戻す・アバター名・画面へのドロップ読み込み）は、全部入り版では
 既定プラグイン `avatar-loader` が `createPlayer` の直後に出す。HTML に要素を
 書く必要はない。外す場合は `plugins: { exclude: ['avatar-loader'] }`。
-軽い版やnpm版では `metaroom/plugins/avatar-loader` を自分で登録する。自分のモデルは topbar の「モデル読込」から
+軽い版やnpm版では `metaroom/plugins/avatar-loader` を自分で登録する。
+旧入口 `Metaroom.installAvatarBar(app, player)` は非推奨の互換として残してあり、
+書いてあっても壊れない（既に入っていれば何もしない）。新しいHTMLでは書かない。
+自分のモデルは topbar の「モデル読込」から
 選ぶか、`player.avatar.pickFiles()` / `player.avatar.loadFiles(files)` で
 読み込む。
 

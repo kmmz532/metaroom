@@ -105,7 +105,8 @@ export function createPlayer(
     joystick: joystickOption,
     // スマホ用スティックとタッチボタンの要素が無ければ作る（HTMLに書く代わり）
     touchControls = false,
-    // true で毎フレームの更新を app に登録する（app.start((dt) => player.update(dt)) が不要になる）
+    // true で毎フレームの更新を app に登録し、描画ループも始める
+    // （app.start() は後から呼んでもよい。途中で例外が出ても真っ暗にならない）
     autoUpdate = false,
     // 視点回転の感度の倍率（0.2〜3、既定 1）。ユーザーが設定画面で変えた保存値があればそちら優先。
     // look: { sensitivity } でも同じ（両方書いたら lookSensitivity を使う）
@@ -1045,6 +1046,10 @@ export function createPlayer(
     if (typeof app.onUpdate !== 'function')
       throw new Error('createPlayer: autoUpdate needs app.onUpdate (use createMetaroom app)');
     hookDisposers.push(app.onUpdate((dt) => update(dt)));
+    // 更新だけでなく描画も始める。app.start() の前に例外が出るHTMLでも
+    // UIだけ出て真っ暗、にならない。start は冪等で、後から
+    // app.start(update) と呼べば update の差し替えになる
+    app.start?.();
   }
   // プラグインの context から context.player で使えるようにする
   app.provide?.('player', api);
