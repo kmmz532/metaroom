@@ -129,6 +129,7 @@ export function createMetaroom(options = {}) {
   // 既定で入る id（multiplayer は createPlayer の直後に入るので、
   // 入るまでは pendingDefaultPlugins にも出る）
   app.defaultPlugins = installer.ids;
+  app.defaultPluginErrors = installer.errors;
   Object.defineProperty(app, 'pendingDefaultPlugins', {
     enumerable: true,
     get: () => installer.pendingIds()

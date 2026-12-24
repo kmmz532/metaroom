@@ -38,7 +38,13 @@ export function createRenderLoop({ setAnimationLoop, onFrame, shouldContinue = (
 
   return {
     start() {
-      if (started) return false;
+      if (started) {
+        // 既に開始済みでも、寝ている間にもう一度 start() されたら起こす。
+        // autoUpdate が先に始めた後で app.start() を呼ぶ最小HTMLが、
+        // 寝たまま描画されず真っ暗になるのを防ぐ。
+        wake();
+        return false;
+      }
       started = true;
       wake();
       return true;

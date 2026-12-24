@@ -71,6 +71,10 @@ JSは2種類ある。公開API・CSS（`metaroom.min.css` 共通）は同じで�
 </script>
 ```
 
+配信ファイルは最大4時間キャッシュされる。直したはずなのに古い動きのときは、
+ページのURLではなく JS と CSS の両方のURLに同じ `?v=2` のような値を付けて
+読み直す（例: `metaroom.min.js?v=2` と `metaroom.min.css?v=2`）。
+
 ## 既定プラグイン
 
 全部入り版（`metaroom.min.js`）では、部屋としてすぐ使えるよう次のプラグインが既定で入る

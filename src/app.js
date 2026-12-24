@@ -481,16 +481,33 @@ export function createMetaroom({
       ? Math.min(rawDelta, deltaLimit)
       : 0;
     // update の戻り値: true は描画済み。{ camera, rendered } は使ったカメラと、描画済みかどうか
-    let result = debugActive ? measuredRenderUpdate(dt) : renderUpdate(dt);
-    if (debugActive) measuredUpdateHandlers(dt, (next) => { if (next) result = next; });
-    else for (const handler of [...updateHandlers]) {
-      const next = handler(dt);
-      if (next) result = next;
+    let result;
+    let rendered = false;
+    try {
+      result = debugActive ? measuredRenderUpdate(dt) : renderUpdate(dt);
+      if (debugActive) measuredUpdateHandlers(dt, (next) => { if (next) result = next; });
+      else for (const handler of [...updateHandlers]) {
+        const next = handler(dt);
+        if (next) result = next;
+      }
+      rendered = result === true || result?.rendered === true;
+    } catch (error) {
+      // 1つの更新処理の例外で画面全体が真っ暗にならないよう、理由を出して
+      // 素のシーンだけでも描く。同じ例外は繰り返し出さない。
+      const message = error?.message ?? String(error);
+      if (message !== step.lastError) {
+        step.lastError = message;
+        console.error('[metaroom] frame update failed:', error);
+        showToast?.(message);
+      }
     }
     const view = result?.camera ?? camera;
     pacer.watch(view.matrixWorld.elements, time);
-    const rendered = result === true || result?.rendered === true;
-    hooks.emit('frame', dt, view);
+    try {
+      hooks.emit('frame', dt, view);
+    } catch (error) {
+      console.error('[metaroom] frame hook failed:', error);
+    }
     if (!rendered) {
       readiness.arm();
       hooks.applyFilters('render:frame', () => renderer.render(scene, view), view)();
@@ -535,6 +552,7 @@ export function createMetaroom({
     );
   function shouldContinueRendering() {
     return renderScheduler.needsFrame ||
+      readiness.waiting() ||
       !onDemandRendering.value ||
       renderer.xr.isPresenting ||
       activeContinuousHooks().length > 0;

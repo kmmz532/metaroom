@@ -79,3 +79,16 @@ test('既定の接続先はページのパスで決まり、別ページと混�
   assert.equal(defaultRoomScope('/room/'), defaultRoomScope('/room/'));
   assert.notEqual(defaultRoomScope('/room/'), defaultRoomScope('/other/'));
 });
+
+test('既定プラグイン1つの失敗で残りは入り、理由が残る', () => {
+  const app = fakeApp();
+  const installer = installDefaultPlugins(app, [
+    { id: 'chat', create: () => { throw new Error('boom'); } },
+    definition('multiplayer', { afterPlayer: true })
+  ]);
+  assert.equal(app.host.plugins.has('chat'), false);
+  assert.equal(installer.errors.length, 1);
+  assert.equal(installer.errors[0].id, 'chat');
+  installer.installAfterPlayer();
+  assert.equal(app.host.plugins.has('multiplayer'), true);
+});

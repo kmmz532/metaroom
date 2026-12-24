@@ -82,3 +82,12 @@ test('onFrame can sleep or stop the loop without a second decision', () => {
   assert.equal(state.loop.running, false);
   assert.deepEqual(state.calls, ['start', 'stop']);
 });
+
+test('start again wakes a sleeping loop (autoUpdate then app.start)', () => {
+  const state = setup();
+  state.loop.start();
+  state.frame();
+  assert.equal(state.loop.running, false);
+  assert.equal(state.loop.start(), false);
+  assert.equal(state.loop.running, true);
+});

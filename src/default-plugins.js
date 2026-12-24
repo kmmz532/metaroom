@@ -76,15 +76,25 @@ export function installDefaultPlugins(app, definitions, { exclude = [], options 
   const ids = Object.freeze(active.map(({ id }) => id));
   const pending = new Set(active.filter(({ afterPlayer }) => afterPlayer).map(({ id }) => id));
 
+  const errors = [];
   const install = ({ id, create, lang }) => {
     if (app.host.plugins.has(id)) {
       pending.delete(id);
       return false;
     }
-    const plugin = create(options[id] ?? {}, app);
-    if (plugin?.id !== id)
-      throw new Error(`既定プラグイン ${id} の生成結果の id が ${plugin?.id} になっています`);
-    app.host.use(lang && !plugin.lang ? { ...plugin, lang } : plugin, options[id] ?? {});
+    try {
+      const plugin = create(options[id] ?? {}, app);
+      if (plugin?.id !== id)
+        throw new Error(`既定プラグイン ${id} の生成結果の id が ${plugin?.id} になっています`);
+      app.host.use(lang && !plugin.lang ? { ...plugin, lang } : plugin, options[id] ?? {});
+    } catch (error) {
+      // 既定プラグイン1つの失敗で部屋全体が起動しない・真っ暗になるのを防ぐ。
+      // 理由はコンソールと errors に残し、残りの既定プラグインは入れる。
+      errors.push({ id, error });
+      console.error(`[metaroom] default plugin ${id} failed:`, error);
+      pending.delete(id);
+      return false;
+    }
     pending.delete(id);
     return true;
   };
@@ -93,6 +103,7 @@ export function installDefaultPlugins(app, definitions, { exclude = [], options 
 
   return {
     ids,
+    errors,
     pendingIds: () => Object.freeze([...pending]),
     // createPlayer の直後に呼ぶ。playerが要る既定プラグインを入れる。
     installAfterPlayer() {
