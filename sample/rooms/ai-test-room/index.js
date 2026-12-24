@@ -57,6 +57,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   // Logic & Gravity Sandbox: a standalone instrument in the open centre of room G.
   // Keep it inside this room group so it follows the gallery's visibility lifecycle.
   const resonance = createResonanceNodes(THREE, {
+    playAudioTone: options => host.plugins.get('audio')?.playTone(options),
     position: { x: x + 9.4, y: 0, z: z - 24 },
     radius: 2.1,
   });
