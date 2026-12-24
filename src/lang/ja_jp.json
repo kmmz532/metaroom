@@ -270,6 +270,7 @@
   "object.notHeld": "持っていません",
   "object.unavailable": "操作できませんでした",
   "object.failed": "処理中にエラーが発生しました",
+  "object.too-many": "これ以上増やせません",
   "object.too-far": "離れすぎています",
   "metaroom.help.note": "移動キーの2回押しでも走る。アバターのファイルは画面へドロップして読み込む。上部のバーは画面の上端で表示する。",
   "metaroom.help.button": "操作",

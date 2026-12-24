@@ -470,7 +470,7 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
       ...(typeof services.scheduleIn === 'function' ? { scheduleIn: track(services.scheduleIn) } : {}),
       // 共有する物（world/entity/）。置いた物は、プラグインを外すときに取り除く
       ...(services.entities ? { entities: Object.create(services.entities, {
-        place: { value: track(services.entities.place) }, point: { value: track(services.entities.point) }
+        place: { value: track(services.entities.place) }, define: { value: track(services.entities.define) }, point: { value: track(services.entities.point) }
       }) } : {}),
       hooks: {
         on: track(timed(hooks.on)),

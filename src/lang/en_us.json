@@ -270,6 +270,7 @@
   "object.notHeld": "You are not holding it",
   "object.unavailable": "The action could not be performed",
   "object.failed": "An error occurred while performing the action",
+  "object.too-many": "No more objects can be added",
   "object.too-far": "Too far away",
   "metaroom.help.note": "Double-tap a movement key to run. Drop an avatar file on the window to load it. Move to the top edge to show the bar.",
   "metaroom.help.button": "Controls",

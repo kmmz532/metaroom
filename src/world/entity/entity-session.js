@@ -18,7 +18,8 @@ const finite = (v) => v && ['x', 'y', 'z'].every((axis) => Number.isFinite(v[axi
 const validPose = (pose) => finite(pose?.position) && Number.isFinite(pose.yaw) &&
   pose.points && typeof pose.points === 'object' && Object.keys(pose.points).length <= 16 &&
   Object.values(pose.points).every(finite);
-const validAction = (action) => action && typeof action.id === 'string' && typeof action.name === 'string';
+const validAction = (action) => action && (typeof action.spawn === 'string' || typeof action.remove === 'string' ||
+  (typeof action.id === 'string' && typeof action.name === 'string'));
 
 export class EntityHost {
   #peers = new Map(); // id → { queue, received, ack, waited, full, refused }
@@ -62,7 +63,7 @@ export class EntityHost {
   }
 
   get idle() {
-    return !this.#dirty && !this.world.awake && [...this.#peers.values()].every((peer) => !peer.queue.length);
+    return !this.#dirty && !this.world.changed.size && !this.world.awake && [...this.#peers.values()].every((peer) => !peer.queue.length);
   }
 
   step({ pose, actions = [] }) {
@@ -83,6 +84,7 @@ export class EntityHost {
       }
     }
     const results = this.world.step(inputs);
+    this.world.settle();
     for (const id of this.world.changed) this.#touched.add(id);
     for (const { ok, player, reason } of results) if (!ok) this.#peers.get(player)?.refused.push(reason);
     this.#dirty = true;
@@ -107,12 +109,14 @@ export class EntityHost {
       if (this.#sent.get(id) !== text) changed[id] = data;
       this.#sent.set(id, text);
     }
+    const removed = [...this.#sent.keys()].filter((id) => !world.object(id));
+    for (const id of removed) this.#sent.delete(id);
     this.#touched.clear();
     const players = world.players.map((player) => player.id);
     for (const [id, peer] of this.#peers) {
       this.send(id, {
         type: 'state', tick: world.tick, random: world.seed, ack: peer.ack,
-        objects: peer.full ? all : changed, players, refused: peer.refused
+        counts: world.counts, objects: peer.full ? all : changed, removed, players, refused: peer.refused
       });
       peer.full = false;
       peer.refused = [];
@@ -137,12 +141,14 @@ export class EntityClient {
 
   receive(message) {
     if (message?.type !== 'state' || !Number.isSafeInteger(message.tick) || !Number.isInteger(message.random) ||
-      !message.objects || typeof message.objects !== 'object' || !Array.isArray(message.players) ||
+      !message.objects || typeof message.objects !== 'object' || !message.counts || typeof message.counts !== 'object' ||
+      !Array.isArray(message.removed) || !Array.isArray(message.players) ||
       !message.players.every((id) => typeof id === 'string') || !Array.isArray(message.refused))
       return false;
+    const objects = { ...this.#confirmed?.objects, ...message.objects };
+    for (const id of message.removed) delete objects[id];
     this.#confirmed = {
-      tick: message.tick, random: message.random,
-      objects: { ...this.#confirmed?.objects, ...message.objects },
+      tick: message.tick, random: message.random, counts: message.counts, objects,
       players: Object.fromEntries(message.players.map((id) => [id, null]))
     };
     this.#pending = this.#pending.filter((input) => input.seq > message.ack);
@@ -187,9 +193,11 @@ export class EntityClient {
       for (const { pose, actions } of this.#pending) world.step([{ player: this.id, pose, actions }]);
     else for (let i = 0; i < lead && world.awake; i++) world.step();
     this.#fresh = false;
+    world.settle((id) => Object.hasOwn(this.#confirmed.objects, id));
     const corrections = {};
     for (const [id, old] of before) {
-      const now = world.object(id).position;
+      const now = world.object(id)?.position;
+      if (!now) continue;
       const difference = { x: old.x - now.x, y: old.y - now.y, z: old.z - now.z };
       if (Math.hypot(difference.x, difference.y, difference.z) > 1e-6) corrections[id] = difference;
     }

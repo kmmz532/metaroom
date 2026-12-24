@@ -1,8 +1,9 @@
 // context.entities。物を置き、操作の案内・実行・表示・共有をまとめて受け持つ。
 // 通信は connect() に渡された通信路を使う。なければ1人で動く。
 import * as THREE from 'three';
-import { DEFAULT_REACH, EntityWorld, followPosition, TICK } from './entity-world.js';
+import { DEFAULT_REACH, EntityWorld, followPosition, TICK, toLocal, toWorld } from './entity-world.js';
 import { EntityClient, EntityHost } from './entity-session.js';
+import { EntityObject } from './entity-object.js';
 import { Motion } from './motion.js';
 
 const LOCAL = 'local';
@@ -11,6 +12,8 @@ const MAX_STEPS = 33;
 export function createEntityService({ hooks, registries, scene, player: getPlayer, t = (key) => key, notify = () => {}, invalidate = () => {} }) {
   const world = new EntityWorld({ seed: Math.trunc(Math.random() * 0xffffffff) });
   const placed = new Map(); // id → { object, view, motion, label, prompts, dirty }
+  const types = new Map(); // 種類 → define の指定
+  let revision = 0; // placed に反映した world.revision
   const points = new Map(); // 名前 → 自分の体の点を返す関数
   const hand = new THREE.Vector3();
   let transport = null;
@@ -53,41 +56,100 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
   }
   const refused = (reason) => notify(t(reason));
 
+  // 物の表示を始める。取り除く関数を返す
+  function show(id, object, { view = null, parent = scene, label = '', prompts = true, onChange = null, type } = {}) {
+    placed.set(id, { object, view, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
+      seen: onChange && type === undefined ? stateText(object) : null });
+    if (view) {
+      parent.add(view);
+      view.position.copy(object.position);
+      parent.worldToLocal(view.position);
+      view.rotation.y = object.yaw;
+    }
+    invalidate();
+  }
+  function hide(id) {
+    const { view } = placed.get(id);
+    placed.delete(id);
+    view?.removeFromParent();
+    view?.dispose();
+    invalidate();
+  }
+  // ルールやほかの参加者が増減させた物を、表示に反映する
+  function syncSpawned() {
+    if (revision === world.revision) return;
+    revision = world.revision;
+    for (const [id, { object, type }] of [...placed]) {
+      if (type === undefined || world.object(id) === object) continue;
+      hide(id);
+      attempt(() => types.get(type)?.onRemove?.(object));
+    }
+    for (const object of world.objects) {
+      const { id } = object;
+      if (placed.has(id)) continue;
+      const type = world.typeOf(id), options = types.get(type);
+      show(id, object, { ...options, type, view: attempt(() => options.view?.(object)) ?? null });
+    }
+  }
+  const attempt = (run) => { try { return run(); } catch (error) { console.error(error); } };
+  // 付いている物は、親が動いたときも変化とみなす
+  const stateText = (object) => JSON.stringify([world.dataFor(object.id), object.parent && [object.position, object.yaw]]);
+
   function step() {
     const pose = currentPose() ?? { position: { x: 0, y: 0, z: 0 }, yaw: 0, points: {} };
     const requests = queue.splice(0, 8);
     const results = session.step({ pose, actions: requests.map(({ action }) => action) });
     requests.forEach(({ resolve }, i) => {
-      const { ok, reason } = results[i];
+      const { ok, reason, id } = results[i];
       // Client の拒否は、Host の確定した結果で知らせる
       if (!ok && (!(session instanceof EntityClient) || !session.ready)) refused(reason);
-      resolve({ ok, ...(reason && { reason }) });
+      resolve({ ok, ...(reason && { reason }), ...(id && { object: world.object(id) }) });
     });
-    for (const entry of placed.values()) entry.motion.stepped(entry.object.position);
+    syncSpawned();
+    for (const entry of placed.values()) {
+      entry.motion.stepped(entry.object.position);
+      if (entry.object.parent && entry.view && entry.view.rotation.y !== entry.object.yaw) entry.dirty = true;
+    }
     for (const id of world.changed) {
       const entry = placed.get(id);
       if (entry) entry.dirty = true;
     }
     if (world.changed.size) invalidate();
-    const ids = [...world.changed];
+    const ids = new Set(world.changed);
+    if (ids.size) for (const { object } of placed.values()) if (object.parent) ids.add(object.id);
     world.changed.clear();
     for (const id of ids) notifyChange(placed.get(id));
   }
   function notifyChange(entry) {
     if (!entry?.onChange) return;
-    const text = JSON.stringify(world.dataFor(entry.object.id));
+    const text = stateText(entry.object);
     if (text === entry.seen) return;
     entry.seen = text;
-    try { entry.onChange(entry.object); } catch (error) { console.error(error); }
+    attempt(() => entry.onChange(entry.object));
   }
   hooks.on('simulation:tick', (dt) => {
-    if (!placed.size) return;
+    if (!placed.size && !types.size) return;
     syncRole();
     if (session instanceof EntityHost && transport?.isConnected()) session.retain(transport.members());
     waiting = Math.min(waiting + dt, MAX_STEPS * TICK);
     while (waiting >= TICK) { waiting -= TICK; step(); }
   });
 
+  // 自分が持つ物と、それに付いている物は、今の手の位置に合わせる
+  function heldPose(object) {
+    let root = object;
+    while (root.parent) root = root.parent;
+    const { following } = root;
+    if (following?.player !== selfId) return null;
+    const pose = currentPose(), point = pose?.points[following.point];
+    if (!point) return null;
+    const held = { position: followPosition(point, pose.yaw, following), yaw: pose.yaw };
+    return root === object ? held : toWorld(held, toLocal(root, object));
+  }
+  const rootFollowing = (object) => {
+    while (object.parent) object = object.parent;
+    return object.following;
+  };
   const needsFrame = () => {
     for (const { object, motion, view, dirty } of placed.values())
       if (dirty || object.following || motion.moving || view?.animating()) return true;
@@ -97,16 +159,12 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     for (const entry of placed.values()) {
       const { object, motion, view } = entry;
       if (!view) continue;
-      const { following } = object;
+      const following = rootFollowing(object);
       if (!entry.dirty && !following && !motion.moving && !view.animating()) continue;
       let position = motion.sample(Math.min(1, waiting / TICK), dt);
       let yaw = object.yaw;
-      // 自分が持つ物は、今の手の位置に合わせる
-      if (following?.player === selfId) {
-        const pose = currentPose();
-        const point = pose?.points[following.point];
-        if (point) { position = followPosition(point, pose.yaw, following); yaw = pose.yaw; }
-      }
+      const held = following?.player === selfId && heldPose(object);
+      if (held) ({ position, yaw } = held);
       view.position.copy(position);
       view.parent?.worldToLocal(view.position);
       view.rotation.y = yaw;
@@ -140,11 +198,11 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     const id = typeof target === 'string' ? target : target?.id;
     if (!placed.has(id)) return Promise.resolve({ ok: false, reason: 'object.unavailable' });
     // 参加中かどうかで結果が変わらないよう、いつも送れる形にしてから渡す
-    const action = JSON.parse(JSON.stringify({ id, name, ...(value !== null && { value }) }));
-    return new Promise((resolve) => {
-      queue.push({ action, resolve });
-    });
+    return request({ id, name, ...(value !== null && { value }) });
   }
+  const request = (action) => new Promise((resolve) => {
+    queue.push({ action: JSON.parse(JSON.stringify(action)), resolve });
+  });
 
   return {
     // 物を置く。取り除く関数を返す
@@ -153,28 +211,42 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     //   label: 案内に出す名前。prompts: false か、案内を出すかを返す関数
     //   onChange(object): 状態か位置が変わったときに呼ばれる。自分の操作、ほかの参加者の操作、途中参加で
     //     届いた状態を区別しない。見た目のない物で、状態に画面を合わせるために使う
-    place(id, object, { position, yaw, state, view = null, parent = scene, label = '', prompts = true, onChange = null } = {}) {
+    place(id, object, { position, yaw, state, view, parent, label, prompts, onChange } = {}) {
       syncRole();
       world.add(id, object, { position, yaw, state });
-      placed.set(id, { object, view, motion: new Motion(object.position), label, prompts, dirty: true,
-        onChange, seen: onChange && JSON.stringify(world.dataFor(id)) });
-      if (view) {
-        parent.add(view);
-        view.position.copy(object.position);
-        parent.worldToLocal(view.position);
-        view.rotation.y = object.yaw;
-      }
+      show(id, object, { view, parent, label, prompts, onChange });
       session.refresh?.();
-      invalidate();
       return () => {
         if (placed.get(id)?.object !== object) return;
-        placed.delete(id);
-        world.remove(id);
-        view?.removeFromParent();
-        view?.dispose();
+        world.unplace(id);
+        hide(id);
       };
     },
     perform,
+    // 途中で増やせる物の種類を決める。type は class か、物を作る関数。取り消す関数を返す
+    //   view(object): ObjectView を作る関数。parent・label・prompts は place と同じ
+    //   onChange(object): 増えたときと、状態か位置が変わったとき。onRemove(object): 取り除かれたとき
+    //   canSpawn(player, { position, yaw, state }): spawn() を受け付ける条件。state を渡す場合は必須
+    //   canRemove(object, player): remove() を受け付ける条件
+    define(type, create, { canSpawn, canRemove, ...options } = {}) {
+      const isClass = create === EntityObject || create?.prototype instanceof EntityObject;
+      if (typeof create !== 'function') throw new Error(`${type}: class か、物を作る関数を指定してください`);
+      syncRole();
+      const undefine = world.define(type, { create: isClass ? () => new create() : create, canSpawn, canRemove });
+      types.set(type, options);
+      syncSpawned();
+      session.refresh?.();
+      return () => {
+        if (types.get(type) !== options) return;
+        undefine();
+        syncSpawned();
+        types.delete(type);
+      };
+    },
+    // define した種類の物を、全員の画面に増やす。{ ok, reason?, object? } を返す
+    spawn: (type, { position: { x = 0, y = 0, z = 0 } = {}, yaw, state } = {}) => request({ spawn: type, position: { x, y, z }, yaw, state }),
+    // spawn で増やした物を、全員の画面から取り除く。{ ok, reason? } を返す
+    remove: (target) => request({ remove: (typeof target === 'string' ? target : target?.id) ?? '' }),
     // 自分の体の点を追加する。read(): 世界座標か、使わない間は null。
     // 規則では player.point(name) に付けて動かすか、player.at(name) で位置を読む。取り除く関数を返す
     point(name, read) {
@@ -198,12 +270,15 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
         dispose() { transport = null; syncRole(); }
       };
     },
-    // 全部の物の状態。保存と復元に使う
+    // 全部の物の状態。保存と復元に使う。復元できない内容なら、何も変えずにエラーにする
     save: () => world.save(),
     load(saved) {
       if (session instanceof EntityClient) throw new Error('参加中の部屋の状態は、Host だけが復元できます');
+      world.check(saved);
       const { players } = world.save();
       world.load({ ...saved, players });
+      world.settle();
+      syncSpawned();
     }
   };
 }

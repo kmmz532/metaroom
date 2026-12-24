@@ -1,12 +1,14 @@
 // 物の状態を持ち、ルールを1刻みずつ進める。
 // 全データを save / load できるため、確定した状態へ戻して計算し直せる（entity-session.js）。
 import { immutableData, validId } from '../world-data.js';
-import { actionsOf, initialStateOf, Refusal } from './entity-object.js';
+import { actionsOf, EntityObject, initialStateOf, Refusal } from './entity-object.js';
 
 export const TICK = 1 / 30;
 export const DEFAULT_REACH = 1.6;
 // 案内を出した位置と操作が届いた位置のずれを許す距離
 const REACH_MARGIN = 1;
+const MAX_SPAWNED = 4096;
+const MAX_DEPTH = 32; // 物に物を付けられる段数
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
 // ルールの外から見せる状態。書き換えると、その場で理由付きのエラーにする
@@ -30,6 +32,15 @@ export function followPosition(point, yaw, { right = 0, up = 0, forward = 0 }) {
   return { x: point.x + sin * forward - cos * right, y: point.y + up, z: point.z + cos * forward + sin * right };
 }
 
+// 親の位置と向きを基準にした位置と、世界座標の相互変換
+export const toWorld = (parent, { position: { x, y, z }, yaw }) =>
+  ({ position: followPosition(parent.position, parent.yaw, { right: -x, up: y, forward: z }), yaw: parent.yaw + yaw });
+export function toLocal(parent, { position, yaw }) {
+  const dx = position.x - parent.position.x, dz = position.z - parent.position.z;
+  const sin = Math.sin(parent.yaw), cos = Math.cos(parent.yaw);
+  return { position: { x: cos * dx - sin * dz, y: position.y - parent.position.y, z: sin * dx + cos * dz }, yaw: yaw - parent.yaw };
+}
+
 export class Player {
   constructor(id, pose = null) {
     this.id = id;
@@ -47,14 +58,22 @@ export class Player {
 const finite = (v) => v !== null && typeof v === 'object' && ['x', 'y', 'z'].every((axis) => Number.isFinite(v[axis]));
 function fits(data, own) {
   return finite(data?.position) && finite(data.velocity) && Number.isFinite(data.yaw) &&
+    data.type === own.type && (data.parent === undefined || typeof data.parent === 'string') &&
     (data.following === null || typeof data.following?.player === 'string') &&
-    Array.isArray(data.states) && data.states.length === own.states.length &&
+    Array.isArray(data.states) && data.states.length === own.initial.length &&
     data.states.every((state, i) => state && typeof state === 'object' &&
       Object.keys(own.initial[i]).every((key) => Object.hasOwn(state, key)));
 }
 
 export class EntityWorld {
-  #records = new Map(); // id → { object, parts, actions, initial, states, failed }
+  #records = new Map(); // id → { object, parts, actions, initial, type, failed }。type は spawn で増やした物だけにある
+  #types = new Map(); // 種類 → { create, canSpawn, canRemove }
+  #counts = new Map(); // 増やした参加者の id（ルールなら ''）→ 増やした数。全員で同じ id になるよう共有する
+  #parked = new Map(); // 取り除いた物。計算し直しで戻ったとき、同じ個体を使う
+  #waiting = new Map(); // 種類が define されるのを待つデータ
+  #order = null; // ルールを動かす順番。全員で揃える
+  #undo = []; // ルールの実行中に増減した物を戻す処理
+  #actor = '';
   #data = new Map(); // id → 共有・保存するデータ
   #slots = new Map(); // 物または部品 → { id, index }
   #players = new Map();
@@ -67,12 +86,24 @@ export class EntityWorld {
   constructor({ seed = 1, onError = (error) => console.error(error) } = {}) {
     this.#random = seed >>> 0;
     this.#onError = onError;
-    this.changed = new Set(); // データが変わった可能性のある物の id。読んだ側が消す
+    this.changed = new Set(); // データが変わったか、増減した物の id。読んだ側が消す
+    this.revision = 0; // 物が増減するたびに増える
   }
 
   get tick() { return this.#tick; }
   get time() { return this.#tick * TICK; }
-  get objects() { return [...this.#records.values()].map((record) => record.object); }
+  get objects() { return this.#ordered().map(([, record]) => record.object); }
+  // spawn で増やした物の種類。置いた物は undefined
+  typeOf(id) { return this.#records.get(id)?.type; }
+  // 置いた順の後に、増やした物を id の順で並べる
+  #ordered() {
+    if (!this.#order) {
+      const all = [...this.#records];
+      this.#order = [...all.filter(([, { type }]) => type === undefined),
+        ...all.filter(([, { type }]) => type !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))];
+    }
+    return this.#order;
+  }
   get players() { return [...this.#players.values()]; }
   object(id) { return this.#records.get(id)?.object; }
   player(id) { return this.#players.get(id); }
@@ -90,7 +121,90 @@ export class EntityWorld {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  add(id, object, { position = {}, yaw = 0, state = {} } = {}) {
+  // 決まった id の物を置く。取り除くのは unplace
+  add(id, object, options) { return this.#insert(id, object, options); }
+  unplace(id) {
+    if (!this.#records.has(id)) return false;
+    this.#detach(id);
+    return true;
+  }
+
+  // 動かしている途中で増やせる種類を決める。取り消す関数を返す。取り消すと、その種類の物を片付ける
+  define(type, { create, canSpawn = null, canRemove = null }) {
+    if (!validId(type) || type.length > 64 || type.includes('#') || this.#types.has(type))
+      throw new Error(`物の種類の名前が不正か、重複しています: ${type}`);
+    const entry = { create, canSpawn, canRemove };
+    this.#types.set(type, entry);
+    for (const [id, data] of [...this.#waiting])
+      if (data.type === type) { this.#waiting.delete(id); this.#adopt(id, data); this.#apply(id, data); }
+    return () => {
+      if (this.#types.get(type) !== entry) return;
+      for (const [id, record] of [...this.#records])
+        if (record.type === type) {
+          this.#waiting.set(id, this.dataFor(id));
+          this.#detach(id);
+        }
+      this.#types.delete(type);
+    };
+  }
+  #create(id, type, options) {
+    const parked = this.#parked.get(id);
+    const object = parked?.type === type ? parked.object : this.#types.get(type).create();
+    if (!(object instanceof EntityObject)) throw new Error(`${type}: EntityObject を継承した class を指定してください`);
+    this.#insert(id, object, options, type);
+    this.#parked.delete(id);
+    return object;
+  }
+  get #full() { return this.#ordered().filter(([, { type }]) => type !== undefined).length >= MAX_SPAWNED; }
+
+  // 物を増やす。ルールの中でだけ使う
+  spawn(type, { position, yaw, state } = {}) {
+    if (!this.#journal) reject();
+    if (!this.#types.has(type)) throw new Error(`define されていない種類です: ${type}`);
+    if (this.#full) throw new Error(`増やせる物は ${MAX_SPAWNED} 個までです`);
+    const actor = this.#actor, count = this.#counts.get(actor);
+    let n = count ?? 0, id;
+    do id = `${type}#${++n}${actor && `@${actor}`}`; while (this.#records.has(id) || this.#waiting.has(id));
+    const object = this.#create(id, type, { position, yaw, state });
+    this.#counts.set(actor, n);
+    this.#undo.push(() => {
+      this.#detach(id);
+      if (count === undefined) this.#counts.delete(actor); else this.#counts.set(actor, count);
+    });
+    return object;
+  }
+  // spawn で増やした物を取り除く。付いていた物は、その場に残る。ルールの中でだけ使う
+  remove(object) {
+    if (!this.#journal) reject();
+    const id = object.id, record = this.#records.get(id);
+    if (record?.object !== object || record.type === undefined)
+      throw new Error('ルールの中で取り除けるのは、spawn で増やした物だけです');
+    this.#record(id, this.#data.get(id));
+    const data = this.#detach(id);
+    this.#undo.push(() => this.#attach(id, record, data));
+  }
+  // spawn で増やした物を、付いている物ごと複製する。ルールの中でだけ使う。
+  // 状態に書いた物の id は書き換えない
+  clone(object, { position, yaw } = {}) {
+    const copyOf = (source, parent) => {
+      const { children } = source;
+      const made = this.spawn(this.#records.get(source.id)?.type, { position: source.position, yaw: source.yaw });
+      this.writableDataOf(made).states = copy(this.#data.get(source.id).states);
+      if (parent) made.attachTo(parent);
+      for (const child of children) copyOf(child, made);
+      return made;
+    };
+    const made = copyOf(object, object.parent);
+    if (position) made.position = position;
+    if (yaw !== undefined) made.yaw = yaw;
+    return made;
+  }
+  // 計算し直しが終わり、もう戻らない物を手放す
+  settle(mayReturn = () => false) {
+    for (const id of this.#parked.keys()) if (!mayReturn(id)) this.#parked.delete(id);
+  }
+
+  #insert(id, object, { position = {}, yaw = 0, state = {} } = {}, type) {
     if (!validId(id) || this.#records.has(id)) throw new Error(`物の id が不正か、重複しています: ${id}`);
     const parts = [object, ...object.components];
     const actions = new Map();
@@ -103,24 +217,76 @@ export class EntityWorld {
       }
     const initial = parts.map((part) => copy(immutableData({ ...initialStateOf(part), ...(part === object && state) })));
     const { x = 0, y = 0, z = 0 } = position;
+    this.#attach(id, { object, parts, actions, initial, type, failed: false }, {
+      ...(type !== undefined && { type }),
+      position: { x, y, z }, yaw, velocity: { x: 0, y: 0, z: 0 }, following: null, states: copy(initial)
+    });
+    return object;
+  }
+  #attach(id, record, data) {
+    const { object, parts } = record;
     object.attach(this, id);
     for (const part of object.components) part.attach(object);
     parts.forEach((part, index) => { this.#slots.set(part, { id, index }); });
-    this.#records.set(id, { object, parts, actions, initial, states: initial, failed: false });
-    this.#data.set(id, { position: { x, y, z }, yaw, velocity: { x: 0, y: 0, z: 0 }, following: null, states: copy(initial) });
-    this.changed.add(id);
-    return object;
+    this.#records.set(id, record);
+    this.#data.set(id, data);
+    this.#moved(id);
   }
-  remove(id) {
-    const record = this.#records.get(id);
-    if (!record) return false;
+  #detach(id, { release = true } = {}) {
+    if (release) for (const child of this.#childIds(id)) this.#release(child);
+    const record = this.#records.get(id), data = this.#data.get(id);
     for (const part of record.parts) this.#slots.delete(part);
     this.#records.delete(id);
     this.#data.delete(id);
     this.#loaded.delete(id);
-    this.changed.delete(id);
     record.object.attach(null);
-    return true;
+    if (record.type !== undefined) this.#parked.set(id, record);
+    this.#moved(id);
+    return data;
+  }
+  #moved(id) {
+    this.#order = null;
+    this.revision++;
+    this.changed.add(id);
+  }
+
+  // 世界座標での位置と向き
+  #pose(id, depth = 0) {
+    const data = this.#data.get(id);
+    return data.parent !== undefined && depth < MAX_DEPTH && this.#data.has(data.parent)
+      ? toWorld(this.#pose(data.parent, depth + 1), data) : data;
+  }
+  setPose(object, { position, yaw }) {
+    const data = this.writableDataOf(object);
+    const parent = data.parent !== undefined && this.#data.has(data.parent) ? this.#pose(data.parent) : null;
+    if (!parent) { if (position) data.position = position; else data.yaw = yaw; return; }
+    const local = toLocal(parent, { position: position ?? parent.position, yaw: yaw ?? 0 });
+    if (position) data.position = local.position; else data.yaw = local.yaw;
+  }
+  #childIds(id) {
+    return this.#ordered().filter(([child]) => this.#data.get(child).parent === id).map(([child]) => child);
+  }
+  childrenOf(object) { return this.#childIds(object.id).map((id) => this.object(id)); }
+  parentOf(object) { return this.object(this.#data.get(object.id).parent) ?? null; }
+  // 親から外し、見えている位置に残す
+  #release(id) {
+    const data = this.#data.get(id);
+    if (this.#journal) this.#record(id, data);
+    const { position: { x, y, z }, yaw } = this.#pose(id);
+    delete data.parent;
+    Object.assign(data, { position: { x, y, z }, yaw });
+    this.#loaded.delete(id);
+    this.changed.add(id);
+  }
+  setParent(object, parent) {
+    const data = this.writableDataOf(object), { id } = object;
+    if (parent === null) { if (data.parent !== undefined) this.#release(id); return; }
+    if (parent?.world !== this) throw new Error('付ける先の物が置かれていません');
+    let depth = 1;
+    for (let at = parent; at; at = at.parent)
+      if (at === object || ++depth > MAX_DEPTH) throw new Error('物を自分自身に付けるか、段数が多すぎます');
+    const local = toLocal(this.#pose(parent.id), this.#pose(id));
+    Object.assign(data, local, { parent: parent.id, following: null });
   }
 
   // 物・部品のゲッターが使う。ルールの外では読み取り専用になる
@@ -129,8 +295,10 @@ export class EntityWorld {
     const data = this.#data.get(slot.id);
     if (this.#journal) this.#record(slot.id, data);
     const seen = this.#journal ? (value) => value : readonly;
+    // 付いている物の position は計算した値のため、中の x などを直接は書き換えられない
+    const pose = data.parent === undefined ? null : this.#pose(slot.id);
     return {
-      position: seen(data.position), velocity: seen(data.velocity), yaw: data.yaw,
+      position: pose ? Object.freeze({ ...pose.position }) : seen(data.position), velocity: seen(data.velocity), yaw: (pose ?? data).yaw,
       following: seen(data.following), state: seen(data.states[slot.index])
     };
   }
@@ -155,21 +323,25 @@ export class EntityWorld {
   }
 
   // ルールを動かす。途中で失敗したら、触れた物を動かす前へ戻す
-  #run(rule) {
+  #run(rule, actor = '') {
     const random = Math.random;
     const seed = this.#random;
     const journal = this.#journal = new Map();
+    this.#actor = actor;
+    this.#undo = [];
     Math.random = () => { throw new Error('ルールでは Math.random() の代わりに world.random() を使ってください'); };
     try {
       const result = rule();
       for (const id of journal.keys()) {
+        if (!this.#data.has(id)) continue;
         immutableData(this.#data.get(id));
         this.#loaded.delete(id);
         this.changed.add(id);
       }
       return result;
     } catch (error) {
-      for (const [id, data] of journal) this.#data.set(id, data);
+      for (const undo of this.#undo.reverse()) undo();
+      for (const [id, data] of journal) if (this.#data.has(id)) this.#data.set(id, data);
       this.#random = seed;
       throw error;
     } finally {
@@ -179,27 +351,65 @@ export class EntityWorld {
   }
 
   // 操作を実行する。{ ok: true } か { ok: false, reason }
-  perform(playerId, { id, name, value = null } = {}) {
+  // 物を増やす { spawn: 種類, position?, yaw?, state? } と、取り除く { remove: id } も同じ手順で行う
+  perform(playerId, { id, name, value = null, ...change } = {}) {
     const refused = (reason) => ({ ok: false, reason });
     const player = this.#players.get(playerId);
+    if (player && change.spawn !== undefined) return this.#performSpawn(player, change);
+    if (player && change.remove !== undefined) return this.#performRemove(player, change.remove);
     const entry = this.#records.get(id)?.actions.get(name);
     if (!player || !entry) return refused('object.unavailable');
     const { part, spec } = entry;
     if (spec.accepts ? spec.accepts(value) !== true : value !== null) return refused('object.unavailable');
     const reach = spec.reach ?? DEFAULT_REACH;
     if (reach !== Infinity) {
-      const at = this.#data.get(id).position;
+      const at = this.#pose(id).position;
       const from = player.position;
       if (!from || Math.hypot(from.x - at.x, from.y - at.y, from.z - at.z) > reach + REACH_MARGIN)
         return refused('object.too-far');
     }
-    try {
-      const result = this.#run(() => part[name](player, value));
+    return this.#attempt(() => {
+      const result = this.#run(() => part[name](player, value), playerId);
       return result instanceof Refusal ? refused(result.reason) : { ok: true };
+    });
+  }
+  #attempt(perform) {
+    try {
+      return perform();
     } catch (error) {
       this.#onError(error);
-      return refused('object.failed');
+      return { ok: false, reason: 'object.failed' };
     }
+  }
+  #performSpawn(player, { spawn: type, position = { x: 0, y: 0, z: 0 }, yaw = 0, state }) {
+    const entry = this.#types.get(type);
+    if (!entry || !finite(position) || !Number.isFinite(yaw) ||
+      (state !== undefined && (state === null || typeof state !== 'object' || Array.isArray(state))))
+      return { ok: false, reason: 'object.unavailable' };
+    if (this.#full) return { ok: false, reason: 'object.too-many' };
+    return this.#attempt(() => {
+      // 状態を指定した要求は、canSpawn で確かめる種類だけ受け付ける
+      if (entry.canSpawn ? entry.canSpawn(player, { position, yaw, state }) !== true : state !== undefined)
+        return { ok: false, reason: 'object.unavailable' };
+      const object = this.#run(() => {
+        const made = this.spawn(type, { position, yaw, state });
+        const known = initialStateOf(made);
+        for (const key of Object.keys(state ?? {}))
+          if (!Object.hasOwn(known, key)) throw new Error(`${type}: 状態 ${key} は static state にありません`);
+        return made;
+      }, player.id);
+      return { ok: true, id: object.id };
+    });
+  }
+  #performRemove(player, id) {
+    const record = this.#records.get(id);
+    if (record?.type === undefined) return { ok: false, reason: 'object.unavailable' };
+    return this.#attempt(() => {
+      if (this.#types.get(record.type).canRemove?.(record.object, player) === false)
+        return { ok: false, reason: 'object.unavailable' };
+      this.#run(() => this.remove(record.object), player.id);
+      return { ok: true };
+    });
   }
 
   join(id, pose = null) {
@@ -211,15 +421,18 @@ export class EntityWorld {
   leave(id) {
     const player = this.#players.get(id);
     if (!player) return;
-    for (const { object, parts } of this.#records.values()) {
+    for (const [key, record] of this.#ordered()) {
+      if (this.#records.get(key) !== record) continue;
+      const { object, parts } = record;
       const held = object.following?.player === id;
       if (!held && !parts.some((part) => part.playerLeft)) continue;
       this.#guarded(object.id, () => {
         if (held) object.follow(null);
-        for (const part of parts) part.playerLeft?.(player);
+        for (const part of parts) if (this.#slots.has(part)) part.playerLeft?.(player);
       });
     }
     this.#players.delete(id);
+    if (![...this.#records.keys(), ...this.#waiting.keys()].some((key) => key.endsWith(`@${id}`))) this.#counts.delete(id);
   }
 
   // 1つの物の失敗で、ほかの物を止めない。失敗は物ごとに一度だけ知らせる
@@ -253,12 +466,12 @@ export class EntityWorld {
       this.join(player, pose);
       for (const action of actions) results.push({ player, action, ...this.perform(player, action) });
     }
-    for (const [id, record] of this.#records) {
-      if (!this.#awake(record)) continue;
+    for (const [id, record] of this.#ordered()) {
+      if (this.#records.get(id) !== record || !this.#awake(record)) continue;
       const { object, parts } = record;
       this.#guarded(id, () => {
         this.#follow(object);
-        for (const part of parts) if (part.tick && (part.awake?.() ?? true)) part.tick(TICK);
+        for (const part of parts) if (this.#slots.has(part) && part.tick && (part.awake?.() ?? true)) part.tick(TICK);
       });
     }
     this.#tick++;
@@ -275,30 +488,66 @@ export class EntityWorld {
 
   dataFor(id) { return copy(this.#data.get(id)); }
   get seed() { return this.#random; }
+  get counts() { return Object.fromEntries(this.#counts); }
 
   // 全データ。保存・途中参加・計算し直しで同じ形を使う
   save() {
     return copy({
-      tick: this.#tick, random: this.#random, objects: Object.fromEntries(this.#data),
+      tick: this.#tick, random: this.#random, counts: this.counts,
+      objects: Object.fromEntries([...this.#data, ...this.#waiting]),
       players: Object.fromEntries([...this.#players].map(([id, player]) => [id, player.pose]))
     });
   }
-  // 置いていない物のデータは無視し、形の合わないデータは読まずに今の状態を保つ
-  load({ tick, random, objects, players }) {
+  // 増やした物はデータに合わせて増減する。置いていない物のデータは無視し、
+  // 形の合わないデータは読まずに今の状態を保つ
+  load({ tick, random, counts = {}, objects, players }) {
     this.#tick = tick;
     this.#random = random;
-    for (const [id, record] of this.#records) {
-      const data = Object.hasOwn(objects, id) ? objects[id] : null;
-      if (!data || this.#loaded.get(id) === data) continue;
-      if (!fits(data, record)) {
-        if (!record.failed) this.#onError(new Error(`${id}: 受け取った状態の形が、この版の定義と合いません`));
-        record.failed = true;
-        continue;
-      }
-      this.#data.set(id, copy(data));
-      this.#loaded.set(id, data);
-      this.changed.add(id);
-    }
+    this.#counts = new Map(Object.entries(counts));
+    this.#waiting.clear();
+    for (const [id, { type }] of [...this.#records])
+      if (type !== undefined && !Object.hasOwn(objects, id)) this.#detach(id, { release: false });
+    for (const [id, data] of Object.entries(objects)) this.#adopt(id, data);
+    for (const id of this.#records.keys()) if (Object.hasOwn(objects, id)) this.#apply(id, objects[id]);
     this.#players = new Map(Object.entries(players).map(([id, pose]) => [id, new Player(id, pose && copy(pose))]));
+  }
+  #adopt(id, data) {
+    if (typeof data?.type !== 'string' || this.#records.has(id)) return;
+    if (!this.#types.has(data.type)) { this.#waiting.set(id, copy(data)); return; }
+    try { this.#create(id, data.type); } catch (error) { this.#onError(error); }
+  }
+  #apply(id, data) {
+    const record = this.#records.get(id);
+    if (!record || !data || this.#loaded.get(id) === data) return;
+    if (!fits(data, record)) {
+      if (!record.failed) this.#onError(new Error(`${id}: 受け取った状態の形が、この版の定義と合いません`));
+      record.failed = true;
+      return;
+    }
+    this.#data.set(id, copy(data));
+    this.#loaded.set(id, data);
+    this.changed.add(id);
+  }
+
+  // 保存した内容を、何も変えずに確かめる。使えなければ理由付きのエラーにする
+  check({ tick, random, counts = {}, objects } = {}) {
+    const fail = (reason) => { throw new Error(`保存した内容を復元できません: ${reason}`); };
+    const plain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+    if (!Number.isSafeInteger(tick) || !Number.isInteger(random) || !plain(objects) || !plain(counts) ||
+      !Object.values(counts).every(Number.isSafeInteger)) fail('形式が不正です');
+    for (const [id, data] of Object.entries(objects)) {
+      let own = this.#records.get(id);
+      if (!own && data?.type === undefined) continue;
+      if (!own) {
+        const type = this.#types.get(data.type);
+        if (!type) { if (typeof data.type !== 'string') fail(id); continue; }
+        const object = type.create();
+        own = { type: data.type, initial: [object, ...object.components].map(initialStateOf) };
+      }
+      if (!validId(id) || !fits(data, own)) fail(id);
+      let depth = 0;
+      for (let at = data.parent; at !== undefined; at = objects[at]?.parent)
+        if (++depth > MAX_DEPTH) fail(`${id} の付いている先`);
+    }
   }
 }

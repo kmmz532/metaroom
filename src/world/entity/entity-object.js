@@ -13,6 +13,7 @@
 //   playerLeft(player): 参加者が離れたとき
 //
 // 状態・位置・速度を変えられるのは、これらのメソッドの中だけ。
+// 物を増やす・減らすのも同じで、this.world.spawn(種類, …)・remove(物)・clone(物, …) を使う。
 const inherited = (type, key) => {
   const chain = [];
   for (let c = type; c && c !== Function.prototype; c = Object.getPrototypeOf(c))
@@ -48,21 +49,31 @@ export class EntityObject {
 
   get id() { return this.#id; }
   get world() { return this.#world; }
-  get state() { return this.#world.dataOf(this).state; }
+  get #home() {
+    if (!this.#world) throw new Error(`${this.constructor.name} は置かれていないか、取り除かれています`);
+    return this.#world;
+  }
+  get state() { return this.#home.dataOf(this).state; }
 
-  // 世界座標
-  get position() { return this.#world.dataOf(this).position; }
-  set position({ x, y, z }) { this.#world.writableDataOf(this).position = { x, y, z }; }
-  get velocity() { return this.#world.dataOf(this).velocity; }
-  set velocity({ x, y, z }) { this.#world.writableDataOf(this).velocity = { x, y, z }; }
-  get yaw() { return this.#world.dataOf(this).yaw; }
-  set yaw(value) { this.#world.writableDataOf(this).yaw = value; }
+  // 世界座標。ほかの物に付いている間も同じ
+  get position() { return this.#home.dataOf(this).position; }
+  set position({ x, y, z }) { this.#home.setPose(this, { position: { x, y, z } }); }
+  get velocity() { return this.#home.dataOf(this).velocity; }
+  set velocity({ x, y, z }) { this.#home.writableDataOf(this).velocity = { x, y, z }; }
+  get yaw() { return this.#home.dataOf(this).yaw; }
+  set yaw(value) { this.#home.setPose(this, { yaw: value }); }
+
+  // ほかの物に付け、その物と一緒に動くまとまりにする。null で外す。付け外しで見た目の位置は変わらない
+  attachTo(parent) { this.#home.setParent(this, parent); }
+  get parent() { return this.#home.parentOf(this); }
+  get children() { return this.#home.childrenOf(this); }
 
   // 参加者の体の点（player.point(名前)）に付いて動く。null で解除する。
   // offset は参加者の向きを基準にしたずれ { right?, up?, forward? }（m）
-  get following() { return this.#world.dataOf(this).following; }
+  get following() { return this.#home.dataOf(this).following; }
   follow(target, { right = 0, up = 0, forward = 0 } = {}) {
-    this.#world.writableDataOf(this).following = target
+    if (target) this.attachTo(null);
+    this.#home.writableDataOf(this).following = target
       ? { player: target.player, point: target.point, right, up, forward } : null;
   }
 
