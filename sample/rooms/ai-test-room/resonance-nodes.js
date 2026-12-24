@@ -101,28 +101,48 @@ export function createResonanceNodes(THREE, options = {}) {
       osc.stop();
     }
   }
+  function unlockAudio() {
+    if (disposed) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtx || audioCtx.state === 'closed') audioCtx = new AudioCtx();
+      if (audioCtx.state === 'running') return;
+      // A fresh trusted gesture must be allowed to retry even if an earlier
+      // autoplay-blocked resume promise is still pending.
+      const context = audioCtx;
+      const request = context.resume();
+      resumePending = request;
+      request.then(() => {
+        if (disposed || audioCtx !== context || context.state !== 'running') return;
+        const note = pendingTone;
+        pendingTone = null;
+        if (note && performance.now() - note.time <= 300) playTone(note.freq, note.gainValue);
+      }).catch(error => {
+        console.warn('Resonance audio resume failed', error);
+      }).finally(() => {
+        if (resumePending === request) resumePending = null;
+      });
+    } catch (error) {
+      console.warn('Resonance audio initialization failed', error);
+    }
+  }
+  function onAudioGesture(event) {
+    if (event.isTrusted && (!audioCtx || audioCtx.state !== 'running')) unlockAudio();
+  }
+  window.addEventListener('pointerup', onAudioGesture, true);
+  window.addEventListener('keydown', onAudioGesture, true);
   function playTone(freq, gainValue = 0.06) {
     if (disposed) return;
     try {
-      if (!audioCtx) {
+      if (!audioCtx || audioCtx.state === 'closed') {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         audioCtx = new AudioCtx();
       }
       if (audioCtx.state !== 'running') {
-        if (audioCtx.state === 'closed') return;
-        // Keep only the newest note, and never replay a stale autoplay request.
         pendingTone = { freq, gainValue, time: performance.now() };
-        if (!resumePending) {
-          resumePending = audioCtx.resume().then(() => {
-            const note = pendingTone;
-            pendingTone = null;
-            if (!disposed && note && audioCtx.state === 'running' &&
-                performance.now() - note.time <= 300) {
-              playTone(note.freq, note.gainValue);
-            }
-          }).catch(() => { pendingTone = null; }).finally(() => { resumePending = null; });
-        }
+        if (!resumePending) unlockAudio();
         return;
       }
       pendingTone = null;
@@ -160,8 +180,8 @@ export function createResonanceNodes(THREE, options = {}) {
       activeVoices.add(osc);
       voiceGains.set(osc, gain.gain);
       osc.stop(now + 1.15);
-    } catch {
-      // 音声がブロックされている環境では視覚効果のみで続行
+    } catch (error) {
+      console.warn('Resonance tone failed', error);
     }
   }
 
@@ -596,6 +616,8 @@ export function createResonanceNodes(THREE, options = {}) {
     },
     dispose() {
       disposed = true;
+      window.removeEventListener('pointerup', onAudioGesture, true);
+      window.removeEventListener('keydown', onAudioGesture, true);
       pendingTone = null;
       baseGeo.dispose();
       baseMat.dispose();
