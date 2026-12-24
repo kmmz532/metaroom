@@ -99,7 +99,7 @@ export function installCodeLabRoom(app, aiTestGroup, auto = true, localPlayer = 
     id: 'code-lab-to-ai-test-room', rooms: [CODE_LAB_ROOM, AI_TEST_ROOM],
     anchor: entrance, reach: 0.5, auto, teleport: true,
     name: t('sample.portal.aiTest'),
-    destination: () => ({ x: AI_TEST_ORIGIN.x + 22, z: AI_TEST_ORIGIN.z - 2.5 }),
+    destination: () => ({ x: AI_TEST_ORIGIN.x + 20, z: AI_TEST_ORIGIN.z - 2.5 }),
     facing: () => Math.PI / 2
   });
   return { group, bounds: CODE_LAB_BOUNDS, colliders, codeLab: true };
