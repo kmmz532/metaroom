@@ -39,5 +39,9 @@ test('Code Lab is isolated in a lightweight room with two-way portals', () => {
     ['ai-test-room', CODE_LAB_ROOM], [CODE_LAB_ROOM, 'ai-test-room']
   ]);
   assert.deepEqual(portals[0].destination(), { x: CODE_LAB_ORIGIN.x + 22, z: CODE_LAB_ORIGIN.z - 2.5 });
-  assert.deepEqual(portals[1].destination(), { x: AI_TEST_ORIGIN.x + 22, z: AI_TEST_ORIGIN.z - 2.5 });
+  assert.deepEqual(portals[1].destination(), { x: AI_TEST_ORIGIN.x + 20, z: AI_TEST_ORIGIN.z - 2.5 });
+  assert.ok(Math.hypot(
+    portals[1].destination().x - portals[0].anchor.position.x,
+    portals[1].destination().z - portals[0].anchor.position.z
+  ) > portals[0].reach);
 });
