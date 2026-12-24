@@ -55,3 +55,17 @@ test('collider height audit counts unspecified heights', async () => {
   ]);
   assert.deepEqual(result, { total: 4, unspecified: 2, ids: ['guard', null] });
 });
+
+
+test('placement validation reports malformed contracts without throwing', () => {
+  assert.equal(checkPlacement(null, []).at(0).kind, 'invalid-requirements');
+  assert.equal(checkPlacement([null], []).at(0).kind, 'invalid-requirement');
+  assert.equal(checkPlacement([{ targetId: 'seat-1', kind: 'seat', approachPoses: null }], []).at(0).kind,
+    'invalid-approach-poses');
+  assert.equal(checkPlacement([{ targetId: 'seat-1', kind: 'seat', waiver: { reason: '   ' } }], []).at(0).kind,
+    'waiver-without-reason');
+  assert.equal(checkPlacement([{ targetId: 'seat-1', kind: 'seat' }], [], { radius: 0 }).at(0).kind,
+    'invalid-options');
+  assert.deepEqual(checkPlacement([{ targetId: 'seat-1', kind: 'seat', approachPoses: [] }], null)[0].kind,
+    'no-approach');
+});
