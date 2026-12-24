@@ -222,7 +222,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     group.add(mesh);
     return mesh;
   };
-  const partitions = buildLayout({ x, z, box, material });
+  const { partitions, cameraCutaways } = buildLayout({ x, z, box, material });
   // Painted canvas textures, for exhibits that want gradients and patterns
   // instead of the room's usual flat colours.
   const canvasTexture = (width, height, paint) => {
@@ -275,6 +275,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installGallerySigns(context);
   host.registries.register('room', AI_TEST_ROOM, {
     group, bounds: AI_TEST_BOUNDS,
+    cameraCutaway: { parts: cameraCutaways },
     colliders: () => colliders, supports: () => colliders,
     ceilingAt: pos => {
       const underMezzanine = pos.z < z - 19.15 && pos.z > z - 26.45;
