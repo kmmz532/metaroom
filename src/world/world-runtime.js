@@ -79,7 +79,8 @@ export class WorldRuntime {
   // per instance; reusable types are opt-in through registerObjectType().
   registerObject({ id, typeId, initialState, validate, actions }) {
     if (this.#executing) throw new Error('Cannot register objects during a world operation');
-    if (!validId(id) || !validId(typeId) || this.#records.has(id)) throw new Error('Invalid or duplicate world object ID');
+    if (!validId(id) || !validId(typeId) || this.#records.has(id) || this.#groups.hasGroup(id))
+      throw new Error('Invalid or duplicate world object ID');
     if (typeof validate !== 'function') throw new Error('World object state validator is required');
     const state = this.#validateInitialState(validate, initialState);
     const record = this.#record(id, typeId, state, validate, normalizeHandlers(actions));
@@ -91,7 +92,8 @@ export class WorldRuntime {
   // Create another instance from a reusable, data-only object type definition.
   createObject({ id, typeId, initialState }) {
     if (this.#executing) throw new Error('Cannot create objects during a world operation');
-    if (!validId(id) || this.#records.has(id)) throw new Error('Invalid or duplicate world object ID');
+    if (!validId(id) || this.#records.has(id) || this.#groups.hasGroup(id))
+      throw new Error('Invalid or duplicate world object ID');
     const definition = this.#types.get(typeId);
     if (!definition) throw new Error('Unknown world object type');
     const state = this.#validateInitialState(definition.validate, initialState);

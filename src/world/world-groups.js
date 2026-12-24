@@ -1,5 +1,6 @@
 import { validId } from './world-data.js';
 
+const MAX_GROUPS = 4096;
 const identity = Object.freeze({
   position: Object.freeze({ x: 0, y: 0, z: 0 }), yaw: 0, scale: 1
 });
@@ -75,8 +76,11 @@ export class WorldGroupRegistry {
     return false;
   }
 
+  hasGroup(id) { return this.#groups.has(id); }
+
   createGroup({ id, parentId = null, transform = {} }) {
-    if (!validId(id) || this.#groups.has(id)) throw new Error('Invalid or duplicate group ID');
+    if (!validId(id) || this.#groups.has(id) || this.#placements.has(id) || this.#groups.size >= MAX_GROUPS)
+      throw new Error('Invalid, duplicate, or excessive group ID');
     if (parentId !== null && !this.#groups.has(parentId)) throw new Error('Unknown parent group');
     const record = groupRecord(id, parentId, normalizeGroupTransform(transform));
     this.#groups.set(id, record);
@@ -174,9 +178,10 @@ export class WorldGroupRegistry {
     const knownObjects = new Set(objectIds);
     const groupMap = new Map();
     try {
+      if (groups.length > MAX_GROUPS || placements.length !== knownObjects.size) return fail('invalid-snapshot');
       for (const item of groups) {
         if (!item || typeof item !== 'object' || Object.keys(item).sort().join(',') !== 'id,parentId,transform' ||
-            !validId(item.id) || groupMap.has(item.id) ||
+            !validId(item.id) || knownObjects.has(item.id) || groupMap.has(item.id) ||
             (item.parentId !== null && !validId(item.parentId))) return fail('invalid-snapshot');
         groupMap.set(item.id, groupRecord(item.id, item.parentId, normalizeGroupTransform(item.transform)));
       }
