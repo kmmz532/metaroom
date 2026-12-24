@@ -31,6 +31,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   const bx = x + 27, bz = z - 2.5;
   const hologram = createHologram({
     group, hooks, camera, width: 4.2, height: 2.9, reach: 5,
+    includeTransparentOccluders: true,
     position: new THREE.Vector3(bx, 1.85, bz),
     rotationY: 0,
     accent: '#5de3c1',
@@ -41,6 +42,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   });
   const docsHologram = createHologram({
     group, hooks, camera, width: 2.65, height: 2.9, reach: 5,
+    includeTransparentOccluders: true,
     position: new THREE.Vector3(bx + 3.75, 1.85, bz - 0.15),
     rotationY: 0, accent: '#79b8ff',
     canClick: () => {
