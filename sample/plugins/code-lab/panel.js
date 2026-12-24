@@ -46,7 +46,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   Object.assign(docs.style, {
     boxSizing: 'border-box', width: '100%', height: '100%', display: 'block', overflowY: 'auto',
     padding: '12px', color: '#e8f4ff', background: 'rgba(7, 17, 34, 0.97)',
-    font: '14px/1.6 sans-serif', pointerEvents: 'auto'
+    font: '14px/1.6 sans-serif', pointerEvents: 'auto', visibility: 'hidden'
   });
   const docsTitle = document.createElement('h3');
   docsTitle.textContent = 'API';
@@ -66,6 +66,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   docsClose.addEventListener('click', event => {
     event.stopPropagation();
     if (docsHologram) docsHologram.root.visible = false;
+    docs.style.visibility = 'hidden';
   });
   docs.append(docsClose);
   const addDoc = (heading, body) => {
@@ -324,9 +325,9 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     completionList.style.flexWrap = 'wrap';
   };
   const toolbar = document.createElement('div');
-  Object.assign(toolbar.style, { display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: '6px', flex: '0 0 auto' });
+  Object.assign(toolbar.style, { display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: '8px', flex: '0 0 auto' });
   const controls = document.createElement('div');
-  Object.assign(controls.style, { display: 'flex', flexWrap: 'wrap', gap: '6px', flex: '0 0 auto', minWidth: '0', width: '100%' });
+  Object.assign(controls.style, { display: 'flex', flexWrap: 'nowrap', gap: '6px', flex: '1 1 auto', minWidth: '0', width: 'auto' });
   const makeButton = (label, background) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -502,6 +503,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   }
   docsToggle.addEventListener('click', () => {
     docsHologram.root.visible = !docsHologram.root.visible;
+    docs.style.visibility = docsHologram.root.visible ? 'visible' : 'hidden';
     moreActions.open = false;
   });
   advancedControls.append(docsToggle, nextExample, challengeButton, clearObjects, hintButton, shareButton, sharedButton, reset);
