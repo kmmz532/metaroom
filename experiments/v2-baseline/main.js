@@ -43,11 +43,7 @@ async function start() {
       player.view.setYaw(arrival.yaw);
     }
   });
-  host.use(portal({ room: 'lab', player: { group: player.group }, portals: portalDefinitions(navigation), destinations: navigation.registry,
-    view: { setYaw: yaw => player.view.setYaw(yaw) },
-    posture: { isSitting: () => player.sitState.active, isJumping: () => player.movement.jump.active,
-      isProne: () => player.movement.isProne() }
-  }));
+  host.use(portal({ room: 'lab', portals: portalDefinitions(navigation), destinations: navigation.registry }));
   const portals = host.plugins.get('portal');
   if (shared) {
     host.use(multiplayer({

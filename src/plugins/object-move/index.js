@@ -13,6 +13,7 @@ export { createObjectMover, Movable };
 export default function objectMove({ keyPrefix = 'object.', ...options }) {
   return {
     id: 'object-move',
+    lang,
     setup(context) {
       const { entities } = context;
       const movables = new Map();

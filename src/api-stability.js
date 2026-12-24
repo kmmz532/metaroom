@@ -52,6 +52,9 @@ export const API_STABILITY = Object.freeze({
   createDefaultAvatars: 'experimental',
   // スクリーン／ホログラム（script版の追加分。APIはまだ育てている）
   createScreen: 'experimental',
+  portalPlugin: 'experimental',
+  Holdable: 'experimental',
+  Rolling: 'experimental',
   createHologram: 'experimental',
   THREE: 'experimental',
   // 設定・言語

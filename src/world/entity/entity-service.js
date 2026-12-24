@@ -1,13 +1,18 @@
 // context.entities。物を置き、操作の案内・実行・表示・共有をまとめて受け持つ。
 // 通信は connect() に渡された通信路を使う。なければ1人で動く。
 import * as THREE from 'three';
+import { pointOf } from '../point.js';
 import { DEFAULT_REACH, EntityWorld, followPosition, TICK, toLocal, toWorld } from './entity-world.js';
 import { EntityClient, EntityHost } from './entity-session.js';
-import { EntityObject } from './entity-object.js';
 import { Motion } from './motion.js';
 
 const LOCAL = 'local';
 const MAX_STEPS = 33;
+
+function checkOptions(api, unknown) {
+  const names = Object.keys(unknown);
+  if (names.length) throw new Error(`${api}: 知らない項目 ${names.join('・')} があります`);
+}
 
 export function createEntityService({ hooks, registries, scene, player: getPlayer, t = (key) => key, notify = () => {}, invalidate = () => {} }) {
   const world = new EntityWorld({ seed: Math.trunc(Math.random() * 0xffffffff) });
@@ -215,7 +220,8 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     //   label: 案内に出す名前。prompts: false か、案内を出すかを返す関数
     //   onChange(object): 状態か位置が変わったときに呼ばれる。自分の操作、ほかの参加者の操作、途中参加で
     //     届いた状態を区別しない。見た目のない物で、状態に画面を合わせるために使う
-    place(id, object, { position, yaw, state, view, parent, label, prompts, onChange } = {}) {
+    place(id, object, { position, yaw, state, view, parent, label, prompts, onChange, ...unknown } = {}) {
+      checkOptions(`entities.place('${id}')`, unknown);
       syncRole();
       world.add(id, object, { position, yaw, state });
       show(id, object, { view, parent, label, prompts, onChange });
@@ -232,11 +238,11 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     //   onChange(object): 増えたときと、状態か位置が変わったとき。onRemove(object): 取り除かれたとき
     //   canSpawn(player, { position, yaw, state }): spawn() を受け付ける条件。state を渡す場合は必須
     //   canRemove(object, player): remove() を受け付ける条件
-    define(type, create, { canSpawn, canRemove, ...options } = {}) {
-      const isClass = create === EntityObject || create?.prototype instanceof EntityObject;
-      if (typeof create !== 'function') throw new Error(`${type}: class か、物を作る関数を指定してください`);
+    define(type, create, { canSpawn, canRemove, view, parent, label, prompts, onChange, onRemove, ...unknown } = {}) {
+      checkOptions(`entities.define('${type}')`, unknown);
+      const options = { view, parent, label, prompts, onChange, onRemove };
       syncRole();
-      const undefine = world.define(type, { create: isClass ? () => new create() : create, canSpawn, canRemove });
+      const undefine = world.define(type, create, { canSpawn, canRemove });
       types.set(type, options);
       syncSpawned();
       session.refresh?.();
@@ -248,7 +254,10 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       };
     },
     // define した種類の物を、全員の画面に増やす。{ ok, reason?, object? } を返す
-    spawn: (type, { position: { x = 0, y = 0, z = 0 } = {}, yaw, state } = {}) => request({ spawn: type, position: { x, y, z }, yaw, state }),
+    async spawn(type, { position = { x: 0, y: 0, z: 0 }, yaw, state, ...unknown } = {}) {
+      checkOptions(`entities.spawn('${type}')`, unknown);
+      return request({ spawn: type, position: pointOf(position, { partial: true }), yaw, state });
+    },
     // spawn で増やした物を、全員の画面から取り除く。{ ok, reason? } を返す
     remove: (target) => request({ remove: (typeof target === 'string' ? target : target?.id) ?? '' }),
     // 自分の体の点を追加する。read(): 世界座標か、使わない間は null。

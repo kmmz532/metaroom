@@ -117,7 +117,7 @@ test('同時に取り除いても1回だけ成立し、許可されない要求�
 
 test('ルールが失敗したら、増減も含めて元に戻す', () => {
   const errors = [], world = new EntityWorld({ onError: (error) => errors.push(error) });
-  world.define('seed', { create: () => new Seed() });
+  world.define('seed', Seed);
   world.add('gardener', new Gardener());
   world.join('p');
   world.perform('p', { id: 'gardener', name: 'plant' });

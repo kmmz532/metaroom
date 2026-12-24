@@ -1,7 +1,8 @@
 // 物の状態を持ち、ルールを1刻みずつ進める。
 // 全データを save / load できるため、確定した状態へ戻して計算し直せる（entity-session.js）。
 import { immutableData, validId } from '../world-data.js';
-import { actionsOf, EntityObject, initialSecretOf, initialStateOf, Refusal } from './entity-object.js';
+import { pointOf } from '../point.js';
+import { actionsOf, Component, EntityObject, initialSecretOf, initialStateOf, Refusal } from './entity-object.js';
 
 export const TICK = 1 / 30;
 export const DEFAULT_REACH = 1.6;
@@ -71,6 +72,14 @@ function fits(data, own) {
 
 const secretFits = (secrets, own) => Array.isArray(secrets) && secrets.length === own.length &&
   secrets.every((secret, i) => secret && typeof secret === 'object' && Object.keys(own[i]).every((key) => Object.hasOwn(secret, key)));
+
+// 部品の書き間違いは、操作が出ないだけで気付けないため、置くときに知らせる
+function checkComponents(id, object) {
+  const { components, constructor } = object;
+  if (Array.isArray(components) && components.every((part) => part instanceof Component) &&
+    !(components.length === 0 && constructor.components)) return;
+  throw new Error(`${id}: components には、作った部品を並べてください（static を付けず、components = [new 部品()] と書く）`);
+}
 
 export class EntityWorld {
   #records = new Map(); // id → { object, parts, actions, initial, initialSecret, secrets, type, failed }。type は spawn で増やした物だけにある
@@ -209,8 +218,11 @@ export class EntityWorld {
     return true;
   }
 
-  // 動かしている途中で増やせる種類を決める。取り消す関数を返す。取り消すと、その種類の物を片付ける
-  define(type, { create, canSpawn = null, canRemove = null }) {
+  // 動かしている途中で増やせる種類を決める。type は class か、物を作る関数。
+  // 取り消す関数を返す。取り消すと、その種類の物を片付ける
+  define(type, source, { canSpawn = null, canRemove = null } = {}) {
+    if (typeof source !== 'function') throw new Error(`${type}: class か、物を作る関数を指定してください`);
+    const create = source === EntityObject || source.prototype instanceof EntityObject ? () => new source() : source;
     if (!validId(type) || type.length > 64 || type.includes('#') || this.#types.has(type))
       throw new Error(`物の種類の名前が不正か、重複しています: ${type}`);
     const entry = { create, canSpawn, canRemove };
@@ -290,8 +302,10 @@ export class EntityWorld {
     for (const id of this.#parked.keys()) if (!mayReturn(id)) this.#parked.delete(id);
   }
 
-  #insert(id, object, { position = {}, yaw = 0, state = {} } = {}, type) {
+  #insert(id, object, { position = { x: 0, y: 0, z: 0 }, yaw = 0, state = {} } = {}, type) {
     if (!validId(id) || this.#records.has(id)) throw new Error(`物の id が不正か、重複しています: ${id}`);
+    const at = pointOf(position, { name: `${id}: position`, partial: true });
+    checkComponents(id, object);
     const parts = [object, ...object.components];
     const actions = new Map();
     for (const part of parts)
@@ -303,10 +317,9 @@ export class EntityWorld {
       }
     const initial = parts.map((part) => copy(immutableData({ ...initialStateOf(part), ...(part === object && state) })));
     const initialSecret = parts.map((part) => copy(immutableData(initialSecretOf(part))));
-    const { x = 0, y = 0, z = 0 } = position;
     this.#attach(id, { object, parts, actions, initial, initialSecret, secrets: this.#authority ? copy(initialSecret) : null, type, failed: false }, {
       ...(type !== undefined && { type }),
-      position: { x, y, z }, yaw, velocity: { x: 0, y: 0, z: 0 }, following: null, states: copy(initial)
+      position: at, yaw, velocity: { x: 0, y: 0, z: 0 }, following: null, states: copy(initial)
     });
     return object;
   }

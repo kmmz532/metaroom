@@ -197,3 +197,23 @@ test('excludeしたプラグインは登録できず、既定一覧からは黙�
   );
   await assert.rejects(loader.loadPlugin('https://example.com/chat.js'), /exclude で除外/);
 });
+
+test('プラグインそのものとURLを、混ぜて書いた順に登録する', async () => {
+  const order = [];
+  const make = (id, extra) => ({ id, setup: () => { order.push(id); return { id }; }, ...extra });
+  const { host, loader } = loaderWith({ 'https://example.com/b.js': { default: () => make('b') } });
+  const done = loader.loadPlugins([make('a'), 'https://example.com/b.js', make('c', { requires: ['b'] })]);
+  // 同じ <script> の残り（createPlayer など）が終わってから登録する
+  assert.deepEqual(order, []);
+  const results = await done;
+  assert.deepEqual(order, ['a', 'b', 'c']);
+  assert.deepEqual(results.map(({ id, url }) => [id, url]), [['a', null], ['b', 'https://example.com/b.js'], ['c', null]]);
+  assert.equal(host.plugins.get('a').id, 'a');
+});
+
+test('プラグインの渡し間違いと file:// は、直し方を知らせる', () => {
+  function pluginCafe() { return { id: 'cafe', setup() {} }; }
+  assert.throws(() => normalizePluginUrlSpec(pluginCafe), /pluginCafe\(\)/);
+  assert.throws(() => normalizePluginUrlSpec({ id: 'cafe' }), /id と setup/);
+  assert.throws(() => normalizePluginUrlSpec('./cafe.js', 'file:///C:/work/index.html'), /<script src=.*plugins: \[pluginCafe\(\)\]/);
+});

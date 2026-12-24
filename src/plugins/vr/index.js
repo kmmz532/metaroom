@@ -37,6 +37,7 @@ export default function vr({
 } = {}) {
   return {
     id: 'vr',
+    lang,
     setup(context) {
       const t = context.t ?? ((key) => key);
       const rig = new THREE.Group();

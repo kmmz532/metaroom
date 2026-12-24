@@ -153,13 +153,6 @@ host.use(expressionCustomize({ player: me }));
 host.use(
   portal({
     room: 'room',
-    player: { group: player },
-    view: { setYaw: (yaw) => me.view.setYaw(yaw) },
-    posture: {
-      isSitting: () => sitState.active,
-      isJumping: () => movement.jump.active,
-      isProne: () => movement.isProne()
-    },
     destinations,
     portals: gates.map(({ id, pair, rooms, gate, name }) => ({
       id,

@@ -17,6 +17,7 @@ export const lang = { ja_jp, en_us };
 export default function avatarCustomize({ player: { avatar, view }, storageKey = 'avatar-custom' }) {
   return {
     id: 'avatar-customize',
+    lang,
     setup(context) {
       const { t, hooks, ui: { dialog } } = context;
       const saved = () =>

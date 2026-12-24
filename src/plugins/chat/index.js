@@ -17,6 +17,7 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
   const merged = mergeConfig(defaults, config);
   return {
     id: 'chat',
+    lang,
     setup(context = {}) {
       const translate = t || context.t || ((key) => key);
       // 送信はフック chat:send でも受け取れる。onSend を渡せばそちらも呼ぶ
@@ -36,7 +37,7 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
         }
       };
       const overlay = createChatOverlay({
-        config: merged.overlay, t: translate, onSend: send, parent, toolbar, renderMessage,
+        config: merged.overlay, t: translate, onSend: send, parent, toolbar: toolbar === undefined ? context.ui?.frame : toolbar, renderMessage,
         suggestions: (text) => context.hooks?.applyFilters('chat:suggestions', [], text) ?? []
       });
       const bubbles = createChatBubbles({ config: merged.bubble, parent, renderMessage });

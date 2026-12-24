@@ -15,6 +15,7 @@ export { createMultiplayer };
 export default function multiplayer(options = {}) {
   return {
     id: 'multiplayer',
+    lang,
     optional: ['chat'],
     setup(context) {
       const { player } = context;
@@ -32,6 +33,7 @@ export default function multiplayer(options = {}) {
           setName: chat.bubbles.setName,
           removeBubble: chat.bubbles.remove
         },
+        toolbar: context.ui?.frame,
         ...options,
         independentNetwork: true,
         host: { hooks: context.hooks, registries: { register: context.register } }

@@ -40,6 +40,7 @@ export default function worldLink({
 }) {
   return {
     id: 'world-link',
+    lang,
     setup(context) {
       const { t, hooks } = context;
       links = [...links];

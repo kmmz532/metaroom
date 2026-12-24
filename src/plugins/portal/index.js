@@ -4,7 +4,7 @@
 // options
 //   portals: 出入口の配列（後から add でも追加できる）。各要素は次のとおり
 //     id: 一意の名前 / rooms: [部屋, 部屋] この出入口がつなぐ2つの部屋
-//     anchor: 近づく位置の three.js のオブジェクト（ドアノブなど）/ reach: 使える距離（既定 0.62 m）
+//     anchor: 近づく位置。[x, y, z]・{ x, y?, z }・three.js のオブジェクト（ドアノブなど）/ reach: 使える距離（既定 0.62 m）
 //     name・verb: 操作の案内の文言（文字列か、文字列を返す関数）
 //     destination(from): 通り抜けた先の位置 { x, z }。from は出発した部屋
 //     destinationRef(from): 省略可。Destination { worldId, roomId, spawnId }。options.destinations
@@ -20,21 +20,37 @@
 //     facing(from): 省略可。teleport で移った後に向く方向（ラジアン）
 //     auto: true にすると、reach の中に入っただけで使う（操作の案内を出さない）
 //       info は { portal, from, to }
-//   room: 最初にいる部屋
-//   player: { group, radius } / view: { firstPerson(), yaw() } 一人称視点では、カメラの向きを保ったまま歩く
-//   posture: 省略可。{ isProne(), isJumping(), isSitting() } 伏せている・跳んでいる・座っている間は使えない
+//   room: 省略可。最初にいる部屋（省略すると、最初に登録した部屋）
+// 次の4つはプレイヤーとの接続で、プラグインとして使う場合は createPlayer のもの（context.player）が既定になる
+//   player: { group } / view: { firstPerson(), yaw(), setYaw(yaw) } 一人称視点では、カメラの向きを保ったまま歩く
+//   posture: { isProne(), isJumping(), isSitting() } 伏せている・跳んでいる・座っている間は使えない
 //   canUse(): 省略可。すべての出入口に共通の条件
-//   advanceGait(dt, speed): 歩く動きを進める / speed: 通るときの速さ（既定 1.6 m/s）
+//   advanceGait(dt, speed): 歩く動きを進める
+//   speed: 通るときの速さ（既定 1.6 m/s）
 //   actions: false にすると、操作（interactable）を登録しない
 //
 // フック: 判定 portal:use（出入口の id）、通知 portal:enter（{ id, from, to }）/ portal:failed（{ id, from, to, code }）
+import { pointOf } from '../../world/point.js';
 import { wrapAngle } from '../../util.js';
 
 const call = (value) => (typeof value === 'function' ? value() : value);
 
+// 書き忘れは、案内が出ないだけで気付けないため、追加するときに知らせる
+function checkPortal(portal) {
+  const problem = typeof portal?.id !== 'string' || !portal.id ? 'id（文字列）が必要です'
+    : !Array.isArray(portal.rooms) || portal.rooms.length !== 2 ? 'rooms: [部屋の id, 部屋の id] が必要です'
+    : portal.anchor === undefined || portal.anchor === null ? 'anchor（近づく位置）が必要です'
+    : typeof portal.destination !== 'function' && typeof portal.destinationRef !== 'function'
+      ? 'destination(from)（通り抜けた先の { x, z } を返す関数）が必要です' : null;
+  if (problem) throw new Error(`出入口 ${portal?.id ?? ''}: ${problem}`);
+  if (!portal.anchor.getWorldPosition) pointOf(portal.anchor, { name: `出入口 ${portal.id}: anchor`, partial: true });
+  return portal;
+}
+
 export function createPortals({
   portals = [],
   room: initialRoom,
+  firstRoom = () => undefined,
   player: { group: player },
   view = {},
   posture = {},
@@ -46,13 +62,16 @@ export function createPortals({
   hooks
 }) {
   let room = initialRoom;
+  // 部屋は後から登録されることもあるため、使うときに決める
+  const currentRoom = () => (room ??= firstRoom());
   let active = null; // { portal, from, to, phase: 'prepare' | 'crossing' | 'finish' }
-  portals = [...portals];
+  portals = portals.map(checkPortal);
   const byId = new Map(portals.map((portal) => [portal.id, portal]));
   const point = player.position.clone();
 
   // anchor のワールド座標（three.js のオブジェクトでなければ、そのまま位置として使う）
-  const anchorOf = (portal) => (portal.anchor.getWorldPosition ? portal.anchor.getWorldPosition(point) : portal.anchor);
+  const anchorOf = (portal) => (portal.anchor.getWorldPosition ? portal.anchor.getWorldPosition(point)
+    : Array.isArray(portal.anchor) ? pointOf(portal.anchor) : portal.anchor);
   function distanceTo(portal) {
     const p = anchorOf(portal);
     return Math.hypot(p.x - player.position.x, p.z - player.position.z);
@@ -64,7 +83,7 @@ export function createPortals({
     return Boolean(
       portal &&
         !active &&
-        portal.rooms.includes(room) &&
+        portal.rooms.includes(currentRoom()) &&
         !posture.isProne?.() &&
         !posture.isJumping?.() &&
         !posture.isSitting?.() &&
@@ -195,6 +214,7 @@ export function createPortals({
 
   // 出入口を追加する。取り消す関数を返す
   function add(portal) {
+    checkPortal(portal);
     if (byId.has(portal.id)) throw new Error(`出入口 ${portal.id} はすでにあります`);
     byId.set(portal.id, portal);
     portals.push(portal);
@@ -208,7 +228,7 @@ export function createPortals({
   return {
     controller,
     add,
-    room: () => room,
+    room: currentRoom,
     setRoom: (next) => {
       room = next;
     },
@@ -227,11 +247,34 @@ export function createPortals({
   };
 }
 
-export default function portal({ actions = true, ...options }) {
+// createPlayer の戻り値から、出入口に必要な接続を作る
+const playerDefaults = (player) => player && {
+  player,
+  view: {
+    firstPerson: player.firstPerson,
+    yaw: () => player.view.state.yaw,
+    setYaw: (yaw) => player.view.setYaw(yaw)
+  },
+  posture: {
+    isProne: () => player.movement.isProne(),
+    isJumping: () => player.movement.jump.active,
+    isSitting: () => player.sitState.active
+  },
+  advanceGait: (dt, speed) => player.gait.advance(dt, speed)
+};
+
+export default function portal({ actions = true, ...options } = {}) {
   return {
     id: 'portal',
     setup(context) {
-      const api = createPortals({ hooks: context.hooks, ...options });
+      const { player } = context;
+      if (!player && !options.player?.group) throw new Error('portal プラグインは createPlayer の後に登録してください');
+      const api = createPortals({
+        hooks: context.hooks,
+        firstRoom: () => context.registry('room').entries()[0]?.[0],
+        ...playerDefaults(player),
+        ...options
+      });
       context.register('movement', 'portal', api.controller);
       // 出入口を通っている間は、近くの操作を選ばない
       context.hooks.guard('action:find', () => !api.current());

@@ -68,3 +68,11 @@ test('sound has no core entry; it belongs to the audio plugin playSfx', () => {
   const { api } = setup();
   assert.equal(api.playSound, undefined);
 });
+
+test('addFloor は [幅, 奥行き] でも [幅, 高さ, 奥行き] でも同じ大きさになる', () => {
+  const { api } = setup();
+  for (const size of [[8, 6], [8, 1, 6]]) {
+    const { width, height } = api.addFloor({ size }).geometry.parameters;
+    assert.deepEqual([width, height], [8, 6]);
+  }
+});

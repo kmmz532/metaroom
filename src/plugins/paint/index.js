@@ -22,6 +22,7 @@ function restore(storageKey) {
 export default function paint({ id = 'paint', storageKey, showToast, ...options }) {
   return {
     id,
+    lang,
     setup(context) {
       const { t, entities } = context;
       const board = new PaintBoard();

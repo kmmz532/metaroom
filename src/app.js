@@ -14,7 +14,7 @@
 //     shaders: シェーダーの一覧（virtual:metaroom-assets の shaders）。app.shaders.material(名前, 既定) で使う
 //     settings: { keys, quality } 設定画面に「キー設定」「画質」の節を加えるか（既定はどちらも true）
 //     keys: { load(), save(bindings), onChange(bindings) }（createControls に渡す）
-//     plugins: URLで読み込むプラグインの配列（文字列URLか { url, options }。書いた順に読み込む）。
+//     plugins: プラグインの配列（pluginCafe() のようなプラグインそのもの、文字列URL、{ url, options }。書いた順に読み込む）。
 //       { load: [...], exclude: ['chat'] } と書くと、exclude の id のプラグインは登録できない
 //       （除外だけなら { exclude: [...] }）。既定プラグインの組は script版の入口だけが持ち、
 //       plugins.defaults / plugins.options も script版だけの指定（Coreでは理由付きエラー）
@@ -555,6 +555,7 @@ export function createMetaroom({
   function shouldContinueRendering() {
     return renderScheduler.needsFrame ||
       readiness.waiting() ||
+      waitingNotice.visible() || // 表示を消すフレームまで続ける
       !onDemandRendering.value ||
       renderer.xr.isPresenting ||
       activeContinuousHooks().length > 0;

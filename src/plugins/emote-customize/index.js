@@ -19,6 +19,7 @@ const CACHE_SIZE = 32;
 export default function emoteCustomize({ player, storageKey = 'emote-custom' }) {
   return {
     id: 'emote-customize',
+    lang,
     setup(context) {
       const { t, hooks, ui: { dialog, showToast } } = context;
       const store = createPresetStore({

@@ -673,6 +673,7 @@ export function createPlayer(
       : createPlayerInteraction(
           {
             host, hooks, t, bindings, group, sitState, sitting, seats, spatial, isBlocked, camera, view, firstPerson,
+            addButton: app.frame?.addButton,
             secondPerson: () => view.state.mode === VIEW.SECOND,
             colliders: () => characterMovement.world.colliders(),
             radius,

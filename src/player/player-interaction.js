@@ -8,11 +8,22 @@ import { poseBlocker } from '../world/placement.js';
 import { keyCapIcon, mouseRightIcon, renderActionPrompt } from '../ui/action-prompt.js';
 
 export function createPlayerInteraction(
-  { host, hooks, t, bindings, group, sitState, sitting, seats, spatial = null, colliders = () => [], reachHeight = () => 1, radius = 0.35, isBlocked, camera, view, firstPerson, secondPerson },
+  { host, hooks, t, bindings, group, sitState, sitting, seats, spatial = null, colliders = () => [], reachHeight = () => 1, radius = 0.35, isBlocked, camera, view, firstPerson, secondPerson, addButton },
   { button = 'btn-action', standButton = 'btn-sit-sub', reach = 1.5, seatedReach = 0.9, approachRange = 2.5, seats: seatActions = true } = {}
 ) {
-  const buttonElement = document.getElementById(button);
-  const standElement = document.getElementById(standButton);
+  // 案内のボタン。同じ id の要素がなければ作る。null を指定すると出さない
+  const created = [];
+  const ensureButton = (id) => {
+    if (id === null) return null;
+    let element = document.getElementById(id);
+    if (!element && addButton) created.push(element = addButton({ area: 'action', id, className: 'hidden' }));
+    // 表示の切り替えは class で行うため、HTML の hidden 属性が残っていると出てこない
+    element?.removeAttribute?.('hidden');
+    element?.classList.add('hidden');
+    return element;
+  };
+  const buttonElement = ensureButton(button);
+  const standElement = ensureButton(standButton);
   const listeners = [];
   const hookDisposers = [];
   const registrationDisposers = [];
@@ -255,6 +266,7 @@ export function createPlayerInteraction(
       for (const off of registrationDisposers.splice(0).reverse()) attempt(off);
       buttonElement?.classList.add('hidden');
       standElement?.classList.add('hidden');
+      for (const element of created) attempt(() => element.remove());
       if (failures.length) throw new AggregateError(failures, 'Player interaction disposal was incomplete');
       return true;
     }

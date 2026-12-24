@@ -11,6 +11,7 @@
 //   order: その節の並び順
 // 文言は metaroom/plugins/gamepad/lang/index.js の lang をアプリが登録する（Node のテストで JSON を読まないよう分けている）
 // 操作の名前は keybind レジストリの label、なければ lang の gamepad.action.<操作> を使う
+import { lang } from './lang/index.js';
 import { runCommand } from '../../input/controls.js';
 import { createGamepadInput, DEFAULT_GAMEPAD_BINDINGS, GAMEPAD_BUTTONS } from '../../input/gamepad.js';
 import { loadPref, savePref } from '../../prefs.js';
@@ -53,6 +54,7 @@ export default function gamepad({
 } = {}) {
   return {
     id: 'gamepad',
+    lang,
     setup(context) {
       const t = context.t ?? ((key) => key);
       // 画面を開いている間は、戻る・設定のボタンだけを受け付け、スティックで動かない

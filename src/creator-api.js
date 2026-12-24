@@ -147,7 +147,10 @@ export function createCreatorApi({ scene, hooks, invalidate = () => {} } = {}) {
 
   const addFloor = (options = {}) => {
     checkKeys('addFloor', options, SHAPE_KEYS);
-    const [width, , depth] = sizeOf('addFloor', options, [10, 1, 10]);
+    // 床に高さはないため、[幅, 奥行き] でも指定できる
+    const { size } = options;
+    const flat = Array.isArray(size) && size.length === 2 ? { size: [size[0], 1, size[1]] } : options;
+    const [width, , depth] = sizeOf('addFloor', flat, [10, 1, 10]);
     const mesh = place('addFloor', new THREE.PlaneGeometry(width, depth), options, [0, 0, 0], false);
     mesh.rotation.x = -Math.PI / 2;
     mesh.castShadow = false;

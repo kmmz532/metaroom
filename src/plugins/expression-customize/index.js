@@ -23,6 +23,7 @@ export const lang = { ja_jp, en_us };
 export default function expressionCustomize({ player: { view }, storageKey = 'expression-custom' }) {
   return {
     id: 'expression-customize',
+    lang,
     setup(context) {
       const { t, hooks, ui: { dialog, showToast } } = context;
       const save = (value) => savePref(storageKey, value);

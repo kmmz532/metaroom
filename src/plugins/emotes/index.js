@@ -24,6 +24,7 @@ export function createEmotes({ config = {}, t = (key) => key } = {}) {
 export default function emotes(options = {}) {
   return {
     id: 'emotes',
+    lang,
     setup(context) {
       const list = createEmotes({ t: context.t, ...options });
       for (const [id, def] of Object.entries(list)) context.register('emote', id, def);

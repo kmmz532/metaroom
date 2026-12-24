@@ -1,3 +1,5 @@
+import { pointOf } from '../point.js';
+
 // 物（EntityObject）と部品（Component）の基底クラス。描画・入力・通信に依存しない。
 //
 //   static state   : 最初の状態。共有・保存される。JSON にできる値だけを入れる。継承した分と合わせる
@@ -49,6 +51,7 @@ export class Component {
 }
 
 export class EntityObject {
+  // 物に付ける部品。class ではなく、作った部品を並べる: components = [new 部品()]
   components = [];
   #world = null;
   #id = null;
@@ -66,9 +69,9 @@ export class EntityObject {
 
   // 世界座標。ほかの物に付いている間も同じ
   get position() { return this.#home.dataOf(this).position; }
-  set position({ x, y, z }) { this.#home.setPose(this, { position: { x, y, z } }); }
+  set position(value) { this.#home.setPose(this, { position: pointOf(value) }); }
   get velocity() { return this.#home.dataOf(this).velocity; }
-  set velocity({ x, y, z }) { this.#home.writableDataOf(this).velocity = { x, y, z }; }
+  set velocity(value) { this.#home.writableDataOf(this).velocity = pointOf(value, { name: 'velocity' }); }
   get yaw() { return this.#home.dataOf(this).yaw; }
   set yaw(value) { this.#home.setPose(this, { yaw: value }); }
 

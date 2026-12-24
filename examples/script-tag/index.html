@@ -3,34 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>metaroom script tag example</title>
+<title>小さなカフェ</title>
 <link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css">
 <style>html,body{margin:0;height:100%;overflow:hidden}#canvas-container{position:fixed;inset:0}</style>
 </head>
 <body>
 <div id="canvas-container"></div>
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
+<script src="cafe.js"></script>
 <script>
-  // プラグインはURLで指定できる（相対URLはこのページ基準。httpsかlocalhostで配信すること）
-  const app = Metaroom.createMetaroom({ title: 'my room', plugins: ['./plugin.js'] });
-  app.pluginsReady.then((ids) => console.log('plugins loaded', ids));
-  // 箱を置く（当たり判定付き。follow で回転に追従する）。Three.js を直接触らなくてよい
-  const box = app.addBox({ position: [0, 1.4, -3], color: 0x39d5ff, collider: { follow: true } });
-  const hologram = Metaroom.createHologram({ group: app.scene, hooks: app.hooks, position: [1.8, 1.6, -3] });
-  hologram.setContent({ elements: [{ type: 'text', text: 'hello', size: 'title', align: 'center' }] });
-  // アバター付きプレイヤー。VRMのURLを直接指定する
-  // スティック・タッチボタンと毎フレームの更新は既定オン（touchControls / autoUpdate）
-  const player = Metaroom.createPlayer(app, {
+  const app = Metaroom.createMetaroom({ title: '小さなカフェ', plugins: [pluginCafe()] });
+  Metaroom.createPlayer(app, {
+    spawn: [0, 0, 2],
     avatar: { defaultModels: [
-      { id: 'mine', name: 'Mine', height: 1.545,
-        url: 'https://kmmz.jp/metaroom/avatars/pixel.vrm' }
+      { id: 'pixel', name: '紬', height: 1.545, url: 'https://kmmz.jp/metaroom/avatars/pixel.vrm' }
     ] }
   });
-  // デフォルトアバター一覧が欲しい場合は別タグを読み込む:
-  // <script src="https://kmmz.jp/metaroom/metaroom-default-avatars.min.js"></script>
-  // avatar: { defaultModels: MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS }
-  // アバター読み込み（モデル読込等）は既定プラグイン avatar-loader が出す
-  app.start((dt) => { box.rotation.y += dt; });
+  app.start();
 </script>
 </body>
 </html>

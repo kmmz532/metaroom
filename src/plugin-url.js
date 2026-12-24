@@ -8,6 +8,10 @@
 //     return { id: 'my-plugin', setup(context) { /* ... */ } };
 //   }
 //
+// URLの代わりに、手元のプラグインをそのまま並べることもできる（読み込みは要らない）。
+// 普通の <script src> で読んだプラグインはこの形で渡すため、file:// で開いたページでも使える。
+//   plugins: [pluginCafe(), 'https://example.com/other-plugin.js']
+//
 // 読み込んだコードはページと同じ権限で動く。サンドボックスではないので、
 // 信頼できるURLだけを指定すること。別オリジンのモジュールにはCORS許可が要る。
 
@@ -20,8 +24,15 @@ function loadError(url, reason, cause) {
   return error;
 }
 
-// 指定（文字列URLか { url, options }）を検証して、解決済みURLとoptionsにする
+// 指定（文字列URLか { url, options }）を検証して、解決済みURLとoptionsにする。
+// プラグインそのもの（{ id, setup }）は { plugin } にして返す
 export function normalizePluginUrlSpec(spec, baseUrl) {
+  if (typeof spec === 'function')
+    throw new Error(`プラグイン ${spec.name} は、呼び出した結果を渡してください: ${spec.name || 'myPlugin'}()`);
+  if (spec && typeof spec === 'object' && ('setup' in spec || 'id' in spec)) {
+    if (!spec.id || typeof spec.setup !== 'function') throw new Error('プラグインには id と setup が必要です');
+    return { plugin: spec };
+  }
   let url;
   let options = {};
   if (typeof spec === 'string') {
@@ -48,6 +59,12 @@ export function normalizePluginUrlSpec(spec, baseUrl) {
   if (resolved.username || resolved.password)
     throw loadError(resolved.href, '認証情報を含むURLは使えません');
   const localHttp = resolved.protocol === 'http:' && LOCAL_HOSTS.has(resolved.hostname);
+  if (resolved.protocol === 'file:')
+    throw loadError(
+      resolved.href,
+      'ファイルから直接開いたページでは、URLのプラグインを読み込めません。' +
+        '<script src="ファイル名"> で読み込み、plugins: [pluginCafe()] のように渡してください'
+    );
   if (resolved.protocol !== 'https:' && !localHttp)
     throw loadError(
       resolved.href,
@@ -58,17 +75,17 @@ export function normalizePluginUrlSpec(spec, baseUrl) {
 }
 
 // createMetaroom の plugins 指定を { load, exclude } にそろえる。
-// 配列は従来どおり URL の一覧。オブジェクト形では、読み込む URL（load）と
+// 配列はプラグインかURLの一覧。オブジェクト形では、入れるもの（load）と
 // 除外するプラグイン id（exclude）を分けて書ける。
-//   plugins: ['./my-plugin.js']
-//   plugins: { load: ['./my-plugin.js'], exclude: ['chat'] }
+//   plugins: [pluginCafe(), './my-plugin.js']
+//   plugins: { load: [pluginCafe()], exclude: ['chat'] }
 //   plugins: { exclude: ['chat'] }  // 除外だけ
 // script版では defaults（既定プラグインの組を入れるか。既定 true）と
 // options（{ 既定プラグインid: 設定 }）も書ける。Core自体は既定の組を持たない。
 export function normalizePluginsOption(plugins = []) {
   if (Array.isArray(plugins)) return { load: plugins, exclude: [], defaults: true, options: {} };
   if (!plugins || typeof plugins !== 'object')
-    throw new Error('createMetaroom: plugins はURLの配列か { load, exclude, defaults, options } で指定してください');
+    throw new Error('createMetaroom: plugins はプラグインかURLの配列、または { load, exclude, defaults, options } で指定してください');
   const unknown = Object.keys(plugins).filter(
     (key) => !['load', 'exclude', 'defaults', 'options'].includes(key)
   );
@@ -78,7 +95,7 @@ export function normalizePluginsOption(plugins = []) {
     );
   const load = plugins.load ?? [];
   if (!Array.isArray(load))
-    throw new Error('createMetaroom: plugins.load はURL（文字列か { url, options }）の配列で指定してください');
+    throw new Error('createMetaroom: plugins.load はプラグインかURL（文字列か { url, options }）の配列で指定してください');
   const exclude = plugins.exclude ?? [];
   if (!Array.isArray(exclude) || exclude.some((id) => typeof id !== 'string' || !id.trim()))
     throw new Error('createMetaroom: plugins.exclude はプラグインid（文字列）の配列で指定してください');
@@ -137,6 +154,12 @@ export function createPluginUrlLoader(host, { importModule, baseUrl, isDisposed 
   const loadModule = importModule ?? ((url) => import(/* @vite-ignore */ url));
   const loaded = new Map(); // 解決済みURL → 読み込みのPromise（同じURLは1回だけ）
 
+  async function usePlugin(plugin) {
+    host.use(plugin);
+    await (typeof host.ready === 'function' ? host.ready(plugin.id) : undefined);
+    return { id: plugin.id, url: null, api: host.plugins.get(plugin.id) };
+  }
+
   async function loadOne({ url, options }) {
     if (isDisposed?.()) throw loadError(url, 'アプリは終了しています');
     let module;
@@ -174,6 +197,7 @@ export function createPluginUrlLoader(host, { importModule, baseUrl, isDisposed 
     } catch (error) {
       return Promise.reject(error);
     }
+    if (normalized.plugin) return usePlugin(normalized.plugin);
     const existing = loaded.get(normalized.url);
     if (existing) return existing;
     const promise = loadOne(normalized);
@@ -192,7 +216,12 @@ export function createPluginUrlLoader(host, { importModule, baseUrl, isDisposed 
       throw loadError('', 'プラグインの指定は配列で渡してください');
     const normalized = specs.map((spec) => normalizePluginUrlSpec(spec, baseUrl));
     const results = [];
-    for (const spec of normalized) results.push(await loadPlugin(spec));
+    // URLの場合と順番をそろえる。同じ <script> の createPlayer が終わってから登録する
+    await null;
+    for (const spec of normalized) {
+      if (isDisposed?.()) break;
+      results.push(await loadPlugin(spec.plugin ?? spec));
+    }
     return results;
   }
 

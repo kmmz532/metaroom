@@ -46,11 +46,11 @@ test('script-tag example uses the published single file', () => {
   assert.match(html, /Metaroom\.createMetaroom/);
   // アバターはVRMのURLを直接指定する（デフォルト一覧は別タグ案内のみ）
   assert.match(html, /url: 'https:\/\/kmmz\.jp\/metaroom\/avatars\/pixel\.vrm'/);
-  assert.match(html, /metaroom-default-avatars\.min\.js/);
   assert.doesNotMatch(html, /defaultModels: Metaroom\.DEFAULT_AVATAR_MODELS/);
-  // プラグインはURLで指定する例（同梱の plugin.js）
-  assert.match(html, /plugins: \['\.\/plugin\.js'\]/);
-  assert.match(read('examples/script-tag/plugin.js'), /export default function helloPlugin/);
+  // ファイルから直接開けるよう、プラグインは普通の <script> で読んで渡す
+  assert.match(html, /<script src="cafe\.js"><\/script>/);
+  assert.match(html, /plugins: \[pluginCafe\(\)\]/);
+  assert.doesNotMatch(read('examples/script-tag/cafe.js'), /^\s*(import|export) /m);
 });
 
 test('avatar loading is part of the public entry (and so of the bundle)', () => {
