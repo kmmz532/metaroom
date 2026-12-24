@@ -54,10 +54,10 @@ export function createRoomCameraCutaway() {
   const originals = new Map();
   const cameraPosition = new THREE.Vector3();
 
-  function setVisible(object, visible) {
+  function setVisible(object, visible, allowReveal = false) {
     if (!object) return;
     if (!originals.has(object)) originals.set(object, object.visible);
-    object.visible = originals.get(object) && visible;
+    object.visible = allowReveal ? visible : originals.get(object) && visible;
   }
 
   function reset() {
@@ -68,7 +68,7 @@ export function createRoomCameraCutaway() {
 
   function update(room, camera, actor, height, enabled) {
     const config = room?.cameraCutaway;
-    if (!config || !enabled || !room.group?.visible || !worldPosition(camera, cameraPosition) ||
+    if (!config || !enabled || room.group?.visible === false || !worldPosition(camera, cameraPosition) ||
         !actor || ![actor.x, actor.y, actor.z, height].every(Number.isFinite)) {
       reset();
       return false;
@@ -94,7 +94,7 @@ export function createRoomCameraCutaway() {
         return entry !== null && entry < 0.995;
       });
       setVisible(part.object, !cut);
-      if (part.lower) setVisible(part.lower, cut);
+      if (part.lower) setVisible(part.lower, cut, true);
     }
 
     if (config.roof?.object) {
