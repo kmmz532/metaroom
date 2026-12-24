@@ -371,6 +371,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `action:accept` | 書き換え | 候補にするか（`true`）と操作。`false` を返すとその操作を候補から除く |
 | `action:find` | 判定 | なし。`false` を返すと操作を選ばない（出入口を通っている間は portal プラグインが止める） |
 | `action:select` | 書き換え | 選んだ操作と、届く操作（`[登録, 操作, 距離]`）の一覧。`null` を返すと操作を出さない |
+| `action:approach-failed` | 通知 | `{ action, reason, blockerId? }`。自動接近が失敗したとき。`reason` は `approach-blocked`（宣言した立ち位置が塞がっている）／`stalled`／`timeout`／`out-of-reach-on-arrival` |
 | `dialog:open` | 判定 | ダイアログの種類。`false` を返すと開かない |
 | `dialog:open` | 通知 | ダイアログの種類 |
 | `dialog:close` | 通知 | ダイアログの種類 |

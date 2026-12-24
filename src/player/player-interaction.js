@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { InteractionReach, finitePoint, positionOf } from '../interaction/interaction-reach.js';
 import { keyLabel } from '../input/key-bindings.js';
 import { createActions } from '../interaction/actions.js';
+import { poseBlocker } from '../world/placement.js';
 import { keyCapIcon, mouseRightIcon, renderActionPrompt } from '../ui/action-prompt.js';
 
 export function createPlayerInteraction(
-  { host, hooks, t, bindings, group, sitState, sitting, seats, spatial = null, colliders = () => [], reachHeight = () => 1, isBlocked, camera, view, firstPerson, secondPerson },
+  { host, hooks, t, bindings, group, sitState, sitting, seats, spatial = null, colliders = () => [], reachHeight = () => 1, radius = 0.35, isBlocked, camera, view, firstPerson, secondPerson },
   { button = 'btn-action', standButton = 'btn-sit-sub', reach = 1.5, seatedReach = 0.9, approachRange = 2.5, seats: seatActions = true } = {}
 ) {
   const buttonElement = document.getElementById(button);
@@ -64,6 +65,12 @@ export function createPlayerInteraction(
   });
 
   let approaching = null;
+  // 自動接近の失敗は黙って消さず、理由付きで通知する（V2-03）。
+  const failApproach = (action, reason, detail = {}) => {
+    approaching = null;
+    hooks.emit('action:approach-failed', { action, reason, ...detail });
+    return null;
+  };
   const approachPosition = (state, out) => {
     let target = state.action.approachTarget;
     if (typeof target === 'function') target = target(group.position, state.action);
@@ -119,6 +126,13 @@ export function createPlayerInteraction(
         lastRemaining: Infinity
       };
       state.lastRemaining = remaining(state, pointB);
+      // 宣言された立ち位置そのものが塞がっていたら、押し続ける前に止める。
+      // 既定の接近先は対象の点（家具の内部）なので対象外。
+      if (customTarget) {
+        const pose = approachPosition(state, pointB);
+        const blocker = pose && poseBlocker([pose.x, group.position.y, pose.z], colliders(), { radius });
+        if (blocker) return failApproach(action, 'approach-blocked', { blockerId: blocker.id ?? null });
+      }
       if (Number.isFinite(state.lastRemaining) && state.lastRemaining > 0.02) {
         approaching = state;
         return action;
@@ -210,13 +224,15 @@ export function createPlayerInteraction(
             approaching = null;
             const distance = distanceTo(state.action.target, state.action) - (state.action.margin ?? 0);
             if (distance <= (state.action.reach ?? activeReach()) && state.selection.isCurrent()) execute(state.action);
+            else failApproach(state.action, 'out-of-reach-on-arrival');
           } else {
             state.elapsed += Math.max(0, dt);
             if (left < state.lastRemaining - 0.004) state.stalled = 0;
             else state.stalled += Math.max(0, dt);
             state.lastRemaining = left;
             // 進めない・対象が遠すぎる場合に、同じ方向へ押し続けない。
-            if (state.stalled > 1.2 || state.elapsed > 15) approaching = null;
+            if (state.stalled > 1.2) failApproach(state.action, 'stalled');
+            else if (state.elapsed > 15) failApproach(state.action, 'timeout');
           }
         }
       }

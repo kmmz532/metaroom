@@ -35,7 +35,7 @@ Object / Entityが持つ論理形状からSpatial Query用の形状を生成す�
 - `interaction/InteractionReach`（`src/interaction/interaction-reach.js`）：Actorの位置、操作点・形状、身体の高さを用いた距離と遮蔽条件。プレイヤーUI・入力・移動開始は `player/player-interaction.js` に残す。
 - 候補選択、接近中、実行直前で遮蔽を確認する。点アンカーがColliderの内部にある場合のみ終端区間を許容する。明示的な操作形状では面までの線分を確認する。意図的な非物理操作には `occlusion: false`、移動衝突のみのColliderには `blocksInteraction: false` を指定できる。
 
-この方式は現在のCollider契約を使う初期実装である。管理済みObjectでは `WorldObject` の資源所属が一致するColliderのみ終端区間を許容し、破棄済み個体を拒否する。未移行の点アンカーと未管理Collider間には従来の終端許容が残る。接近時は登録世代も検証するため、登録解除や同一IDでの再登録後に古い操作は発火しない。同じ登録関数内で入れ替わる未管理対象・裏面の制約・到達可能なApproach Pose、Authority検証、実機の操作感は未完了。高さは姿勢による近似であり、手の可動範囲ではない。
+この方式は現在のCollider契約を使う初期実装である。管理済みObjectでは `WorldObject` の資源所属が一致するColliderのみ終端区間を許容し、破棄済み個体を拒否する。未移行の点アンカーと未管理Collider間には従来の終端許容が残る。接近時は登録世代も検証するため、登録解除や同一IDでの再登録後に古い操作は発火しない。宣言されたApproach Pose（`approachTarget`）は接近開始前に実Collider（`minX`/`topY`/`round` 等の通常形式）で塞がりを確かめ、塞がっていれば押し続けず `action:approach-failed`（理由 `approach-blocked` と塞いだColliderのid）で通知する。停滞・時間切れ・到着時に届かない場合も同じ通知に理由が入る。配置診断 `checkPlacement`／`poseBlocker`（`metaroom/world`）も同じCollider形式で座席・Spawn・接近位置を検査できる。同じ登録関数内で入れ替わる未管理対象・裏面の制約・Authority検証、実機の操作感は未完了。高さは姿勢による近似であり、手の可動範囲ではない。
 
 ### 操作別の調整
 

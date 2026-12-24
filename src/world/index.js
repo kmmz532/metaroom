@@ -4,5 +4,5 @@ export { WorldRuntime } from './world-runtime.js';
 export { createWorldHost, createWorldReplica } from './world-sharing.js';
 export { createWorldSharingEndpoint, WORLD_SHARING_MESSAGES } from './world-sharing-endpoint.js';
 export { createDestinationRegistry, createTransition, destinationKey } from './destination.js';
-export { checkPlacement, auditColliderHeights } from './placement.js';
+export { checkPlacement, poseBlocker, auditColliderHeights } from './placement.js';
 export { attach, createAttachment } from './attachment.js';

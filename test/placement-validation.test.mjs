@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkPlacement } from '../src/world/placement.js';
+import { checkPlacement, poseBlocker } from '../src/world/placement.js';
 
 // Casino VIP sofa: seat approach in front, low table blocking it.
+// Colliders use the real movement shape { minX, maxX, minZ, maxZ, topY }.
 const sofa = {
   targetId: 'vip-sofa-1', kind: 'seat',
   approachPoses: [{ position: [0, 3.9, 0.82] }, { position: [0.8, 3.9, 0.82] }]
 };
-const tableBlocking = [{ id: 'low-table', min: [-1, 3.9, 0.4], max: [1, 4.3, 1.2] }];
-const tableMoved = [{ id: 'low-table', min: [-1, 3.9, 1.6], max: [1, 4.3, 2.4] }];
+const tableBlocking = [{ id: 'low-table', minX: -1, maxX: 1, minZ: 0.4, maxZ: 1.2, minY: 3.9, topY: 4.3 }];
+const tableMoved = [{ id: 'low-table', minX: -1, maxX: 1, minZ: 1.6, maxZ: 2.4, minY: 3.9, topY: 4.3 }];
 
 test('blocked seat approach is an error, moved table clears it', () => {
   const blocked = checkPlacement([sofa], tableBlocking);
@@ -20,13 +21,28 @@ test('blocked seat approach is an error, moved table clears it', () => {
 
 test('spawn overlap, waiver rules and tight clearance', () => {
   const spawn = { targetId: 'entrance', kind: 'spawn', approachPoses: [{ position: [0, 0, 0] }] };
-  const wall = [{ id: 'wall', min: [-1, 0, -1], max: [1, 3, 1] }];
+  const wall = [{ id: 'wall', minX: -1, maxX: 1, minZ: -1, maxZ: 1, topY: 3 }];
   assert.equal(checkPlacement([spawn], wall)[0].kind, 'spawn-blocked');
   assert.deepEqual(checkPlacement([{ ...sofa, waiver: { reason: '意図的な狭さ' } }], tableBlocking), []);
   assert.equal(checkPlacement([{ ...sofa, waiver: {} }], tableBlocking)[0].kind, 'waiver-without-reason');
   const oneFree = checkPlacement([sofa],
-    [{ id: 'side', min: [0.5, 3.9, 0.4], max: [1.2, 4.3, 1.2] }]);
+    [{ id: 'side', minX: 0.5, maxX: 1.2, minZ: 0.4, maxZ: 1.2, minY: 3.9, topY: 4.3 }]);
   assert.equal(oneFree[0].severity, 'warning');
+});
+
+test('poseBlocker follows round, overhead and stand-on-top colliders', () => {
+  const column = { id: 'column', minX: -1, maxX: 1, minZ: -1, maxZ: 1, round: true, topY: 3 };
+  // Corner of the bounding box is outside the cylinder.
+  assert.equal(poseBlocker([1.1, 0, 1.1], [column]), null);
+  assert.equal(poseBlocker([0.5, 0, 0], [column])?.id, 'column');
+  const sign = { id: 'sign', minX: -1, maxX: 1, minZ: -1, maxZ: 1, minY: 2.2, topY: 2.6 };
+  assert.equal(poseBlocker([0, 0, 0], [sign]), null);
+  const pedestal = { id: 'pedestal', minX: -1, maxX: 1, minZ: -1, maxZ: 1, topY: 0.4 };
+  assert.equal(poseBlocker([0, 0.4, 0], [pedestal]), null);
+  assert.equal(poseBlocker([0, 0, 0], [pedestal])?.id, 'pedestal');
+  // A malformed collider or pose never crashes the check.
+  assert.equal(poseBlocker([0, 0, 0], [{ id: 'broken' }, null]), null);
+  assert.equal(poseBlocker(null, [column]), null);
 });
 
 test('collider height audit counts unspecified heights', async () => {

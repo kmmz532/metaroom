@@ -2,6 +2,7 @@
 // 一覧にない名前で登録すると警告する（タイプミス検出）。
 export const KNOWN_HOOKS = new Set([
   'action:accept',
+  'action:approach-failed',
   'action:enabled',
   'action:find',
   'action:select',

@@ -159,3 +159,21 @@ test('first stage and a selection filter cannot bypass occlusion', () => {
   assert.equal(interaction.run(), action);
   assert.equal(used, 1);
 });
+
+test('a blocked declared approach pose fails with a reason instead of pushing into furniture', () => {
+  let used = 0;
+  const failures = [];
+  const table = { id: 'low-table', minX: 0.7, maxX: 1.3, minZ: -0.5, maxZ: 0.5, topY: 0.4 };
+  const action = { target: { x: 2, y: 1, z: 0 }, approachTarget: { x: 1, z: 0 }, reach: 1.25, run: () => used++ };
+  const { hooks, interaction } = setup(action, { colliders: () => [table] });
+  hooks.on('action:approach-failed', (failure) => failures.push(failure));
+  assert.equal(interaction.run(), null);
+  assert.equal(interaction.isApproaching(), false);
+  assert.equal(used, 0);
+  assert.deepEqual(failures.map(({ reason, blockerId }) => ({ reason, blockerId })),
+    [{ reason: 'approach-blocked', blockerId: 'low-table' }]);
+  // Moving the table away lets the same declaration approach and run.
+  table.minZ = 2; table.maxZ = 3;
+  assert.equal(interaction.run(), action);
+  assert.equal(interaction.isApproaching(), true);
+});

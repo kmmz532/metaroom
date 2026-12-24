@@ -673,6 +673,7 @@ export function createPlayer(
             host, hooks, t, bindings, group, sitState, sitting, seats, spatial, isBlocked, camera, view, firstPerson,
             secondPerson: () => view.state.mode === VIEW.SECOND,
             colliders: () => characterMovement.world.colliders(),
+            radius,
             reachHeight: () => avatar.height * (movement.isProne() ? 0.15 : 0.65 - 0.25 * movement.state.crouchBlend)
           },
           interactionOptions
