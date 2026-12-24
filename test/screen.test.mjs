@@ -3,6 +3,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import * as THREE from 'three';
 import { createPluginHost } from '../src/plugins.js';
 import screen, { projectQuad } from '../src/plugins/screen/index.js';
+import { createScreen } from '../src/plugins/screen/surface.js';
 
 const element = () => ({ style: {}, append() {}, setAttribute() {}, remove() {} });
 const saved = {};
@@ -76,4 +77,12 @@ test('カメラが別の物の子でも、ワールド座標で表裏を判定�
   rig.updateMatrixWorld(true);
   const mesh = new THREE.Object3D();
   assert.ok(projectQuad(mesh, [1, 1], camera, { width: 800, height: 600 }));
+});
+
+
+test('Code Lab 用の透過オクルーダー設定を受け付ける', () => {
+  const group = new THREE.Group();
+  const api = createScreen({ group, includeTransparentOccluders: true });
+  assert.equal(api.panel.material.depthTest, true);
+  api.dispose();
 });
