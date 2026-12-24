@@ -38,7 +38,10 @@ export class Player {
   // 位置が届いていない参加者は null
   get position() { return this.pose.position; }
   get forward() { return { x: Math.sin(this.pose.yaw), y: 0, z: Math.cos(this.pose.yaw) }; }
+  // follow() に渡す体の点
   point(name) { return { player: this.id, point: name }; }
+  // 体の点の今の位置。操作している本人の画面と Host 以外では null になる
+  at(name) { return this.pose?.points[name] ?? null; }
 }
 
 const finite = (v) => v !== null && typeof v === 'object' && ['x', 'y', 'z'].every((axis) => Number.isFinite(v[axis]));
@@ -57,6 +60,7 @@ export class EntityWorld {
   #players = new Map();
   #tick = 0;
   #random;
+  #loaded = new Map(); // id → 最後に load で当てたデータ。以後に変えていなければ、当て直しを省く
   #journal = null; // ルールの実行中だけ、触れた物の実行前のデータ
   #onError;
 
@@ -113,6 +117,7 @@ export class EntityWorld {
     for (const part of record.parts) this.#slots.delete(part);
     this.#records.delete(id);
     this.#data.delete(id);
+    this.#loaded.delete(id);
     this.changed.delete(id);
     record.object.attach(null);
     return true;
@@ -159,6 +164,7 @@ export class EntityWorld {
       const result = rule();
       for (const id of journal.keys()) {
         immutableData(this.#data.get(id));
+        this.#loaded.delete(id);
         this.changed.add(id);
       }
       return result;
@@ -283,13 +289,14 @@ export class EntityWorld {
     this.#random = random;
     for (const [id, record] of this.#records) {
       const data = Object.hasOwn(objects, id) ? objects[id] : null;
-      if (!data) continue;
+      if (!data || this.#loaded.get(id) === data) continue;
       if (!fits(data, record)) {
         if (!record.failed) this.#onError(new Error(`${id}: 受け取った状態の形が、この版の定義と合いません`));
         record.failed = true;
         continue;
       }
       this.#data.set(id, copy(data));
+      this.#loaded.set(id, data);
       this.changed.add(id);
     }
     this.#players = new Map(Object.entries(players).map(([id, pose]) => [id, new Player(id, pose && copy(pose))]));

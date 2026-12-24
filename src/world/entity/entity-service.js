@@ -11,6 +11,7 @@ const MAX_STEPS = 33;
 export function createEntityService({ hooks, registries, scene, player: getPlayer, t = (key) => key, notify = () => {}, invalidate = () => {} }) {
   const world = new EntityWorld({ seed: Math.trunc(Math.random() * 0xffffffff) });
   const placed = new Map(); // id → { object, view, motion, label, prompts, dirty }
+  const points = new Map(); // 名前 → 自分の体の点を返す関数
   const hand = new THREE.Vector3();
   let transport = null;
   let session = null;
@@ -28,7 +29,12 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     const bone = player.poseContext?.()?.rig?.rightHand;
     if (bone?.isObject3D) bone.getWorldPosition(hand);
     else hand.set(x + Math.sin(yaw) * 0.65, y + 1, z + Math.cos(yaw) * 0.65);
-    return { position: { x, y, z }, yaw, points: { rightHand: { x: hand.x, y: hand.y, z: hand.z } } };
+    const own = { rightHand: { x: hand.x, y: hand.y, z: hand.z } };
+    for (const [name, read] of points) {
+      const at = read();
+      if (at) own[name] = { x: at.x, y: at.y, z: at.z };
+    }
+    return { position: { x, y, z }, yaw, points: own };
   }
 
   const corrected = (differences) => {
@@ -166,6 +172,13 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       };
     },
     perform,
+    // 自分の体の点を追加する。read(): 世界座標か、使わない間は null。
+    // 規則では player.point(name) に付けて動かすか、player.at(name) で位置を読む。取り除く関数を返す
+    point(name, read) {
+      if (name === 'rightHand' || points.has(name)) throw new Error(`体の点の名前が重複しています: ${name}`);
+      points.set(name, read);
+      return () => points.delete(name);
+    },
     get: (id) => world.object(id),
     // 自分の参加者 id。持ち主の判定に使う
     get selfId() { return selfId; },
