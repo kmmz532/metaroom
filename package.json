@@ -32,7 +32,8 @@
     "portal:views": "node scripts/portal-views.mjs",
     "presample:build": "npm run sample:assets",
     "portal:visibility": "vite experiments/portal-visibility",
-    "bundle:build": "vite build --config vite.bundle.config.js && vite build --config vite.bundle-core.config.js && vite build --config vite.default-avatars.config.js && node scripts/copy-versioned-bundle.mjs dist-bundle && node scripts/check-bundle-css.mjs dist-bundle"
+    "bundle:build": "vite build --config vite.bundle.config.js && vite build --config vite.bundle-core.config.js && vite build --config vite.default-avatars.config.js && node scripts/copy-versioned-bundle.mjs dist-bundle && node scripts/check-bundle-css.mjs dist-bundle",
+    "v2:catalog": "node scripts/v2-catalog.mjs"
   },
   "peerDependencies": {
     "@metaroom/avatar": "*",
