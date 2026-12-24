@@ -214,6 +214,12 @@ export function createResonanceNodes(THREE, options = {}) {
   let autoEcho = true;
   const playbackRates = [0.5, 1, 1.5, 2];
   let playbackRateIndex = 1;
+  const rateKey = 'metaroom:ai-test:resonance:playback-rate';
+  try {
+    const savedRate = Number(globalThis.localStorage.getItem(rateKey));
+    const savedIndex = playbackRates.indexOf(savedRate);
+    if (savedIndex >= 0) playbackRateIndex = savedIndex;
+  } catch { /* Storage unavailable: retain the default rate. */ }
 
   // A single reusable light traces the next note during the echo.
   const trailGeo = new THREE.SphereGeometry(0.075, 12, 8);
@@ -547,6 +553,9 @@ export function createResonanceNodes(THREE, options = {}) {
     cyclePlaybackRate() {
       const previous = playbackRates[playbackRateIndex];
       playbackRateIndex = (playbackRateIndex + 1) % playbackRates.length;
+      try {
+        globalThis.localStorage.setItem(rateKey, String(playbackRates[playbackRateIndex]));
+      } catch { /* Retain the session setting. */ }
       const rate = playbackRates[playbackRateIndex];
       // Preserve beat progress when changing speed during playback.
       echoTimer *= previous / rate;
