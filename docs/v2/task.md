@@ -26,7 +26,7 @@
 
 | ID / 状態 | 作業・成果 | 依存 / 完了条件 |
 | --- | --- | --- |
-| V2-01 / 検証待ち | 基準Worldと評価シナリオを作成。2階、別Room、操作Shape、静的/動的表示、共有装置、Seed。既存デバッグ・テストを再利用。2026-12-24に現在のmainで再実行し、基準World＋共有＋WorldRuntimeのNodeテスト20件合格（TODOなし）と計測を[baseline.md](baseline.md)に記録。配信中の基準World到達とCI/デプロイ成功も確認。 | A1–A11の再現に使える小さなfixtureと起動手順はある。残りは実ブラウザでの上下階移動・座席選択・操作候補表示と、A7復帰の実ブラウザ証拠。 |
+| V2-01 / 検証待ち | 基準Worldと評価シナリオを作成。2階、別Room、操作Shape、静的/動的表示、共有装置、Seed。既存デバッグ・テストを再利用。2026-12-24に現在のmainで再実行し、基準World＋共有＋WorldRuntimeのNodeテスト20件合格（TODOなし）と計測を[baseline.md](baseline.md)に記録。配信中の基準World到達とCI/デプロイ成功も確認。 | A1–A11の再現に使える小さなfixtureと起動手順はある。A1・A2・A3・A7の操作はHeadless Chromeで合格（[baseline.md](baseline.md)）。残りは実機での確認。 |
 | V2-02 / 実施中 | 現行基準と開発コストを測る。2026-12-24にカタログを再計測し、計測を `npm run v2:catalog` で再現可能にした。配信物の取得量（全部入りgzip約561kB、軽い版約466kB、Sample初期JS約743kB）も実測して[catalog.md](catalog.md)に記録。 | V2-01のシナリオ、[評価方法](maintainability.md)。関連source/exports/Hook登録と取得量は記録済み。残りは実行負荷の内訳（フレーム時間・draw calls）と操作可能までの時間の実ブラウザ計測。 |
 | V2-03 / 実施中 | 操作候補の直接操作優先・支持面問い合わせの一本化・基本遮蔽を実装。基準階段・壁越し操作はNodeで合格。PC/タッチからの操作候補、Shape・Reach・自動接近・到着検証を小物/大型/上下階に統一。Collider/Spawn/Approach Poseの診断表示・配置チェックを試作。2026-12-24に配置チェック（`checkPlacement`）を実Collider形式（`minX`/`topY`/`round`）へ統一し（旧 `min`/`max` 配列形式は廃止）、宣言された接近位置が塞がれている自動接近は開始前に理由付き通知 `action:approach-failed` で止めるようにした（停滞・時間切れ・到着時不達も同通知）。 | V2-01、A1/A2。現行テストに同条件の回帰追加、範囲と方式の計測。残りは診断表示の画面化、裏面制約、実ブラウザでの操作感。必要なら物理方式を比較。 |
 | V2-04 / 実施中 | Portal/メニュー/再スポーン共通の局所Destination、遷移状態・取消・失敗復帰。 | V2-01、A3。[World Navigation](world-navigation.md)。既存Garden/Which Shojiの動作を維持。局所Destination契約（`src/world/destination.js`：登録・解決・遷移中の重複拒否・取消・失敗時現状維持）を実装しNodeテスト済み。Sampleの場所メニュー/再スポーンは `sample/navigation.js` 経由で接続済み（`roomId`）。Portal本体も `destinationRef`＋Destination登録で到着位置・向きを解決し、解決失敗時はその場に留まって `portal:failed`（理由付き）を通知する。Sampleのゲート到着地点はsample-worldがDestination登録する。 |
@@ -40,7 +40,7 @@
 | V2-11 / 待機 | MVP受入・配布レビュー（対応環境、性能、互換、失敗、権限、データ、文書）。 | A1–A11の証拠、実機・実通信・制作者試験、基準値を確定。未確認を明示、重大問題を解決するまで完了にしない。 |
 | V2-12 / 実施中 | Schedulerに汎用の `scheduleAt(time)` / `scheduleIn(delay)` を追加し、app/Plugin contextへ公開。Plugin unload時の予約取消も接続。まばたきはその最初の利用例。RemoteとLocalのAvatar PresentationはTransform/Morph/Material変化を共通判定し、活動中だけそれぞれLeaseを保持する。Remoteのまばたき時はAvatar LODを一度強制更新する。Remote Playbackは壁時計ベースで進め、通常の手動dt経路は維持。Animation Loopの停止・再開は実装済み。 | [Rendering](rendering.md)、V2-02。残るframe/Player/Plugin consumer移行、停止・再開・Plugin unload・XR・撮影・Context復帰の回帰試験。app.dispose()でScheduler予約・Leaseを一括解放する。一般Scene ObjectのOcclusion Cullingは未実装で別途評価。部分更新も別Prototypeとして効果を測定。 |
 
-**次の具体作業**: V2-13の残り、V2-01の残り（実ブラウザでの上下階移動・座席選択・操作候補表示）、V2-07復帰・寿命の実ブラウザ証拠（A7）、A9制作者試験本番、V2-05の移行費用・置換範囲。機能追加より検証を優先する。
+**次の具体作業**: V2-13の残り、V2-01とV2-07の実機確認（操作・バックグラウンド復帰）、A3の失敗時挙動、A9制作者試験本番、V2-05の移行費用・置換範囲。機能追加より検証を優先する。
 
 描画設定は「映像」→「オンデマンドレンダリング」で切り替える。既定はオン（アイドル時に描画Loopを停止）。オフにするとアイドル時も連続描画する。ユーザーが指定した最大フレームレート、ブラウザーのバックグラウンド制限、端末スリープは上書きしない。シミュレーション時計・ネットワーク処理の継続可否とは独立させる。
 

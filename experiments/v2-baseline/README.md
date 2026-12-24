@@ -34,7 +34,10 @@ For a local run with Google Chrome installed:
 npm install --no-save --package-lock=false playwright@1.62.1
 npm run v2:baseline:build
 node scripts/verify-world-snapshot-browser.mjs
+node scripts/verify-baseline-play-browser.mjs
 ```
+
+`verify-baseline-play-browser.mjs` plays the same build with real key, mouse and emulated touch input: stairs and seats on both floors, prompts and automatic approach, portal and menu travel, and WebGL context loss. Page visibility is simulated.
 
 Use `METAROOM_CHROME_PATH` for a non-default Chromium executable or `METAROOM_PLAYWRIGHT_MODULE` for an external Playwright installation. This is desktop headless Chrome with software WebGL; it is not a mobile, GPU-performance or real-device test.
 

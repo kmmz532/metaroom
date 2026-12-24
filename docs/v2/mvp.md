@@ -50,19 +50,19 @@ Local proofは先に完成させるが、MVPをLocalだけで打ち切るかど�
 
 | ID | 証拠 | 未証拠・次に埋めるもの |
 | --- | --- | --- |
-| A1 | 基準World階段・座席のNode検証、カジノVIPソファ到達シミュレーション | 実ブラウザでの上下階移動と座席選択。カジノ椅子は利用者確認待ち |
-| A2 | V2-03直接操作優先・遮蔽のNode検証 | 実ブラウザでの操作候補表示 |
-| A3 | Destination契約と基準World Portal/メニュー・Sampleメニュー接続、Nodeテスト | Sample実ブラウザでの遷移と連打・失敗時挙動 |
+| A1 | 基準World階段・座席のNode・Headless Chrome検証、カジノVIPソファ到達シミュレーション | カジノ椅子は利用者確認待ち |
+| A2 | 操作候補・遮蔽・自動接近のNode・Headless Chrome検証 | 実機での操作、移動・破棄された対象への接近中止のブラウザー確認 |
+| A3 | Destination契約と基準World Portal/メニュー・Sampleメニュー接続、Nodeテスト。基準Worldの到着一致・連打はHeadless Chromeで確認 | Sample実ブラウザでの遷移、失敗時挙動 |
 | A4 | `context.entities` と基準扉・Sample共有装置、表示なし検証、表示破棄・再構築と操作登録の失効テスト | 既存Stateの置換範囲・移行費用 |
 | A5 | Snapshot保存/Export/Importと競合拒否（V2-06完了）。複数タブの古い版による上書き拒否・破損データの保持はChrome CIで確認 | Storage書込失敗、増減する物を含む実ブラウザ保存 |
 | A6 | 実機2台で扉同期確認、途中参加・離脱・再参加のNode検証 | Sample共有装置の実2Client確認 |
-| A7 | Canvasテクスチャ復帰（可視優先・予算内再アップロード）のNodeテスト | バックグラウンド復帰・Context Lossの実ブラウザ確認 |
+| A7 | Canvasテクスチャ復帰（可視優先・予算内再アップロード）のNodeテスト。Context Lossからの文字・入力の復帰はHeadless Chromeで確認 | 実機でのバックグラウンド復帰・画面ロック |
 | A8 | Manifest適合検査・登録時拒否・diagnostics。setup失敗時・停止時の登録解除はNodeテストで確認（`test/plugins.test.mjs`、`test/plugin-group.test.mjs`） | 標準Plugin各種のGPU・UI資源の解放 |
 | A9 | V2-10早期スモーク（公開文書のみで装置作成成功）、`metaroom/world`入口、最小テンプレート | 別Worldを最後まで作る制作者試験本番 |
 | A10 | WorldAction検証・拒否code・サイズ上限、非メンバー拒否 | 巨大/不正入力の網羅 |
 | A11 | Host離脱通知、遷移失敗時の現状維持 | 通知の入力方式非依存、オフライン・旧Build |
 
-2026-12-24に基準Worldを現在のmainで再実行し、Nodeテスト20件合格と計測を[baseline.md](baseline.md)に記録した。次は機能追加より、A1/A2/A3/A7の実ブラウザ証拠とA9本番を優先する。
+2026-12-24に基準Worldを現在のmainで再実行し、Nodeテスト20件合格と計測を[baseline.md](baseline.md)に記録した。次は機能追加より、A3の失敗時挙動、A7の実機確認、A9本番を優先する。
 
 ## 検証の種類と品質
 
