@@ -17,7 +17,7 @@
 | Avatar | `src/avatar/`：複数形式ロード、Pose/表情、デフォルトAvatar、個別共有 | Format Providerと論理Avatar/Colliderの境界、入力上限・Placeholder・共通異常処理の整理。全形式の完全互換は未確立 |
 | UI・入力 | `src/ui/`、`src/input/`、ゲームPlugin：共通メニュー・Prompt・画面・タッチ/キーボード等 | UI Host/Provider、所有者、置換/解除、Focus/タッチキャンセル、World/Platform境界の統一は未完成 |
 | Presentation | `src/app.js`、`src/canvas-texture.js`、shader-readiness等：描画・品質調整・起動/部屋準備、復帰補修。Client / Player / Plugin / Scheduler / UIの `dispose()` 経路を追加 | GPU資源世代・CPUソース・論理State・Scopeの契約、Canvas/WebGL復元時の実機計測、一律の資源予算、全Pluginの資源解放適合は未完成 |
-| コンテンツ/制作 | npm exports、World/Pluginのサンプル（`examples/minimal-world`）、script版（版URL付き）、既存Asset Loader、独立p2p/avatar Library。公開API安定性区分（`src/api-stability.js`）とManifest・Version適合検査 | `examples/minimal-world` が公開入口のみ（`metaroom/world` / `metaroom/plugin-host`）を使う固定fixtureで、内部importの混入はテストで弾く。A9制作者試験本番、配布時の署名・更新UIは未実施・未実装 |
+| コンテンツ/制作 | npm exports、World/Pluginのサンプル（`examples/minimal-world`）、script版（版URL付き）、既存Asset Loader、独立p2p/avatar Library。公開API安定性区分（`src/api-stability.js`）とManifest・Version適合検査 | `examples/minimal-world` が公開入口のみ（`metaroom/world` / `metaroom/plugin-host`）を使う固定fixtureで、内部importの混入はテストで弾く。A9の再試験、配布時の署名・更新UIは未実施・未実装 |
 | AI | sampleのMetAI、共通Characterやゲーム別ロジック | AIは実行時機能として任意。制作支援向け機械可読API・World Inspector、外部AIに依存しない制作試験は未完成 |
 
 参照: [現行API](../plugin-api.md)、[現行Runtime](../world-runtime.md)、[実装設計レビュー](../design-review-and-history.md)。これらは現行の証拠であり、採用するv2方式ではない。
