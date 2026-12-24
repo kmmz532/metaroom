@@ -1,4 +1,4 @@
-import { cleanCustomValue, createUvIslandMask, customizationPalette, recolorPixels, stampStroke } from '../../avatar/appearance-model.js';
+import { cleanCustomValue, createUvIslandMask, customizationPalette, recolorPixels, shadePixels, stampStroke } from '../../avatar/appearance-model.js';
 import { compactVrm } from './vrm-compact.js';
 import { applyShape } from './vrm-shape.js';
 
@@ -158,29 +158,49 @@ async function bakeColors(model, binary, views, definition, colors, paint, appen
     const image = model.images[original.source];
     if (image.mimeType === 'image/ktx2')
       throw new Error('KTX2 textures cannot be recoloured for VRM export');
+    let before, after;
     const png = await encodeTexture(readImage(image.bufferView, image.mimeType), readImage(layer.view, 'image/png'),
       (pixels, mask, width, height) => {
-        recolorPixels(pixels, pixels.slice(), mask, base, target, changed);
+        before = pixels.slice();
+        recolorPixels(pixels, before, mask, base, target, changed);
         const basePixels = pixels.slice();
         const triangles = strokes.length ? uvTriangles(model, views, index) : [];
         const uvMask = triangles.length ? createUvIslandMask(triangles, width, height) : null;
         for (const stroke of strokes) stampStroke(pixels, width, height, stroke, basePixels, uvMask);
+        after = pixels;
       });
-    const source = model.images.length;
-    model.images.push({ name: image.name, mimeType: 'image/png', bufferView: append(new Uint8Array(await png.arrayBuffer())) });
-    const texture = model.textures.length;
-    model.textures.push({ sampler: original.sampler, source });
+    const addTexture = async (blob, { name }, { sampler }) => {
+      const source = model.images.push({
+        name, mimeType: 'image/png', bufferView: append(new Uint8Array(await blob.arrayBuffer()))
+      }) - 1;
+      return model.textures.push({ sampler, source }) - 1;
+    };
+    const texture = await addTexture(png, image, original);
     // Replace every slot that pointed at the original texture (outline,
     // matcap, rim, ...), or they keep the old colour.
     const originalIndex = legacy?._MainTex ?? baseColor?.index;
-    const walk = (value) => {
-      if (!value || typeof value !== 'object') return;
-      if (value.index === originalIndex) value.index = texture;
-      for (const child of Object.values(value)) walk(child);
+    const replace = (from, to) => {
+      const walk = (value) => {
+        if (!value || typeof value !== 'object') return;
+        if (value.index === from) value.index = to;
+        for (const child of Object.values(value)) walk(child);
+      };
+      walk(material);
+      if (legacy) for (const key of Object.keys(legacy))
+        if (legacy[key] === from) legacy[key] = to;
     };
-    walk(material);
-    if (legacy) for (const key of Object.keys(legacy))
-      if (legacy[key] === originalIndex) legacy[key] = texture;
+    replace(originalIndex, texture);
+    // A separate shade texture must follow the new colours as well.
+    const shadeIndex = legacy?._ShadeTexture ?? material.extensions?.VRMC_materials_mtoon?.shadeMultiplyTexture?.index;
+    const shade = model.textures[shadeIndex];
+    if (!shade || shadeIndex === texture) continue;
+    const shadeImage = model.images[shade.source];
+    const shadePng = await encodeTexture(readImage(shadeImage.bufferView, shadeImage.mimeType), readImage(layer.view, 'image/png'),
+      (pixels) => {
+        if (pixels.length !== before.length) throw new Error('The shade texture must be the same size as the main texture');
+        shadePixels(pixels, after, before, pixels.slice());
+      });
+    replace(shadeIndex, await addTexture(shadePng, shadeImage, shade));
   }
 }
 

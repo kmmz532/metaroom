@@ -144,6 +144,9 @@ test('服装を変えた後の塗り直しが終わった時点で再描画を�
   }
   const map = new THREE.Texture({ data: new Uint8ClampedArray([255, 255, 255, 255]) });
   const material = new THREE.MeshBasicMaterial({ map, name: 'wardrobe' });
+  // 影の絵が別の材質では、元の絵との比を保って塗り直す
+  const shade = new THREE.Texture({ data: new Uint8ClampedArray([255, 127, 255, 255]) });
+  material.shadeMultiplyTexture = shade;
   const root = new THREE.Group();
   const long = new THREE.Mesh(new THREE.BufferGeometry(), material);
   const short = new THREE.Mesh(new THREE.BufferGeometry(), material);
@@ -164,6 +167,11 @@ test('服装を変えた後の塗り直しが終わった時点で再描画を�
   assert.deepEqual(frames.at(-1), { short: true, color: [51, 102, 153, 255] });
   assert.equal(material.map.isDataTexture, true);
   assert.equal(material.map.userData.refreshOnResume, true);
+  assert.deepEqual([...material.shadeMultiplyTexture.image.data], [51, 52, 153, 255]);
+  assert.equal(material.shadeMultiplyTexture.userData.refreshOnResume, true);
+  await customizer.set({});
+  assert.equal(material.map, map);
+  assert.equal(material.shadeMultiplyTexture, shade);
 });
 
 test('ペイントは UV の v が小さい側（画像の上側）に描く', () => {

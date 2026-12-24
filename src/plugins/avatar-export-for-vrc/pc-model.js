@@ -54,7 +54,10 @@ export async function optimizeForPc(bytes, { dropped, switched, keep, bake, zone
     skinnedMeshes: Number(faceMaterials.size > 0) + Number(source.some(({ material }) => !faceMaterials.has(material))),
     materials: plain.length + Number(effects.size > 0), bones: weightedBones(source).size, ...counts,
     textureMegabytes: await textureMegabytes(
-      [...(await Promise.all(plain.map((material) => imageSize(vrm.imageOf(material))))), ...(effects.size ? [[EFFECTS_SIZE, EFFECTS_SIZE]] : [])],
+      [...(await Promise.all([
+        ...plain.map((material) => vrm.imageOf(material)),
+        ...plain.filter((material) => vrm.hasShadeImage(material)).map((material) => vrm.imageOf(material, '_ShadeTexture'))
+      ].map(imageSize))), ...(effects.size ? [[EFFECTS_SIZE, EFFECTS_SIZE]] : [])],
       await Promise.all(plain.filter((material) => masks.has(nameOf(material))).map((material) => imageSize(new Blob([masks.get(nameOf(material))])))))
   };
   if (dryRun) return { stats };

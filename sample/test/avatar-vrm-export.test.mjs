@@ -45,6 +45,29 @@ async function encodeTexture(image, mask, recolor) {
   return new Blob([await sharp(pixels, { raw: info }).png().toBuffer()], { type: 'image/png' });
 }
 
+test('a new skin colour also reaches the shade picture and leaves the whites of the eyes alone', async () => {
+  const file = await readFile(new URL('../avatars/kernel.vrm', import.meta.url));
+  const source = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+  const output = await (await exportCustomizedVrm(source, { colors: { skin: '#8a5a3c' } }, { encodeTexture })).arrayBuffer();
+  const pixelsOf = async (bytes, slot) => {
+    const model = documentOf(bytes);
+    const { textureProperties } = model.extensions.VRM.materialProperties.find(({ name }) => name === 'head');
+    assert.notEqual(textureProperties._MainTex, textureProperties._ShadeTexture);
+    const view = model.bufferViews[model.images[model.textures[textureProperties[slot]].source].bufferView];
+    const start = 28 + new DataView(bytes).getUint32(12, true) + (view.byteOffset ?? 0);
+    const { data, info } = await sharp(Buffer.from(bytes, start, view.byteLength)).removeAlpha().raw()
+      .toBuffer({ resolveWithObject: true });
+    return (x, y) => [...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)];
+  };
+  const [before, after] = await Promise.all([source, output].map((bytes) => pixelsOf(bytes, '_ShadeTexture')));
+  const lit = await pixelsOf(output, '_MainTex');
+  // The white of an eye, then the chin
+  const near = (a, b) => a.every((value, i) => Math.abs(value - b[i]) <= 2);
+  assert.ok(near(after(60, 240), before(60, 240)), `${after(60, 240)}`);
+  assert.ok(!near(after(256, 140), before(256, 140)));
+  assert.ok(after(256, 140).every((value, i) => value < lit(256, 140)[i]), 'the shade stays darker');
+});
+
 test('customized Voxel VRM bakes colors, shapes and wardrobe and reloads with its rig', async () => {
   const file = await readFile(new URL('../avatars/voxel.vrm', import.meta.url));
   const source = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);

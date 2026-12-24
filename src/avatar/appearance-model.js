@@ -420,6 +420,15 @@ export function recolorPixels(output, pixels, mask, base, target, changed) {
   }
 }
 
+// 影の絵が元の絵と別のとき、塗り直した絵に、元の絵と影の絵の比を掛けて影の絵を作る
+export function shadePixels(output, painted, pixels, shade) {
+  for (let i = 0; i < output.length; i += 4) {
+    // 小さな値を足し、黒に近い画素で比が極端になるのを防ぐ
+    for (let c = i; c < i + 3; c++) output[c] = painted[c] * (shade[c] + 4) / (pixels[c] + 4);
+    output[i + 3] = shade[i + 3];
+  }
+}
+
 function readPixels(image, width, height, smooth = true) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -433,7 +442,7 @@ function readPixels(image, width, height, smooth = true) {
 // 端末が扱える大きさ。スマートフォンは画素をメモリに持つ余裕が少ない
 const maxPaintSize = () => (globalThis.matchMedia?.('(hover: none) and (pointer: coarse)').matches ? 1024 : 2048);
 
-async function loadPixels(layer, texture) {
+async function loadPixels(layer, texture, shade) {
   const image = await createImageBitmap(new Blob([await layer.mask()], { type: 'image/png' }), {
     colorSpaceConversion: 'none',
     premultiplyAlpha: 'none'
@@ -446,21 +455,41 @@ async function loadPixels(layer, texture) {
   // 部分の番号を持つ画像のため、補間すると別の部分の番号になる
   const mask = readPixels(image, width, height, false);
   image.close();
-  return { width, height, mask, pixels: readPixels(texture.image, width, height) };
+  return {
+    width, height, mask,
+    pixels: readPixels(texture.image, width, height),
+    shade: shade ? readPixels(shade.image, width, height) : null
+  };
 }
 
 // 塗り直しに使う画素。大きいため、しばらく使わなければ破棄する
-function cachedPixels(layer, texture) {
+function cachedPixels(layer, texture, shade) {
   const clear = () => {
     layer.loaded = null;
   };
   if (!layer.loaded) {
-    layer.loaded = loadPixels(layer, texture);
+    layer.loaded = loadPixels(layer, texture, shade);
     layer.loaded.catch(clear);
   }
   clearTimeout(layer.timer);
   layer.timer = setTimeout(clear, CACHE_TIME);
   return layer.loaded;
+}
+
+// 塗り直した画素を、元のテクスチャと同じ設定で使う。
+// Canvas 経由だとスマホ復帰時に GPU 側だけ捨てられて黒くなる。
+// 画素を CPU 側に持つ DataTexture にし、復帰時の再アップロード対象にする。
+function paintedTexture(data, width, height, original) {
+  const texture = new THREE.DataTexture(data, width, height);
+  for (const key of ['wrapS', 'wrapT', 'magFilter', 'minFilter', 'generateMipmaps',
+    'colorSpace', 'flipY', 'anisotropy', 'format', 'type'])
+    texture[key] = original[key];
+  texture.offset.copy(original.offset);
+  texture.repeat.copy(original.repeat);
+  texture.center.copy(original.center);
+  texture.rotation = original.rotation;
+  texture.userData.refreshOnResume = true;
+  return texture;
 }
 
 const TEXTURE_KEYS = ['map', 'shadeMultiplyTexture'];
@@ -565,7 +594,9 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
   function restoreLayer(layer) {
     for (const { material, key, original } of layer.targets) material[key] = original;
     layer.texture?.dispose();
+    layer.shadeTexture?.dispose();
     layer.texture = null;
+    layer.shadeTexture = null;
     layer.data = null;
     layer.canvas = null;
     layer.context = null;
@@ -597,22 +628,16 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       restoreLayer(layer);
       return;
     }
-    const { width, height, mask, pixels } = await cachedPixels(source, original);
+    // 影の絵が元の絵と別の材質では、影の絵も塗り直す
+    const shadeOriginal = layer.targets.find(({ key, original: texture }) =>
+      key === 'shadeMultiplyTexture' && texture.image !== original.image)?.original;
+    const { width, height, mask, pixels, shade } = await cachedPixels(source, original, shadeOriginal);
     if (disposed) return;
     const fresh = !layer.texture;
     if (fresh) {
       layer.data = new ImageData(new Uint8ClampedArray(pixels), width, height);
-      // Canvas 経由だとスマホ復帰時に GPU 側だけ捨てられて黒くなる。
-      // 画素を CPU 側に持つ DataTexture にし、復帰時の再アップロード対象にする。
-      layer.texture = new THREE.DataTexture(layer.data.data, width, height);
-      for (const key of ['wrapS', 'wrapT', 'magFilter', 'minFilter', 'generateMipmaps',
-        'colorSpace', 'flipY', 'anisotropy', 'format', 'type'])
-        layer.texture[key] = original[key];
-      layer.texture.offset.copy(original.offset);
-      layer.texture.repeat.copy(original.repeat);
-      layer.texture.center.copy(original.center);
-      layer.texture.rotation = original.rotation;
-      layer.texture.userData.refreshOnResume = true;
+      layer.texture = paintedTexture(layer.data.data, width, height, original);
+      if (shade) layer.shadeTexture = paintedTexture(new Uint8ClampedArray(shade), width, height, shadeOriginal);
     }
     // 色の塗り直し結果はキャッシュし、ペイントだけ重ね直す。ペイントがなければ直接書き、控えを持たない
     const colorKey = JSON.stringify(colors);
@@ -664,9 +689,14 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       stamped.strokes = strokes;
     }
     layer.texture.needsUpdate = true;
+    if (shade) {
+      shadePixels(layer.shadeTexture.image.data, layer.data.data, pixels, shade);
+      layer.shadeTexture.needsUpdate = true;
+    }
     layer.colors = { ...colors };
     layer.strokes = strokes;
-    if (fresh) for (const { material, key } of layer.targets) material[key] = layer.texture;
+    if (fresh) for (const { material, key, original: texture } of layer.targets)
+      material[key] = texture.image === shadeOriginal?.image ? layer.shadeTexture : layer.texture;
   }
 
   async function paint() {

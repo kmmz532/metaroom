@@ -632,9 +632,14 @@ export async function openVrm(bytes) {
   const readView = (index) => views[index];
   return {
     model, append, readView,
-    imageOf(material) {
+    // 影の絵が元の絵と別の材質か
+    hasShadeImage(material) {
+      const { _MainTex, _ShadeTexture } = model.extensions.VRM.materialProperties[material].textureProperties;
+      return _ShadeTexture !== undefined && _ShadeTexture !== _MainTex;
+    },
+    imageOf(material, slot = '_MainTex') {
       const { textureProperties } = model.extensions.VRM.materialProperties[material];
-      const image = model.images[model.textures[textureProperties._MainTex].source];
+      const image = model.images[model.textures[textureProperties[slot]].source];
       return new Blob([views[image.bufferView]], { type: image.mimeType });
     },
     pack() {

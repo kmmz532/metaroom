@@ -1812,7 +1812,8 @@ namespace MetaRoom
             o.Albedo = Repaint(main.rgb, from, to) * _Color.rgb;
             o.Normal = UnpackScaleNormal(tex2D(_BumpMap, bumpUv), _BumpScale);
             o.Emission = tex2D(_EmissionMap, emissionUv).rgb * _EmissionColor.rgb;
-            o.Shade = Repaint(tex2D(_ShadeTexture, shadeUv).rgb, from, to) * _ShadeColor.rgb;
+            // The same as shadePixels in MetaRoom: a separate shade picture keeps its ratio to the main one.
+            o.Shade = Repaint(main.rgb, from, to) * (tex2D(_ShadeTexture, shadeUv).rgb + 0.001) / (main.rgb + 0.001) * _ShadeColor.rgb;
             half fresnel = pow(saturate(1.0 - dot(normalize(o.Normal), normalize(IN.viewDir)) + _RimLift),
                 max(0.01, _RimFresnelPower));
             float3 worldNormal = WorldNormalVector(IN, o.Normal);
