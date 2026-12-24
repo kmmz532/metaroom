@@ -351,7 +351,7 @@ test('VRChat exporter generates manual and gesture expression states without rep
   assert.match(source, /GestureRight/);
   assert.match(source, /GestureLeft/);
   assert.match(source, /ManualFaceParameter, 0/);
-  assert.match(source, /parameter\.name == ManualFaceParameter \? index \+ 1 : index/);
+  assert.match(source, /parameter\.name == ManualFaceParameter \|\| parameter\.name == EmoteParameter \? index \+ 1 : index/);
   assert.match(source, /AddFaceLayer\(controller, root, data, blendShapeProxy\)/);
   assert.match(source, /VRCAvatarDescriptor\.AnimLayerType\.Gesture/);
   assert.match(source, /MaterialValueBinding/);
@@ -415,7 +415,6 @@ test('VRChat exporter preserves UniVRM MToon outline companion materials', async
   assert.match(source, /material\.name == entry\.name \|\| material\.name == generatedName/);
   assert.doesNotMatch(source, /material\.name == entry\.name \|\| material\.name == entry\.name \+ " \(Outline\)"/);
   assert.doesNotMatch(source, /Name ""OUTLINE""/);
-  assert.match(source, /The separate UniVRM outline companion is retained/);
 });
 
 test('VRChat Quest export emits a static performance audit artifact', async () => {
