@@ -217,5 +217,14 @@ export function buildLayout({ x, z, box, material }) {
       leaf.rotation.z = side * 0.48;
     }
   }
+  // Entrance transom: a timber-like sunburst relief frames the garden portal.
+  // Keep the relief on the solid wall, above the portal and walking space.
+  const transom = material(0x344951);
+  const brass = material(0xb49a68);
+  box(0, 2.87, 5.88, 3.2, 0.22, 0.06, transom);
+  for (let i = -3; i <= 3; i++) {
+    const ray = box(i * 0.42, 2.87, 5.84, 0.22, 0.045, 0.025, brass);
+    ray.rotation.z = i * 0.12;
+  }
   return { partitions, cameraCutaways };
 }
