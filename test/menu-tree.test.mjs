@@ -22,3 +22,30 @@ test('設定の節は order 順に並ぶ', () => {
   host.settings.add({ id: 'display', order: 10 });
   assert.deepEqual(settingSections(host.settings).map((s) => s.id), ['display', 'plugin', 'data']);
 });
+
+test('設定の節はフック settings:sections で消す・書き換えられる', () => {
+  const host = createPluginHost();
+  host.settings.add({ id: 'quality', order: 10, label: '映像' });
+  host.settings.add({ id: 'keys', order: 40, label: 'キー設定' });
+  host.settings.add({ id: 'debug', order: 999, label: 'デバッグ' });
+  host.hooks.filter('settings:sections', (sections) =>
+    sections
+      .filter((section) => section.id !== 'debug')
+      .map((section) => section.id === 'keys' ? { ...section, label: '操作キー', order: 5 } : section));
+  const sections = settingSections(host.settings, host.hooks);
+  assert.deepEqual(sections.map((s) => s.id), ['keys', 'quality']);
+  assert.equal(sections[0].label, '操作キー');
+  // 登録そのものは変わらない（フックを外せば戻る）
+  assert.deepEqual(settingSections(host.settings).map((s) => s.id), ['quality', 'keys', 'debug']);
+});
+
+test('settings:sections の不正な戻り値は理由付きエラー', () => {
+  const host = createPluginHost();
+  host.settings.add({ id: 'quality', order: 10 });
+  host.hooks.filter('settings:sections', () => null);
+  assert.throws(() => settingSections(host.settings, host.hooks), /配列/);
+  const host2 = createPluginHost();
+  host2.settings.add({ id: 'quality', order: 10 });
+  host2.hooks.filter('settings:sections', (sections) => [...sections, { id: 'quality' }]);
+  assert.throws(() => settingSections(host2.settings, host2.hooks), /重複/);
+});

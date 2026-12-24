@@ -247,7 +247,7 @@ export function createMetaroom({
   hooks.on('photo:change', (state) => quality.hold(state.active));
   queueMicrotask(refreshKeyHints);
   const settings = createSettings({
-    sections: () => settingSections(host.settings),
+    sections: () => settingSections(host.settings, hooks),
     openDialog: (...args) => dialog.openDialog(...args),
     onDialogClose: (fn) => dialog.onDialogClose(fn),
     t

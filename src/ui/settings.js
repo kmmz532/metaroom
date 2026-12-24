@@ -108,6 +108,7 @@ export function createSettings({
     const navButtons = new Map();
     const show = (id) => {
       const section = list.find((s) => s.id === id) || list[0];
+      if (!section) { current = null; return; }
       current = section.id;
       for (const [sid, button] of navButtons) button.setAttribute('aria-current', String(sid === section.id));
       refreshers.length = 0;

@@ -29,5 +29,20 @@ export function menuRoot(menu, { label = 'Menu', group = 'root', hooks } = {}) {
   };
 }
 
-// 設定画面の節を order の順に並べる
-export const settingSections = (settings) => [...settings.list()].sort(byOrder);
+// 設定画面の節を order の順に並べる。hooks を渡すと、開くたびに
+// フック settings:sections（書き換え）で節の配列を消す・書き換える・足せる
+export function settingSections(settings, hooks) {
+  const registered = [...settings.list()].sort(byOrder);
+  if (!hooks) return registered;
+  const sections = hooks.applyFilters('settings:sections', registered);
+  if (!Array.isArray(sections))
+    throw new Error('フック settings:sections は節の配列を返す必要があります');
+  const ids = new Set();
+  for (const section of sections) {
+    if (!section?.id) throw new Error('設定の節には id が必要です');
+    if (ids.has(section.id)) throw new Error(`設定の節 ${section.id} が重複しています`);
+    ids.add(section.id);
+  }
+  // order を書き換えた場合にも効くよう、書き換え後に並べ直す
+  return [...sections].sort(byOrder);
+}

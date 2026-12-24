@@ -142,7 +142,7 @@ const { id, api } = await app.loadPlugin('https://example.com/other.js', { /* op
 | `use(plugin, options)` | ほかのプラグインを登録する。metaroom のプラグインに、このプラグインの設定を渡して使うときなどに使用する。登録したプラグインは、このプラグインを外すときに一緒に外す |
 | `menu.add(group, item)` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る。`range: { min, max, step?, value(), onChange(value), format?(value) }` を指定すると、選択後に円周のドラッグで数値を調整できる。`value()` は現在値を返し、`onChange` は範囲内に丸めて刻みに揃えた値を受け取る。矢印キー・Home・Endでも操作できる |
 | `shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義する |
-| `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ |
+| `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ。既存の節を消す・書き換えるのはフック `settings:sections`（節の配列の書き換え）で行う |
 | `player` | playerプラグイン（または createPlayer）が提供する担当API。提供前は `undefined` のため、setup の中ではなく、毎フレームの処理などで参照する。視点・移動はアバター由来なのでPlugin側に置き、Coreはプラグイン0個でもカメラだけで動く |
 | `ui` | UI担当API（`ui.dialog`・`ui.modal`・`ui.showToast`・`ui.frame`） |
 | `render` | 描画担当API（`render.scene`・`render.camera`・`render.renderer`・`render.lights`・`render.performance`・`render.rendering`）。`rendering` はLoop稼働状態、描画要求、Lease / 予約描画の理由を読む診断用API |
@@ -305,6 +305,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `vr:change` | 通知 | `{ active }`。VR に入ったとき・出たとき |
 | `keys:change` | 通知 | キーの割り当て。createMetaroom のキー操作の割り当てが変わったとき |
 | `menu:items` | 書き換え | アクションメニューの項目の配列 |
+| `settings:sections` | 書き換え | 設定画面の節の配列。開くたびに呼ばれる。節を除けば消え、`label`・`order`・`items`・`build` を差し替えれば書き換わる（`order` の変更は並び直しに効く）。配列でない戻り値・`id` の無い節・重複した `id` は理由付きエラー |
 | `input:keydown` | 判定 | キーの `KeyboardEvent`。`false` を返すと createPlayer はそのキーを扱わない（選択画面のキー操作など） |
 | `input:command` | 書き換え | 実行してよいか（`true`）と操作の ID。メニューを開いている間は使える操作を絞る |
 | `player:swing` | 判定 | なし。`false` を返すと、クリックしても腕を振らない |
@@ -656,7 +657,15 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 ## 設定画面
 
-設定画面は次の節で構成する。プラグインは同じ並び順（`order`）の考え方で節を追加する。
+設定画面は次の節で構成する。プラグインは同じ並び順（`order`）の考え方で節を追加する。既存の節を消す・書き換える場合は、フック `settings:sections` で開くたびに節の配列を受け取り、除いたり差し替えたりして返す。
+
+```js
+// 映像の節を消し、キー設定の名前を変える
+context.hooks.filter('settings:sections', (sections) =>
+  sections
+    .filter((section) => section.id !== 'quality')
+    .map((section) => section.id === 'keys' ? { ...section, label: '操作キー' } : section));
+```
 
 | 節 | `order` | 主な項目 |
 | --- | --- | --- |
