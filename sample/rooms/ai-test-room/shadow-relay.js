@@ -113,9 +113,9 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       ctx.font = '28px sans-serif';
       ctx.fillText('Record 8 seconds on one pad.', w / 2, 116);
       ctx.fillText('Stand on the other during replay.', w / 2, 158);
-      ctx.fillText('Hold both for 1 second.', w / 2, 200);
+      ctx.fillText('Amber: you / Blue: echo', w / 2, 200);
       ctx.font = '22px sans-serif';
-      ctx.fillText('Gold tile: rewind the echo.', w / 2, 235);
+      ctx.fillText('Hold 1s / Gold tile: rewind', w / 2, 235);
     }) }));
   sign.position.set(x + 17.85, 1.65, origin.z);
   sign.rotation.y = -Math.PI / 2;
@@ -215,7 +215,11 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     }
     showStatus(phase === 'record' ? 'RECORD ' + Math.ceil(duration - elapsed) + 's' :
       phase === 'won' ? 'SOLVED' : phase === 'replay' ? (held > 0 ? 'HOLD ' + Math.min(90, Math.floor(held * 10) * 10) + '%' : 'REPLAY') : 'READY');
-    pads.forEach(pad => pad.material.emissive.setHex(phase === 'won' ? 0x36c878 :
-      onPad(p, pad) || (ghost.visible && onPad({ x: ghost.position.x, y: ghost.position.y - 0.72, z: ghost.position.z }, pad)) ? 0x287fbb : 0));
+    const echoFeet = ghost.visible ? { x: ghost.position.x, y: ghost.position.y - 0.72, z: ghost.position.z } : null;
+    pads.forEach(pad => {
+      const visitor = onPad(p, pad), echo = onPad(echoFeet, pad);
+      pad.material.emissive.setHex(phase === 'won' ? 0x36c878 :
+        visitor && echo ? 0xffffff : visitor ? 0xffb74d : echo ? 0x287fbb : 0);
+    });
   });
 }
