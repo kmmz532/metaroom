@@ -227,7 +227,7 @@ createPlayer は、今いる部屋の範囲にプレイヤーとカメラを収�
 | `movable` | `{ radius, gripHeight, gripWidth, lift, top?, size? }` | 持ち運べる。`top`（上面の高さ）を指定すると上に乗れる。`size` は当たり判定の `[幅, 奥行き]`。`movable`（Map）に入り、object-move プラグインの `objects` に渡す |
 | `collider` | `true` か `{ top, box }` | 通れない。物の外形（箱・円・凸多角形）を `colliders` に入れる。`top: true` で上に乗れる。`box: [minX, maxX, minZ, maxZ]` を指定すると、見た目の大きさではなく物のローカル座標のその範囲を使う |
 
-座れる物を置く例を示す。`createObjects` は座席と当たり判定を配列にまとめるだけで、プレイヤーには接続しない。`objects.seats` は `createPlayer` の `seats` に、`objects.colliders` は部屋の `colliders()` かフック `player:colliders` に渡す。渡さない場合、座る案内は表示されず、物を通り抜ける。
+座れる物を置く例を示す。座席は `objects.seats` を `createPlayer` の `seats` に渡す。渡さない場合、座る案内は表示されない。当たり判定は自動でプレイヤーに接続する。`loadRoom` で置いた物はその部屋にいる間だけ、ほかの物は常に調べる。`movable` の物は、判定が置いた位置から動かないため接続しない。
 
 ```js
 import * as THREE from 'three';
@@ -237,7 +237,6 @@ const app = createMetaroom();
 app.addFloor();
 const objects = createObjects(app.host, { parent: app.scene });
 createPlayer(app, { seats: () => objects.seats });
-app.hooks.filter('player:colliders', (list) => [...list, ...objects.colliders]);
 
 app.host.registries.register('object-type', 'bench', {
   create() {
@@ -784,7 +783,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 | `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない。`{ sit: fn }` のようにオブジェクトを渡すと、同じ ID の操作を差し替える（`null` で登録しない） |
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
 | `input` | `false` のとき、キー・Esc・右クリック・タッチのボタン（`btn-touch-jump`・`btn-touch-sit`・`btn-touch-prone`・`btn-touch-crouch`）・照準を扱わない。`{ crosshair: false, touchButtons: { id: 要素の ID } }` で変えられる（要素の ID に `null` を渡すとそのボタンを扱わない）。`viewButton`（既定 `btn-view`）は、押すと視点を切り替え、今の視点を表示するボタン。要素が無ければ右下のボタン列（frame の `view` 領域）へ自動で足され、既にあればそれを使う。`null` で出さない。`photoButton`（既定 `btn-photo`）の要素は、押すと写真モードを切り替える。2本指のピンチでズームし、クリックで腕を振る |
-| `interaction` | `false` のとき、近くの操作を扱わない。既定では、登録先 `interactable` から届く距離（`reach`。既定 1.5 m。座っている間は `seatedReach`）の操作を選んで `button`（要素の `id`。既定 `btn-action`）に案内する。要素がなければ作成し、`null` を指定すると案内を出さない。案内のボタン・右クリック・操作 `interact` で実行する。`interact` にキーを割り当てる場合は `context.register('keybind', 'interact', { key: 'KeyE', label: '操作' })` とする。`approachRange`（既定 2.5 m）以内なら、届かない操作も案内し、実行するとアバターが対象へ自動接近してから操作する。移動入力を行うと接近を中止する。案内する対象の高さは、足元から上下 1.75 m までとする（別の階の物を案内しないため）。座っている間は `seatedOk` の操作だけを選び、`standButton`（既定 `btn-sit-sub`）に「立つ」を出す。`seats` の椅子に座る操作も登録する（`seats: false` で登録しない） |
+| `interaction` | `false` のとき、近くの操作を扱わない。既定では、登録先 `interactable` から届く距離（`reach`。既定 1.5 m。座っている間は `seatedReach`）の操作を選んで `button`（要素の `id`。既定 `btn-action`）に案内する。要素がなければ作成し、`null` を指定すると案内を出さない。案内のボタン・右クリック・操作 `interact` で実行する。`interact` のキーは既定でEとし、`createPlayer` の `keys: { interact: 'KeyF' }` で変更する。`approachRange`（既定 2.5 m）以内なら、届かない操作も案内し、実行するとアバターが対象へ自動接近してから操作する。移動入力を行うと接近を中止する。案内する対象の高さは、足元から上下 1.75 m までとする（別の階の物を案内しないため）。座っている間は `seatedOk` の操作だけを選び、`standButton`（既定 `btn-sit-sub`）に「立つ」を出す。`seats` の椅子に座る操作も登録する（`seats: false` で登録しない） |
 | `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」を含む）とする。「アバター」では、標準アバター（`avatar.defaultModels` に指定したモデル `{ id, name, url, height }` の配列。`name` は省略できる）、レガシーアバター（箱を組み合わせたもの）、ファイルの読み込みと、パーツの表示を選ぶ。プラグインはグループ `avatar`・`tools` に項目を加えられる |
 | `avatar`・`movement`・`sitting`・`view`・`look`・`keyboard`・`photo`・`faceTracking` | 各部品のオプションの上書き |
 | `view` | 上記に加え、`hideAvatar()`（アバターを隠す間は `true`）・`override(dt)`（`true` を返すとカメラを置かない）・`showArms()`（`false` の間は1人称の腕を重ねない） |
@@ -792,7 +791,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 | `showArms` | 1人称の腕の表示の既定（既定は `true`） |
 | `photo.maxHeight` | 写真モードでカメラを上げられる高さ（m）。省略すると天井の 0.2 m 下 |
 
-登録する操作は `forward`・`backward`・`left`・`right`・`sprint`・`sneak`・`jump`・`sit`・`prone`・`cycleView`・`firstView`・`secondView`・`thirdView`・`photo`・`photoAvatar`・`brow`・`crouch`・`fullscreen` である。右クリックでは操作 `interact` を実行するため、アプリが登録する。同じ ID がすでに登録されていれば、そちらを優先する。
+登録する操作は `forward`・`backward`・`left`・`right`・`sprint`・`sneak`・`jump`・`sit`・`prone`・`cycleView`・`firstView`・`secondView`・`thirdView`・`photo`・`photoAvatar`・`brow`・`interact`・`interactNext`・`crouch`・`fullscreen` である。右クリックでは操作 `interact` を実行するため、アプリが登録する。同じ ID がすでに登録されていれば、そちらを優先する。
 
 戻り値は各部品（`group`・`character`・`avatar`・`movement`・`sitting`・`sitState`・`view`・`look`・`touchUi`・`keyboard`・`joystick`・`photo`・`faceTracking`・`emote`・`gait`）と、次の関数を持つ。
 

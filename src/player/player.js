@@ -70,6 +70,7 @@ const KEYBINDS = {
   photo: ['KeyP', 'photo', 'view'],
   photoAvatar: ['Alt', 'photoAvatar', 'view'],
   brow: ['KeyB', 'brow', 'view'],
+  interact: ['KeyE', 'interact', 'action'],
   interactNext: ['KeyQ', 'interactNext', 'action'],
   heldUp: ['KeyI', 'heldUp', 'held'],
   heldDown: ['KeyK', 'heldDown', 'held'],
@@ -256,6 +257,7 @@ export function createPlayer(
   if (commands) {
     for (const [id, [key, label, keyGroup]] of Object.entries(KEYBINDS)) {
       if (host.registries.of('keybind').has(id) || keys[id] === null) continue;
+      if (interactionOptions === false && keyGroup === 'action') continue;
       // keys[id] はキーの文字列か { key, label, group }（省略した値は既定のまま）
       const custom = typeof keys[id] === 'string' ? { key: keys[id] } : (keys[id] ?? {});
       registrationDisposers.push(host.registries.register('keybind', id, {
@@ -513,7 +515,8 @@ export function createPlayer(
   // 足すだけで台座などに乗れるよう、supports 側にも自動で含める
   // （同じ箱が両方に登録されていても重複させない）
   const colliders = () =>
-    hooks.applyFilters('player:colliders', [...(world?.colliders?.() ?? []), ...rooms.colliders()]);
+    hooks.applyFilters('player:colliders', [...(world?.colliders?.() ?? []), ...rooms.colliders()],
+      { room: rooms.currentId() });
   const supports = () => hooks.applyFilters('player:supports',
     withColliderSupports([...(world?.supports?.() ?? []), ...rooms.supports()], colliders()));
   const spatial = createSpatialQuery({ actor: group, supports });

@@ -102,6 +102,7 @@
   "metaroom.player.keys.crouch": "Toggle crouch",
   "metaroom.player.keys.jump": "Jump",
   "metaroom.player.keys.sit": "Sit / stand",
+  "metaroom.player.keys.interact": "Interact",
   "metaroom.player.keys.interactNext": "Choose action",
   "metaroom.player.keys.group.action": "Actions",
   "metaroom.player.keys.prone": "Lie down / get up",

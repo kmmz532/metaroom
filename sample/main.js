@@ -251,11 +251,6 @@ const roomDialog = {
   }
 };
 
-// ---- キー操作（調べる・チャット。メニューは createMetaroom、移動・姿勢・視点・写真は createPlayer が登録する） ----
-const SAMPLE_KEYS = { interact: 'KeyE' };
-for (const [id, key] of Object.entries(SAMPLE_KEYS))
-  host.registries.register('keybind', id, { key, label: t(`sample.keys.${id}`), group: t('sample.settings.other') });
-
 // ---- 設定（画質・キー設定は createMetaroom、表示・アバターは createPlayer、サウンドは audio プラグインが加える） ----
 // ---- アクションメニュー（R） ----
 // 部屋のパネルやチャットを開いている間は開かない

@@ -48,6 +48,8 @@ export function createObjects(host, { parent }) {
   const seats = [];
   const movable = new Map();
   const colliders = [];
+  const owners = new Map(); // 物の id → 部屋の id（loadRoom で置いた物）
+  const roomColliders = new Map(); // 部屋の id（部屋に属さない物は null）→ 当たり判定の配列
   const worldPos = new THREE.Vector3();
 
   // 性質を合わせる。種類の既定（traits）に、置いた物の指定を重ねる。false を指定するとその性質を外す
@@ -87,8 +89,9 @@ export function createObjects(host, { parent }) {
     const record = { instance, def, object, registration, disposers: [] };
     placed.set(id, record);
     const traits = traitsOf(type, def);
-    // 座席を先に作る（持ち運べる椅子は、座席と一緒に動かすため）
-    const order = Object.keys(traits).sort((p, q) => (p === 'seat' ? -1 : q === 'seat' ? 1 : 0));
+    // 座席を先に作る（持ち運べる椅子は、座席と一緒に動かすため）。当たり判定は、持ち運べるかが決まってから作る
+    const rank = (name) => (name === 'seat' ? 0 : name === 'collider' ? 2 : 1);
+    const order = Object.keys(traits).sort((p, q) => rank(p) - rank(q));
     try {
       filterMaterials(id, def, object);
       (parents.get(id) ?? parent).add(object);
@@ -191,7 +194,7 @@ export function createObjects(host, { parent }) {
       }
     },
     collider: {
-      apply({ instance, value, object }) {
+      apply({ id, instance, value, object }) {
         const options = value === true ? {} : value;
         // box: [minX, maxX, minZ, maxZ] を指定すると、見た目ではなく物のローカル座標の範囲を使う（取っ手などを除く）
         const vertices = verticesOf(object);
@@ -208,7 +211,12 @@ export function createObjects(host, { parent }) {
           }
         }
         else if (Number.isFinite(options.top)) collider.topY = options.top;
-        return listItem(colliders, collider);
+        // 持ち運べる物の判定は置いた位置から動かないため、プレイヤーにはつながない（動かした後に見えない壁が残る）
+        if (movable.has(id)) return listItem(colliders, collider);
+        const owner = owners.get(id) ?? null;
+        if (!roomColliders.has(owner)) roomColliders.set(owner, []);
+        const offs = [listItem(colliders, collider), listItem(roomColliders.get(owner), collider)];
+        return () => offs.forEach((off) => off());
       }
     }
   };
@@ -218,6 +226,15 @@ export function createObjects(host, { parent }) {
   if (!registries.of('object-type').has('marker'))
     registries.register('object-type', 'marker', { create: () => new THREE.Group() });
 
+  // 当たり判定をプレイヤーにつなぐ。部屋の物は、その部屋にいる間だけ調べる（部屋の数が増えても処理は増えない）
+  host.hooks.filter('player:colliders', (list, { room = null } = {}) => {
+    const added = [null, ...(room === null ? [] : [room])].flatMap((id) => roomColliders.get(id) ?? []);
+    if (!added.length) return list;
+    // 部屋の colliders() などで渡し済みの物は重ねない
+    const given = new Set(list);
+    return [...list, ...added.filter((collider) => !given.has(collider))];
+  });
+
   // 部屋の物を置く。部屋を登録し、物を object に登録する。取り消す関数を返す
   // options.parent: この部屋の物を置く three.js のグループ（部屋ごとに表示を切り替える場合など）
   function loadRoom(room, { parent: roomParent } = {}) {
@@ -226,6 +243,8 @@ export function createObjects(host, { parent }) {
     const offs = [registries.register('room', room.id, room)];
     try {
       for (const [id, def] of Object.entries(room.objects)) {
+        owners.set(id, room.id);
+        offs.push(() => owners.delete(id));
         if (roomParent) {
           parents.set(id, roomParent);
           offs.push(() => parents.delete(id));

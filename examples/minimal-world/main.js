@@ -12,5 +12,4 @@ createPlayer(app);
 app.host.use(counterPlugin({ position: [0, 1, -2] }));
 app.host.use(multiplayer({ idPrefix: 'my-world-' }));
 // Press E to use the nearby object (a right click or a tap on the prompt also works).
-app.host.registries.register('keybind', 'interact', { key: 'KeyE', label: '操作' });
 app.start();

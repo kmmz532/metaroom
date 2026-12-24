@@ -200,3 +200,31 @@ test('部屋自身が空間性質を持ち、旧 areas/rooms フィールドは�
   assert.throws(() => defineRoom({ id: 'x', areas: {} }), /廃止/);
   assert.throws(() => defineRoom({ id: 'x', rooms: {} }), /廃止/);
 });
+
+test('placed colliders reach the player without wiring, and only the current room is checked', () => {
+  const { host, objects } = setup();
+  const at = (room, list = []) => host.hooks.applyFilters('player:colliders', list, { room });
+  const ids = (list) => list.map((collider) => WorldObject.of(collider)?.id ?? null);
+  assert.deepEqual(at(null), []);
+  const removeLoose = host.registries.register('object', 'loose', { type: 'desk', position: [0, 0], collider: true });
+  const room = (id, x) => defineRoom({ id, objects: { [`${id}-desk`]: { type: 'desk', position: [x, 0], collider: true } } });
+  const leaveA = objects.loadRoom(room('a', 3));
+  objects.loadRoom(room('b', 6));
+  assert.deepEqual(ids(at('a')), ['loose', 'a-desk']);
+  assert.deepEqual(ids(at('b')), ['loose', 'b-desk']);
+  assert.deepEqual(ids(at(null)), ['loose']);
+  assert.deepEqual(ids(host.hooks.applyFilters('player:colliders', [])), ['loose']);
+
+  // a room that already returns them, and other colliders, keep a single copy
+  const wall = { minX: 0, maxX: 1, minZ: 0, maxZ: 1 };
+  assert.deepEqual(ids(at('a', [wall, ...objects.colliders])), [null, 'loose', 'a-desk', 'b-desk']);
+
+  // the collider of a movable object stays where it was placed, so it is left to the mover
+  host.registries.register('object', 'stool', { type: 'chair', position: [1, 1], collider: true });
+  assert.deepEqual(ids(at(null)), ['loose']);
+  assert.ok(ids(objects.colliders).includes('stool'));
+
+  leaveA();
+  removeLoose();
+  assert.deepEqual(at('a'), []);
+});

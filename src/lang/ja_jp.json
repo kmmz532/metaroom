@@ -102,6 +102,7 @@
   "metaroom.player.keys.crouch": "しゃがみ切替",
   "metaroom.player.keys.jump": "ジャンプ",
   "metaroom.player.keys.sit": "座る・立つ",
+  "metaroom.player.keys.interact": "操作の実行",
   "metaroom.player.keys.interactNext": "操作を選ぶ",
   "metaroom.player.keys.group.action": "操作",
   "metaroom.player.keys.prone": "横になる・起きる",
