@@ -124,7 +124,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   group.add(sign);
   credit?.(17.85, 1.02, -20.1, -Math.PI / 2);
   // Pre-render status faces so the countdown never uploads a canvas every frame.
-  const labels = ['READY', ...Array.from({ length: 8 }, (_, i) => 'RECORD ' + (i + 1) + 's'), 'REPLAY', ...Array.from({ length: 10 }, (_, i) => 'HOLD ' + (i * 10) + '%'), 'SOLVED'];
+  const labels = ['READY', ...Array.from({ length: 8 }, (_, i) => 'RECORD ' + (i + 1) + 's'), 'REPLAY', 'REPLAY 0.5x', 'REPLAY 1.5x', ...Array.from({ length: 10 }, (_, i) => 'HOLD ' + (i * 10) + '%'), 'SOLVED'];
   const faces = new Map(labels.map(label => [label, canvasTexture(512, 128, (ctx, w, h) => {
     ctx.fillStyle = '#142c40'; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = label === 'SOLVED' ? '#80ffb0' : '#e1f5ff';
@@ -227,8 +227,8 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       clockFill.position.x = -0.9 + 0.9 * fraction;
       clockFill.material.color.setHex(phase === 'record' ? 0xffb74d : 0x76d9ff);
     }
-    showStatus(phase === 'record' ? 'RECORD ' + Math.ceil(duration - elapsed) + 's' :
-      phase === 'won' ? 'SOLVED' : phase === 'replay' ? (held > 0 ? 'HOLD ' + Math.min(90, Math.floor(held * 10) * 10) + '%' : 'REPLAY') : 'READY');
+    showStatus(phase === 'record' ? 'RECORD ' + Math.max(1, Math.ceil(duration - elapsed)) + 's' :
+      phase === 'won' ? 'SOLVED' : phase === 'replay' ? (held > 0 ? 'HOLD ' + Math.min(90, Math.floor(held * 10) * 10) + '%' : rateIndex === 0 ? 'REPLAY' : 'REPLAY ' + rates[rateIndex] + 'x') : 'READY');
     const echoFeet = ghost.visible ? { x: ghost.position.x, y: ghost.position.y - 0.72, z: ghost.position.z } : null;
     pads.forEach(pad => {
       const visitor = onPad(p, pad), echo = onPad(echoFeet, pad);
