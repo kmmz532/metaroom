@@ -174,6 +174,7 @@ test('another character can send a loose ball off, but not a stored or held one'
   b.run(0.5);
   await use(b);
   b.run(1);
+  await null; // 投げる操作の完了を待つ
   assert.equal(b.api.loose(), true);
   const struck = b.api.strike(Math.PI / 2, 4);
   b.run(1 / 30);
