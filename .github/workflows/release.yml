@@ -39,6 +39,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             dist-bundle/metaroom.min.js \
+            dist-bundle/metaroom-core.min.js \
             dist-bundle/metaroom.min.css \
             dist-bundle/metaroom-default-avatars.min.js \
             --title "metaroom $GITHUB_REF_NAME" \
