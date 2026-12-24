@@ -125,6 +125,19 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       modeButton.material.emissive.setHex(automatic ? 0x81c784 : 0x9575cd);
     },
   }));
+  const tempoButton = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.18, 0.42),
+    new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xffd54f, emissiveIntensity: 0.35 })
+  );
+  tempoButton.position.set(-1.95, 0.85, -3.3);
+  resonance.group.add(tempoButton);
+  exhibit('ai-test-resonance-tempo', () => ({
+    target: { x: resonance.group.position.x + tempoButton.position.x, z: resonance.group.position.z + tempoButton.position.z },
+    reach: 0.8,
+    name: 'Playback speed: ' + resonance.getPlaybackRate() + '×',
+    verb: 'Change speed',
+    run: () => resonance.cyclePlaybackRate(),
+  }));
   // Memory controls occupy a second row, outside the pitch ring.
   for (let slot = 0; slot < 3; slot++) {
     for (const save of [true, false]) {
