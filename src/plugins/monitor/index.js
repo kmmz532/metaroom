@@ -15,7 +15,7 @@ import { createScreenBrowser } from './browser.js';
 import { mediaSource } from '../video-player/media-source.js';
 
 // 共有できる URL だけを返す。署名付きの URL などを配らないため、動画サイト以外では検索文字列とハッシュを断る
-function sharedUrl(value) {
+export function sharedUrl(value) {
   if (typeof value !== 'string' || value.length > 2048) return null;
   try {
     const url = new URL(value);
