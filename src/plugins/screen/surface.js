@@ -61,12 +61,29 @@ const ELEMENT_KEYS = {
 const STYLE_KEYS = ['fill', 'stroke', 'color', 'fontScale', 'radius'];
 const OPTION_KEYS = ['group', 'position', 'rotationY', 'width', 'height', 'hooks',
   'camera', 'reach', 'canClick', 'accent', 'sides', 'opacity', 'background',
-  'floating', 'glow', 'pedestal', 'includeTransparentOccluders', 'onElement'];
+  'floating', 'glow', 'pedestal', 'includeTransparentOccluders', 'occlusionRoots', 'onElement'];
 
 export function isHtmlOcclusionBlocker(materials, includeTransparentOccluders = false) {
   return includeTransparentOccluders || !(
     materials.length && materials.every((material) => material?.transparent && (material.opacity ?? 1) < 0.95)
   );
+}
+export function collectHtmlOcclusionBlockers(roots, excludedRoot, includeTransparentOccluders = false) {
+  const blockers = [];
+  const seen = new Set();
+  for (const sceneRoot of roots) {
+    sceneRoot?.traverse?.((object) => {
+      if (!object.isMesh || !object.visible || seen.has(object)) return;
+      for (let node = object; node; node = node.parent) {
+        if (node === excludedRoot || node.visible === false) return;
+      }
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      if (!isHtmlOcclusionBlocker(materials, includeTransparentOccluders)) return;
+      seen.add(object);
+      blockers.push(object);
+    });
+  }
+  return blockers;
 }
 
 function rejectUnknownKeys(object, allowed, what) {
@@ -446,9 +463,12 @@ export function createScreen(options = {}) {
     glow: showGlow = false,
     pedestal = false,
     includeTransparentOccluders = false,
+    occlusionRoots = [],
     onElement = null
   } = options;
   if (!group?.add) throw new Error('screen: group is required');
+  if (!Array.isArray(occlusionRoots) || occlusionRoots.some((item) => !item?.traverse))
+    throw new Error('screen: occlusionRoots must be an array of Object3D roots');
   if (!Number.isFinite(rotationY))
     throw new Error(`screen: rotationY must be finite, got ${rotationY}`);
   if (typeof accent !== 'string' || !accent)
@@ -756,21 +776,15 @@ export function createScreen(options = {}) {
   const occlusionNormal = new THREE.Vector3();
   const occlusionIntersection = new THREE.Vector3();
   function updateHtmlOcclusion() {
-    if (!currentCamera || !htmlEntries.length) return;
+    if (!currentCamera || !root.visible || !htmlEntries.length) return;
     const now = globalThis.performance?.now?.() ?? Date.now();
     if (now - lastOcclusionCheck < 110) return;
     lastOcclusionCheck = now;
-    const sceneRoot = group;
-    const blockers = [];
-    sceneRoot.traverse?.((object) => {
-      if (!object.isMesh || !object.visible) return;
-      for (let node = object; node; node = node.parent) if (node === root) return;
-      const materials = Array.isArray(object.material) ? object.material : [object.material];
-      if (!isHtmlOcclusionBlocker(materials, includeTransparentOccluders)) return;
-      blockers.push(object);
-    });
+    const roots = [group, ...occlusionRoots];
     currentCamera.updateMatrixWorld?.();
     root.updateWorldMatrix?.(true, false);
+    for (const sceneRoot of roots) sceneRoot.updateWorldMatrix?.(true, true);
+    const blockers = collectHtmlOcclusionBlockers(roots, root, includeTransparentOccluders);
     const normal = occlusionNormal.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
     occlusionPlane.setFromNormalAndCoplanarPoint(normal, root.localToWorld(new THREE.Vector3(0, 0, 0)));
     occlusionOrigin.setFromMatrixPosition(currentCamera.matrixWorld);
@@ -813,7 +827,7 @@ export function createScreen(options = {}) {
     if (!entries.length) return;
     const key = [currentCamera?.matrixWorld?.elements?.join(','),
       root.matrixWorld.elements.join(','), globalThis.innerWidth,
-      globalThis.innerHeight, group.visible,
+      globalThis.innerHeight, group.visible, root.visible,
       entries.map(({ rect }) => [rect.x, rect.y, rect.width, rect.height].join(':')).join('|')
     ].join(';');
     const changed = key !== htmlProjectionKey;
@@ -823,7 +837,7 @@ export function createScreen(options = {}) {
     for (const { element, rect } of entries) {
       const resource = resourceOf(element);
       if (!resource?.wrapper) continue;
-      const show = currentCamera && viewport.width && facingCamera(currentCamera) && group.visible;
+      const show = currentCamera && viewport.width && facingCamera(currentCamera) && group.visible && root.visible;
       resource.wrapper.style.visibility = show ? 'visible' : 'hidden';
       if (!show) continue;
       if (!changed) continue;
