@@ -86,6 +86,8 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     });
   };
   let phase = 'idle', elapsed = 0, samples = [], cursor = 0, held = 0;
+  const rates = [1, 0.5, 1.5];
+  let rateIndex = 0;
   const inside = p => p && p.y >= -0.2 && p.y < 2.5 &&
     Math.abs(p.x - origin.x) < 2 && Math.abs(p.z - origin.z) < 2.2;
   const onPad = (p, pad) => p && Math.abs(p.y) < 0.18 && Math.abs(p.x - pad.position.x) < 0.48 &&
@@ -113,9 +115,9 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       ctx.font = '28px sans-serif';
       ctx.fillText('Record 8 seconds on one pad.', w / 2, 116);
       ctx.fillText('Stand on the other during replay.', w / 2, 158);
-      ctx.fillText('Amber: you / Blue: echo', w / 2, 200);
+      ctx.fillText('Hold 1s / Amber: you / Blue: echo', w / 2, 200);
       ctx.font = '22px sans-serif';
-      ctx.fillText('Hold 1s / Gold tile: rewind', w / 2, 235);
+      ctx.fillText('Gold: rewind / Violet: speed', w / 2, 235);
     }) }));
   sign.position.set(x + 17.85, 1.65, origin.z);
   sign.rotation.y = -Math.PI / 2;
@@ -161,9 +163,20 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   const rewindMarker = box(origin.x - x + 1.5, 0.025, origin.z - z,
     0.48, 0.05, 0.48, new THREE.MeshStandardMaterial({ color: 0xffd28a }));
   rewindMarker.visible = false;
+  const speedMarker = box(origin.x - x - 1.5, 0.025, origin.z - z,
+    0.48, 0.05, 0.48, new THREE.MeshStandardMaterial({ color: 0xb39ddb }));
+  speedMarker.visible = false;
+  exhibit('ai-test-shadow-relay-speed', () => {
+    if (phase !== 'replay' && phase !== 'won') return null;
+    return {
+      target: { x: origin.x - 1.5, z: origin.z }, reach: 0.65,
+      name: 'Echo speed: ' + rates[rateIndex] + 'x', verb: 'Change speed',
+      run: () => { rateIndex = (rateIndex + 1) % rates.length; }
+    };
+  });
   hooks.on('frame', dt => {
     const p = localPlayer?.group?.position;
-    if (!group.visible || !inside(p)) { if (phase !== 'idle') reset(); rewindMarker.visible = false; showStatus('READY'); return; }
+    if (!group.visible || !inside(p)) { if (phase !== 'idle') reset(); rewindMarker.visible = false; speedMarker.visible = false; showStatus('READY'); return; }
     const step = Math.min(0.1, Math.max(0, dt));
     if (phase === 'record') {
       elapsed = Math.min(duration, elapsed + step);
@@ -180,7 +193,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
         ghost.visible = true;
       }
     } else if (phase === 'replay') {
-      elapsed += step;
+      elapsed += step * rates[rateIndex];
       if (elapsed >= duration) {
         elapsed %= duration; cursor = 0;
         // A stationary echo can hold a pad across the loop boundary.
@@ -193,7 +206,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       const k = Math.max(0, Math.min(1, (elapsed - a.t) / Math.max(0.001, b.t - a.t)));
       ghost.position.set(a.x + (b.x - a.x) * k, 0.72 + a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
       const dx = b.x - a.x, dz = b.z - a.z;
-      const speed = Math.hypot(dx, dz) / Math.max(0.001, b.t - a.t);
+      const speed = Math.hypot(dx, dz) / Math.max(0.001, b.t - a.t) * rates[rateIndex];
       if (speed > 0.08) ghost.rotation.y = Math.atan2(dx, dz);
       const swing = Math.sin(elapsed * 12) * Math.min(0.55, speed * 0.25);
       arms.forEach((limb, i) => { limb.rotation.x = i === 0 ? swing : -swing; });
@@ -205,6 +218,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       if (held >= 1) phase = 'won';
     }
     rewindMarker.visible = phase === 'replay' || phase === 'won';
+    speedMarker.visible = rewindMarker.visible;
     link.visible = phase === 'won';
     clock.visible = phase === 'record' || phase === 'replay';
     if (clock.visible) {
