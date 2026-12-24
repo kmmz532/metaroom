@@ -186,14 +186,15 @@ export class WorldGroupRegistry {
     const memberObjects = [...this.#placements]
       .filter(([, placement]) => placement.parentGroupId !== null && descendants.has(placement.parentGroupId))
       .map(([objectId]) => objectId);
-    const groupEntries = [...descendants].map(oldId => [oldId, groupIds[oldId]]);
-    const objectEntries = memberObjects.map(oldId => [oldId, objectIds[oldId]]);
     try {
       groupIds = immutableData(groupIds);
       objectIds = immutableData(objectIds);
     } catch { return fail('invalid-clone-ids'); }
     const plainMap = value => value && typeof value === 'object' && !Array.isArray(value) &&
       (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+    if (!plainMap(groupIds) || !plainMap(objectIds)) return fail('invalid-clone-ids');
+    const groupEntries = [...descendants].map(oldId => [oldId, groupIds[oldId]]);
+    const objectEntries = memberObjects.map(oldId => [oldId, objectIds[oldId]]);
     if (!plainMap(groupIds) || !plainMap(objectIds) ||
         Object.keys(groupIds).length !== groupEntries.length ||
         Object.keys(objectIds).length !== objectEntries.length ||
