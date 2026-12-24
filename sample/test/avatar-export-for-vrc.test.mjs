@@ -609,3 +609,10 @@ test('Performance rank is the worst category', () => {
   assert.equal(rankOf({ ...stats, triangles: 70001 }, 'pc').rank, 'VeryPoor');
   assert.equal(rankOf({ ...stats, materials: 2 }, 'quest').rank, 'Medium');
 });
+
+test('VRChat zone shader paints received shadows with the shade colour', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  // An attenuated light colour would leave shadows black.
+  assert.match(source, /half shadow = data\.atten;\s+data\.atten = 1\.0;\s+gi = UnityGlobalIllumination/);
+  assert.match(source, /RenderSettings\.ambientMode = UnityEngine\.Rendering\.AmbientMode\.Flat/);
+});

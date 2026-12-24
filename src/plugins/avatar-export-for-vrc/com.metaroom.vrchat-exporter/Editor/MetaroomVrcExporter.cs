@@ -369,6 +369,12 @@ namespace MetaRoom
             {
                 // Open the scene first: a Single-mode scene destroys whatever was loaded before it.
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, openSdkUi ? NewSceneMode.Additive : NewSceneMode.Single);
+                // A new scene has no baked ambient light, which leaves everything out of direct light black.
+                var activeScene = SceneManager.GetActiveScene();
+                SceneManager.SetActiveScene(scene);
+                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+                RenderSettings.ambientLight = new Color(0.7f, 0.7f, 0.7f);
+                SceneManager.SetActiveScene(activeScene);
                 var loaded = importer.Load();
                 var root = loaded.Root;
                 SceneManager.MoveGameObjectToScene(root, scene);
@@ -427,7 +433,8 @@ namespace MetaRoom
                         var generatedScene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
                         SceneManager.SetActiveScene(generatedScene);
                         Selection.activeGameObject = generatedScene.GetRootGameObjects().FirstOrDefault(item => item.name == rootName);
-                        if (Selection.activeGameObject) EditorGUIUtility.PingObject(Selection.activeGameObject);
+                        EditorUtility.FocusProjectWindow();
+                        EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<GameObject>(folder + "/" + rootName + ".prefab"));
 
                         bool builderOpened = EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
                         Debug.Log("Metaroom generated the VRChat avatar at " + folder +
@@ -435,7 +442,7 @@ namespace MetaRoom
                             ". Open VRChat SDK Control Panel from the VRChat SDK menu to upload."));
                         if (showCompletionDialog)
                             EditorUtility.DisplayDialog("Metaroom VRChat Export",
-                                "Avatar generated. The scene is open and the avatar is selected.\\n\\n" +
+                                "Avatar generated in " + folder + ".\nThe scene is open and the avatar is selected.\n\n" +
                                 "Next: sign in to VRChat in the SDK Control Panel, then use MetaRoom → Upload Selected Avatar (Current Platform).",
                                 "OK");
                     }
@@ -1646,18 +1653,30 @@ namespace MetaRoom
         half4 LightingToon(SurfaceOutputToon s, half3 viewDir, UnityGI gi)
         {{
             half toon = smoothstep(0.0, 0.1, dot(s.Normal, gi.light.dir));
-            half3 shade = lerp(s.Shade, fixed3(1,1,1), toon);
-            half4 c;
-            c.rgb = s.Albedo * shade * gi.light.color;
-            #ifdef UNITY_LIGHT_FUNCTION_APPLY_INDIRECT
-                c.rgb += s.Albedo * gi.indirect.diffuse;
+            #ifdef UNITY_PASS_FORWARDBASE
+                // Received shadows use the shade colour, like the unlit side. LightingToon_GI
+                // keeps them in the specular term, which this shader does not use otherwise.
+                toon *= gi.indirect.specular.r;
             #endif
+            half3 light = lerp(s.Shade, fixed3(1,1,1), toon) * gi.light.color;
+            #ifdef UNITY_LIGHT_FUNCTION_APPLY_INDIRECT
+                light += gi.indirect.diffuse;
+            #endif
+            half4 c;
+            c.rgb = s.Albedo * min(light, 1.0);
             c.a = s.Alpha;
             return c;
         }}
         void LightingToon_GI(SurfaceOutputToon s, UnityGIInput data, inout UnityGI gi)
         {{
-            gi = UnityGlobalIllumination(data, 1.0, s.Normal);
+            #ifdef UNITY_PASS_FORWARDBASE
+                half shadow = data.atten;
+                data.atten = 1.0;
+                gi = UnityGlobalIllumination(data, 1.0, s.Normal);
+                gi.indirect.specular = shadow;
+            #else
+                gi = UnityGlobalIllumination(data, 1.0, s.Normal);
+            #endif
         }}
         void surf(Input IN, inout SurfaceOutputToon o)
         {{
