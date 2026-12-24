@@ -20,7 +20,7 @@ export default function multiplayer(options = {}) {
       const { player } = context;
       if (!player) throw new Error('multiplayer プラグインは createPlayer の後に登録してください');
       const chat = context.plugin('chat', { optional: true });
-      const { update, updateNetwork, ...api } = createMultiplayer({
+      const { update, updateNetwork, entityTransport, ...api } = createMultiplayer({
         t: context.t,
         scene: context.render.scene,
         camera: context.render.camera,
@@ -40,6 +40,11 @@ export default function multiplayer(options = {}) {
         try { updateNetwork(dt,info); } catch (error) { console.warn('Multiplayer network update failed', error); }
       });
       context.onDispose(api.dispose);
+      const entities = context.entities?.connect(entityTransport);
+      if (entities) {
+        entityTransport.onReceive(entities.receive);
+        context.onDispose(entities.dispose);
+      }
       connectPlayer(context, player, { update, isSeatOccupied: api.isSeatOccupied });
       return api;
     }

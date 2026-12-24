@@ -13,6 +13,10 @@ export class Motion {
     this.previous = this.current;
     this.current = { ...position };
   }
+  // 補間か、差の吸収が残っているか
+  get moving() {
+    return AXES.some((k) => this.current[k] !== this.previous[k] || Math.abs(this.offset[k]) > 1e-3);
+  }
   // difference: 先に動かした結果 − 確定後に計算し直した結果
   corrected(difference) {
     for (const k of AXES) {

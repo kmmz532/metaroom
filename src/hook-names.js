@@ -40,7 +40,6 @@ export const KNOWN_HOOKS = new Set([
   'input:primary-start',
   'input:sprint',
   'keys:change',
-  'lamp:change',
   'look:enabled',
   'look:rotate',
   'menu:items',

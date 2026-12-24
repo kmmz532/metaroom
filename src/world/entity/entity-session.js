@@ -1,0 +1,197 @@
+// EntityWorld を複数の参加者で共有する。通信の方式は問わない（到達と順序の保証が前提）。
+//
+// 操作した参加者（Client）は、操作を送ると同時に同じルールを自分の画面で先に動かす。
+// Host の確定した状態が届いたら、そこへ戻してから未確定の入力を順に当て直す。
+// 動いている物も操作もない間は、何も送らず計算もしない。
+import { TICK } from './entity-world.js';
+
+const MAX_ACTIONS = 8;
+const MAX_QUEUE = 90;
+const BUFFER = 2; // Host が1人分の入力を使い始めるまでに待つ刻み数。到着の揺れを吸収する
+const PUBLISH_EVERY = 2; // 状態を送る間隔（刻み）
+const MAX_LEAD = 3; // 操作していない Client が、届いた状態より先へ進めておく刻み数
+const MAX_SILENCE = 30; // 通信が途切れたとき、届いた状態から推定を続ける刻み数
+const ENGAGED_TICKS = 5 / TICK; // 最後の操作から、先に動かし続ける長さ
+const JOIN_RETRY = 2 / TICK;
+
+const finite = (v) => v && ['x', 'y', 'z'].every((axis) => Number.isFinite(v[axis]) && Math.abs(v[axis]) < 1e5);
+const validPose = (pose) => finite(pose?.position) && Number.isFinite(pose.yaw) &&
+  pose.points && typeof pose.points === 'object' && Object.keys(pose.points).length <= 16 &&
+  Object.values(pose.points).every(finite);
+const validAction = (action) => action && typeof action.id === 'string' && typeof action.name === 'string';
+
+export class EntityHost {
+  #peers = new Map(); // id → { queue, received, ack, waited, full, refused }
+  #sent = new Map(); // 物の id → 最後に送ったデータ（文字列）
+  #touched = new Set(); // 最後の送信より後に変わった物の id
+  #dirty = true;
+  #sinceSent = 0;
+
+  // send(to, message)
+  constructor(world, { id, send = () => {} }) {
+    Object.assign(this, { world, id, send });
+    world.join(id);
+  }
+
+  // members: 今いる参加者の id。離れた参加者を片付ける
+  retain(members) {
+    for (const id of this.#peers.keys())
+      if (!members.includes(id)) {
+        this.#peers.delete(id);
+        this.world.leave(id);
+        this.#dirty = true;
+      }
+  }
+
+  // from は通信路が確かめた送信元。番号の飛びは許し、1件を断っても以後の入力は受け付ける
+  receive(from, message) {
+    if (message?.type === 'join') {
+      this.#peers.set(from, { queue: [], received: 0, ack: 0, waited: 0, full: true, refused: [] });
+      this.world.join(from);
+      this.#dirty = true;
+      return true;
+    }
+    const peer = this.#peers.get(from);
+    if (!peer || message?.type !== 'input' || !Number.isSafeInteger(message.seq) || message.seq <= peer.received ||
+      !validPose(message.pose) || !Array.isArray(message.actions) || message.actions.length > MAX_ACTIONS ||
+      !message.actions.every(validAction) || peer.queue.length >= MAX_QUEUE)
+      return false;
+    peer.received = message.seq;
+    peer.queue.push(message);
+    return true;
+  }
+
+  get idle() {
+    return !this.#dirty && !this.world.awake && [...this.#peers.values()].every((peer) => !peer.queue.length);
+  }
+
+  step({ pose, actions = [] }) {
+    if (!actions.length && this.idle) {
+      this.world.join(this.id, pose);
+      this.world.elapse(1);
+      return [];
+    }
+    const inputs = [{ player: this.id, pose, actions }];
+    for (const [id, peer] of this.#peers) {
+      if (!peer.queue.length) { peer.waited = 0; continue; }
+      if (peer.waited < BUFFER && peer.queue.length <= BUFFER) { peer.waited++; continue; }
+      peer.waited = BUFFER;
+      // たまりすぎたら2つずつ使い、遅れを取り戻す
+      for (const input of peer.queue.splice(0, peer.queue.length > BUFFER * 3 ? 2 : 1)) {
+        inputs.push({ player: id, pose: input.pose, actions: input.actions });
+        peer.ack = input.seq;
+      }
+    }
+    const results = this.world.step(inputs);
+    for (const id of this.world.changed) this.#touched.add(id);
+    for (const { ok, player, reason } of results) if (!ok) this.#peers.get(player)?.refused.push(reason);
+    this.#dirty = true;
+    this.#sinceSent++;
+    if (this.#sinceSent >= PUBLISH_EVERY || !this.world.awake) this.#publish();
+    return results.filter((result) => result.player === this.id);
+  }
+
+  #publish() {
+    this.#sinceSent = 0;
+    this.#dirty = false;
+    const { world } = this;
+    if (!this.#peers.size) return;
+    const changed = {};
+    const all = {};
+    const full = [...this.#peers.values()].some((peer) => peer.full);
+    for (const { id } of world.objects) {
+      if (!full && !this.#touched.has(id) && this.#sent.has(id)) continue;
+      const data = world.dataFor(id);
+      const text = JSON.stringify(data);
+      all[id] = data;
+      if (this.#sent.get(id) !== text) changed[id] = data;
+      this.#sent.set(id, text);
+    }
+    this.#touched.clear();
+    const players = world.players.map((player) => player.id);
+    for (const [id, peer] of this.#peers) {
+      this.send(id, {
+        type: 'state', tick: world.tick, random: world.seed, ack: peer.ack,
+        objects: peer.full ? all : changed, players, refused: peer.refused
+      });
+      peer.full = false;
+      peer.refused = [];
+    }
+  }
+}
+
+export class EntityClient {
+  #confirmed = null;
+  #pending = []; // Host がまだ使っていない自分の入力
+  #fresh = false;
+  #seq = 0;
+  #sinceAction = Infinity;
+  #sinceJoin = JOIN_RETRY;
+
+  // send(message)。onCorrected({ 物の id: 位置の差 }): 先に動かした結果 − 計算し直した結果
+  constructor(world, { id, send, onRefused = () => {}, onCorrected = () => {} }) {
+    Object.assign(this, { world, id, send, onRefused, onCorrected });
+  }
+  get ready() { return this.#confirmed !== null; }
+  get pending() { return this.#pending.length; }
+
+  receive(message) {
+    if (message?.type !== 'state' || !Number.isSafeInteger(message.tick) || !Number.isInteger(message.random) ||
+      !message.objects || typeof message.objects !== 'object' || !Array.isArray(message.players) ||
+      !message.players.every((id) => typeof id === 'string') || !Array.isArray(message.refused))
+      return false;
+    this.#confirmed = {
+      tick: message.tick, random: message.random,
+      objects: { ...this.#confirmed?.objects, ...message.objects },
+      players: Object.fromEntries(message.players.map((id) => [id, null]))
+    };
+    this.#pending = this.#pending.filter((input) => input.seq > message.ack);
+    this.#fresh = true;
+    for (const reason of message.refused) this.onRefused(String(reason));
+    return true;
+  }
+  // 物を後から置いたとき。届いている状態を当てる
+  refresh() { if (this.ready) this.#fresh = true; }
+
+  step({ pose, actions = [] }) {
+    if (!this.ready) {
+      if (this.#sinceJoin++ >= JOIN_RETRY) { this.#sinceJoin = 0; this.send({ type: 'join' }); }
+      return actions.map((action) => ({ player: this.id, action, ok: false, reason: 'object.unavailable' }));
+    }
+    const { world } = this;
+    if (this.#fresh) this.#reconcile();
+    world.join(this.id, pose);
+    this.#sinceAction = actions.length ? 0 : this.#sinceAction + 1;
+    const holding = world.objects.some((object) => object.following?.player === this.id);
+    const engaged = actions.length || holding || (this.#sinceAction < ENGAGED_TICKS && world.awake);
+    if (!engaged) {
+      if (world.awake && world.tick - this.#confirmed.tick < MAX_SILENCE) world.step();
+      return [];
+    }
+    // 応答が途絶えたら、先に動かすのを止める
+    if (this.#pending.length >= MAX_QUEUE)
+      return actions.map((action) => ({ player: this.id, action, ok: false, reason: 'object.unavailable' }));
+    const input = { type: 'input', seq: ++this.#seq, pose, actions };
+    this.#pending.push(input);
+    this.send(input);
+    return world.step([{ player: this.id, pose, actions }]);
+  }
+
+  #reconcile() {
+    const { world } = this;
+    const before = new Map(world.objects.map(({ id, position }) => [id, { ...position }]));
+    const lead = Math.max(0, Math.min(MAX_LEAD, world.tick - this.#confirmed.tick));
+    world.load(this.#confirmed);
+    if (this.#pending.length)
+      for (const { pose, actions } of this.#pending) world.step([{ player: this.id, pose, actions }]);
+    else for (let i = 0; i < lead && world.awake; i++) world.step();
+    this.#fresh = false;
+    const corrections = {};
+    for (const [id, old] of before) {
+      const now = world.object(id).position;
+      const difference = { x: old.x - now.x, y: old.y - now.y, z: old.z - now.z };
+      if (Math.hypot(difference.x, difference.y, difference.z) > 1e-6) corrections[id] = difference;
+    }
+    if (Object.keys(corrections).length) this.onCorrected(corrections);
+  }
+}

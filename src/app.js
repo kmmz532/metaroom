@@ -32,6 +32,7 @@ import { Timer } from 'three/addons/misc/Timer.js';
 import { createTranslator, localeFromLanguage } from './i18n.js';
 import { createControls, updateKeyHints } from './input/controls.js';
 import { lang as coreLang } from './lang/index.js';
+import { createEntityService } from './world/entity/entity-service.js';
 import { createPluginHost, createPluginUrlLoader, normalizePluginsOption, normalizePluginUrlSpec } from './plugins.js';
 import { VERSION_INFO } from './version.js';
 import { createCanvasTextureRecovery } from './canvas-texture.js';
@@ -586,8 +587,13 @@ export function createMetaroom({
   // 制作者向けの小さなAPI（addBox 等。creator-api.js。音は audio プラグインの playSfx）。
   // app にもプラグインの context にも同じものを出す
   const creator = createCreatorApi({ scene, hooks, invalidate });
+  // 参加者全員で共有する物（world/entity/）
+  const entities = createEntityService({
+    hooks, registries: host.registries, scene, t, invalidate, notify: showToast, player: () => services.player
+  });
   Object.assign(services, {
     ...creator,
+    entities,
     // 実体は担当ごとにまとめる。context直下には契約（登録・購読・言語など）だけを置く
     ui: { dialog, modal, showToast, frame },
     render: { scene, lights, camera, renderer, performance: monitor, rendering: metaroomRendering() },
@@ -650,6 +656,7 @@ export function createMetaroom({
     keepRendering,
     scheduleAt,
     scheduleIn,
+    entities,
     // 物を置く（creator-api.js）。Three.js を直接触る代わりの入口
     ...creator,
     assets,

@@ -84,14 +84,3 @@ export class WorldObject {
     return resource?.[OBJECT];
   }
 }
-
-// 継承階層: 物の種類と共通責務を表す。
-export class StaticObject extends WorldObject {}
-export class Entity extends WorldObject {
-  constructor(id, typeId) {
-    super(id, typeId);
-    Object.defineProperty(this, 'state', { value: null, writable: true, enumerable: true });
-  }
-}
-export class EntityObject extends Entity {}
-export class AvatarEntity extends Entity {}

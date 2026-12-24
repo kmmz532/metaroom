@@ -520,7 +520,7 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
       });
     // servicesのうち公開項目だけをcontextへ出す。内部項目（measure・settingsUi・menuUi）は漏らさない。
     // 後から追加される項目（createPlayer の player など）も見えるよう、値ではなくgetterで参照する
-    const INTERNAL_SERVICES = new Set(['measure', 'settingsUi', 'menuUi', 'keepRendering', 'invalidate', 'scheduleAt', 'scheduleIn']);
+    const INTERNAL_SERVICES = new Set(['measure', 'settingsUi', 'menuUi', 'keepRendering', 'invalidate', 'scheduleAt', 'scheduleIn', 'entities']);
     const publicServices = {};
     const names = new Set(['t', 'addLang', 'assets', 'shaders', 'version', 'ui', 'render', 'input', 'debug', 'player',
       ...Object.keys(services).filter((name) => !INTERNAL_SERVICES.has(name))]);
@@ -533,6 +533,8 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
       ...(typeof services.invalidate === 'function' ? { invalidate: services.invalidate } : {}),
       ...(typeof services.scheduleAt === 'function' ? { scheduleAt: track(services.scheduleAt) } : {}),
       ...(typeof services.scheduleIn === 'function' ? { scheduleIn: track(services.scheduleIn) } : {}),
+      // 共有する物（world/entity/）。置いた物は、プラグインを外すときに取り除く
+      ...(services.entities ? { entities: Object.create(services.entities, { place: { value: track(services.entities.place) } }) } : {}),
       hooks: {
         on: track(timed(hooks.on)),
         emit: hooks.emit,

@@ -38,10 +38,9 @@ export const API_STABILITY = Object.freeze({
   defineRoom: 'stable',
   createObjects: 'stable',
   WorldObject: 'stable',
-  StaticObject: 'stable',
-  Entity: 'stable',
-  EntityObject: 'stable',
-  AvatarEntity: 'stable',
+  EntityObject: 'experimental', // 共有する物。書き方が固まったら stable にする
+  Component: 'experimental',
+  ObjectView: 'experimental',
   attachSeat: 'stable',
   attach: 'stable',
   createAttachment: 'stable',

@@ -636,6 +636,34 @@ export function createMultiplayer({
       spatial: mutedMembers.has(sender) ? () => ({ gain: 0, pan: 0 }) : spatialFor
     });
   }
+  // 共有する物（world/entity/）の通信。Host と各参加者の間だけで送り、中継しない
+  const MAX_ENTITY_INPUT = 4096;
+  let entityReceiver = null;
+  function receiveEntities(c, m) {
+    if (!entityReceiver) return;
+    if (session.isHost) {
+      if (!members.has(c.peer)) return;
+      try {
+        if (JSON.stringify(m.data).length > MAX_ENTITY_INPUT) return;
+      } catch {
+        return;
+      }
+    }
+    entityReceiver(c.peer, m.data);
+  }
+  const entityTransport = {
+    isConnected,
+    isHost: () => session.isHost,
+    selfId: () => session.selfId,
+    hostId: () => session.openIds()[0] ?? null,
+    members: () => [...members],
+    // to が null なら Host へ送る
+    send(to, data) {
+      const link = to === null ? session.links.values().next().value : links.get(to);
+      if (link) send(link, { type: 'entities', data });
+    },
+    onReceive(receiver) { entityReceiver = receiver; }
+  };
   function spatialFor(position) {
     if (!position || ![position.x, position.y, position.z].every(Number.isFinite)) return { gain: 1, pan: 0 };
     camera.updateWorldMatrix(true, false);
@@ -652,6 +680,10 @@ export function createMultiplayer({
     if (relay.receive(c, m)) return;
     if (m.type === 'event') {
       receiveEvent(c, m);
+      return;
+    }
+    if (m.type === 'entities') {
+      receiveEntities(c, m);
       return;
     }
     const link = linkState.get(c);
@@ -947,6 +979,7 @@ export function createMultiplayer({
   return {
     update: updateMultiplayer,
     updateNetwork,
+    entityTransport,
     remoteStates,
     nextAutoBlinkIn,
     locks: sharedLocks,
