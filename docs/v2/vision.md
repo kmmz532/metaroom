@@ -57,7 +57,7 @@ P2Pは運営コストを抑える手段の一つ。シグナリング、Relay、
 
 - 独自Client、Server / Runtime、Editor、Launcher、管理ツール
 - 公開Protocol、World / Asset Formatの互換実装
-- 公式・コミュニティ・個人によるPluginとPlugin Pack
+- 公式・コミュニティ・個人によるPluginとPluginGroup
 - Metaroom以外でも利用できる独立Library
 - 独自の配布サイト、Directory、外部サービス
 
@@ -68,7 +68,7 @@ Metaroomが開発・管理するソフトウェアはMIT Licenseを基本とし�
 - CoreはWorld Runtime、状態管理、権限、Lifecycle、拡張機構などの共通基盤を担う。
 - チャット、ボイス、ソーシャル、アバター管理、管理UIなどはPluginとして追加できる。
 - Plugin自身が他Plugin向けAPIを提供できる。
-- Plugin Packは複数Pluginの配布・導入・更新単位とする。
+- PluginGroupは複数Pluginの配布・導入・更新単位とする。
 - LibraryはMetaroom Plugin APIから独立した再利用Packageとして設計する。
 - 必要な機能だけをロード・交換・削除できるようにする。
 

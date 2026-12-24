@@ -25,7 +25,7 @@ Metaroom
 │   └── Network Protocol
 └── Content
     ├── World / Asset / Avatar Packages
-    └── Plugin Packages / Plugin Packs
+    └── Plugin Packages / PluginGroups
 ```
 
 ## Client Runtime
@@ -134,7 +134,7 @@ Transportはデータを運ぶ経路、Authorityは特定の状態・操作の�
 - **Owner**：Objectやデータを所有・管理する主体。設定、利用、編集を行う権利の管理に関係する。
 - **Authority**：特定のStateやWorldActionの結果を最終確定する実行主体。
 
-例えば、ユーザーAが椅子のOwnerでも、共有World内で椅子を移動できるか・その位置を確定するかはArea Sub-HostがAuthorityとして検証できる。Ownerは操作要求を出せる主体、Authorityは要求を検証して確定Stateを書き込む主体として分ける。OwnerであることだけでAuthority権限を得るわけではない。
+例えば、ユーザーAが椅子のOwnerでも、共有World内で椅子を移動できるか・その位置を確定するかはRoom Sub-HostがAuthorityとして検証できる。Ownerは操作要求を出せる主体、Authorityは要求を検証して確定Stateを書き込む主体として分ける。OwnerであることだけでAuthority権限を得るわけではない。
 - Coordinatorは発見・接続交渉等、Relayは通信中継を担う。どちらも必ずしもWorld状態を確定しない。
 
 Authorityの単位はSession / Room / Region / Object / Feature / Persistence等が候補だが、細分化を最初から前提にしない。各状態について要求者・検証者・確定者・配信先を明確にする。相互作用する物理オブジェクトは、別々のAuthorityに分けると結果が一致しない可能性があるため、同じシミュレーション担当範囲にまとめる方法等を検証する。
@@ -150,7 +150,7 @@ Authorityの単位はSession / Room / Region / Object / Feature / Persistence等
 
 ## 非アクティブな対象の時間ベース評価
 
-描画範囲外のObjectや非アクティブなAreaについて、毎Frame・毎Tickの更新を続ける必要があるかを対象ごとに判断する。描画対象、Simulation対象、同期対象、ロード対象は別々に管理する。
+描画範囲外のObjectや非アクティブなRoomについて、毎Frame・毎Tickの更新を続ける必要があるかを対象ごとに判断する。描画対象、Simulation対象、同期対象、ロード対象は別々に管理する。
 
 状態が経過時間から求められる対象は、毎Tick更新せず、最後に確定した時刻とパラメータを保持して、必要になった時点で経過時間から現在値を計算する方式を検討する。時間で発生時刻が決まる処理は、次の実行時刻を登録するEvent-driven方式も候補とする。
 
@@ -175,45 +175,45 @@ Authorityの単位はSession / Room / Region / Object / Feature / Persistence等
 
 衝突、接触、プレイヤー入力、経過中のイベントに依存する処理は、最終値だけを時間から求める方式では結果を再現できない場合がある。対象ごとに、常時Simulation、Sleep、時間ベース評価、Event-drivenを選ぶ。描画範囲外であることだけを理由にSimulationを停止しない。
 
-## 階層型P2PとArea Sub-Host（検討案）
+## 階層型P2PとRoom Sub-Host（検討案）
 
-World / Session全体を一人のHostが管理する代わりに、Room / Areaごとに参加者の一人をSub-Hostとして割り当て、そのArea内の状態管理・同期を担当させる階層型構成を候補とする。
+World / Session全体を一人のHostが管理する代わりに、Roomごとに参加者の一人をSub-Hostとして割り当て、そのRoom内の状態管理・同期を担当させる階層型構成を候補とする。
 
 ### 役割の案
 
-- **Root Host / Coordinator**：Sub-Host一覧、Areaと参加者の対応、Area間移動、Session全体の最低限の調整を扱う。
-- **Area Sub-Host**：担当Area内の参加者、Entity、共有State、WorldAction検証、局所Simulationを担当する。
+- **Root Host / Coordinator**：Sub-Host一覧、Roomと参加者の対応、Room間移動、Session全体の最低限の調整を扱う。
+- **Room Sub-Host**：担当Room内の参加者、Entity、共有State、WorldAction検証、局所Simulationを担当する。
 - **Participant Client**：表示、入力、ローカル予測を行い、担当Sub-HostへWorldActionを送る。
 - **Remote Service（任意）**：Sub-Host不在時の引受け、永続化、信頼性が必要な処理などを提供する。
 
-Root Hostは個々のEntityの高頻度更新を全て受け取る代わりに、Area単位のSub-Hostと参加者・接続・Area間イベントを管理する。各Sub-Hostは担当範囲の状態を保持し、Root Hostや他Sub-Hostとは必要な要約・移動・連携情報を交換する。
+Root Hostは個々のEntityの高頻度更新を全て受け取る代わりに、Room単位のSub-Hostと参加者・接続・Room間イベントを管理する。各Sub-Hostは担当範囲の状態を保持し、Root Hostや他Sub-Hostとは必要な要約・移動・連携情報を交換する。
 
 ### 想定する利点
 
 - 参加者とEntityの処理を複数Peerへ分散できる。
-- Root Hostが扱う更新対象をArea単位にまとめられる。
-- Area内の高頻度同期を担当Sub-Hostと参加者の間で完結させやすい。
-- Areaごとの負荷に応じて担当Peerを選び直す余地がある。
+- Root Hostが扱う更新対象をRoom単位にまとめられる。
+- Room内の高頻度同期を担当Sub-Hostと参加者の間で完結させやすい。
+- Roomごとの負荷に応じて担当Peerを選び直す余地がある。
 - 一つのHostがSession全体の詳細状態を処理する構成より、参加者数を増やせる可能性がある。
 
 ### 検証が必要な課題
 
-- Sub-Hostの選出基準（端末性能、帯域、稼働時間、Area内の参加者数）。
+- Sub-Hostの選出基準（端末性能、帯域、稼働時間、Room内の参加者数）。
 - Sub-Hostが離脱・クラッシュした場合のSnapshot、Authority世代、再割当て。
-- Sub-Host不在のAreaや参加者が一人しかいないAreaの扱い。
-- Area境界を越える移動、Portal、チャット、物理相互作用、共有Eventの連携。
-- 同一Objectが複数Areaに影響する場合のAuthorityと更新順序。
+- Sub-Host不在のRoomや参加者が一人しかいないRoomの扱い。
+- Room境界を越える移動、Portal、チャット、物理相互作用、共有Eventの連携。
+- 同一Objectが複数Roomに影響する場合のAuthorityと更新順序。
 - Root Hostが全Sub-Hostを管理することによる新たなボトルネック。
 - Sub-Host間通信の追加負荷、重複配信、遅延、ネットワーク分断。
 - Clientが担当するSub-Hostの改ざん・不正な状態確定への対策。
-- Areaの分割・統合、参加者数の偏り、負荷移譲。
+- Roomの分割・統合、参加者数の偏り、負荷移譲。
 - Root Host自体の移譲とSession全体の復旧。
 
-Sub-Hostに分割しても、Session全体の計算量や通信量が自動的に減るわけではない。Root Hostの負荷、Sub-Host間通信、Areaの偏りを含め、単一Host方式と同じシナリオで比較する。Areaは描画範囲と同じ単位に固定せず、参加者・状態・相互作用の分割に適した単位を検討する。
+Sub-Hostに分割しても、Session全体の計算量や通信量が自動的に減るわけではない。Root Hostの負荷、Sub-Host間通信、Roomの偏りを含め、単一Host方式と同じシナリオで比較する。担当範囲は描画範囲と同じ単位に固定せず、参加者・状態・相互作用の分割に適した単位を検討する。
 
-現行の `@metaroom/p2p` はStar Sessionを基本にしている。複数Areaに対応するには、AreaごとにStar Sessionを構成するのか、複数SessionをRoot Hostが束ねるのか、別のPeer接続形態が必要かを調べる。既存APIだけで階層構成を実現できるとは仮定しない。
+現行の `@metaroom/p2p` はStar Sessionを基本にしている。複数Roomに対応するには、RoomごとにStar Sessionを構成するのか、複数SessionをRoot Hostが束ねるのか、別のPeer接続形態が必要かを調べる。既存APIだけで階層構成を実現できるとは仮定しない。
 
-この方式は採用決定ではない。最初は単一Host方式を比較基準として維持し、複数Area・複数Sub-Hostの小規模実験で効果と複雑さを測る。
+この方式は採用決定ではない。最初は単一Host方式を比較基準として維持し、複数Room・複数Sub-Hostの小規模実験で効果と複雑さを測る。
 
 ## 信頼と障害
 
@@ -225,7 +225,7 @@ Client Authorityは軽量・低遅延だが、改変されたClientの結果を�
 
 現行のObjectType / ObjectTrait、Character、Plugin Host、Shared States、Spatial Query、Simulation Clock、P2Pを捨てる前提にしない。状態所有者と更新経路を調べ、小さな機能を選び、Adapterとテストを通じてClient表示とWorld Runtimeを接続する。
 
-現行のroom / areaは将来のWorld / Room / Areaと名前が似ていても意味が同一とは限らない。名称だけを置き換えず、対応関係と移行条件を確認する。
+現行の `defineRoom()` のRoomは、独立したシミュレーション・保存の境界としてのRoomと同一とは限らない。名称だけを置き換えず、対応関係と移行条件を確認する。
 
 ## 未決定事項
 

@@ -108,7 +108,6 @@ These are candidates for project-wide adoption; they should be checked against t
 
 - Fabric Yarn naming conventions: https://github.com/FabricMC/yarn/blob/1.21.11/CONVENTIONS.md
 - Fabric Yarn repository: https://github.com/FabricMC/yarn
-- Fabric mappings guide: https://docs.fabricmc.net/develop/porting/mappings/index
 - Fabric announcement on removing obfuscation and Yarn's future: https://fabricmc.net/2025/10/31/obfuscation.html
 - Fabric Wiki (Japanese) mappings guide: https://wiki.fabricmc.net/ja:tutorial:mappings
 

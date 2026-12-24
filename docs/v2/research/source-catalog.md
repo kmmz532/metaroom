@@ -17,7 +17,7 @@
 
 ## Minecraft / Fabric / Paper
 - [Fabric Wiki: Introduction to Mixins](https://wiki.fabricmc.net/tutorial:mixin_introduction) — Bytecode Transformation / Injection。WIPページのため更新状況に注意。
-- [Paper: How plugins work](https://docs.papermc.io/paper/dev/how-plugins-work/) — Plugin lifecycle、設定、Scheduler。
+- [Paper: How plugins work](https://docs.papermc.io/paper/dev/how-do-plugins-work/) — Plugin lifecycle、設定、Scheduler。
 - [Paper: Scheduling](https://docs.papermc.io/paper/dev/scheduler/) — TickとScheduler、Entity Scheduler。
 
 ## Unity

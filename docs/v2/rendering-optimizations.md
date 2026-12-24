@@ -27,9 +27,9 @@
 | Static Batching | 静的Meshの結合を独自実装 | BufferGeometryUtils等のAddon | 実装済み |
 | BatchedMesh | Metaroomでの利用は未確認 | Three.js本体に存在（r168にも含まれる） | Static Batchingとの比較候補 |
 | Occlusion Culling | 描画用の遮蔽カリングは未確認 | 一般的な自動Occlusion Cullingは提供されない | 独自方式が必要。優先度は計測後 |
-| Progressive Area Build | 部屋構築を時間予算で分割 | アプリ側の責務 | 実装済み |
-| Area Warmup | 近隣部屋等のShader/Texture準備を少しずつ実行 | `compileAsync` 等の補助APIはあるが、優先度・段階制御はアプリ側 | 実装済み |
-| Asset Streaming / 距離別ロード | Area単位の構築・prepareはある。汎用距離ベースAsset Streamingは未確認 | Loaderは提供するがWorld Streamingはアプリ側 | 部分的 |
+| Progressive Room Build | 部屋構築を時間予算で分割 | アプリ側の責務 | 実装済み |
+| Room Warmup | 近隣部屋等のShader/Texture準備を少しずつ実行 | `compileAsync` 等の補助APIはあるが、優先度・段階制御はアプリ側 | 実装済み |
+| Asset Streaming / 距離別ロード | Room単位の構築・prepareはある。汎用距離ベースAsset Streamingは未確認 | Loaderは提供するがWorld Streamingはアプリ側 | 部分的 |
 | Texture Atlas | 汎用Atlas生成・自動統合は未確認 | UV/Texture機能はあるがAtlas生成は別途 | 必要性を計測 |
 | GPU圧縮Texture | KTX2/Basisの利用は未確認 | 公式Addon `KTX2Loader` | 導入候補 |
 | Geometry圧縮 | Draco / Meshoptの利用は未確認 | GLTFLoaderと公式Addon/外部Decoderを組み合わせる | 配信量と展開コストを比較 |
@@ -83,11 +83,11 @@
 
 ### 2.5 部屋構築・Warmup
 
-- `src/world/area-build.js`: Areaの `build()` ジェネレーターを時間予算内で進める。
+- `src/world/area-build.js`: Roomの `build()` ジェネレーターを時間予算内で進める。
 - `src/world/area-warmup.js`: 表示中部屋の負荷を優先しつつ、別部屋の構築・素材準備・Shader準備を少しずつ進める。Shader生成数と1ステップの時間に上限を設け、準備失敗は完了扱いにせず再試行可能にする。
-- 現在地の近隣Areaを優先できる `neighbors()` を持つ。
+- 現在地の近隣Roomを優先できる `neighbors()` を持つ。
 
-これは**段階的Area構築と描画準備**であり、汎用の距離ベースAsset Streaming、メモリ上限管理、Texture mip streamingが完成しているという意味ではない。
+これは**段階的Room構築と描画準備**であり、汎用の距離ベースAsset Streaming、メモリ上限管理、Texture mip streamingが完成しているという意味ではない。
 
 ### 2.6 計測
 
@@ -120,7 +120,7 @@ Three.jsの標準機能を優先し、Metaroom独自コードは標準機能だ�
 | Frustum Culling | カメラの視錐台（画角）の外にあるMeshを描画対象から外す | いいえ |
 | Avatar LOD | Avatarの画面占有率・視錐台・距離等に応じて姿勢や表情などの更新頻度を下げる | いいえ |
 | Avatar Bounds | Avatar全体を覆うBoundsを設定し、Frustum Cullingが適切に働くようにする | いいえ |
-| Area Visibility | 現在のAreaと移動先以外のAreaを非表示にする | いいえ。Area状態による表示制御 |
+| Room Visibility | 現在のRoomと移動先以外のRoomを非表示にする | いいえ。Room状態による表示制御 |
 | **Occlusion Culling** | **壁・床・建物などの遮蔽物の裏に隠れたObjectを判定し、描画を省く** | **はい** |
 
 特に `src/avatar/avatar-lod.js` は、Frustum判定と距離・画面上の大きさに応じたAvatar更新間隔の調整を行う。Avatar BoundsもFrustum CullingのためのBoundsであり、遮蔽物による不可視判定は行わない。
@@ -139,71 +139,71 @@ Occlusion Cullingは、カメラから見て遮蔽物の後ろに完全に隠れ
 
 ### 3.3 Room / Portal構造を利用したOcclusion Cullingの適性
 
-現行コードを確認した結果、**MetaroomではRoom / Area / Portalを利用した段階的な可視性判定が有力**。ただし、現在のPortal APIだけで完全なOcclusion Cullingを実現できるわけではない。
+現行コードを確認した結果、**MetaroomではRoom / Portalを利用した段階的な可視性判定が有力**。ただし、現在のPortal APIだけで完全なOcclusion Cullingを実現できるわけではない。
 
 #### 既存構造で利用できる情報
 
-- `src/world/areas.js`: AreaごとにThree.js Groupを持てる。既定では現在のAreaと移動先Areaだけを表示し、それ以外を非表示にする。
-- `src/plugins/portal/index.js`: Portalが接続するAreaを `rooms: [areaA, areaB]` で保持する。APIから `list()` で接続一覧を取得できる。
-- Portal APIは現在地、移動先、Portalの位置（anchor）を扱える。Player側のArea Warmupもこの接続情報から隣接Areaを優先している。
-- `docs/plugin-api.md` のArea契約では、Areaは部屋・廊下などの歩ける空間として定義される。
+- `src/world/areas.js`: RoomごとにThree.js Groupを持てる。既定では現在のRoomと移動先Roomだけを表示し、それ以外を非表示にする。
+- `src/plugins/portal/index.js`: Portalが接続するRoomを `rooms: [roomA, roomB]` で保持する。APIから `list()` で接続一覧を取得できる。
+- Portal APIは現在地、移動先、Portalの位置（anchor）を扱える。Player側のRoom Warmupもこの接続情報から隣接Roomを優先している。
+- `docs/plugin-api.md` のRoom契約では、Roomは部屋・廊下などの歩ける空間として定義される。
 
-したがって、Areaをノード、Portalを接続辺とするグラフは既に存在する。隣接Areaを知るために別のWorld Graphを一から導入する必要はない。
+したがって、Roomをノード、Portalを接続辺とするグラフは既に存在する。隣接Roomを知るために別のWorld Graphを一から導入する必要はない。
 
 #### 現状の不足
 
-- Portalの `areas` は接続先を示すが、視覚的に通り抜けられる開口部の形状・幅・高さを表す契約ではない。
+- Portalの `rooms` は接続先を示すが、視覚的に通り抜けられる開口部の形状・幅・高さを表す契約ではない。
 - `anchor` は操作・移動の基準位置であり、可視判定用のPortal Aperture（開口面）ではない。
-- 現在のArea Visibilityは現在地と移動先の切り替えであり、カメラからPortalが見えるか、Portal越しにどのAreaが見えるかを判定していない。
+- 現在のRoom Visibilityは現在地と移動先の切り替えであり、カメラからPortalが見えるか、Portal越しにどのRoomが見えるかを判定していない。
 - Portal Gateの景色表示はTextureによる案内表示であり、接続先Sceneを実際にPortal越しへ描画する仕組みではない。
-- Areaの `bounds` は移動・カメラ範囲の矩形であり、壁面や遮蔽物の正確な形状を表すものではない。
+- Roomの `bounds` は移動・カメラ範囲の矩形であり、壁面や遮蔽物の正確な形状を表すものではない。
 
-このため、Portalグラフだけで「見えていないArea」を消すと、壁越しに見えるはずのAreaや、開いた扉の先を誤って消す可能性がある。
+このため、Portalグラフだけで「見えていないRoom」を消すと、壁越しに見えるはずのRoomや、開いた扉の先を誤って消す可能性がある。
 
-#### 推奨方式：Area-level Portal Visibilityから始める
+#### 推奨方式：Room-level Portal Visibilityから始める
 
-最初のPrototypeでは、Mesh単位のGPU Occlusion Queryではなく、Area単位のCPU可視性判定を検討する。
+最初のPrototypeでは、Mesh単位のGPU Occlusion Queryではなく、Room単位のCPU可視性判定を検討する。
 
-1. Areaをノード、Portalを接続辺として扱う。既存の `portal.list()` を利用する。
+1. Roomをノード、Portalを接続辺として扱う。既存の `portal.list()` を利用する。
 2. Portalに可視判定用の開口面（位置・向き・幅・高さ、または明示的な境界形状）を追加できるようにする。移動用anchorとは責務を分ける。
 3. カメラから見えるPortalだけを候補にする。カメラ背面、視錐台外、距離外のPortalを先に除外する。
-4. 見えているPortalから接続先Areaへ探索を進める。探索深度・距離・Area数に上限を設ける。
-5. 可視と判定されたAreaのGroupだけを表示する。現在Areaは常に表示し、移動中の行き先Areaも遷移を壊さないよう表示を保証する。
+4. 見えているPortalから接続先Roomへ探索を進める。探索深度・距離・Room数に上限を設ける。
+5. 可視と判定されたRoomのGroupだけを表示する。現在Roomは常に表示し、移動中の行き先Roomも遷移を壊さないよう表示を保証する。
 6. 不明なPortal形状、開閉状態が不明、動的な開口部などは「見える可能性あり」として保守的に扱う。誤って消すより余分に描画する方を優先する。
 
-この方式はArea単位の粗いカリングであり、同じArea内で壁の裏に隠れている家具やAvatarまでは除外しない。Area内の細かな遮蔽判定は別段階とする。
+この方式はRoom単位の粗いカリングであり、同じRoom内で壁の裏に隠れている家具やAvatarまでは除外しない。Room内の細かな遮蔽判定は別段階とする。
 
 #### 実装時に必要な契約
 
 - Portalの開口形状は、移動用 `anchor` とは別の任意情報とする。従来Portalは形状未指定でも動作し、未指定時はカリング対象にせず安全側へ倒す。
 - ドアなど開閉するPortalは、開口状態が変わったときに可視性キャッシュを無効化する。状態を取得できない間は開いているものとして扱う。
-- Area Visibilityの既存Hook `room:visible` との優先順位・合成規則を確認する。Pluginが明示的に表示させたAreaをOcclusion Cullingが勝手に隠さないようにする。
-- Portalを持たないArea、屋外、巨大な一室、透明・半透明の壁、鏡、窓、遠景は別扱いにする。Portal GraphだけをWorld全体へ強制しない。
-- 現在Area・移動先Area・カメラが境界をまたぐ遷移中は保守的に表示する。可視性の更新が遅れても一瞬消えないよう、ヒステリシスまたは短い猶予を設ける。
+- Room Visibilityの既存Hook `room:visible` との優先順位・合成規則を確認する。Pluginが明示的に表示させたRoomをOcclusion Cullingが勝手に隠さないようにする。
+- Portalを持たないRoom、屋外、巨大な一室、透明・半透明の壁、鏡、窓、遠景は別扱いにする。Portal GraphだけをWorld全体へ強制しない。
+- 現在Room・移動先Room・カメラが境界をまたぐ遷移中は保守的に表示する。可視性の更新が遅れても一瞬消えないよう、ヒステリシスまたは短い猶予を設ける。
 - 可視性判定は描画可否だけを制御し、Simulation・Network・ゲーム進行を止めない。
 
 #### 段階的な検証計画
 
-1. **計測のみ**：Portalグラフから可視候補Areaを求め、実際の `group.visible` は変更せず、候補数・探索時間・現在表示との差を記録する。
-2. **固定開口のPrototype**：静的なドア開口を持つ小さな室内Sceneで、Area-level visibilityを有効にする。
+1. **計測のみ**：Portalグラフから可視候補Roomを求め、実際の `group.visible` は変更せず、候補数・探索時間・現在表示との差を記録する。
+2. **固定開口のPrototype**：静的なドア開口を持つ小さな室内Sceneで、Room-level visibilityを有効にする。
 3. **動的開口**：開閉扉、移動中、カメラがPortal面に近い場合を試験する。
 4. **実機比較**：Draw Calls、Triangles、CPU時間、GPU時間、フレームのHitchを比較する。モバイル端末を含める。
 5. **限定採用**：誤カリングがなく、負荷削減が測定できたRoomだけで有効にする。
 
-**結論：既存のArea / Portal構造を活用する価値は高い。ただし、最初に作るべきものは汎用Occlusion Cullingではなく、開口形状を持つPortalを使った保守的なArea-level Visibility判定である。** 既存のArea Visibilityを置き換えず、計測モードから追加するのが安全。
+**結論：既存のRoom / Portal構造を活用する価値は高い。ただし、最初に作るべきものは汎用Occlusion Cullingではなく、開口形状を持つPortalを使った保守的なRoom-level Visibility判定である。** 既存のRoom Visibilityを置き換えず、計測モードから追加するのが安全。
 
 #### 計測専用モードの実装状況
 
-最初の計測段階を実装した。`src/world/area-visibility-diagnostics.js` がPortal接続を深さ2まで探索し、最大64 Areaで打ち切る候補計算を行う。現在Areaと移動先Areaを探索の起点とし、登録済みAreaだけを対象にする。
+最初の計測段階を実装した。`src/world/area-visibility-diagnostics.js` がPortal接続を深さ2まで探索し、最大64 Roomで打ち切る候補計算を行う。現在Roomと移動先Roomを探索の起点とし、登録済みRoomだけを対象にする。
 
 `?debug=1` のデバッグレポート／JSON詳細に、次の値を出す。
 
-- Portal接続から得た候補Area数と候補ID
-- 現在 `group.visible === true` のArea数とID
-- 候補だが現在非表示のArea、および候補外なのに表示中のArea
+- Portal接続から得た候補Room数と候補ID
+- 現在 `group.visible === true` のRoom数とID
+- 候補だが現在非表示のRoom、および候補外なのに表示中のRoom
 - 探索時間、Portal数、探索上限に達したか
 
-この処理は診断時にだけ実行し、Areaの表示状態やSceneを変更しない。既存の `room:visible` Hookにも介入しない。候補はPortalの接続グラフだけから求めるため、開口部が見えるか、扉が開いているか、壁に遮られているかは判定しない。したがって、候補数をそのまま「実際に見えるArea数」や「削減可能な描画数」と解釈してはならない。
+この処理は診断時にだけ実行し、Roomの表示状態やSceneを変更しない。既存の `room:visible` Hookにも介入しない。候補はPortalの接続グラフだけから求めるため、開口部が見えるか、扉が開いているか、壁に遮られているかは判定しない。したがって、候補数をそのまま「実際に見えるRoom数」や「削減可能な描画数」と解釈してはならない。
 
 この段階では計測ロジックの単体テストまで。実際のRoomでの数値確認と、開口形状を使う次段階のPrototypeは未実施。
 
@@ -212,7 +212,7 @@ Occlusion Cullingは、カメラから見て遮蔽物の後ろに完全に隠れ
 - **Occlusion Culling**: 上記のとおり、汎用の自動遮蔽カリングは提供されない。Portal/Roomグラフ、CPUの簡易遮蔽、GPU Query/Hi-Z等の方式を選び、誤って見える物を消さない仕組みが必要。
 - **Texture Atlasの生成・管理**: Atlas画像・UV再配置・Material統合・更新を行うAsset Pipelineは別途必要。
 - **Light Baking Pipeline**: LightmapをMaterialに使うことと、シーンの光を事前計算してLightmapを作ることは別。ベイクツール・再ベイク条件・動的ライトとの合成が必要。
-- **World Streaming**: どのArea/Assetをいつロード・解放するか、優先度、キャンセル、キャッシュ、メモリ予算はMetaroom側の責務。
+- **World Streaming**: どのRoom/Assetをいつロード・解放するか、優先度、キャンセル、キャッシュ、メモリ予算はMetaroom側の責務。
 - **Workerへの仕事の分割**: Worker APIはブラウザー機能。Scene Objectをそのまま安全に共有できるわけではないため、データ形式・所有権・キャンセル・転送コストを設計する。
 - **オンデマンド実行**: Three.jsのRendererは描画を実行する。何をもって描画が必要と判断し、Loopを止めて再開するかはアプリ側の責務。
 
@@ -270,30 +270,30 @@ BatchedMeshは、個別Geometryの変換や表示切替を残したまま描画�
 
 ### 3.6 実際のSample Portalを使った適用可否の確認
 
-SampleのPortal実装も確認した。sample/plugins/portal-gate/index.js は、楕円状のSurfaceに行き先の景色Textureを表示する演出であり、接続先AreaのSceneを開口部越しに描画するものではない。したがって、Gateの幅・高さ・向きをそのまま「接続先Areaが見える開口部」として扱うのは誤りになる。
+SampleのPortal実装も確認した。sample/plugins/portal-gate/index.js は、楕円状のSurfaceに行き先の景色Textureを表示する演出であり、接続先RoomのSceneを開口部越しに描画するものではない。したがって、Gateの幅・高さ・向きをそのまま「接続先Roomが見える開口部」として扱うのは誤りになる。
 
-また、sample/main.js のPortal定義は areas と移動用 anchor を持つが、視覚的な開口面・開口状態・遮蔽物との関係は定義していない。Portal Gateは現在のArea Group内に配置され、別AreaのGroupをGate越しに描画する機能はない。
+また、各Roomの `portals.js` のPortal定義は `rooms` と移動用 anchor を持つが、視覚的な開口面・開口状態・遮蔽物との関係は定義していない。Portal Gateは現在のRoom Group内に配置され、別RoomのGroupをGate越しに描画する機能はない。
 
-この確認により、Sampleの既存Portalへ aperture 情報を付けてそのまま可視Area探索に使う案は採用しない。見た目上のGateを通して別Areaが見えると誤認し、誤カリングにつながるためである。
+この確認により、Sampleの既存Portalへ aperture 情報を付けてそのまま可視Room探索に使う案は採用しない。見た目上のGateを通して別Roomが見えると誤認し、誤カリングにつながるためである。
 
 #### 次の実験の進め方
 
 - 既存SampleのPortal Gateは移動案内・演出として維持し、Occlusion Cullingの入力には使わない。
 - apertureを実際に持つ小さな室内Fixtureを別途用意する。壁に実際の開口を設け、隣室が開口越しに見える構成とする。
-- Fixtureでは最初に固定開口だけを扱い、カメラ位置・向き・Projectionから開口の視認候補を計算する。開口越しのAreaを「候補」とするだけで、壁やドアの状態を根拠に描画を止めない。
+- Fixtureでは最初に固定開口だけを扱い、カメラ位置・向き・Projectionから開口の視認候補を計算する。開口越しのRoomを「候補」とするだけで、壁やドアの状態を根拠に描画を止めない。
 - 開閉扉、カメラが開口面に接近した場合、開口が画面外の場合、複数Portalを連続して見る場合をテストする。
-- 計測値と実際の描画結果が一致することを確認できてから、限定的なArea Visibility Prototypeを検討する。
+- 計測値と実際の描画結果が一致することを確認できてから、限定的なRoom Visibility Prototypeを検討する。
 
 現段階では、既存Sampleに対するカリング実装は行わない。次のコード作業は、専用Fixtureと可視Portal候補の計測に限定する。
 
 #### 独立Fixtureの実装状況
 
-既存Sampleとは分離した `experiments/portal-visibility/` を追加した。実開口を持つ室内と、その先に連なるAreaを描画し、親Portalの開口面で切り詰めた視錐台を使って多段Portal候補を計測する。
+既存Sampleとは分離した `experiments/portal-visibility/` を追加した。実開口を持つ室内と、その先に連なるRoomを描画し、親Portalの開口面で切り詰めた視錐台を使って多段Portal候補を計測する。
 
 - `visibility.js` は開口面をワールド空間のポリゴンとして扱い、カメラ視錐台と祖先Portalの開口面・側面でクリップする。
-- 現在AreaからPortalを再帰探索し、各開口部の平面と側面で子の視錐台を切り詰める。探索深度・Portal traversal数・候補Area数に上限を設ける。
-- 開口情報が欠けている場合は未知として別カウントし、候補Areaには保守的に含める。未知Portalの先は親開口による追加制限なしで探索するため、候補が増える方向に倒れる。
-- Area Groupの `visible` は一切変更しない。候補の枠線色だけを診断表示する。
+- 現在RoomからPortalを再帰探索し、各開口部の平面と側面で子の視錐台を切り詰める。探索深度・Portal traversal数・候補Room数に上限を設ける。
+- 開口情報が欠けている場合は未知として別カウントし、候補Roomには保守的に含める。未知Portalの先は親開口による追加制限なしで探索するため、候補が増える方向に倒れる。
+- Room Groupの `visible` は一切変更しない。候補の枠線色だけを診断表示する。
 - 自動テストは `test/portal-visibility.test.mjs` に追加した。単一開口、部分交差、背面・画角外、親開口の外にある子Portal、親開口越しに見える子Portal、未知形状、循環接続、深度上限を確認する。実行は `node --test test/portal-visibility.test.mjs`。
 - 起動は `npm run portal:visibility`。
 
@@ -319,7 +319,7 @@ SampleのPortal実装も確認した。sample/plugins/portal-gate/index.js は�
 
 ## 5. 導入判断のルール
 
-1. まず同じ端末・同じArea・同じカメラ・同じ品質でBaselineを取る。
+1. まず同じ端末・同じRoom・同じカメラ・同じ品質でBaselineを取る。
 2. CPU、GPU、Draw Calls、Triangles、Texture/Geometry数、JS Heap、ロード時間、最大Hitchを分けて記録する。
 3. 技術ごとに一つずつ有効/無効を切り替え、画質・操作性・メモリ・初回表示も比較する。
 4. 効果が出ない端末やSceneでは、複雑な最適化を維持しない。

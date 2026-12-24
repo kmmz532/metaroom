@@ -31,7 +31,7 @@
 | 一つの意味、一つの経路 | Console/AI/PC/Touch/Portalなどは操作要求の入口。着席や遷移の検証は共有し、表示・入力固有の処理を分離する。 |
 | 変更の局所性 | 普通の関数・明示的依存から始める。跨る機能は安定した少数の公開境界へ。類似した2例だけで万能抽象を作らず、実際に共通する意味を確認する。 |
 | 拡張可能だが追跡可能 | 必須動作は直接の明示API、独立した通知はEvent、第三者差替えはProvider。Hook/Guard/Filterの用途・引数・優先順と登録元を取得可能にする。 |
-| 寿命の明示 | Scope（Application/Session/Area/Entity/Plugin）に資源・購読・Taskを所属させ、dispose・キャンセルを一箇所で扱う。非表示とSimulation停止を区別。 |
+| 寿命の明示 | Scope（Application/Session/Room/Entity/Plugin）に資源・購読・Taskを所属させ、dispose・キャンセルを一箇所で扱う。非表示とSimulation停止を区別。 |
 | 失敗を通常の契約に含む | 未知ID/Version、非同期競合、取得失敗、切断、復帰、保存失敗、再入を考慮。期限切れの結果を適用しない。外部入力に上限を設ける。 |
 | 互換性と移行 | Core/標準付属Pluginの公開入口を安定させ、内部を変更しても外部変更を減らす。互換Adapterは例外。一般Plugin間は直接呼出を基本。保存・通信のVersionと正本は区別する（[互換性](compatibility.md)）。 |
 

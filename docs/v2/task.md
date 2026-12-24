@@ -51,7 +51,7 @@ MVPに必要な項目は上のキューへ昇格させる。重複したチェ�
 | --- | --- |
 | [World/Object](object-model.md) | 全種類のEntity/型/所属/親子を整理、ObjectGroupのTransform・Reparent・Clone・Delete、Prefab、既存ObjectType/Traitの移行。 |
 | [Architecture](architecture.md) / [Replication](replication-and-presentation.md) | Protocol/Transport適合、型・数値・時刻・Seed、順序/再送・Authority移譲、予測/補正、アニメーション/表情/IK、Remote Runtimeの認証・永続化。単一Hostを基準にSub-Host/Interest管理を比較。 |
-| [Physics](physics-and-collision.md) / [Interaction](interaction.md) | Collider生成・更新・破棄、全形状/斜面/複合物・階を検証、Physics Engine/Hybridの比較、Sleep・時間評価・Event-driven、Area越え相互作用とWorld Clock。 |
+| [Physics](physics-and-collision.md) / [Interaction](interaction.md) | Collider生成・更新・破棄、全形状/斜面/複合物・階を検証、Physics Engine/Hybridの比較、Sleep・時間評価・Event-driven、Room越え相互作用とWorld Clock。 |
 | [Extensions](extensions.md) / [Core境界](core-boundaries.md) | Plugin全体の用途・権限・配布区分、配布時のManifest/Version、依存・循環、実証されたProvider差替え要件、隔離・CPU/RAM上限、動的追加/Pack・依存解決、Migration/rollback、Pluginデータと削除。 |
 | [UI](ui-architecture.md) | Platform/World/Contextual UIの棚卸し、UI Provider Add/Hide/Replace、競合・停止/異常復帰、Full Shell置換、安全な退出・フォーカス・設定。 |
 | [Content](content-and-distribution.md) / [Libraries](libraries.md) | 形式/Provider、共通Rig/表情、巨大/不正Asset、キャッシュ・取得元/Hash/License、VRM/MMD/glTF等の責務、独立p2p/avatarのAPI・対応環境・Packaging・例・SemVer・外部Demo。 |

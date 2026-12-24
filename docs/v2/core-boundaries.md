@@ -2,7 +2,7 @@
 
 ## 1. 方針
 
-CoreはWorldを実行し、Pluginを接続するための共通基盤を担う。ユーザー向け機能や運営機能は、必要に応じてPlugin・Plugin Pack・外部サービスとして提供する。
+CoreはWorldを実行し、Pluginを接続するための共通基盤を担う。ユーザー向け機能や運営機能は、必要に応じてPlugin・PluginGroup・外部サービスとして提供する。
 
 個人運営、P2P、独自Server、独自Client、独自配布元を選べる構成を保つ。公式サービスや中央Directoryを利用の必須条件にしない。
 
@@ -11,7 +11,7 @@ CoreはWorldを実行し、Pluginを接続するための共通基盤を担う�
 | 領域 | Coreの責務 | 現行実装 |
 | --- | --- | --- |
 | Lifecycle | Application / World / Pluginの起動・停止・破棄 | Client Applicationの `app.stop()` / `app.dispose()` とPlugin Host / Playerの破棄経路を追加。World Runtime全体のLifecycleは未統一 |
-| World Runtime | World / Room / Entityの状態とライフサイクル | Object / Area / Simulation Clock等が存在。統一Runtimeは未完成 |
+| World Runtime | World / Room / Entityの状態とライフサイクル | Object / Room / Simulation Clock等が存在。統一Runtimeは未完成 |
 | Domain Model | Entity ID、型、所属、基本状態 | ObjectType / ObjectTrait中心。v2モデルは設計段階 |
 | State / WorldAction | 変更要求、検証、確定、Event、Snapshot | Interaction、SharedLocks、StateSync等が部分的に存在 |
 | Authority | 状態・操作の確定者と権限確認 | P2Pに部分的な所有・ロックが存在 |
@@ -87,7 +87,7 @@ AvatarEntityの共通契約を維持し、形式未対応やProvider不在でも
 - `src/plugins/avatar-loader/loader.js` がVRM / GLB / glTF / FBX / MMD等を読み込む。
 - MMDLoaderやFBXLoaderの動的importは、Plugin化を意味しない。
 - `src/plugins/avatar-customize/` は主にカスタマイズUI・設定を扱い、Format Providerではない。
-- AvatarのRuntime・Loader・Controllerは現在もCore側の実装と密接に結び付いている。
+- Loaderは `avatar-loader` Pluginへ移した。AvatarのRuntime・Controller（`src/avatar/`）は現在もCore側にある。
 
 詳細な共通形式・配布・ロード方針は [content-and-distribution.md](content-and-distribution.md)、Plugin Providerの契約は [extensions.md](extensions.md) を参照。
 
@@ -183,9 +183,9 @@ Minecraftのデータパックに近い。
 | ポータルの対解決 | portalプラグイン | 移行済み（2026-12-22）。行き先の宣言は部屋が持つ |
 | 持つ（carry） | `src/carry.js` | Plugin |
 | 座る（sitting） | `src/player/sitting.js` | Plugin |
-| 写真（photo） | `src/player/photo.js` | Plugin |
+| 写真（photo） | `src/player/photo.js`（Pluginもある） | Pluginへ寄せる |
 | 視点（view-camera） | `src/player/view-camera.js` | Plugin（Coreは契約のみ。決定済み） |
-| 移動先（destination） | `src/world/destination.js` | Coreに残す（移動要求の契約のみ）。到着位置の宣言はRoom、ドア演出はPlugin。roomId→roomId改名は別途 |
+| 移動先（destination） | `src/world/destination.js` | Coreに残す（移動要求の契約のみ）。到着位置の宣言はRoom、ドア演出はPlugin |
 | 音声 | `src/audio.js`（Pluginもある） | Pluginへ寄せる |
 | シェーダ | `src/shaders.js`（Pluginもある） | Pluginへ寄せる |
 | デバッグ | `src/debug.js`（Pluginもある） | Pluginへ寄せる |

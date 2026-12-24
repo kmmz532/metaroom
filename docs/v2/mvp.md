@@ -24,7 +24,7 @@
 
 | 段階 | 意味 | 到達条件（全て必要） |
 | --- | --- | --- |
-| Local proof | 開発用の垂直スライス | Worldを起動し、同じ空間判定で移動と操作ができる。論理状態に対するCommandの成功・拒否をテストできる。表示を作り直しても確定状態と一致する。 |
+| Local proof | 開発用の垂直スライス | Worldを起動し、同じ空間判定で移動と操作ができる。論理状態に対するWorldActionの成功・拒否をテストできる。表示を作り直しても確定状態と一致する。 |
 | Creator proof | 独立した制作 | 外部の制作者が公開API・文書・最小例を用いて別Worldと装置を追加できる。Coreや既存Worldの内部変更を必要としない。 |
 | MVP | 最小の利用可能な共有World | 上記に加え、実ブラウザーで2参加者が接続・途中参加し、操作結果が一致する。保存・再読込、復帰、離脱・再接続、失敗処理、PC・モバイル操作が成立する。品質条件を満たす。 |
 
@@ -54,10 +54,10 @@ Local proofは先に完成させるが、MVPをLocalだけで打ち切るかど�
 | A2 | V2-03直接操作優先・遮蔽のNode検証 | 実ブラウザでの操作候補表示 |
 | A3 | Destination契約と基準World Portal/メニュー・Sampleメニュー接続、Nodeテスト | Sample実ブラウザでの遷移と連打・失敗時挙動 |
 | A4 | WorldRuntimeと基準扉・Sample共有装置、表示なし検証、表示破棄・再構築と操作登録の失効テスト | 既存Stateの置換範囲・移行費用 |
-| A5 | Snapshot保存/Export/Importと競合拒否（V2-06完了） | 複数タブ・Storage書込失敗 |
+| A5 | Snapshot保存/Export/Importと競合拒否（V2-06完了）。複数タブの古い版による上書き拒否・破損データの保持はChrome CIで確認 | Storage書込失敗、schema v2（ObjectGroup）の実ブラウザ保存 |
 | A6 | 実機2台で扉同期確認、途中参加・離脱・再参加のNode検証 | Sample共有装置の実2Client確認 |
 | A7 | Canvasテクスチャ復帰（可視優先・予算内再アップロード）のNodeテスト | バックグラウンド復帰・Context Lossの実ブラウザ確認 |
-| A8 | Manifest適合検査・登録時拒否・diagnostics | setup失敗時の解放、停止時scope解放の検証 |
+| A8 | Manifest適合検査・登録時拒否・diagnostics。setup失敗時・停止時の登録解除はNodeテストで確認（`test/plugins.test.mjs`、`test/plugin-group.test.mjs`） | 標準Plugin各種のGPU・UI資源の解放 |
 | A9 | V2-10早期スモーク（公開文書のみで装置作成成功）、`metaroom/world`入口、最小テンプレート | 別Worldを最後まで作る制作者試験本番 |
 | A10 | WorldAction検証・拒否code・サイズ上限、非メンバー拒否 | 巨大/不正入力の網羅 |
 | A11 | Host離脱通知、遷移失敗時の現状維持 | 通知の入力方式非依存、オフライン・旧Build |

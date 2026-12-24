@@ -23,7 +23,7 @@
 ## v2
 
 - [実装状況](v2/current-state.md)：現行にある機能と将来の設計、未検証の区別。
-- [MVP](v2/mvp.md) / [TASK](v2/task.md)：受入条件と優先キュー。現行版を `v1` に保存し、mainでv2移行中。[基準World・計測](v2/baseline.md) の階段・直接操作・壁越し操作の回帰は合格。V2-05のLocal proofは基準扉で論理State・WorldAction・確定Eventと表示再構築を検証した。別World再利用とV2-06の固定Object Snapshot・保存/Export/Importを実装し、Nodeで復元と拒否を確認した。WorldAction / EventのJSON契約を整理し、[Chrome CI](https://github.com/kmmz532/metaroom/actions/runs/50749078945) で実IndexedDB・保存/復元・複数タブ・Export/ImportとCanvasラベル/Colliderを確認済み。次はV2-08共有、実機・制作コスト。
+- [MVP](v2/mvp.md) / [TASK](v2/task.md)：受入条件と優先キュー。現行版を `v1` に保存し、mainでv2移行中。[基準World・計測](v2/baseline.md) の階段・直接操作・壁越し操作の回帰は合格。V2-05のLocal proofは基準扉で論理State・WorldAction・確定Eventと表示再構築を検証した。別World再利用とV2-06の固定Object Snapshot・保存/Export/Importを実装し、Nodeで復元と拒否を確認した。WorldAction / EventのJSON契約を整理し、[Chrome CI](https://github.com/kmmz532/metaroom/actions/runs/50749078945) で実IndexedDB・保存/復元・複数タブ・Export/ImportとCanvasラベル/Colliderを確認済み。V2-08の単一Host共有は実機2台で扉の同期を確認済み。次の作業は [TASK](v2/task.md) の「次の具体作業」を参照。
 - [設計・開発コスト・性能](v2/maintainability.md)：Git履歴の証拠、軽量化と開発容易性の比較方法。
 
 ## 現行の未解決・検証事項

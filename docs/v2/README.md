@@ -33,10 +33,10 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 | --- | --- |
 | [vision.md](vision.md) | ビジョン、原則、判断基準 |
 | [architecture.md](architecture.md) | Client / World Runtime、Local / Remote、State、WorldAction、Authority |
-| [object-model.md](object-model.md) | World / Room / Area、Object、Entity、ObjectGroup、Prefab |
+| [object-model.md](object-model.md) | World / Room、Object、Entity、ObjectGroup、Prefab |
 | [object-behavior.md](object-behavior.md) | Object固有の振る舞い、操作Callback、抽象化の判断 |
 | [core-boundaries.md](core-boundaries.md) | Core・Plugin・外部サービスの責務、Avatar Runtimeの配置 |
-| [extensions.md](extensions.md) | Plugin API、依存関係、Runtime Extension、Plugin Pack |
+| [extensions.md](extensions.md) | Plugin API、依存関係、Runtime Extension、PluginGroup |
 | [compatibility.md](compatibility.md) | v2以降の安定API、Version、互換性・移行・適合試験 |
 | [ui-architecture.md](ui-architecture.md) | Platform / World / Contextual UI、HUD、標準UIのPlugin置換 |
 | [content-and-distribution.md](content-and-distribution.md) | World / Asset / Avatar / Plugin Package、配布とロード |
@@ -49,6 +49,8 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 | [replication-and-presentation.md](replication-and-presentation.md) | State同期、アニメーション、Seed、パーツ状態 |
 | [world-navigation.md](world-navigation.md) | Portal、World間接続、Gateway、Federation |
 | [source-layout.md](source-layout.md) | `src/` の責務別構成と移行案 |
+| [catalog.md](catalog.md) | 規模・Hook・取得量の計測結果 |
+| [context-inventory.md](context-inventory.md) | Pluginに渡す `context` の項目と安定性 |
 
 ## Research
 

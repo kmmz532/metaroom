@@ -11,7 +11,7 @@
 - `src/player/player.js` は865行、`src/plugins/avatar-loader/loader.js` は757行。
 - `avatar/`、`player/`、`ui/`、`input/`、`multiplayer/`、`world/` 等は既に存在するが、責務境界は未整理。
 
-Plugin Hostと個々のPlugin実装は分ける。現在のPlugin全てをCore必須として扱わず、標準Plugin、公式Plugin Pack、Community / Sample、実験用途を棚卸しする。
+Plugin Hostと個々のPlugin実装は分ける。現在のPlugin全てをCore必須として扱わず、標準Plugin、公式PluginGroup、Community / Sample、実験用途を棚卸しする。
 
 `sample/` はコンテンツを見つけやすい現在の構成を基本的に維持し、この文書の再編対象は主にアプリケーション本体の `src/` とする。
 
@@ -33,7 +33,7 @@ Plugin Hostと個々のPlugin実装は分ける。現在のPlugin全てをCore�
 src/
 ├── app/                  # 起動・依存の組み立て・終了
 ├── core/                 # Plugin Host、Registry、Hooks、共通基盤
-├── world/                # World / Room / Area / Object / Portal
+├── world/                # World / Room / Object / Portal
 ├── entity/               # Entity、Character等の論理モデル
 ├── player/               # プレイヤー制御と操作主体
 ├── avatar/               # Avatarデータ、Rig、Pose、Animation Runtime
@@ -87,7 +87,7 @@ LocalWorldServerがブラウザー内で動くため、`server/` を「別マシ
 
 - **Core基盤**：Plugin HostやLifecycle。配置先は `core/`。
 - **標準Plugin**：基本配布に含める機能。
-- **公式Plugin Pack**：公式提供だが任意導入する機能。
+- **公式PluginGroup**：公式提供だが任意導入する機能。
 - **Community / Sample Plugin**：利用者・制作者が別途導入するもの。
 - **実験用Plugin**：本番配布を前提としないもの。
 

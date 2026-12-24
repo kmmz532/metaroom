@@ -10,7 +10,7 @@ Metaroom向けに開発したコードを、他のWebアプリ、ゲーム、ツ
 | --- | --- |
 | Library | アプリから関数・クラス・データ契約を直接利用する再利用コード |
 | Plugin | 特定アプリのLifecycle、権限、拡張APIに接続して機能を追加 |
-| Plugin Pack | 複数Pluginをまとめて配布・導入・更新・削除 |
+| PluginGroup | 複数Pluginをまとめて配布・導入・更新・削除 |
 | Application | UI、ユーザー体験、アプリ固有の状態・運用を組み立てる |
 
 LibraryをMetaroom Pluginから利用してよいが、Library自体はMetaroom Plugin APIに依存させない。必要なAdapterはApplication側または別Packageに置く。

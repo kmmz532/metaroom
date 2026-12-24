@@ -51,7 +51,7 @@ World PackageやWorldが依存するPluginから追加できる。World UIはPla
 - メニューを開いたときに使う機能と、状況依存で一時表示する操作を常時HUDへ並べない。
 - 表示の優先順位は重要度、利用頻度、現在の行動、対象との距離・視線、入力方式を基準に決める。
 - 同時に複数のContextual Actionが候補になる場合、対象・視線・距離・操作可能性から選択し、競合を抑制する。候補選択の詳細は [interaction.md](interaction.md) を正本とする。
-- UIは画面サイズ、向き、セーフ部屋、入力方式に適応する。モバイルでは親指の到達範囲とタッチ領域、PCではポインターとキーボード、ゲームパッドではフォーカス移動を考慮する。
+- UIは画面サイズ、向き、セーフエリア、入力方式に適応する。モバイルでは親指の到達範囲とタッチ領域、PCではポインターとキーボード、ゲームパッドではフォーカス移動を考慮する。
 - 操作ヒントは現在利用できる入力方式を示す。スマートフォンにキーボード専用のキー表示を出すなど、利用できない入力を前提にしない。
 - ユーザーがHUDの表示・スケール・配置等を調整できる余地を設ける。World側の設定とユーザー側のアクセシビリティ設定の優先関係は別途定義する。
 
@@ -91,11 +91,11 @@ UI領域を置き換える場合の契約を定める。一般Plugin間の関数
 - 同じ置換対象を複数Pluginが提供した場合の優先順位・競合解決を定義する。暗黙のロード順依存にはしない。
 - Provider停止・ロード失敗時の復帰先を定義する。Default Providerへ戻すか、機能を利用不可として診断するかは置換範囲と必須性に応じて扱う。
 - UI ProviderのUnload時は、登録した画面、入力ハンドラ、Listener、Task、Focus、Overlay、リソースを解放する。
-- UIの置換は表示・入力の責務を移すものであり、World State、Command検証、Authority、権限をPluginへ暗黙に移譲しない。
+- UIの置換は表示・入力の責務を移すものであり、World State、WorldAction検証、Authority、権限をPluginへ暗黙に移譲しない。
 
 ### 完全置換時の境界
 
-独自Shellが標準UIを全て置き換えても、World RuntimeやCoreの状態・権限モデルは維持する。Pluginは公開APIを通じて必要な操作を要求し、共有状態の変更は通常のCommand / Authority経路を通す。
+独自Shellが標準UIを全て置き換えても、World RuntimeやCoreの状態・権限モデルは維持する。Pluginは公開APIを通じて必要な操作を要求し、共有状態の変更は通常のWorldAction / Authority経路を通す。
 
 独自UIを提供しないWorldではDefault UI Providerを利用する。特定の用途でUIを完全に表示しない構成も許容するが、再表示・設定変更・接続終了などの復帰経路をどう提供するかはClient設定と起動モードで定義する。
 
@@ -110,7 +110,7 @@ UI領域を置き換える場合の契約を定める。一般Plugin間の関数
 | Contextual UI Presenter | Interaction候補を入力デバイスに適したPromptへ変換 |
 | World Runtime / Authority | Actionの条件・権限・共有状態変更を検証・確定 |
 
-Core UI Hostは個別画面の全てを実装する場所ではなく、Providerを接続するための基盤とする。UIだけで完結するローカル表示と、RuntimeへのCommandが必要な操作を区別する。
+Core UI Hostは個別画面の全てを実装する場所ではなく、Providerを接続するための基盤とする。UIだけで完結するローカル表示と、RuntimeへのWorldActionが必要な操作を区別する。
 
 ## 6. 未決定事項
 

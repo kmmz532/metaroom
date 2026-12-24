@@ -27,7 +27,7 @@
 - World定義とCollider: `experiments/v2-baseline/world.js` → `src/world/areas.js` → Spatial/Movement。表示とCollider形状の同期はfixture側の責任。
 - 操作: Plugin Hostの `interactable` → `src/player/player-interaction.js` → `actions.js` / `geometry.js` → run()/Shape・Player位置。座席候補はSpatial Queryも利用する。
 - **座席高さの不一致**: 座席が持つ `seatY` を候補距離計算が読まず、`y` が無いと0扱い。共通座標読取が `seatY` を尊重するよう変更した。別の座席表現を追加するのでなく、同じ契約を利用する。
-- 動く装置: Plugin内の共有値 → SharedStates read/apply/validate → door mesh/collider更新。論理状態を表示なしにできる新しい契約はまだない。
+- 動く装置: Plugin内の共有値 → SharedStates read/apply/validate → door mesh/collider更新。初回計測時の経路であり、V2-05以降は `WorldRuntime` の論理Stateから表示を構築する。
 - Portal: 移動先の宣言は各Roomの `portals.js`、解決はportalプラグイン、到着の契約はDestination（`src/world/destination.js`）。Sampleの場所メニュー/再スポーンも `sample/navigation.js` 経由で同じDestinationを使う。Portal本体の歩行遷移は別経路。詳細は [world-navigation.md](world-navigation.md)。
 
 ## 初回計測
@@ -42,7 +42,7 @@ Node v24.24.0 / Linux x64 / Intel Xeon Platinum 8573C（共有環境、ほぼ同
 | Action + 遠方100登録 | 11.085 | 10.415–11.636 |
 | Action + 遠方500登録 | 46.531 | 43.298–52.509 |
 
-遠方登録はSceneに追加せず、既存Registryに返すActionだけ追加して走査コストを分離する。選択結果checksumは各場合で8,571と一致。選択器は全登録のaction()を呼ぶため、無関係な登録が増えても走査する。大規模WorldではSpatial/Areaで絞る余地があるが、この小さい値だけで性能律速・特定方式の優位性は断定しない。登録の更新負荷/メモリ・実Frameで比較する。
+遠方登録はSceneに追加せず、既存Registryに返すActionだけ追加して走査コストを分離する。選択結果checksumは各場合で8,571と一致。選択器は全登録のaction()を呼ぶため、無関係な登録が増えても走査する。大規模WorldではSpatial/Roomで絞る余地があるが、この小さい値だけで性能律速・特定方式の優位性は断定しない。登録の更新負荷/メモリ・実Frameで比較する。
 
 独立fixtureのVite既定構成では初期JS約1,067kB（gzip約312kB）、CSS約36kB。ボックスアバターであってもCoreと既存Avatar Loaderの静的依存が残る。これはローカルの生成物サイズであり実際の転送量・初期ロード時間ではない。現在のSampleビルドは別設定でチャンク分割しているため直接比較しない。
 
@@ -88,7 +88,7 @@ Surface/Collisionのchecksumは一致。Actionのchecksumは8571から7154へ変
 
 1. V2-03: 床・Collider・操作Shapeの真の境界を確認。基準階段の上り下りは解消したが、固定ステップ/支持面・上り可能性の共通判定、異なる段形状やrampの比較を行い、手すり・落下・壁通過を回帰検証する。
 2. V2-03: 壁越し操作の基本回帰、管理済みObjectと登録解除の寿命確認は合格。到達可能なApproach Pose、未管理対象の移動・差し替えを別途検証する。
-3. V2-02: 遠方ActionのArea/Spatial絞り込みを、直接走査と同じ位置・対象・結果checksumで比較する。採用前に動的な対象・登録解除・優先順位・例外的な遠隔操作の正しさと更新コストを測る。
+3. V2-02: 遠方ActionのRoom/Spatial絞り込みを、直接走査と同じ位置・対象・結果checksumで比較する。採用前に動的な対象・登録解除・優先順位・例外的な遠隔操作の正しさと更新コストを測る。
 4. 実機と実ブラウザー計測（現在の実行環境はChromium本体がなく起動できない）、PWAとネットワークを分けて実施。新規コンテキストの制作者実験、トークン/読込量の測定も未実施。
 
 失敗を隠さず、基準Worldの期待を変更して改善を見せかけない。仕様の変更が必要ならfixture Versionを更新し、新旧を比較できるようにする。

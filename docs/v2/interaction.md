@@ -71,4 +71,4 @@ Object / Entityが持つ論理形状からSpatial Query用の形状を生成す�
 - 対象を移動・破棄、部屋を変更しても古い操作は発火しない。
 - Collider再利用と専用Interaction Shapeを比較し、問い合わせ性能、誤表示、操作成功率を計測する。
 
-物理方式の比較は [physics-and-collision.md](physics-and-collision.md)、CommandとAuthorityは [architecture.md](architecture.md) を参照。
+物理方式の比較は [physics-and-collision.md](physics-and-collision.md)、WorldActionとAuthorityは [architecture.md](architecture.md) を参照。

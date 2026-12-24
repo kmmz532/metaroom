@@ -12,9 +12,9 @@
 | World Package | ワールド定義、Object / Group 構成、ルール、依存アセット |
 | Asset Package | モデル、テクスチャ、音声など |
 | Avatar Package | アバターのモデル、メタデータ、表現設定 |
-| Avatar Format Provider | VRM / MMD / FBX / glTF等の形式別Loader・変換処理。Plugin / Plugin Packとして提供する候補 |
+| Avatar Format Provider | VRM / MMD / FBX / glTF等の形式別Loader・変換処理。Plugin / PluginGroupとして提供する候補 |
 | Plugin Package | 拡張機能、対応 Runtime、必要権限 |
-| Plugin Pack | 複数Pluginの構成・Version条件・依存情報をまとめた配布単位 |
+| PluginGroup | 複数Pluginの構成・Version条件・依存情報をまとめた配布単位 |
 | Server Runtime / Package | 運営者が選択する実行環境やワールド固有ルール |
 
 Coreとコンテンツは、同一の配布先を使う場合も更新単位を独立して管理できるようにする。Package/API/Data/ProtocolのVersionの区別と互換性方針は [compatibility.md](compatibility.md) を参照。

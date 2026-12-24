@@ -28,7 +28,7 @@ PaperのPlugin APIはPluginの設定やScheduler等を利用してサーバー�
 
 MetaRoomへの示唆：安定APIと内部Patchを別階層にする。SchedulerやEntity lifecycleなど安全に使える処理境界を提供する。Pluginの実行時間、スレッド、Entityの存在期間を明確にする。
 
-出典：[Paper How plugins work](https://docs.papermc.io/paper/dev/how-plugins-work/)、[Paper Scheduling](https://docs.papermc.io/paper/dev/scheduler/)
+出典：[Paper How plugins work](https://docs.papermc.io/paper/dev/how-do-plugins-work/)、[Paper Scheduling](https://docs.papermc.io/paper/dev/scheduler/)
 
 ## OOPとComponent
 World、Room、Entity、Avatar、Door、Seat等のドメイン概念はクラスとして表現すると理解しやすい。一方、全機能を深い継承階層にする必要はない。

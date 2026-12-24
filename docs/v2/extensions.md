@@ -26,7 +26,7 @@ CoreとPluginの責務分担は [core-boundaries.md](core-boundaries.md) を参�
 
 - 入力ソース・入力イベントの登録
 - 独自UI、メニュー、操作パネル
-- Object型、操作、Commandの登録
+- Object型、操作、名前付き操作（`command` Registry）の登録
 - 公開Eventの購読
 - Plugin Lifecycleとリソース解放
 
@@ -40,7 +40,7 @@ World Runtimeの明示した処理境界へ処理を追加する方式。
 
 - 移動・Simulationの前後
 - Entityの生成・破棄
-- Commandの検証・適用前後
+- WorldActionの検証・適用前後
 - Collision / Spatial Queryの追加ルール
 - Snapshot / Eventの変換や追加メタデータ
 
@@ -68,7 +68,7 @@ Manifestで実行場所、必要権限、依存関係、対応Versionを宣言�
 - Providerの権限をConsumerへ暗黙に引き継がない。
 - Provider APIは呼び出し元の権限とRuntime Scopeを検証する。
 - Authority側の拡張は、そのAuthorityを運営する主体が許可する。
-- ClientからのCommandはRuntime側で権限・妥当性を検証する。
+- ClientからのWorldActionはRuntime側で権限・妥当性を検証する。
 - 任意コードにはSandbox、Network / Storage Access制限、署名、ユーザー同意、Resource Limitを検討する。
 
 ## 5. Plugin Lifecycleと互換性
