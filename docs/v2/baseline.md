@@ -4,7 +4,7 @@
 
 ## 再現
 
-[experiments/v2-baseline](../../experiments/v2-baseline/README.md) に通常Sampleから独立したWorldを置いた。43 Collider・32 Surface・上下階で同じXZの2座席（lab）、30段の階段、別Area、静的Portalラベル、動的看板、小型スイッチ、可動箱、開閉扉を含む。定位置のProbeとSeed付きの測定順序を使用する。外部アセット・AI推論・P2P通信は不要。
+[experiments/v2-baseline](../../experiments/v2-baseline/README.md) に通常Sampleから独立したWorldを置いた。43 Collider・32 Surface・上下階で同じXZの2座席（lab）、30段の階段、別Room、静的Portalラベル、動的看板、小型スイッチ、可動箱、開閉扉を含む。定位置のProbeとSeed付きの測定順序を使用する。外部アセット・AI推論・P2P通信は不要。
 
 `npm run v2:baseline`（Node）、`npm run v2:baseline:serve`（ブラウザー）、`node --test test/v2-baseline.test.mjs`（回帰）。詳細は上の起動手順。生成物や計測ログの全量をGit管理しない。
 
@@ -12,15 +12,15 @@
 
 | ID | 今回確認したこと | 次に必要なこと |
 | --- | --- | --- |
-| A1 | 同じXZの上下階の床・座席を識別、デッキ下の通路が塞がれず、壁衝突と低天井のジャンプ制限をNodeで確認。座席は高さのバグを修正後に合格。 | 連続した狭い階段は通常歩行で登れないことを再現。上り下りや実際のアニメーション未確認。 |
-| A2 | 大型板の端から選択・実行、遠い位置での非表示、箱の表示/Collider更新を確認。 | 壁越しのスイッチを選べる。遮蔽・到達性・操作条件の設計比較が必要。 |
-| A3 | 現行Portalで往復、移動中の重複拒否、Area表示切替、Spawn向きの確認。 | ブラウザーのToolbar経路とPortal、ロード失敗・取消・遷移の原子性は未検証。 |
+| A1 | 同じXZの上下階の床・座席を識別、デッキ下の通路、壁衝突、低天井のジャンプ制限、30段の階段の通常歩行での上り下りをNodeで確認。 | 実ブラウザでの上下階移動・座席選択と実際のアニメーションは未確認。 |
+| A2 | 大型板の端から選択・実行、遠い位置での非表示、箱の表示/Collider更新、壁越しスイッチの非表示と正面での実行をNodeで確認。 | 実ブラウザでの操作候補表示、到達姿勢・自動接近は未確認。 |
+| A3 | 現行Portalで往復、移動中の重複拒否、Room表示切替、Spawn向きの確認。 | ブラウザーのToolbar経路とPortal、ロード失敗・取消・遷移の原子性は未検証。 |
 | A4/A5 | 既存SharedStatesでboolean検証・適用・表示/衝突更新。その後、論理WorldAction・独立の状態所有・Snapshot保存（V2-05/06）を実装しNode・Headless Chromeで確認。 | 移行費用と既存Stateの置換範囲は未検証。 |
-| A6 | 共有State登録を確認。 | 実通信、競合・順序・再接続は未検証。 |
+| A6 | 2タブ（BroadcastChannel）とmultiplayer経由の途中参加・収束・Host離脱・再参加をNodeで確認。実機スマホ2台で扉開閉の同期を確認済み（2026-12-21）。 | 実ブラウザ2タブ、競合・順序の負荷条件は未検証。 |
 | A7 | 静的CPU画素/動的Canvasラベルをブラウザーfixtureに用意。ビルド成功。 | WebGL Context Loss、実際の復帰・タッチ・端末PWA検証は未実施。 |
-| A8/A9/A10 | Plugin停止で共有StateとAction登録が解除され、単純な不正型を拒否する。公開入口からfixtureを起動する例を作成。 | 第三者制作試験、仕様互換、未知ID/Version・上限、全資源解放は未検証。 |
+| A8/A9/A10 | Plugin停止で共有StateとAction登録が解除され、不正型・未知ID・stale revisionを拒否する。公開入口のみの最小World fixtureと、公開docsだけの制作者試験（早期スモークと2026-12-24再実施）で詰まった点は修正済み。 | 制作者試験本番、全資源解放、巨大/不正入力の網羅は未検証。 |
 
-初回の回帰は6成功・2TODO（階段・壁越し）。TODOは未合格であり、テストは期待する挙動を実際に実行して失敗を記録する。現行の問題をテストとして残し、修正後はTODO指定を解除する。
+初回の回帰は6成功・2TODO（階段・壁越し）だった。どちらも修正済みで、現在はTODOなしで合格する（下の2026-12-24再実行）。
 
 ### 現行の境界（fixtureに関係するもの）
 
@@ -98,3 +98,13 @@ Surface/Collisionのchecksumは一致。Actionのchecksumは8571から7154へ変
 - 基準扉のSaveでIndexedDBに確定状態を保存し、次回起動時に表示生成より前に読み込む。ExportはJSONファイルを生成する。Importは新規Runtimeで検証し、置換確認後に保存・再起動する。
 - Nodeの別World・基準扉でJSON往復、版の保持、全件検証、破損/非互換の拒否、再構築を確認。保存層はトランザクションのテストダブルで確認した。
 - 実ブラウザーでの受入: 扉を開いてSave→再読み込み→扉の表示・Collider・Versionを確認。Export→扉変更→Import→再起動を確認。破損JSON・異なる定義版をImportして既存保存が保持されること、2タブで古い保存版の上書きが拒否されることを確認する。専用の `Verify v2 World snapshot in Chrome` CIでこれらを自動検証する（[実行手順](../../experiments/v2-baseline/README.md)）。コミット `35648bcc` の [Chrome CI 50749078945](https://github.com/kmmz532/metaroom/actions/runs/50749078945) で合格。Canvasラベルの再構築、Importの取消、破損保存の上書き防止も確認した。Headless Chromeのソフトウェア描画と実機・GPUの検証は区別する。
+
+## 2026-12-24 再実行（V2-01証拠の更新）
+
+現在のmain（`d94e758`）で基準Worldを再実行した。fixtureの形状・Seed（20261221）・Probeは初回と同じで、期待値は変更していない。
+
+- `node --test test/v2-baseline.test.mjs test/v2-baseline-sharing.test.mjs test/world-runtime.test.mjs`: 20件合格、TODO・skipなし。上下階の座席識別、階段の上り下り、壁越し操作の遮蔽、Portal往復、表示の破棄・再構築、2タブ/P2P形の途中参加・収束・Host離脱・再参加、WorldActionの拒否を含む。
+- `node experiments/v2-baseline/benchmark.mjs`（Node v24.22.1 / Linux x64 / AMD EPYC 9D25、10,000 Query×7回、中央値μs/処理）: Surface 0.306、Action 3.780、Collision 0.799、doorAction 2.037、Action+遠方100登録 12.101、Action+遠方500登録 45.855。checksumはAction系7154（壁越しスイッチ非表示を反映）、doorAction 5000、階段の最終高さ3m。初回とCPUが違うため、速度の前後比較には使わない。
+- 配信中の基準World（`https://kmmz.jp/metaroom/test/`）は200で到達可能。同じコミットのCIとPagesデプロイは成功。
+
+未検証のまま残るもの: 実ブラウザでの上下階移動・座席選択・操作候補表示、Toolbar/Portal遷移の連打・失敗時挙動、Context Loss・バックグラウンド復帰（A7）、実機性能。Node合格と配信到達をもってこれらを合格とはしない。
