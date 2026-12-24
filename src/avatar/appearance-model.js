@@ -15,7 +15,7 @@ import { materialsOf } from '@metaroom/avatar/avatar-textures.js';
 
 const COLOR = /^#[0-9a-f]{6}$/;
 const MAX_LENGTH = 2000;
-const MAX_PAINT_LENGTH = 18000;
+const MAX_PAINT_LENGTH = 21000;
 const CACHE_TIME = 30000;
 
 // 定義との照合の前に、形式と大きさを確かめる（ほかの参加者から届いた値に使用する）
@@ -50,24 +50,33 @@ export function cleanCustomValue(definition, value) {
 
 // ペイントのストローク: { material, color, size, points: [[u, v], ...] }
 // color が null のストロークは消しゴム（下の色に戻す）
+// 確かめ終えたストロークは、同じものを返す。描いている途中のストロークは、増えた点だけを足す
 const cleanedStrokes = new WeakMap();
+const cleanPoints = (points) => points
+  .filter((point) => Array.isArray(point) && point.every((n) => Number.isFinite(n)))
+  .map(([u, v]) => [Math.round(u * 10000) / 10000, Math.round(v * 10000) / 10000]);
 export function cleanPaint(paint) {
   if (!Array.isArray(paint)) return [];
   const result = [];
   for (const stroke of paint.slice(0, 200)) {
-    const cached = stroke && typeof stroke === 'object' ? cleanedStrokes.get(stroke) : null;
-    if (cached && cached.points.length === Math.min(500, stroke.points?.length ?? 0)) { result.push(cached); continue; }
     if (!stroke || typeof stroke.material !== 'string' || !Array.isArray(stroke.points)) continue;
+    const count = Math.min(500, stroke.points.length);
+    const known = cleanedStrokes.get(stroke);
+    if (known && known.count <= count) {
+      if (known.cleaned !== stroke) known.cleaned.points.push(...cleanPoints(stroke.points.slice(known.count, count)));
+      known.count = count;
+      result.push(known.cleaned);
+      continue;
+    }
     const color = typeof stroke.color === 'string' ? stroke.color.toLowerCase() : stroke.color;
     if (color !== null && !COLOR.test(color ?? '')) continue;
     const size = Math.max(0.002, Math.min(0.15, Number(stroke.size) || 0.02));
-    const points = stroke.points.slice(0, 500)
-      .filter((point) => Array.isArray(point) && point.every((n) => Number.isFinite(n)))
-      .map(([u, v]) => [Math.round(u * 1000) / 1000, Math.round(v * 1000) / 1000]);
+    const points = cleanPoints(stroke.points.slice(0, count));
     const mode = ['multiply', 'screen', 'overlay'].includes(stroke.mode) ? stroke.mode : undefined;
     if (points.length) {
       const cleaned = { material: stroke.material, color, size, ...(mode ? { mode } : {}), points };
-      cleanedStrokes.set(stroke, cleaned);
+      cleanedStrokes.set(stroke, { cleaned, count });
+      cleanedStrokes.set(cleaned, { cleaned, count: 0 });
       result.push(cleaned);
     }
   }
@@ -192,61 +201,54 @@ export function createUvIslandMask(triangles, width, height) {
       }
     }
   });
+  // 島の外の余白を2画素だけ島に含める（縮小表示で縁がにじまないように）
+  let frontier = [];
+  for (let at = 0; at < pixelIsland.length; at++) if (pixelIsland[at] >= 0) frontier.push(at);
+  for (let step = 0; step < 2; step++) {
+    const next = [];
+    for (const at of frontier) {
+      const x = at % width;
+      for (const near of [x + 1 < width ? at + 1 : -1, x > 0 ? at - 1 : -1, at + width, at - width]) {
+        if (near < 0 || near >= pixelIsland.length || pixelIsland[near] !== -1) continue;
+        pixelIsland[near] = pixelIsland[at];
+        next.push(near);
+      }
+    }
+    frontier = next;
+  }
   return {
     triangleAt,
     islandAt,
+    pixelIsland,
     // 2点が同じ島にあるか（島をまたぐ補間の禁止用）
     reachable(u1, v1, u2, v2) {
       const from = islandAt(u1, v1);
       return from >= 0 && from === islandAt(u2, v2);
-    },
-    // 中心 (u, v)・半径 radiusPx のブラシで塗ってよい画素（y * width + x）。
-    // island を渡すと、中心が別の島に落ちていてもその島だけを塗る
-    // （補間点が別の島を横切っても、そちらを塗らないため）
-    allowed(u, v, radiusPx, island = islandAt(u, v)) {
-      const result = new Set();
-      if (island < 0) return result;
-      const cx = u * width;
-      const cy = v * height;
-      const x0 = Math.max(0, Math.floor(cx - radiusPx));
-      const x1 = Math.min(width - 1, Math.ceil(cx + radiusPx));
-      const y0 = Math.max(0, Math.floor(cy - radiusPx));
-      const y1 = Math.min(height - 1, Math.ceil(cy + radiusPx));
-      for (let y = y0; y <= y1; y++)
-        for (let x = x0; x <= x1; x++) {
-          if (Math.hypot(x - cx, y - cy) > radiusPx) continue;
-          const at = y * width + x;
-          if (pixelIsland[at] === island) result.add(at);
-        }
-      // 島の外の余白を2画素だけ含める（縮小表示で縁がにじまないように）。
-      // ほかの島の画素は含めない
-      let frontier = [...result];
-      for (let step = 0; step < 2; step++) {
-        const next = [];
-        for (const index of frontier) {
-          const x = index % width;
-          const y = Math.floor(index / width);
-          for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-            const at = ny * width + nx;
-            if (pixelIsland[at] !== -1 || result.has(at)) continue;
-            if (Math.hypot(nx - cx, ny - cy) > radiusPx + 2) continue;
-            result.add(at);
-            next.push(at);
-          }
-        }
-        frontier = next;
-      }
-      return result;
     }
   };
 }
 
+// ストロークごとに、画素の描く前の色と覆った割合を控える作業領域。画像ごとに1つを使い回す
+const scratches = new WeakMap();
+function scratchFor(data) {
+  let scratch = scratches.get(data);
+  if (!scratch) {
+    const count = data.length / 4;
+    scratch = { stroke: new Uint32Array(count), amount: new Uint8Array(count), before: new Uint8Array(data.length), last: 0 };
+    scratches.set(data, scratch);
+  }
+  return scratch;
+}
+
 // ストロークを画像に描く。base は消しゴムで戻す元の画素。
-// mask（createUvIslandMask）があるときは、中心の UV 島につながった画素だけを描く
-export function stampStroke(data, width, height, stroke, base, mask = null) {
+// mask（createUvIslandMask）があるときは、触れた点と同じ UV 島の画素だけを描く。
+// progress を渡すと、同じストロークの続き（progress.points 番目以降の点）だけを描き足す。
+// 縁は画素を覆う割合で混ぜる。同じ画素には最も濃い割合で一度だけ重ねるため、乗算なども濃くなりすぎない。
+export function stampStroke(data, width, height, stroke, base, mask = null, progress = {}) {
   const radius = Math.max(1, stroke.size * width);
   const color = stroke.color ? rgb(stroke.color) : null;
+  const scratch = scratchFor(data);
+  const id = (progress.id ??= ++scratch.last);
   const blend = (baseValue, paintValue) => {
     const b = baseValue / 255;
     const p = paintValue / 255;
@@ -254,59 +256,61 @@ export function stampStroke(data, width, height, stroke, base, mask = null) {
       : stroke.mode === 'screen' ? 1 - (1 - b) * (1 - p)
       : stroke.mode === 'overlay' ? (b < 0.5 ? 2 * b * p : 1 - 2 * (1 - b) * (1 - p))
       : p;
-    return Math.round(result * 255);
+    return result * 255;
   };
-  // 同じ画素に何度も重ねない（乗算などが濃くなりすぎないように）
-  const painted = new Set();
-  const stamp = (u, v, island) => {
-    const cx = u * width;
-    // glTF の UV は左上が原点で、画素の並びも上から。反転すると
-    // 前髪に描いたものが後ろ髪の島に落ちて、描けていないように見える
-    const cy = v * height;
-    const allowed = mask ? mask.allowed(u, v, radius, island) : null;
-    if (allowed && !allowed.size) return;
-    const reach = radius + (mask ? 2 : 0);
-    for (let y = Math.floor(cy - reach); y <= cy + reach; y++) {
-      if (y < 0 || y >= height) continue;
-      for (let x = Math.floor(cx - reach); x <= cx + reach; x++) {
-        if (x < 0 || x >= width) continue;
-        const dx = x - cx;
-        const dy = y - cy;
-        if (allowed ? !allowed.has(y * width + x) : dx * dx + dy * dy > radius * radius) continue;
-        const i = (y * width + x) * 4;
-        if (painted.has(i)) continue;
-        painted.add(i);
-        if (color) {
-          data[i] = blend(data[i], color[0]);
-          data[i + 1] = blend(data[i + 1], color[1]);
-          data[i + 2] = blend(data[i + 2], color[2]);
-          data[i + 3] = 255;
-        } else if (base) {
-          data[i] = base[i];
-          data[i + 1] = base[i + 1];
-          data[i + 2] = base[i + 2];
-          data[i + 3] = base[i + 3];
-        }
+  const cover = (at, amount) => {
+    const i = at * 4;
+    if (scratch.stroke[at] !== id) {
+      scratch.stroke[at] = id;
+      scratch.amount[at] = 0;
+      for (let c = 0; c < 4; c++) scratch.before[i + c] = data[i + c];
+    }
+    if (amount <= scratch.amount[at]) return;
+    scratch.amount[at] = amount;
+    for (let c = 0; c < 4; c++) {
+      const from = scratch.before[i + c];
+      const target = color ? (c < 3 ? blend(from, color[c]) : 255) : base[i + c];
+      data[i + c] = Math.round(from + (target - from) * amount / 255);
+    }
+  };
+  const outer = (radius + 0.5) ** 2;
+  // 2点を結ぶ太さ radius の線（同じ点なら円）を描く
+  const line = ([u0, v0], [u1, v1]) => {
+    const island = mask ? mask.islandAt(u1, v1) : 0;
+    if (island < 0 || (!color && !base)) return;
+    const ax = u0 * width;
+    const ay = v0 * height;
+    const dx = u1 * width - ax;
+    const dy = v1 * height - ay;
+    const length = dx * dx + dy * dy;
+    const reach = radius + 1;
+    const x0 = Math.max(0, Math.floor(Math.min(ax, ax + dx) - reach));
+    const x1 = Math.min(width - 1, Math.ceil(Math.max(ax, ax + dx) + reach));
+    const y0 = Math.max(0, Math.floor(Math.min(ay, ay + dy) - reach));
+    const y1 = Math.min(height - 1, Math.ceil(Math.max(ay, ay + dy) + reach));
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const at = y * width + x;
+        if (scratch.stroke[at] === id && scratch.amount[at] === 255) continue;
+        if (mask && mask.pixelIsland[at] !== island) continue;
+        const px = x + 0.5 - ax;
+        const py = y + 0.5 - ay;
+        const t = length ? Math.min(1, Math.max(0, (px * dx + py * dy) / length)) : 0;
+        const ex = px - dx * t;
+        const ey = py - dy * t;
+        const distance = ex * ex + ey * ey;
+        if (distance < outer) cover(at, Math.round(Math.min(1, radius + 0.5 - Math.sqrt(distance)) * 255));
       }
-    }
   };
-  let previous = null;
-  for (const point of stroke.points) {
-    // UV の島をまたいだ移動は補間しない（間の島＝後ろ髪などを塗ってしまう）
-    const jump = previous ? Math.hypot(point[0] - previous[0], point[1] - previous[1]) : 0;
-    // 島をまたぐ移動は補間しない（補間点が別の島に落ちて塗ってしまう）
-    if (previous && jump < 0.08 &&
-        (!mask || mask.reachable(previous[0], previous[1], point[0], point[1]))) {
-      // 補間点は前の点の島だけを塗る（別の島を横切っても塗らない）
-      const island = mask ? mask.islandAt(previous[0], previous[1]) : undefined;
-      const steps = Math.max(1, Math.ceil(Math.hypot(point[0] - previous[0], point[1] - previous[1]) / (stroke.size / 2)));
-      for (let step = 1; step < steps; step++)
-        stamp(previous[0] + (point[0] - previous[0]) * step / steps,
-          previous[1] + (point[1] - previous[1]) * step / steps, island);
-    }
-    stamp(point[0], point[1]);
-    previous = point;
+  for (let i = progress.points ?? 0; i < stroke.points.length; i++) {
+    const point = stroke.points[i];
+    const previous = stroke.points[i - 1];
+    // UV の島をまたいだ移動は結ばない（間の島＝後ろ髪などを塗ってしまう）
+    const joined = previous && Math.hypot(point[0] - previous[0], point[1] - previous[1]) < 0.08 &&
+      (!mask || mask.reachable(previous[0], previous[1], point[0], point[1]));
+    line(joined ? previous : point, point);
   }
+  progress.points = stroke.points.length;
 }
 
 // GLTFLoader の parser から定義を読む。対応していないモデルでは null を返す
@@ -416,25 +420,31 @@ export function recolorPixels(output, pixels, mask, base, target, changed) {
   }
 }
 
-function readPixels(image, width, height) {
+function readPixels(image, width, height, smooth = true) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.imageSmoothingEnabled = smooth;
   context.drawImage(image, 0, 0, width, height);
   return context.getImageData(0, 0, width, height).data;
 }
+
+// 端末が扱える大きさ。スマートフォンは画素をメモリに持つ余裕が少ない
+const maxPaintSize = () => (globalThis.matchMedia?.('(hover: none) and (pointer: coarse)').matches ? 1024 : 2048);
 
 async function loadPixels(layer, texture) {
   const image = await createImageBitmap(new Blob([await layer.mask()], { type: 'image/png' }), {
     colorSpaceConversion: 'none',
     premultiplyAlpha: 'none'
   });
-  // 大きいテクスチャの再アップロードで固まらないよう、上限を設ける
-  const scale = Math.min(1, 512 / Math.max(image.width, image.height));
-  const width = Math.max(1, Math.round(image.width * scale));
-  const height = Math.max(1, Math.round(image.height * scale));
-  const mask = readPixels(image, width, height);
+  // 元の絵と同じ細かさで塗る。縮小すると、色を変えただけで絵がぼやける
+  const full = Math.max(1, texture.image.width || image.width, image.width);
+  const scale = Math.min(1, maxPaintSize() / Math.max(full, full * image.height / image.width));
+  const width = Math.max(1, Math.round(full * scale));
+  const height = Math.max(1, Math.round(full * scale * image.height / image.width));
+  // 部分の番号を持つ画像のため、補間すると別の部分の番号になる
+  const mask = readPixels(image, width, height, false);
   image.close();
   return { width, height, mask, pixels: readPixels(texture.image, width, height) };
 }
@@ -559,6 +569,13 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     layer.data = null;
     layer.canvas = null;
     layer.context = null;
+    layer.stamped = null;
+    layer.basePixels = null;
+    layer.baseKey = null;
+    layer.baseOutput = null;
+    layer.baseColors = null;
+    layer.uvMask = null;
+    layer.uvMaskKey = null;
     layer.colors = {};
     layer.strokes = null;
   }
@@ -597,15 +614,21 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       layer.texture.rotation = original.rotation;
       layer.texture.userData.refreshOnResume = true;
     }
-    // 色の塗り直し結果はキャッシュし、ペイントだけ重ね直す
+    // 色の塗り直し結果はキャッシュし、ペイントだけ重ね直す。ペイントがなければ直接書き、控えを持たない
     const colorKey = JSON.stringify(colors);
-    if (layer.baseKey !== colorKey || !layer.basePixels) {
-      layer.basePixels = new Uint8ClampedArray(pixels);
-      const { base, target, changed } = customizationPalette(definition.zones, colors, {});
-      recolorPixels(layer.basePixels, pixels, mask, base, target, changed);
+    if (layer.baseKey !== colorKey || (strokes.length && !layer.basePixels)) {
+      const output = strokes.length ? layer.basePixels ?? new Uint8ClampedArray(pixels) : layer.data.data;
+      // 同じ控えに前の色が残っていれば、変わった部分だけを塗り直す
+      const kept = layer.baseColors && output === layer.baseOutput;
+      if (!kept) output.set(pixels);
+      const { base, target, changed } = customizationPalette(definition.zones, colors, kept ? layer.baseColors : {});
+      recolorPixels(output, pixels, mask, base, target, changed);
+      layer.basePixels = strokes.length ? output : null;
+      layer.baseOutput = output;
+      layer.baseColors = { ...colors };
       layer.baseKey = colorKey;
+      layer.stamped = null;
     }
-    const basePixels = layer.basePixels;
     // UV 島マスクはジオメトリ（前髪の差し替え等）が変わったら作り直す
     let uvMask = null;
     if (strokes.length) {
@@ -617,22 +640,30 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
       }
       uvMask = layer.uvMask;
     }
-    // 最後のストロークが伸びただけなら、増えた分だけ描く（塗りながら見えるように）
-    const last = strokes.at(-1);
+    // 前に描いたストロークに続きが加わっただけなら、増えた分だけ描く（塗りながら見えるように）。
     // 同一性で判定する（全ストロークのJSON化は塗るほど重くなる）
-    const incremental = !fresh && layer.stamped?.stroke === last &&
-      layer.stamped.count === strokes.length &&
-      layer.stamped.colorKey === colorKey && last && layer.stamped.points <= last.points.length;
-    if (incremental) {
-      const tail = { ...last, points: last.points.slice(Math.max(0, layer.stamped.points - 1)) };
-      stampStroke(layer.data.data, width, height, tail, basePixels, uvMask);
+    const drawn = layer.stamped;
+    if (!strokes.length) {
+      if (layer.basePixels) {
+        layer.data.data.set(layer.basePixels);
+        layer.baseOutput = layer.data.data;
+      }
+      layer.basePixels = null;
+      layer.stamped = null;
     } else {
-      layer.data.data.set(basePixels);
-      for (const stroke of strokes) stampStroke(layer.data.data, width, height, stroke, basePixels, uvMask);
+      if (!drawn || drawn.uvMask !== uvMask || drawn.strokes.length > strokes.length ||
+          drawn.strokes.some((stroke, i) => stroke !== strokes[i])) {
+        layer.data.data.set(layer.basePixels);
+        layer.stamped = { strokes: [], uvMask, progress: {} };
+      }
+      const { stamped } = layer;
+      for (let i = Math.max(0, stamped.strokes.length - 1); i < strokes.length; i++) {
+        if (i >= stamped.strokes.length) stamped.progress = {};
+        stampStroke(layer.data.data, width, height, strokes[i], layer.basePixels, uvMask, stamped.progress);
+      }
+      stamped.strokes = strokes;
     }
-    layer.stamped = { stroke: last, count: strokes.length, colorKey, points: last?.points.length ?? 0 };
     layer.texture.needsUpdate = true;
-    if (strokes.length) console.warn('[paint] layer', name, layer.targets.map(({key}) => key), strokes.length);
     layer.colors = { ...colors };
     layer.strokes = strokes;
     if (fresh) for (const { material, key } of layer.targets) material[key] = layer.texture;

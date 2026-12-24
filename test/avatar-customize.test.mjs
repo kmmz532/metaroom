@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import {
   cleanCustomValue,
+  cleanPaint,
   createCustomizer,
   createUvIslandMask,
   readCustomValue,
@@ -197,9 +198,36 @@ test('ペイントは近くの別の UV 島（後ろ髪や小さい島）へに�
   const crossed = new Uint8ClampedArray(width * height * 4);
   stampStroke(crossed, width, height,
     { material: 'hair', color: '#ff0000', size: 0.01, points: [[0.49, 0.5], [0.54, 0.5]] }, null, mask);
-  assert.equal(crossed[(50 * width + 54) * 4], 255); // 実際に触れた点は塗れる
+  assert.ok(crossed[(50 * width + 54) * 4] > 128); // 実際に触れた点は塗れる（縁は薄く混ざる）
   assert.equal(mask.reachable(0.49, 0.5, 0.54, 0.5, 0.1), false);
   assert.equal(mask.reachable(0.41, 0.5, 0.49, 0.5, 0.1), true);
+});
+
+test('描き足した線は、一度に描いた線と同じ画素になり、縁は滑らかに混ざる', () => {
+  const width = 200;
+  const height = 100;
+  const points = Array.from({ length: 12 }, (_, i) => [0.2 + i * 0.02, 0.4 + (i % 3) * 0.03]);
+  const stroke = { material: 'hair', color: '#404040', size: 0.03, mode: 'multiply', points };
+  const once = new Uint8ClampedArray(width * height * 4).fill(200);
+  const grown = once.slice();
+  stampStroke(once, width, height, stroke, null);
+  const progress = {};
+  for (const count of [1, 4, 5, 12])
+    stampStroke(grown, width, height, { ...stroke, points: points.slice(0, count) }, null, null, progress);
+  assert.deepEqual(grown, once);
+  const reds = new Set(once.filter((_, i) => i % 4 === 0));
+  assert.equal(Math.min(...reds), 50); // 同じ画素に重ねて乗算しない
+  assert.ok(reds.size > 3);
+});
+
+test('描いている途中のストロークは、同じものに点だけを足して返す', () => {
+  const stroke = { material: 'hair', color: '#FF0000', size: 0.02, points: [[0.12344, 0.5]] };
+  const [first] = cleanPaint([stroke]);
+  stroke.points.push([0.2, 0.6]);
+  const [second] = cleanPaint([stroke]);
+  assert.equal(second, first);
+  assert.deepEqual(second.points, [[0.1234, 0.5], [0.2, 0.6]]);
+  assert.equal(cleanPaint([second])[0], second);
 });
 
 test('共有画素と潰れた部品は塗らない（別の場所まで色がつくため）', () => {

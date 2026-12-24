@@ -360,7 +360,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
         drawTextureImage(ctx, image);
         const [r, g, b] = ctx.getImageData(
           Math.min(image.width - 1, Math.floor(hit.uv.x * image.width)),
-          Math.min(image.height - 1, Math.floor((1 - hit.uv.y) * image.height)), 1, 1).data;
+          Math.min(image.height - 1, Math.floor(hit.uv.y * image.height)), 1, 1).data;
         brushColor = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
         paintWheel.set(brushColor);
         picking = false;
@@ -395,8 +395,7 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
     if (shown !== paintPanel || event.button !== 0) return null;
     const pickingOnly = picking;
     paintAt.targets = null; // 髪型変更などでメッシュが替わっていることがある
-    const hit = paintAt(event);
-    console.warn('[paint] down', hit ? 'hit' : 'miss', pickingOnly ? 'eyedropper' : 'brush');
+    paintAt(event);
     lastPaintAt = { x: event.clientX, y: event.clientY };
     const strokesBefore = customization.value.paint?.length ?? 0;
     return {
@@ -426,7 +425,6 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
       },
       up: () => {
         if (stroke) {
-          console.warn('[paint] stroke', stroke.material, stroke.color, stroke.mode ?? 'normal', stroke.points.length);
           change((value) => { value.paint = [...value.paint.slice(0, -1), stroke]; });
         }
         stroke = null;
