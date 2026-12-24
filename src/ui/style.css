@@ -21,7 +21,7 @@ body {
 html {
   background-color: #111318;
 }
-#canvas-container {
+.metaroom-canvas {
   position: fixed;
   inset: 0;
   width: 100vw;
@@ -674,7 +674,7 @@ body:not(.touch-ui) #btn-action-menu {
 #touch-actions button[aria-pressed="true"] {
   background: #2563eb;
 }
-body.look-cursor-hidden #canvas-container canvas {
+body.look-cursor-hidden .metaroom-canvas canvas {
   cursor: none;
 }
 body.radial-open > #touch-actions,
@@ -687,7 +687,7 @@ body:has(> dialog[open]) > :is(#touch-actions, #joystick-base, #view-bar) {
 }
 
 /* 写真モード: 画面と撮影ボタン以外を隠す */
-body.photo-mode > *:not(#canvas-container):not(#photo-bar):not(#joystick-base):not(.pc-part-picker) {
+body.photo-mode > *:not(.metaroom-canvas):not(:has(.metaroom-canvas)):not(#photo-bar):not(#joystick-base):not(.pc-part-picker) {
   visibility: hidden !important;
 }
 
@@ -1707,10 +1707,10 @@ html[data-motion="reduce"] .achievement.is-leaving {
 }
 
 /* UI の大きさ（設定画面の「UI の大きさ」）。3D の描画と、3D の位置に合わせて置く吹き出しは拡大しない */
-body > :not(#canvas-container):not(canvas):not(.chat-bubble-layer) {
+body > :not(.metaroom-canvas):not(:has(.metaroom-canvas)):not(canvas):not(.chat-bubble-layer) {
   zoom: var(--ui-scale, 1);
 }
-#canvas-container,
+.metaroom-canvas,
 .chat-bubble-layer {
   --ui-scale: 1;
 }

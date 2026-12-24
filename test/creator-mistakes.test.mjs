@@ -9,6 +9,7 @@ import { Holdable } from '../src/plugins/objects/holdable.js';
 import { EntityObject } from '../src/world/entity/entity-object.js';
 import { EntityWorld } from '../src/world/entity/entity-world.js';
 import { createPlayerInteraction } from '../src/player/player-interaction.js';
+import { resolveContainer } from '../src/ui/container.js';
 import { createScreen } from './support/entity-room.mjs';
 
 class Box extends EntityObject {
@@ -155,4 +156,29 @@ test('持った物は足元か指定した高さに置かれ、退出した人�
     assert.equal(put(new Holdable({ surface: ({ x }) => x + 0.45 }), finish).y, 0.75);
     assert.equal(put(new Holdable({ surface: null }), finish).y, 1);
   }
+});
+
+test('描画先は id か要素で選べ、既定の要素だけは無ければ作る', () => {
+  const node = (id) => {
+    const names = new Set();
+    return { id, names, removed: false, append() {}, remove() { this.removed = true; },
+      classList: { add: (name) => names.add(name), remove: (name) => names.delete(name), contains: (name) => names.has(name) } };
+  };
+  const mine = node('my-room'), added = [];
+  const doc = { getElementById: (id) => (id === 'my-room' ? mine : null), createElement: () => node(''),
+    body: { ...node('body'), prepend: (element) => added.push(element) } };
+  for (const container of ['my-room', mine]) {
+    const chosen = resolveContainer(container, doc);
+    assert.equal(chosen.element, mine);
+    assert.equal(mine.names.has('metaroom-canvas'), true);
+    chosen.dispose();
+    assert.equal(mine.names.size, 0);
+    assert.equal(mine.removed, false);
+  }
+  assert.throws(() => resolveContainer('typo', doc), /container には.*typo/);
+  const made = resolveContainer(undefined, doc);
+  assert.deepEqual(added, [made.element]);
+  assert.equal(made.element.id, 'canvas-container');
+  made.dispose();
+  assert.equal(made.element.removed, true);
 });

@@ -2,7 +2,7 @@
 // 配布ファイルは dist-bundle のものを使い、PeerJS の仲介はこのスクリプトが代行するため、外部のサーバーに依存しない。
 // 先に npm run bundle:build を実行する
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -80,6 +80,18 @@ try {
   await count(0);
   await host.evaluate(() => removeCounter());
   await prompt.waitFor({ state: 'visible', timeout: TIMEOUT });
+
+  // 描画先は id で選べる。別の要素の中に置いても画面全体に広がる
+  const custom = await context.newPage();
+  custom.on('pageerror', (error) => errors.push(error.message));
+  await custom.route(exampleUrl, async (route) => route.fulfill({ contentType: 'text/html', body: readFileSync(resolve('examples/script-tag/index.html'), 'utf8')
+    .replace('<div id="canvas-container"></div>', '<main><div id="my-room"></div></main>')
+    .replace("createMetaroom({ ", "createMetaroom({ container: 'my-room', ") }));
+  await custom.goto(exampleUrl);
+  const canvas = await custom.locator('#my-room > canvas').boundingBox({ timeout: TIMEOUT });
+  assert.deepEqual(canvas, { x: 0, y: 0, width: 640, height: 400 });
+  assert.equal(await custom.locator('#canvas-container').count(), 0);
+  await custom.close();
 
   // 部屋を作り、招待コードで参加する。途中参加の状態と、参加側からの操作が共有される
   const guest = await open();

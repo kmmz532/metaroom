@@ -80,6 +80,14 @@ function pluginCafe() {
 
 参加者全員で共有する物を置いた例は [examples/script-tag](../examples/script-tag/README.md) にある。
 
+描画先は、既定で `id` が `canvas-container` の要素とする。なければ自動で作成する。別の要素に描く場合は、`id` か要素を指定する。
+
+```js
+Metaroom.createMetaroom({ container: 'my-room' }); // <div id="my-room"></div>
+```
+
+描画は画面全体に広がる。ページの一部だけに表示する場合は `iframe` を使用する。
+
 ### プラグインの書き方（推奨）
 
 - 関数名は `pluginCafe` のように `plugin` で始める。普通の `<script>` では、すべてのファイルが名前を共有するためである。

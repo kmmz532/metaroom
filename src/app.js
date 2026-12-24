@@ -4,7 +4,7 @@
 //   const app = createMetaroom({ title, help, locales, lang, container, renderer, background, menu })
 //     title: 上部のバーのアプリ名 / help: 操作ガイド（文字列はテキスト。書式付きは Node または関数）
 //     locales: 使う言語（既定 ['ja_jp', 'en_us']）/ lang: 追加する文字列の表の配列（{ ja_jp: {...}, en_us: {...} }）
-//     container: 描画先の要素（既定 #canvas-container か body）
+//     container: 描画先の要素の id か要素（既定 'canvas-container'。既定の要素がなければ作る）
 //     renderer: WebGLRenderer の追加の設定 / background: 背景色
 //     menu: { label, canOpen(), onOpen(), onClose(relock), isMovementKey(code) }（createRadialMenu に渡す）。
 //       既定では、開くときにポインターロックを外し、閉じるときにフック menu:relock で戻すよう知らせる。
@@ -58,13 +58,14 @@ import { createRadialMenu } from './ui/radial-menu.js';
 import { buildControlsEditor, createSettings } from './ui/settings.js';
 import { createToast } from './ui/toast.js';
 import { createCreatorApi } from './creator-api.js';
+import { resolveContainer } from './ui/container.js';
 
 export function createMetaroom({
   title = '',
   help = null,
   locales = ['ja_jp', 'en_us'],
   lang = [],
-  container = document.getElementById('canvas-container') ?? document.body,
+  container,
   renderer: rendererOptions = {},
   background = 0xe2e8f0,
   autoHide,
@@ -104,6 +105,7 @@ export function createMetaroom({
     );
   const { load: pluginUrls, exclude: excludedPlugins } = normalizePluginsOption(pluginOptions);
   for (const spec of pluginUrls) normalizePluginUrlSpec(spec);
+  const canvasContainer = resolveContainer(container);
 
   // ---- 言語 ----
   const translator = createTranslator(localeFromLanguage(navigator.language, locales));
@@ -227,7 +229,7 @@ export function createMetaroom({
     }
   };
   brightness.set(brightness.value);
-  container.append(renderer.domElement);
+  canvasContainer.element.append(renderer.domElement);
   listen(globalThis, 'resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -712,6 +714,7 @@ export function createMetaroom({
       attempt(() => frame.dispose?.());
       attempt(() => dialog.element.remove());
       attempt(() => renderer.domElement.remove());
+      attempt(() => canvasContainer.dispose());
       attempt(() => renderer.dispose());
       if (failures.length) throw new AggregateError(failures, 'Metaroom app disposal was incomplete');
       return true;
