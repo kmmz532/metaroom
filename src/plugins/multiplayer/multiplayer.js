@@ -703,6 +703,8 @@ export function createMultiplayer({
     }, 250);
   }
   document.addEventListener('visibilitychange', onVisibilityChange);
+  // 離れたページは「戻る」操作のために凍結して残ることがあり、接続だけが応答を続ける。相手から見えなくなる前に部屋を離れる
+  addEventListener('pagehide', leave);
   function updateNetwork(dt, {woke=false,interrupted=false}={}) {
     avatars.update();
     sendLocalState(dt,woke||interrupted);
@@ -862,6 +864,7 @@ export function createMultiplayer({
     removeChatBubble('self');
     clearInterval(backgroundTimer);
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    removeEventListener('pagehide', leave);
     if (panel.open) {
       panel.close();
       ui.close();
