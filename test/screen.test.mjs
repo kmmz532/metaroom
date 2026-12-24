@@ -3,7 +3,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import * as THREE from 'three';
 import { createPluginHost } from '../src/plugins.js';
 import screen, { projectQuad } from '../src/plugins/screen/index.js';
-import { isHtmlOcclusionBlocker } from '../src/plugins/screen/surface.js';
+import { isHtmlOcclusionBlocker, collectHtmlOcclusionBlockers } from '../src/plugins/screen/surface.js';
 
 const element = () => ({ style: {}, append() {}, setAttribute() {}, remove() {} });
 const saved = {};
@@ -85,4 +85,27 @@ test('HTML遮蔽は既定で薄い透過物を無視し、Code Lab設定時は�
   assert.equal(isHtmlOcclusionBlocker(translucent), false);
   assert.equal(isHtmlOcclusionBlocker(translucent, true), true);
   assert.equal(isHtmlOcclusionBlocker([{ transparent: false }]), true);
+});
+
+test('HTML遮蔽は部屋外にあるアバターも対象にし、非表示ルートと画面自身を除外する', () => {
+  const room = new THREE.Group();
+  const avatarRoot = new THREE.Group();
+  const hiddenRoot = new THREE.Group();
+  hiddenRoot.visible = false;
+  const roomMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  const avatarMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5 }));
+  const hiddenMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  const screenRoot = new THREE.Group();
+  const screenMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  room.add(roomMesh, screenRoot);
+  screenRoot.add(screenMesh);
+  avatarRoot.add(avatarMesh);
+  hiddenRoot.add(hiddenMesh);
+
+  const blockers = collectHtmlOcclusionBlockers(
+    [room, avatarRoot, hiddenRoot, avatarRoot],
+    screenRoot,
+    true
+  );
+  assert.deepEqual(blockers, [roomMesh, avatarMesh]);
 });
