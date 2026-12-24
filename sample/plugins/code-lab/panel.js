@@ -44,7 +44,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   const docs = document.createElement('div');
   docs.className = 'code-lab-hologram-docs';
   Object.assign(docs.style, {
-    boxSizing: 'border-box', width: '100%', height: '100%', overflowY: 'auto',
+    boxSizing: 'border-box', width: '100%', height: '100%', display: 'block', overflowY: 'auto',
     padding: '12px', color: '#e8f4ff', background: 'rgba(7, 17, 34, 0.97)',
     font: '14px/1.6 sans-serif', pointerEvents: 'auto'
   });
@@ -52,6 +52,22 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   docsTitle.textContent = 'API';
   Object.assign(docsTitle.style, { margin: '0 0 8px', color: '#9bcaff', fontSize: '18px' });
   docs.append(docsTitle);
+  let docsHologram = null;
+  const docsClose = document.createElement('button');
+  docsClose.type = 'button';
+  docsClose.textContent = '×';
+  docsClose.setAttribute('aria-label', '閉じる');
+  Object.assign(docsClose.style, {
+    position: 'sticky', top: '0', float: 'right', margin: '0 0 8px 8px',
+    width: '30px', height: '30px', border: '1px solid #426174',
+    borderRadius: '5px', color: '#d9f7ff', background: '#102b3b',
+    font: '18px sans-serif', cursor: 'pointer'
+  });
+  docsClose.addEventListener('click', event => {
+    event.stopPropagation();
+    if (docsHologram) docsHologram.root.visible = false;
+  });
+  docs.append(docsClose);
   const addDoc = (heading, body) => {
     const section = document.createElement('section');
     Object.assign(section.style, {
@@ -102,6 +118,24 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   addDocInsert('繰り返し', 'for (let i = 0; i < 5; i++) {\n  objects.box({ x: i, y: 0.5, z: -3 });\n}\n');
   addDocInsert('Metaroom本体API', "const portal = metaroom.plugins.get('portal');\nconsole.log(await portal.room());\n");
   addDocInsert('本体APIを直接呼ぶ', "console.log(await metaroom.call('portal', 'room'));\n");
+
+  docsHologram = createHologram({
+    group, hooks, camera, width: 2.65, height: 2.9, reach: 5,
+    includeTransparentOccluders: true,
+    occlusionRoots: [localPlayer.group],
+    position: new THREE.Vector3(bx + 3.75, 1.85, bz - 0.15),
+    rotationY: 0,
+    accent: '#79b8ff',
+    canClick: () => {
+      const p = localPlayer.group.position;
+      const dx = p.x - (bx + 3.75), dz = p.z - (bz - 0.15);
+      return dx * dx + dz * dz < 25;
+    }
+  });
+  docsHologram.setContent({ padding: 0.04, gap: 0.02, elements: [
+    { type: 'html', element: docs, safety: false, interactive: true, height: 0.94 }
+  ] });
+  docsHologram.root.visible = false;
   const sandbox = new THREE.Group();
   sandbox.position.set(x + 27, 0, z - 2.5);
   group.add(sandbox);
@@ -169,12 +203,6 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   editor.append(panelStyle);
   const workspace = document.createElement('div');
   Object.assign(workspace.style, { display: 'flex', flex: '1 1 0', minHeight: '0', flexDirection: 'column', gap: '8px' });
-  Object.assign(docs.style, { display: 'none', flex: '1 1 0', minHeight: '0', width: '100%', overflowY: 'auto', height: '0', padding: '12px 16px', font: '14px/1.6 sans-serif' });
-  const showTab = (tab) => {
-    const isDocs = tab === 'docs';
-    workspace.style.display = isDocs ? 'none' : 'flex';
-    docs.style.display = isDocs ? 'block' : 'none';
-  };
   const setStatusDot = () => {};
   const area = document.createElement('textarea');
   area.value = draft.code;
@@ -462,9 +490,8 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     minWidth: '210px', padding: '8px', border: '1px solid #426174',
     borderRadius: '7px', background: '#081a29', boxShadow: '0 8px 24px rgba(0,0,0,.4)'
   });
-  const editorTab = makeButton('エディター', 'transparent');
-  const docsTab = makeButton('API', 'transparent');
-  for (const button of [editorTab, docsTab, nextExample, challengeButton, clearObjects, hintButton, shareButton, sharedButton, reset]) {
+  const docsToggle = makeButton('API', 'transparent');
+  for (const button of [docsToggle, nextExample, challengeButton, clearObjects, hintButton, shareButton, sharedButton, reset]) {
     button.style.flex = '1 1 auto';
     button.style.minWidth = '0';
     button.style.padding = '6px 8px';
@@ -473,9 +500,11 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     button.style.color = '#b9d8e5';
     button.style.fontWeight = 'normal';
   }
-  editorTab.addEventListener('click', () => { showTab('editor'); moreActions.open = false; });
-  docsTab.addEventListener('click', () => { showTab('docs'); moreActions.open = false; });
-  advancedControls.append(editorTab, docsTab, nextExample, challengeButton, clearObjects, hintButton, shareButton, sharedButton, reset);
+  docsToggle.addEventListener('click', () => {
+    docsHologram.root.visible = !docsHologram.root.visible;
+    moreActions.open = false;
+  });
+  advancedControls.append(docsToggle, nextExample, challengeButton, clearObjects, hintButton, shareButton, sharedButton, reset);
   for (const type of ['pointerdown', 'click']) moreSummary.addEventListener(type, event => event.stopPropagation());
   moreActions.append(moreSummary, advancedControls);
   controls.append(execute);
@@ -518,8 +547,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     invalidate();
   });
   workspace.append(codeSurface, signatureHelp, completionList, statusLine, output);
-  editor.append(toolbar, workspace, docs);
-  showTab('editor');
+  editor.append(toolbar, workspace);
   // モバイルでは実行ボタンを常にコード欄の上に表示する。
   area.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.code === 'Space') {
@@ -619,6 +647,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
       offMultiplayer?.();
       runtime.dispose();
       hologram.dispose();
+      docsHologram?.dispose();
       group.remove(sandbox);
       sandbox.traverse(object => {
         object.geometry?.dispose?.();
