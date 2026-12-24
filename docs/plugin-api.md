@@ -200,7 +200,7 @@ context.hooks.on('frame', update, {
 | `viewDistance` | 省略可。描画距離の設定が `standard` のときに描く距離（m）。既定は30。遠くの建物まで見せる屋外などで指定する |
 | `group` | 省略可。この部屋の three.js のグループ。今いる部屋と、出入口を通って移る先の部屋だけを表示する。ほかの部屋も見せるときは、フック `room:visible`（書き換え。表示するかと部屋の ID）で `true` を返す |
 | `build()` | 省略可。中身を組み立てるジェネレーターを返す。createPlayer が起動後のフレームに分けて進め、終わる前にその部屋へ入った場合は残りを一度に済ませる。当たり判定などの配列は、組み立てに合わせて要素を追加する |
-| `prepare()` | 省略可。表示する前に読み込む素材があれば、読み込んで Promise を返す。下記の先行準備の最初に呼ぶ |
+| `prepare()` | 省略可。表示する前に読み込む素材があれば、読み込んで Promise を返す。下記の先行準備の最初に呼ぶ。失敗した場合はコンソールに理由を出し、素材のないまま部屋を表示する。応答がない場合も、2秒で表示を始める |
 | `preview()` | 省略可。入るまで中身を作成しない部屋が、`group` の代わりに先行準備用の見本を返す（Promise も可）。値は `{ group, show(draw), dispose() }`。`group` はシーンに追加した見本、`show(draw)` はその部屋のライトと霧を設定して `draw` を呼び、元に戻す関数、`dispose()` は準備の終了時に呼ぶ後始末とする |
 
 createPlayer は、`group` か `preview` を持つ未表示の部屋について、起動の3秒後からシェーダーの作成とテクスチャの転送を1フレームずつ進める。部屋を登録するだけで有効になり、初めて入ったときの停止を防ぐ。
@@ -513,6 +513,8 @@ context.hooks.filter('object:material', (material, { def }) =>
 ## audio プラグイン
 
 `audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。効果音の名前は素材の名前とし、音声の素材は最初にまとめて読み込む。`effects`（`{ 名前: { gain, url } }`）で既定の音量や、素材にない音の URL を指定できる。`footsteps` を省略すると素材 `audio/footstep-<番号>` と、床の種類ごとの `audio/footstep-<種類>-<番号>` を使用する。その種類の素材がなければ前者を鳴らす。着席の音は `audio/sit-<座面の素材>`（既定は `cushion`、床は `floor`）とする。音の入口はこのプラグインに一本化し、Core には別入口を置かない。戻り値の API は `playSfx(name, { volume, shared, at, rate, pan, delay, loop, spatial })`・`caption(name, { gain, pan })`・`playLoop(name, { volume, pan, fade })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`playLoop` は環境音や音楽を繰り返し再生し、`{ set({ gain, pan }), stop(fade) }` を返す（`fade` は秒。参加者には送らない）。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。音量を変えたときは `testSound`（既定 `audio/click`）を鳴らす。`playSfx` の `name` は素材の名前か音声ファイルのURLとする。`volume` は音量（既定 1。`gain` は同じ意味の旧名で、食い違う指定は理由付きエラー）。`shared: true` でマルチプレイの参加者にも鳴らす。`at`（`[x, y, z]` か `{ x, y, z }`）を渡すとその位置の音として聞こえ、既定で参加者にも送る（`shared: false` で送らない。`share` は `shared` の旧名）。`rate` は再生速度、`pan` は左右（-1〜1）、`delay` は遅らせる秒数、`loop: true` は繰り返し再生で自分の画面だけ（`shared` とは併用できない）。戻り値の `stop()` で止められる。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。script版の全部入り版では `audio` は既定プラグインとして入り（`exclude: ['audio']` で外せる）、`app.host.plugins.get('audio').playSfx(...)` と呼ぶ。プラグインの中では `context.plugin('audio', { optional: true })?.playSfx(...)` と取る。
+
+取得できない音と、登録も素材もない名前の音は鳴らさず、コンソールに理由を1度だけ出す。参加者から届いた音のうち、手元にないものの取得は64種類までとする。
 
 字幕は設定画面の「サウンド」で表示する（既定はオフ）。`playSfx`・`playLoop`・参加者の効果音と足音で、言語ファイルに `subtitle.<音の名前>` の文がある音だけを表示する。足音は `subtitle.footstep` とする。`playFootstep` など、`playSfx` を通さずに鳴らす音には `caption(name, { gain, pan })` を呼ぶ。
 

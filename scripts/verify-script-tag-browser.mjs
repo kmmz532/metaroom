@@ -146,7 +146,7 @@ try {
     if (name) return route.fulfill({ status: 404 });
     return route.fulfill({
       contentType: 'text/html',
-      body: `<!doctype html><link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css">
+      body: `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css"><body>
         <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script><script>
         const app = Metaroom.createMetaroom();
         app.addFloor({ size: [20, 20] });
@@ -159,7 +159,7 @@ try {
         room('unbuilt', { build() { throw new Error('unbuilt'); } });
         const player = Metaroom.createPlayer(app);
         const ids = ['missing', 'silent', 'unbuilt'];
-        app.host.use(Metaroom.portalPlugin({ portals: ids.map((id, i) => ({ id, rooms: ['hall', id], anchor: [i - 1, 1, -4], teleport: true, destination: () => ({ x: 0, z: 0 }) })) }));
+        app.host.use(Metaroom.portalPlugin({ portals: ids.map((id, i) => ({ id, rooms: ['hall', id], anchor: [(i - 1) * 3, 1, 4], teleport: true, destination: () => ({ x: 0, z: 0 }) })) }));
         class Bell extends Metaroom.EntityObject { static state = { rung: 0 }; static actions = { ring: { label: '鳴らす' } }; ring() { this.state.rung++; } }
         app.entities.place('bell', new Bell(), { position: [0, 1, -1], label: 'ベル' });
         app.start();
@@ -176,7 +176,7 @@ try {
   });
   let rung = 0;
   for (const id of ['missing', 'silent', 'unbuilt']) for (const to of [id, 'hall']) {
-    await broken.evaluate((portal) => app.host.plugins.get('portal').use(portal), id);
+    assert.equal(await broken.evaluate((portal) => { player.group.position.set((ids.indexOf(portal) - 1) * 3, 0, 4); return app.host.plugins.get('portal').use(portal); }, id), true, id);
     await broken.waitForFunction((want) => { const portal = app.host.plugins.get('portal'); return portal.room() === want && !portal.isUsing(); }, to, { timeout: TIMEOUT });
     await broken.waitForFunction(() => /鳴らす/.test(document.querySelector('#btn-action')?.innerText), undefined, { timeout: TIMEOUT });
     await broken.keyboard.press('KeyE');
@@ -204,6 +204,9 @@ try {
   await lampOn(host, true);
   assert.deepEqual(errors, []);
   console.log('script-tag example: file:// start, interaction, join and shared state verified');
+} catch (error) {
+  console.error('page errors:', errors);
+  throw error;
 } finally {
   await browser.close();
 }

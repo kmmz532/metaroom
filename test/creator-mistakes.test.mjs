@@ -176,6 +176,7 @@ test('描画先は id か要素で選べ、既定の要素だけは無ければ�
     assert.equal(mine.removed, false);
   }
   assert.throws(() => resolveContainer('typo', doc), /container には.*typo/);
+  assert.throws(() => resolveContainer(undefined, { body: null }), /<body> の中/);
   const made = resolveContainer(undefined, doc);
   assert.deepEqual(added, [made.element]);
   assert.equal(made.element.id, 'canvas-container');

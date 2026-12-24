@@ -3,6 +3,7 @@ export const DEFAULT_CONTAINER = 'canvas-container';
 
 // 戻り値の dispose() は、作った要素と付けた class を取り除く
 export function resolveContainer(container = DEFAULT_CONTAINER, doc = document) {
+  if (!doc.body) throw new Error('createMetaroom: body の読み込み前に実行されました。<script> を <body> の中に置いてください');
   let element = typeof container === 'string' ? doc.getElementById(container) : container;
   const created = !element && container === DEFAULT_CONTAINER;
   if (created) {
