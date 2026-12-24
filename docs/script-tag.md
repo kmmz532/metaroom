@@ -84,6 +84,7 @@ Core自体はプラグイン0個でも動く土台のままで、npm版・sample
 | `chat` | チャット画面・吹き出し（topbarにボタン） | `createMetaroom` |
 | `settings` | 設定画面への入口（topbar右端の歯車ボタン） | `createMetaroom` |
 | `help` | 操作ガイド（中身＋topbarの「操作」ボタン） | `createMetaroom` |
+| `menu` | アクションメニューへの入口（右下の「メニュー」ボタン・キー・標準項目） | `createMetaroom` |
 | `photo` | 写真モードへの入口（右下の「写真」ボタン） | `createPlayer` の直後 |
 | `avatar-loader` | アバター読み込み（モデル読込・フォルダ・衣装切替・標準に戻す・名前・ドロップ読み込み） | `createPlayer` の直後 |
 | `multiplayer` | ルーム作成・参加、参加者表示、共有状態・ロック（topbarにボタン） | `createPlayer` の直後 |

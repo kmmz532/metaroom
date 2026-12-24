@@ -9,7 +9,7 @@
 //     menu: { label, canOpen(), onOpen(), onClose(relock), isMovementKey(code) }（createRadialMenu に渡す）。
 //       既定では、開くときにポインターロックを外し、閉じるときにフック menu:relock で戻すよう知らせる。
 //       開けるかどうかはフック menu:open（判定）、移動のキーかどうかはフック menu:movement-key（書き換え。false とキーのコード）で決める
-//     menuKey: アクションメニューを開くキー（既定 KeyR。null で登録しない）/ helpKey: 操作ガイドのキー（既定 KeyH）
+//     helpKey: 操作ガイドのキー（既定 KeyH）。アクションメニューの入口・標準項目・キーは menu プラグイン
 //     assets: 素材の一覧（{ 名前: URL }。virtual:metaroom-assets）。app.assets.url(名前) で引く
 //     shaders: シェーダーの一覧（virtual:metaroom-assets の shaders）。app.shaders.material(名前, 既定) で使う
 //     settings: { keys, quality } 設定画面に「キー設定」「画質」の節を加えるか（既定はどちらも true）
@@ -67,7 +67,7 @@ export function createMetaroom({
   autoHide,
   menu: menuOptions = {},
   keys = {},
-  menuKey = 'KeyR',
+  menuKey,
   helpKey = 'KeyH',
   assets: assetFiles = {},
   shaders: shaderFiles = {},
@@ -93,6 +93,11 @@ export function createMetaroom({
     throw new Error(
       'createMetaroom: plugins.defaults / plugins.options は script版だけの指定です' +
         '（Coreは既定プラグインを持ちません。プラグインは host.use で登録してください）'
+    );
+  if (menuKey !== undefined || menuOptions.button !== undefined || menuOptions.items !== undefined)
+    throw new Error(
+      'createMetaroom: menuKey / menu.button / menu.items は menu プラグインのオプションです' +
+        '（menu({ key, buttonId, items })。script版の既定プラグインでは従来の指定も受け付ける）'
     );
   const { load: pluginUrls, exclude: excludedPlugins } = normalizePluginsOption(pluginOptions);
   for (const spec of pluginUrls) normalizePluginUrlSpec(spec);
@@ -252,13 +257,8 @@ export function createMetaroom({
     onDialogClose: (fn) => dialog.onDialogClose(fn),
     t
   });
-  // menu: { label, button（開くボタンの要素の ID。既定 btn-action-menu）, items（「設定」と「ツール → 操作ガイド」を加えるか。既定 true）}
-  const {
-    label: menuLabel = t('metaroom.menu.title'),
-    button: menuButton = 'btn-action-menu',
-    items: menuItems = true,
-    ...radialOptions
-  } = menuOptions;
+  // menu: { label, canOpen(), onOpen(), onClose(relock), isMovementKey(code) }（放射メニューの土台の設定）
+  const { label: menuLabel = t('metaroom.menu.title'), ...radialOptions } = menuOptions;
   const menu = createRadialMenu({
     root: menuRoot(host.menu, { label: menuLabel, hooks }),
     t,
@@ -277,12 +277,6 @@ export function createMetaroom({
   listen(globalThis, 'pointermove', (e) => {
     if (menu.state.open) menu.moveCursor(e);
   });
-  host.registries.register('command', 'menu', () => menu.toggle());
-  // ボタンはこの後に追加されることが多いため、押されたときに探す
-  if (menuButton)
-    listen(document, 'click', (e) => {
-      if (e.target.closest?.(`#${CSS.escape(menuButton)}`)) menu.toggle();
-    });
   host.registries.register('command', 'help', () => frame.toggleHelp());
   if (helpKey)
     host.registries.register('keybind', 'help', {
@@ -290,27 +284,6 @@ export function createMetaroom({
       label: t('metaroom.help'),
       group: t('metaroom.keys.group.other')
     });
-  if (menuKey)
-    host.registries.register('keybind', 'menu', {
-      key: menuKey,
-      label: t('metaroom.menu.title'),
-      group: t('metaroom.keys.group.other')
-    });
-  if (menuItems) {
-    host.menu.add('root', () => ({
-      label: t('metaroom.settings.title'),
-      icon: 'gear',
-      order: 90,
-      dialog: true,
-      run: () => settings.open()
-    }));
-    host.menu.add('tools', () => ({
-      label: t('metaroom.help'),
-      icon: 'circle-question',
-      order: 40,
-      run: () => frame.toggleHelp()
-    }));
-  }
   const { keys: keySettings = true, quality: qualitySettings = true } = settingsOptions;
   if (qualitySettings)
     host.settings.add({

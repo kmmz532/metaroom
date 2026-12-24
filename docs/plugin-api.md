@@ -140,7 +140,7 @@ const { id, api } = await app.loadPlugin('https://example.com/other.js', { /* op
 | `scheduleAt(time, reason)` | `performance.now()` 基準の時刻に1回だけ描画を要求する。取消関数を返し、Plugin unload時には自動で取り消す |
 | `scheduleIn(delay, reason)` | 指定したミリ秒後に1回だけ描画を要求する。単調時計を使い、取消関数を返す |
 | `use(plugin, options)` | ほかのプラグインを登録する。metaroom のプラグインに、このプラグインの設定を渡して使うときなどに使用する。登録したプラグインは、このプラグインを外すときに一緒に外す |
-| `menu.add(group, item)` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る。`range: { min, max, step?, value(), onChange(value), format?(value) }` を指定すると、選択後に円周のドラッグで数値を調整できる。`value()` は現在値を返し、`onChange` は範囲内に丸めて刻みに揃えた値を受け取る。矢印キー・Home・Endでも操作できる |
+| `menu.add(group, item)`・`menu.toggle()`・`menu.open()`・`menu.close()`・`menu.state` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る。`range: { min, max, step?, value(), onChange(value), format?(value) }` を指定すると、選択後に円周のドラッグで数値を調整できる。`value()` は現在値を返し、`onChange` は範囲内に丸めて刻みに揃えた値を受け取る。矢印キー・Home・Endでも操作できる |
 | `shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義する |
 | `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ。既存の節を消す・書き換えるのはフック `settings:sections`（節の配列の書き換え）で行う |
 | `player` | playerプラグイン（または createPlayer）が提供する担当API。提供前は `undefined` のため、setup の中ではなく、毎フレームの処理などで参照する。視点・移動はアバター由来なのでPlugin側に置き、Coreはプラグイン0個でもカメラだけで動く |
@@ -624,6 +624,10 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 `help` は操作ガイドの中身（キーボード・マウス／タッチの一覧）と topbar の「操作」ボタン（`btn-help`）を出す。カードの土台と開閉キー（`KeyH`）はCore側にあり、このプラグインを外すと中身とボタンが消える。オプションは `buttonId`（既定 `btn-help`。`null` でボタンを作らない）と `label`。戻り値の API は `toggle()` と `button`。全部入り版では既定で入り、`plugins: { exclude: ['help'] }` で外せる。
 
+## menu プラグイン
+
+`menu` はアクションメニューへの入口（右下の「メニュー」ボタン `btn-action-menu`・開く操作 `menu` とキー・標準項目「設定」と「ツール → 操作ガイド」）を出す。放射メニューそのものと項目の登録先（`context.menu.add`）はCoreの土台で、このプラグインを外すとボタン・キー・標準項目が消える（ほかのプラグインが登録した項目と `context.menu.toggle()` は残る）。オプションは `buttonId`（既定 `btn-action-menu`。`null` でボタンを作らない）・`label`・`key`（既定 `KeyR`。`null` でキーを登録しない）・`items`（既定 `true`。`false` で標準項目を加えない）。既に同じidのボタンがあればそれを使う。戻り値の API は `toggle()`・`open()`・`close()`・`state`・`button`。全部入り版では既定で入り、`plugins: { exclude: ['menu'] }` で外せる。script版では従来の `createMetaroom({ menuKey, menu: { button, items } })` もこのプラグインの設定として受け付ける（`plugins.options.menu` が優先）。
+
 ## avatar-loader プラグイン
 
 `avatar-loader` は topbar のアバター読み込み一式を出す。ボタン1個だけではなく、モデル読込・フォルダ・衣装切替・標準に戻す・現在のアバター名表示・画面へのドロップ読み込み（案内表示付き）までを持つ。アバター読み込みの本体（`createAvatarLoader`）もこのプラグインが持ち、player-controlが生成に使う。外すと入口一式が消える（`player.avatar.pickFiles()` 等のAPIは残る）。`createPlayer` の後に登録する。オプションは `drop`（既定 `true`。`false` でドロップ読み込みを付けない）。戻り値の API は `elements`（各ボタンと名前表示）と `dispose()`。全部入り版では `createPlayer` の直後に既定で入り、`plugins: { exclude: ['avatar-loader'] }` で外せる。
@@ -693,7 +697,7 @@ context.hooks.filter('settings:sections', (sections) =>
 
 `modal` は画面（モニター・選択画面・パネルなど）を開いている間を表す。`open(id)`・`close(id)` で開閉し、`isOpen(id)` で確かめる。`id` を省略した `isOpen()` は、どれか1つでも開いているか、ダイアログを開いているときに `true` を返す。開閉はフック `modal:change` で知らせる。アクションメニューと createPlayer の部屋の操作は、開いている間は止まる。
 
-アクションメニューは `host.menu` の `root` に登録した項目を並べる。開く操作 `menu` を `command` に登録し、`menuKey`（既定 `KeyR`。`null` で登録しない）を `keybind` に登録する。操作ガイドの操作 `help` も登録し、`helpKey`（既定 `KeyH`）を `keybind` に登録する。`menu.button`（既定 `btn-action-menu`）の要素を押すとメニューを開く。メニューには「設定」と「ツール → 操作ガイド」を加える（`menu: { items: false }` で加えない）。開くときはポインターロックを外し、閉じるときにフック `menu:relock` で知らせる。開けるかどうかはフック `menu:open`（判定）で決める。設定画面には「画質」と「キー設定」の節を加える。`settings: { quality: false, keys: false }` で加えないようにできる。
+アクションメニューは `host.menu` の `root` に登録した項目を並べる。入口のボタン・開く操作 `menu`・キー・標準項目「設定」「ツール → 操作ガイド」は menu プラグインが持ち、全部入り版では既定で入る（`plugins: { exclude: ['menu'] }` で外せる）。操作ガイドの操作 `help` はCoreが登録し、`helpKey`（既定 `KeyH`）を `keybind` に登録する。開くときはポインターロックを外し、閉じるときにフック `menu:relock` で知らせる。開けるかどうかはフック `menu:open`（判定）で決める。設定画面には「画質」と「キー設定」の節を加える。`settings: { quality: false, keys: false }` で加えないようにできる。
 
 ## 追従（attachment）
 

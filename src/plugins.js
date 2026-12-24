@@ -581,7 +581,13 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
           return handle;
         }
       },
-      menu: { add: track(host.menu.add), get state() { return services.menuUi?.state; } },
+      menu: {
+        add: track(host.menu.add),
+        get state() { return services.menuUi?.state; },
+        toggle: () => services.menuUi?.toggle(),
+        open: () => services.menuUi?.open(),
+        close: () => services.menuUi?.close()
+      },
       settings: { addSection: track(host.settings.add), open: (...a) => services.settingsUi?.open(...a), show: (...a) => services.settingsUi?.show(...a) }
     });
   };

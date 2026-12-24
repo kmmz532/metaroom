@@ -34,6 +34,7 @@ import debug from 'metaroom/plugins/debug';
 import settingsPlugin from 'metaroom/plugins/settings';
 import photoPlugin from 'metaroom/plugins/photo';
 import helpPlugin from 'metaroom/plugins/help';
+import menuPlugin from 'metaroom/plugins/menu';
 import avatarLoaderPlugin from 'metaroom/plugins/avatar-loader';
 import portal from 'metaroom/plugins/portal';
 import playerControl from 'metaroom/plugins/player-control';
@@ -91,9 +92,9 @@ host.use(pwaUpdate());
 const { log: debugLog, enabled: debugging } = host.plugins.get('debug');
 host.use(settingsPlugin({ label: t('sample.menu.settings') }));
 host.use(helpPlugin());
+host.use(menuPlugin({ label: t('sample.menu.title') }));
 frame.addButton({ area: 'action', id: 'btn-action', className: 'hidden' });
 frame.addButton({ area: 'action', id: 'btn-sit-sub', className: 'hidden' });
-frame.addButton({ area: 'view', id: 'btn-action-menu', label: t('sample.menu.title'), shortcut: 'menu' });
 frame.addButton({ area: 'view', id: 'btn-view' });
 for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
 for (const element of document.querySelectorAll('[data-t-placeholder]'))

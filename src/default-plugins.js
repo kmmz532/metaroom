@@ -22,6 +22,7 @@ export const DEFAULT_PLUGIN_IDS = Object.freeze([
   'chat',
   'settings',
   'help',
+  'menu',
   'photo',
   'avatar-loader',
   'multiplayer'

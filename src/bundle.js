@@ -42,6 +42,7 @@ import multiplayer, { lang as multiplayerLang } from './plugins/multiplayer/inde
 import settings from './plugins/settings/index.js';
 import photo from './plugins/photo/index.js';
 import help from './plugins/help/index.js';
+import menu from './plugins/menu/index.js';
 import avatarLoader from './plugins/avatar-loader/index.js';
 
 export * from './index.js';
@@ -67,6 +68,7 @@ function defaultDefinitions() {
     },
     { id: 'settings', create: (options) => settings(options) },
     { id: 'help', create: (options) => help(options) },
+    { id: 'menu', create: (options) => menu(options) },
     { id: 'photo', afterPlayer: true, create: (options) => photo(options) },
     { id: 'avatar-loader', afterPlayer: true, create: (options) => avatarLoader(options) },
     {
@@ -92,7 +94,21 @@ export function createMetaroom(options = {}) {
     options.plugins ?? []
   );
   validateDefaultPluginOptions({ defaults, exclude, options: defaultOptions });
-  const app = createCoreMetaroom({ ...options, plugins: { load, exclude } });
+  // 従来の menuKey / menu.button / menu.items は menu プラグインの設定として受け付ける
+  // （plugins.options.menu が優先）
+  const { menuKey, menu: menuOptions = {}, ...coreOptions } = options;
+  const { button: menuButton, items: menuItems, ...coreMenuOptions } = menuOptions;
+  const menuPluginOptions = {
+    ...(menuKey !== undefined ? { key: menuKey } : {}),
+    ...(menuButton !== undefined ? { buttonId: menuButton } : {}),
+    ...(menuItems !== undefined ? { items: menuItems } : {}),
+    ...defaultOptions.menu
+  };
+  const app = createCoreMetaroom({
+    ...coreOptions,
+    menu: coreMenuOptions,
+    plugins: { load, exclude }
+  });
   if (!defaults) {
     app.defaultPlugins = Object.freeze([]);
     app.pendingDefaultPlugins = Object.freeze([]);
@@ -107,7 +123,7 @@ export function createMetaroom(options = {}) {
       );
   const installer = installDefaultPlugins(app, defaultDefinitions(), {
     exclude,
-    options: defaultOptions
+    options: { ...defaultOptions, menu: menuPluginOptions }
   });
   installers.set(app, installer);
   // 既定で入る id（multiplayer は createPlayer の直後に入るので、
