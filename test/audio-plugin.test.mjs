@@ -119,8 +119,8 @@ test('a sound that is missing, broken or misspelled stays silent, is reported on
     await settle();
     assert.equal(sources.length, 0);
     assert.equal(warned.length, 3);
-    for (const [i, part] of ['audio/clik がありません', 'gone.mp3 を使用できません: HTTP 404', 'offline.mp3 を使用できません: Failed to fetch'].entries())
-      assert.ok(warned.sort((a, b) => a.includes('がありません') ? -1 : a < b ? -1 : 1)[i].includes(part), warned.join('\n'));
+    for (const part of ['audio/clik がありません', '/gone.mp3 を使用できません: HTTP 404', '/offline.mp3 を使用できません: Failed to fetch'])
+      assert.equal(warned.filter((text) => text.includes(part)).length, 1, warned.join('\n'));
     hooks.emit('player:seated', { floor: true }, { x: 0, y: 0, z: 0 }); // the bundled sound is not installed here
     assert.equal(warned.length, 3);
     api.playSfx('/fine.mp3');

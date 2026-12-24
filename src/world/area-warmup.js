@@ -60,7 +60,11 @@ export function createRoomWarmup({ renderer, scene, camera, rooms, currentId, ne
       .then((value) => (result = value))
       .catch((error) => { failed = true; failure = error; })
       .then(() => (ready = true));
-    while (!ready) yield;
+    const until = now() + LOAD_SECONDS * 1000;
+    while (!ready) {
+      if (now() >= until) throw new Error(`Room ${id} did not respond`);
+      yield;
+    }
     if (failed) throw failure;
     return result;
   }
@@ -166,6 +170,7 @@ export function createRoomWarmup({ renderer, scene, camera, rooms, currentId, ne
         }
       } catch (error) {
         running = null;
+        done.add(active.id); // 同じ部屋を繰り返さず、次の部屋へ進む
         console.warn('Room warm-up failed', error);
       }
       return;

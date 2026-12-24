@@ -192,12 +192,20 @@ test('a room whose materials never arrive does not stop the other rooms from war
   stuck.visible = garden.visible = false;
   stuck.add(box());
   garden.add(box());
-  let time = 0;
+  let time = 0, previews = 0;
   const { compiled, run } = setup((scene) => {
     scene.add(stuck, garden);
-    return [['stuck', { group: stuck, prepare: () => new Promise(() => {}) }], ['garden', { group: garden }]];
+    return [
+      ['stuck', { group: stuck, prepare: () => new Promise(() => {}) }],
+      ['silent', { preview: () => new Promise(() => {}) }],
+      ['broken', { preview: () => { previews++; throw new Error('404'); } }],
+      ['garden', { group: garden }]
+    ];
   }, { now: () => (time += 500) });
-  await run(200);
+  const warn = console.warn;
+  console.warn = () => {};
+  try { await run(250); } finally { console.warn = warn; }
+  assert.equal(previews, 1);
   assert.ok(compiled.some(({ object }) => object === garden.children[0]));
 });
 

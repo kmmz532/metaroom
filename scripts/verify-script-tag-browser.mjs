@@ -123,6 +123,72 @@ try {
   assert.equal(await custom.locator('#canvas-container').count(), 0);
   await custom.close();
 
+  // 素材を取得できない部屋（404・応答なし・組み立ての例外）へ移っても、移動と操作が続く。音は残りの音だけが鳴る
+  const broken = await context.newPage();
+  const warnings = [];
+  broken.on('pageerror', (error) => errors.push(error.message));
+  broken.on('console', (message) => { if (message.type() === 'warning') warnings.push(message.text()); });
+  await broken.addInitScript(() => {
+    globalThis.playing = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) { if (this.buffer?.duration > 0.05) playing++; return start.apply(this, args); };
+  });
+  const silence = Buffer.alloc(44 + 1600); // 0.1秒の無音のWAV
+  silence.write('RIFF', 0); silence.writeUInt32LE(silence.length - 8, 4); silence.write('WAVEfmt ', 8);
+  silence.writeUInt32LE(16, 16); silence.writeUInt16LE(1, 20); silence.writeUInt16LE(1, 22); silence.writeUInt32LE(8000, 24);
+  silence.writeUInt32LE(16000, 28); silence.writeUInt16LE(2, 32); silence.writeUInt16LE(16, 34); silence.write('data', 36); silence.writeUInt32LE(1600, 40);
+  await broken.route('https://broken.test/**', (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1);
+    if (name === 'silent.png') return; // 応答しない
+    if (name === 'offline.mp3') return route.abort();
+    if (name === 'garbage.mp3') return route.fulfill({ body: 'not audio' });
+    if (name === 'fine.wav') return route.fulfill({ body: silence, contentType: 'audio/wav' });
+    if (name) return route.fulfill({ status: 404 });
+    return route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css">
+        <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script><script>
+        const app = Metaroom.createMetaroom();
+        app.addFloor({ size: [20, 20] });
+        const image = (url) => new Promise((done, fail) => Object.assign(new Image(), { onload: done, onerror: () => fail(new Error(url)), src: url }));
+        const bounds = { minX: -5, maxX: 5, minZ: -5, maxZ: 5 };
+        const room = (id, extra) => app.host.registries.register('room', id, { bounds, group: app.scene.clone(false), ...extra });
+        room('hall', {});
+        room('missing', { prepare: () => image('missing.png') });
+        room('silent', { prepare: () => image('silent.png') });
+        room('unbuilt', { build() { throw new Error('unbuilt'); } });
+        const player = Metaroom.createPlayer(app);
+        const ids = ['missing', 'silent', 'unbuilt'];
+        app.host.use(Metaroom.portalPlugin({ portals: ids.map((id, i) => ({ id, rooms: ['hall', id], anchor: [i - 1, 1, -4], teleport: true, destination: () => ({ x: 0, z: 0 }) })) }));
+        class Bell extends Metaroom.EntityObject { static state = { rung: 0 }; static actions = { ring: { label: '鳴らす' } }; ring() { this.state.rung++; } }
+        app.entities.place('bell', new Bell(), { position: [0, 1, -1], label: 'ベル' });
+        app.start();
+      </script>`
+    });
+  });
+  await broken.goto('https://broken.test/');
+  await broken.waitForFunction(() => app.host.plugins.has('portal') && !app.isPreparing(), undefined, { timeout: TIMEOUT });
+  await broken.mouse.click(300, 200);
+  await broken.evaluate(() => {
+    const audio = app.host.plugins.get('audio');
+    for (const name of ['gone.mp3', 'offline.mp3', 'garbage.mp3', 'audio/misspelled']) audio.playSfx(name);
+    audio.playLoop('gone.mp3');
+  });
+  let rung = 0;
+  for (const id of ['missing', 'silent', 'unbuilt']) for (const to of [id, 'hall']) {
+    await broken.evaluate((portal) => app.host.plugins.get('portal').use(portal), id);
+    await broken.waitForFunction((want) => { const portal = app.host.plugins.get('portal'); return portal.room() === want && !portal.isUsing(); }, to, { timeout: TIMEOUT });
+    await broken.waitForFunction(() => /鳴らす/.test(document.querySelector('#btn-action')?.innerText), undefined, { timeout: TIMEOUT });
+    await broken.keyboard.press('KeyE');
+    await broken.waitForFunction((want) => app.entities.get('bell').state.rung === want, ++rung, { timeout: TIMEOUT });
+  }
+  await broken.locator('.waiting-notice').waitFor({ state: 'hidden', timeout: TIMEOUT });
+  await broken.evaluate(() => { globalThis.playing = 0; });
+  await broken.waitForFunction(() => { app.host.plugins.get('audio').playSfx('fine.wav'); return playing > 0; }, undefined, { timeout: TIMEOUT, polling: 500 });
+  for (const part of ['gone.mp3 を使用できません', 'offline.mp3 を使用できません', 'garbage.mp3 を使用できません', 'audio/misspelled がありません', 'Room preparation failed', 'Room build failed'])
+    assert.equal(warnings.filter((text) => text.includes(part)).length, 1, `${part}\n${warnings.join('\n')}`);
+  await broken.close();
+
   // 部屋を作り、招待コードで参加する。途中参加の状態と、参加側からの操作が共有される
   const guest = await open();
   await host.locator('#btn-multiplayer').click();
