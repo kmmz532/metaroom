@@ -839,7 +839,7 @@ context.entities.place('lamp', lamp, { position, view: new LampView(lamp), label
 ```
 
 - `static state` は最初の状態とする。JSONにできる値だけを入れる。共有・保存されるのは `state` と位置・向き・速度だけである。全員に届くため、秘密の値を入れない。
-- `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞）、`reach`（操作できる距離、既定 1.6 m。場所を問わない操作は `Infinity`）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
+- `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞）、`reach`（操作を実行できる距離、既定 1.6 m。`Infinity` は距離制限なし。操作案内の表示可否とは独立）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
 - 操作を断る場合は `return this.refuse('理由')` とする。理由は操作した参加者へ通知される。
 - 時間で変化する物は `tick(dt)` に書く。静止中に処理を止めるため、必要な間だけ `true` を返す `awake()` を併せて書く。
 - 状態と位置を変更できるのは、操作・`tick`・`playerLeft(player)` の中だけである。外から変更するとエラーになる。
