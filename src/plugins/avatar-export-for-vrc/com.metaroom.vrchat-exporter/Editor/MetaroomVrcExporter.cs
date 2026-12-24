@@ -16,6 +16,8 @@ using VRC.SDK3.Avatars.ScriptableObjects;
 using VRC.SDK3.Dynamics.PhysBone.Components;
 using VRC.Dynamics;
 using VRC.SDKBase;
+using VRC.SDKBase.Validation.Performance;
+using VRC.SDKBase.Validation.Performance.Stats;
 using VRC.Core;
 using VRC.SDK3A.Editor;
 using VRC.SDKBase.Editor;
@@ -1134,14 +1136,6 @@ namespace MetaRoom
         }
 
 
-        // Quest (Android) avatars may only use the VRChat/Mobile shaders
-        // shipped with the SDK; custom shaders are rejected. Appearance is
-        // baked into the textures at export time, so every material moves
-        // to a mobile shader keeping its main texture and colour, outline
-        // material slots are dropped (mobile toon has no outline pass),
-        // and textures are capped at 512 with an ASTC Android override to
-        // fit the mobile texture-memory budget. Transparent materials use
-        // Standard Lite, which keeps alpha blending; the rest use Toon Lit.
         private static void WriteQuestAudit(GameObject root, string folder)
         {
             var renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
@@ -1152,24 +1146,34 @@ namespace MetaRoom
                 .Where(bone => bone).Distinct().Count();
             var physBones = root.GetComponentsInChildren<VRCPhysBone>(true).Length;
             var colliders = root.GetComponentsInChildren<VRCPhysBoneCollider>(true).Length;
+            // The SDK's own calculator decides the rank shown in VRChat.
+            var stats = new AvatarPerformanceStats(true);
+            AvatarPerformance.CalculatePerformanceStats(root.name, root, stats, true);
+            var overall = stats.GetPerformanceRatingForCategory(AvatarPerformanceCategory.Overall);
             var warnings = new List<string>();
-            if (triangles > 20000) warnings.Add("Triangles exceed the 20,000 mobile Poor threshold.");
-            if (renderers.Length > 2) warnings.Add("Skinned Mesh Renderers exceed the mobile limit of 2.");
-            if (bones > 150) warnings.Add("Bones exceed the 150 mobile Poor threshold.");
-            if (physBones > 8) warnings.Add("PhysBone components exceed the mobile limit of 8.");
-            if (colliders > 16) warnings.Add("PhysBone colliders exceed the mobile limit of 16.");
+            // Mobile clients hide avatars below Medium by default.
+            if (overall > PerformanceRating.Medium)
+                foreach (AvatarPerformanceCategory category in Enum.GetValues(typeof(AvatarPerformanceCategory)))
+                {
+                    if (category == AvatarPerformanceCategory.None || category == AvatarPerformanceCategory.Overall ||
+                        category == AvatarPerformanceCategory.AvatarPerformanceCategoryCount) continue;
+                    var rating = stats.GetPerformanceRatingForCategory(category);
+                    if (rating > PerformanceRating.Medium) warnings.Add(category + " is " + rating + ".");
+                }
 
             var report = new StringBuilder();
             report.AppendLine("MetaRoom Quest avatar audit");
-            report.AppendLine("This is a static preflight report, not a VRChat SDK Performance Rank result.");
+            report.AppendLine("SDK performance rank (mobile): " + overall);
             report.AppendLine("Triangles: " + triangles);
             report.AppendLine("Skinned Mesh Renderers: " + renderers.Length);
             report.AppendLine("Distinct skinned bones: " + bones);
             report.AppendLine("PhysBone components: " + physBones);
             report.AppendLine("PhysBone colliders: " + colliders);
-            report.AppendLine("Affected PhysBone transforms and collision checks: not computed");
+            report.AppendLine("Affected PhysBone transforms: " + stats.physBone?.transformCount);
+            report.AppendLine("Material slots: " + stats.materialCount);
+            report.AppendLine("Texture memory (MB): " + stats.textureMegabytes);
             report.AppendLine();
-            report.AppendLine(warnings.Count == 0 ? "No checked thresholds exceeded." :
+            report.AppendLine(warnings.Count == 0 ? "All categories are Medium or better." :
                 "Warnings:\n- " + string.Join("\n- ", warnings));
             var path = folder + "/QuestAudit.txt";
             File.WriteAllText(Path.Combine(Application.dataPath, path.Substring("Assets/".Length)), report.ToString());
@@ -1178,13 +1182,19 @@ namespace MetaRoom
             Debug.Log("MetaRoom Quest audit:\n" + report);
         }
 
+        // Quest (Android) avatars may only use the VRChat/Mobile shaders
+        // shipped with the SDK. Hair and clothes are double-sided, which
+        // Toon Standard supports and Toon Lit does not. The only mobile
+        // shaders with transparency are the particle ones, so lenses and
+        // blush use Alpha Blended (unlit).
         private static void SetupQuestMaterials(GameObject root, string folder)
         {
-            var toon = Shader.Find("VRChat/Mobile/Toon Lit");
-            var lite = Shader.Find("VRChat/Mobile/Standard Lite");
-            if (!toon || !lite)
+            var toon = Shader.Find("VRChat/Mobile/Toon Standard");
+            var blended = Shader.Find("VRChat/Mobile/Particles/Alpha Blended");
+            var ramp = Resources.Load<Texture2D>("VRChat/ShadowRampRealisticSoft");
+            if (!toon || !blended || !ramp)
                 throw new InvalidDataException(
-                    "VRChat mobile shaders are missing. Install the VRChat Avatars SDK (VRChat/Mobile/Toon Lit, VRChat/Mobile/Standard Lite).");
+                    "VRChat mobile shaders are missing. Install the VRChat Avatars SDK (VRChat/Mobile/Toon Standard, VRChat/Mobile/Particles/Alpha Blended).");
             foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
             {
                 var materials = renderer.sharedMaterials
@@ -1193,15 +1203,23 @@ namespace MetaRoom
                 {
                     var mainTex = material.HasProperty("_MainTex") ? material.GetTexture("_MainTex") : null;
                     var color = material.HasProperty("_Color") ? material.GetColor("_Color") : Color.white;
-                    var cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.5f;
+                    var cull = material.HasProperty("_CullMode") ? material.GetFloat("_CullMode") : 2;
                     var blend = material.HasProperty("_BlendMode") ? material.GetFloat("_BlendMode")
                         : material.renderQueue >= 3000 ? 2 : material.renderQueue >= 2450 ? 1 : 0;
                     var queue = material.renderQueue;
-                    material.shader = blend >= 2 ? lite : toon;
+                    material.shader = blend >= 2 ? blended : toon;
                     material.renderQueue = queue;
                     if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", mainTex);
                     if (material.HasProperty("_Color")) material.SetColor("_Color", color);
-                    if (material.HasProperty("_Cutoff")) material.SetFloat("_Cutoff", cutoff);
+                    if (blend < 2)
+                    {
+                        material.SetFloat("_Culling", cull);
+                        material.SetTexture("_Ramp", ramp);
+                        // Keep shaded areas close to the painted colour.
+                        material.SetFloat("_ShadowBoost", 0.5f);
+                        material.SetFloat("_ShadowAlbedo", 0.5f);
+                        material.SetFloat("_RimIntensity", 0);
+                    }
                     EditorUtility.SetDirty(material);
                 }
                 renderer.sharedMaterials = materials;
@@ -1210,12 +1228,12 @@ namespace MetaRoom
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) continue;
-                importer.maxTextureSize = 512;
+                importer.maxTextureSize = 2048;
                 importer.npotScale = TextureImporterNPOTScale.ToNearest;
                 importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
                 {
-                    name = "Android", overridden = true, maxTextureSize = 512,
-                    format = TextureImporterFormat.ASTC_6x6
+                    name = "Android", overridden = true, maxTextureSize = 2048,
+                    format = TextureImporterFormat.ASTC_4x4
                 });
                 importer.SaveAndReimport();
             }

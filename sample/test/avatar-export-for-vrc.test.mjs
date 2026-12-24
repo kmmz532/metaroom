@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { createVrcFacePlan, createVrcGesturePlan, createVrcInput, createVrcPlan, questSpringBonePlan, resolveVrcGestureExpression, springBonePlan, summarizeVrcFaceCapabilities } from '../../src/plugins/avatar-export-for-vrc/plan.js';
+import { createVrcFacePlan, createVrcGesturePlan, createVrcInput, createVrcPlan, resolveVrcGestureExpression, springBonePlan, summarizeVrcFaceCapabilities } from '../../src/plugins/avatar-export-for-vrc/plan.js';
+import { QUEST_LIMITS } from '../../src/plugins/avatar-export-for-vrc/quest-model.js';
 import { customizationMorphs, visibleNodes } from '../../src/avatar/appearance-model.js';
 import sharp from 'sharp';
 
@@ -13,6 +14,17 @@ async function encodeTexture(image, mask, recolor) {
   recolor(pixels, maskPixels);
   return new Blob([await sharp(pixels, { raw: info }).png().toBuffer()], { type: 'image/png' });
 }
+
+// Canvas is unavailable in Node; sharp stands in for the browser codec.
+const images = {
+  async decode(blob) {
+    const { data, info } = await sharp(Buffer.from(await blob.arrayBuffer())).ensureAlpha().raw()
+      .toBuffer({ resolveWithObject: true });
+    return { data: new Uint8ClampedArray(data), width: info.width, height: info.height };
+  },
+  encode: async ({ data, width, height }) =>
+    new Blob([await sharp(data, { raw: { width, height, channels: 4 } }).png().toBuffer()], { type: 'image/png' })
+};
 
 function readModel(bytes) {
   return JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
@@ -166,11 +178,9 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   // Quest: appearance is baked, so no layers or mask materials, but the
   // parameter list (choices, toggles, colours) stays identical to PC in
   // order and type because VRChat syncs cross-platform parameters by
-  // position. PhysBones merge per spring group with no colliders, inside
-  // the mobile hard caps (8 components, 64 affected transforms,
-  // 16 colliders, 64 checks).
+  // position. The model is merged and reduced to the mobile Medium rank.
   const quest = await createVrcInput({
-    source: new Blob([bytes]), value, definition: source, name: 'Voxel Quest', label, encodeTexture, quest: true
+    source: new Blob([bytes]), value, definition: source, name: 'Voxel Quest', label, encodeTexture, images, quest: true
   });
   assert.equal(quest.quest, true);
   assert.deepEqual(quest.parameters, bundle.parameters);
@@ -179,48 +189,42 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   assert.deepEqual(quest.gesturePlan, bundle.gesturePlan);
   assert.deepEqual(quest.layers, []);
   assert.deepEqual(quest.materials, []);
-  assert.equal(quest.physBones.length, secondary.boneGroups.length);
-  assert.ok(quest.physBones.length <= 8);
   assert.deepEqual(quest.physBoneColliders, []);
-  assert.ok(quest.physBones.every(({ colliders }) => colliders.length === 0));
-  assert.deepEqual(quest.physBones.map(({ root }) => root), ['Head', 'Head', 'Head', 'Hips', 'Tie']);
-  const parentOf = new Map();
-  model.nodes.forEach((node, i) => (node.children ?? []).forEach((child) => parentOf.set(child, i)));
-  let affected = 0;
-  for (const [i, group] of secondary.boneGroups.entries()) {
-    const ignored = new Set(quest.physBones[i].ignore);
-    // Every non-root sibling subtree and every chain node below the first
-    // child is ignored; roots and their first children stay simulated.
-    for (const bone of group.bones) {
-      assert.ok(!ignored.has(model.nodes[bone].name));
-      affected++;
-      for (const child of model.nodes[bone].children ?? []) {
-        assert.ok(!ignored.has(model.nodes[child].name));
-        affected++;
-        for (const grandchild of model.nodes[child].children ?? [])
-          assert.ok(ignored.has(model.nodes[grandchild].name), model.nodes[grandchild].name);
-      }
-    }
-    const parent = parentOf.get(group.bones[0]);
-    for (const sibling of model.nodes[parent].children)
-      if (!group.bones.includes(sibling))
-        assert.ok(ignored.has(model.nodes[sibling].name), model.nodes[sibling].name);
-  }
-  assert.ok(affected <= 64, `quest affected transforms ${affected}`);
-  // The baked Quest model drops the unselected wardrobe variants and the
-  // unselected fringe, keeping only the chosen appearance.
+  assert.ok(quest.physBones.length > 0 && quest.physBones.length <= QUEST_LIMITS.physBones);
   const questModel = readModel(Buffer.from(quest.vrm, 'base64'));
-  const questNodes = new Set(questModel.nodes.filter(({ mesh }) => mesh !== undefined).map(({ name }) => name));
-  for (const dropped of ['Jacket', 'Shirt', 'Skirt', 'Shorts', 'Maid Blouse', 'Hakama Skirt', 'Maid Skirt', 'Hair Bangs'])
-    assert.ok(!questNodes.has(dropped), dropped);
-  for (const kept of ['Kimono', 'Hakama Pants', 'Hair', 'Hair Blunt'])
-    assert.ok(questNodes.has(kept), kept);
-  const triangles = (m) => m.meshes.reduce((sum, mesh) => sum + mesh.primitives.reduce(
-    (part, primitive) => part + m.accessors[primitive.indices].count / 3, 0), 0);
-  assert.ok(triangles(questModel) < triangles(exported) / 2,
-    `quest triangles ${triangles(questModel)} vs pc ${triangles(exported)}`);
-  assert.deepEqual(questSpringBonePlan({ nodes: [] }), { physBones: [], physBoneColliders: [] });
-  assert.deepEqual(questSpringBonePlan(null), { physBones: [], physBoneColliders: [] });
+  const node = (name) => {
+    const found = questModel.nodes.filter((entry) => entry.name === name);
+    assert.equal(found.length, 1, name);
+    return found[0];
+  };
+  let affected = 0;
+  for (const { root, ignore, endpoint, colliders } of quest.physBones) {
+    ignore.forEach(node);
+    assert.equal(endpoint.length, 3);
+    assert.deepEqual(colliders, []);
+    // Every simulated bone is a leaf: deeper chain bones are merged into it.
+    const swinging = node(root).children.map((index) => questModel.nodes[index]).filter(({ name }) => !ignore.includes(name));
+    assert.ok(swinging.length > 0 && swinging.every(({ children }) => !children), root);
+    affected += 1 + swinging.length;
+  }
+  assert.ok(affected <= QUEST_LIMITS.physBoneTransforms, `quest affected transforms ${affected}`);
+  // One skinned mesh with an opaque and a transparent material.
+  assert.deepEqual(questModel.nodes.filter(({ mesh }) => mesh !== undefined).map(({ name }) => name), ['Body']);
+  const [body] = questModel.meshes;
+  assert.deepEqual(body.primitives.map(({ material }) => questModel.materials[material].name), ['Quest Opaque', 'Quest Transparent']);
+  assert.ok(questModel.skins[0].joints.length <= QUEST_LIMITS.bones);
+  const triangles = body.primitives.reduce((sum, { indices }) => sum + questModel.accessors[indices].count / 3, 0);
+  assert.ok(triangles <= QUEST_LIMITS.triangles && triangles > QUEST_LIMITS.triangles * 0.9, `quest triangles ${triangles}`);
+  // Expressions keep working through the merged mesh.
+  const group = (preset) => questModel.extensions.VRM.blendShapeMaster.blendShapeGroups.find(({ presetName }) => presetName === preset);
+  for (const [preset, morph] of [['blink', 'blink'], ['a', 'a']]) {
+    assert.ok(group(preset).binds.length > 0, preset);
+    assert.ok(body.extras.targetNames.includes(morph), morph);
+    for (const { index } of group(preset).binds) {
+      const accessor = questModel.accessors[body.primitives[0].targets[index].POSITION];
+      assert.ok(accessor.sparse.count > 1, preset);
+    }
+  }
 });
 
 
@@ -445,11 +449,11 @@ test('VRChat Quest export emits a static performance audit artifact', async () =
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /WriteQuestAudit\(root, folder\)/);
   assert.match(source, /QuestAudit\.txt/);
-  assert.match(source, /GetIndexCount\(index\)/);
-  assert.match(source, /Distinct\(\)\.Count\(\)/);
-  assert.match(source, /PhysBone components exceed the mobile limit of 8/);
-  assert.match(source, /Affected PhysBone transforms and collision checks: not computed/);
-  assert.match(source, /not a VRChat SDK Performance Rank result/);
+  assert.match(source, /AvatarPerformance\.CalculatePerformanceStats\(root\.name, root, stats, true\)/);
+  // Hair and clothes are double-sided; only the particle shaders blend.
+  assert.match(source, /VRChat\/Mobile\/Toon Standard/);
+  assert.match(source, /SetFloat\("_Culling", cull\)/);
+  assert.match(source, /VRChat\/Mobile\/Particles\/Alpha Blended/);
 });
 
 test('VRChat exporter keeps the loaded avatar and its material names', async () => {
@@ -526,7 +530,7 @@ test('VRChat plans for every default avatar stay inside the parameter budget', a
     const definition = readModel(bytes).extras.customize;
     for (const quest of [false, true]) {
       const bundle = await createVrcInput({
-        source: new Blob([bytes]), value, definition, name: id, label: (_, item) => item.id, encodeTexture, quest
+        source: new Blob([bytes]), value, definition, name: id, label: (_, item) => item.id, encodeTexture, images, quest
       });
       const bits = bundle.parameters.reduce((sum, parameter) => sum + (parameter.toggle ? 1 : 8), 0) +
         bundle.colors.length * 8;

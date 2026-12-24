@@ -7,7 +7,7 @@ const JSON_CHUNK = 0x4e4f534a;
 const BIN_CHUNK = 0x004e4942;
 const padding = (length) => (4 - (length % 4)) % 4;
 
-function readVrm(bytes) {
+export function readVrm(bytes) {
   const view = new DataView(bytes);
   if (view.byteLength < 28 || view.getUint32(0, true) !== GLB || view.getUint32(4, true) !== 2 ||
       view.getUint32(8, true) !== view.byteLength || view.getUint32(16, true) !== JSON_CHUNK)
@@ -30,7 +30,7 @@ function chunkHeader(length, type) {
   return header.buffer;
 }
 
-function packVrm(model, chunks, length) {
+export function packVrm(model, chunks, length) {
   model.buffers[0].byteLength = length;
   const json = new TextEncoder().encode(JSON.stringify(model));
   const spaces = new Uint8Array(padding(json.byteLength)).fill(0x20);
