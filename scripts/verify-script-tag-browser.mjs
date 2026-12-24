@@ -123,6 +123,33 @@ try {
   assert.equal(await custom.locator('#canvas-container').count(), 0);
   await custom.close();
 
+  // <head> の中からも起動できる。続きの HTML と <body> の属性はそのまま残る
+  const head = await context.newPage();
+  head.on('pageerror', (error) => errors.push(error.message));
+  await head.route('https://head.test/**', (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1);
+    if (name === 'world.js') return route.fulfill({ contentType: 'text/javascript; charset=utf-8',
+      body: "const app = Metaroom.createMetaroom({ title: 'Head' }); app.addFloor(); Metaroom.createPlayer(app); app.start();" });
+    return name ? route.fulfill({ status: 204 }) : route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html lang="ja"><head><meta charset="utf-8">
+        <link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css">
+        <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
+        <script src="world.js"></script>
+        <style>#note { color: rgb(1, 2, 3); }</style></head>
+        <body class="mine" data-page="1"><div id="canvas-container"></div><p id="note">説明</p></body></html>`
+    });
+  });
+  await head.goto('https://head.test/');
+  await head.waitForFunction(() => app.host && !app.isPreparing(), undefined, { timeout: TIMEOUT });
+  assert.deepEqual(await head.evaluate(() => ({
+    bodies: document.querySelectorAll('body').length, mine: document.body.classList.contains('mine'), page: document.body.dataset.page,
+    note: getComputedStyle(document.querySelector('body > #note')).color, title: document.title,
+    canvases: document.querySelectorAll('.metaroom-canvas > canvas').length, buttons: document.querySelectorAll('#btn-action').length,
+    size: [...document.querySelectorAll('.metaroom-canvas > canvas')].map((c) => [c.clientWidth, c.clientHeight].join())
+  })), { bodies: 1, mine: true, page: '1', note: 'rgb(1, 2, 3)', title: 'Head', canvases: 1, buttons: 1, size: ['640,400'] });
+  await head.close();
+
   // 素材を取得できない部屋（404・応答なし・組み立ての例外）へ移っても、移動と操作が続く。音は残りの音だけが鳴る
   const broken = await context.newPage();
   const warnings = [];

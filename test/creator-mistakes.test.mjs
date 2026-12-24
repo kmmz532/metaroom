@@ -176,7 +176,10 @@ test('描画先は id か要素で選べ、既定の要素だけは無ければ�
     assert.equal(mine.removed, false);
   }
   assert.throws(() => resolveContainer('typo', doc), /container には.*typo/);
-  assert.throws(() => resolveContainer(undefined, { body: null }), /<body> の中/);
+  assert.throws(() => resolveContainer(undefined, { body: null, write() {} }), /<body> の中/);
+  const early = { ...doc, body: null, write(html) { assert.equal(html, '<body>'); this.body = doc.body; } };
+  assert.equal(resolveContainer(undefined, early).element.id, 'canvas-container');
+  added.length = 0;
   const made = resolveContainer(undefined, doc);
   assert.deepEqual(added, [made.element]);
   assert.equal(made.element.id, 'canvas-container');

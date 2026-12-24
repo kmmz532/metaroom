@@ -2,8 +2,16 @@
 export const DEFAULT_CONTAINER = 'canvas-container';
 
 // 戻り値の dispose() は、作った要素と付けた class を取り除く
-export function resolveContainer(container = DEFAULT_CONTAINER, doc = document) {
+// <head> の中の <script> から呼ばれた場合は、まだ body がない。ここで body を始めさせる。
+// 要素を作って足すと後から来る <body> と2つになるため、HTML の続きとして書く。後の <body> の属性はこの body に付く
+function ensureBody(doc) {
+  if (doc.body) return;
+  try { doc.write('<body>'); } catch { /* XHTML では使用できない */ }
   if (!doc.body) throw new Error('createMetaroom: body の読み込み前に実行されました。<script> を <body> の中に置いてください');
+}
+
+export function resolveContainer(container = DEFAULT_CONTAINER, doc = document) {
+  ensureBody(doc);
   let element = typeof container === 'string' ? doc.getElementById(container) : container;
   const created = !element && container === DEFAULT_CONTAINER;
   if (created) {
