@@ -1356,6 +1356,8 @@ namespace MetaRoom
                 : variant == "Cutout" ? "surface surf Toon alphatest:_Cutoff" : "surface surf Toon";
             var tags = variant == "Transparent" ? "\"RenderType\"=\"Transparent\" \"Queue\"=\"Transparent\""
                 : variant == "Cutout" ? "\"RenderType\"=\"TransparentCutout\"" : "\"RenderType\"=\"Opaque\"";
+            // alphatest:_Cutoff declares the uniform itself.
+            var cutoff = variant == "Cutout" ? "" : "        float _Cutoff;\n";
             var text = $@"Shader ""MetaRoom/ZoneColor{variant}""
 {{
     Properties
@@ -1408,8 +1410,7 @@ namespace MetaRoom
         half _RimLift;
         half _RimLightingMix;
         half _BumpScale;
-        float _Cutoff;
-{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; float3 worldNormal; INTERNAL_DATA }};
+{cutoff}{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; float3 worldNormal; INTERNAL_DATA }};
         struct SurfaceOutputToon
         {{
             fixed3 Albedo;
@@ -1490,7 +1491,11 @@ namespace MetaRoom
             AssetDatabase.ImportAsset(path);
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
             if (!shader) throw new InvalidDataException("Could not create the zone colour shader.");
-            // A broken shader still loads and shows as magenta in VRChat.
+            // A broken shader still loads and shows as magenta in VRChat. Variants compile
+            // lazily, so compile every pass before asking for errors.
+            var probe = new Material(shader);
+            for (var pass = 0; pass < probe.passCount; pass++) ShaderUtil.CompilePass(probe, pass, true);
+            UnityEngine.Object.DestroyImmediate(probe);
             if (ShaderUtil.ShaderHasError(shader))
                 throw new InvalidDataException("The zone colour shader does not compile: " + string.Join("; ",
                     ShaderUtil.GetShaderMessages(shader).Select(message => message.message + " (line " + message.line + ")").Distinct().ToArray()));

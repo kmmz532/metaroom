@@ -1,7 +1,6 @@
 import { cleanCustomValue, createUvIslandMask, customizationPalette, recolorPixels, stampStroke } from '../../avatar/appearance-model.js';
 import { compactVrm } from './vrm-compact.js';
 import { applyShape } from './vrm-shape.js';
-import { cutHairGeometry, hairstyleChoice, PARALLEL_HAIR_NODE } from '../../avatar/hairstyle.js';
 
 const GLB = 0x46546c67;
 const JSON_CHUNK = 0x4e4f534a;
@@ -224,10 +223,6 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
   const source = model.extras?.customize;
   if (!source?.zones) throw new Error('VRM has no customization');
   const definition = { choices: [], toggles: [], ...source };
-  const isDefault = ['top', 'bottom', 'eyes'].every((id) =>
-    definition.choices.some((choice) => choice.id === id));
-  if (isDefault && !definition.choices.some((choice) => choice.id === 'hair'))
-    definition.choices = [...definition.choices, hairstyleChoice()];
   const settings = cleanCustomValue(definition, value);
   const views = model.bufferViews.map(({ byteOffset = 0, byteLength }) => binary.subarray(byteOffset, byteOffset + byteLength));
   const chunks = [binary];
@@ -240,140 +235,6 @@ export async function exportCustomizedVrm(bytes, value, { encodeTexture = bakePn
     chunks.push(data, new Uint8Array(pad));
     length += data.byteLength + pad;
     return index;
-  }
-  // Generated hairstyles: the blunt style is the hair geometry with the
-  // fringe actually cut. A plain export swaps it in; an export that keeps
-  // choices (VRChat) adds it as a second mesh/node so the menu can toggle
-  // between the two styles. Both share the skin, so spring bones sway the
-  // same way.
-  const hairNode = model.nodes.find((node) => node.name === 'Hair' && node.mesh !== undefined);
-  const cutPrimitive = (primitive) => {
-    const sourceView = new DataView(binary.buffer, binary.byteOffset, binary.byteLength);
-    const readAccessor = (accessor, { floatOnly = false } = {}) => {
-      const itemSize = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[accessor.type];
-      const componentSize = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }[accessor.componentType];
-      if (!itemSize || !componentSize || accessor.sparse)
-        throw new Error('Unsupported sparse or invalid hair vertex accessor');
-      if (floatOnly && accessor.componentType !== 5126)
-        throw new Error('Hair morph target accessors must use Float32');
-      const view = model.bufferViews[accessor.bufferView];
-      const stride = view.byteStride ?? itemSize * componentSize;
-      if (stride < itemSize * componentSize)
-        throw new Error('Invalid hair vertex attribute byteStride');
-      const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
-      const array = new Float32Array(accessor.count * itemSize);
-      const read = {
-        5120: (at) => sourceView.getInt8(at),
-        5121: (at) => sourceView.getUint8(at),
-        5122: (at) => sourceView.getInt16(at, true),
-        5123: (at) => sourceView.getUint16(at, true),
-        5125: (at) => sourceView.getUint32(at, true),
-        5126: (at) => sourceView.getFloat32(at, true)
-      }[accessor.componentType];
-      const max = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535, 5125: 4294967295 }[accessor.componentType];
-      for (let i = 0; i < accessor.count; i++)
-        for (let k = 0; k < itemSize; k++) {
-          const at = offset + i * stride + k * componentSize;
-          let value = read(at);
-          if (accessor.normalized && accessor.componentType !== 5126)
-            value = accessor.componentType === 5120 || accessor.componentType === 5122
-              ? Math.max(value / max, -1)
-              : value / max;
-          array[i * itemSize + k] = value;
-        }
-      return { array, itemSize, count: accessor.count };
-    };
-    const readAttribute = (name) => {
-      const accessor = model.accessors[primitive.attributes[name]];
-      if (name.startsWith('JOINTS_') &&
-          (![5121, 5123].includes(accessor.componentType) || accessor.normalized))
-        throw new Error('Hair joint indices must use non-normalized Uint8 or Uint16');
-      return readAccessor(accessor);
-    };
-    const attributes = {};
-    for (const name of Object.keys(primitive.attributes)) attributes[name] = readAttribute(name);
-    const positions = attributes.POSITION.array;
-    const indexAccessor = model.accessors[primitive.indices];
-    const indexView = model.bufferViews[indexAccessor.bufferView];
-    const indexOffset = (indexView.byteOffset ?? 0) + (indexAccessor.byteOffset ?? 0);
-    const indexReaders = {
-      5121: (at) => sourceView.getUint8(at),
-      5123: (at) => sourceView.getUint16(at, true),
-      5125: (at) => sourceView.getUint32(at, true)
-    };
-    const readIndex = indexReaders[indexAccessor.componentType];
-    if (!readIndex || indexAccessor.sparse)
-      throw new Error('Unsupported hair index accessor');
-    const indexSize = { 5121: 1, 5123: 2, 5125: 4 }[indexAccessor.componentType];
-    const indices = new Uint32Array(indexAccessor.count);
-    for (let i = 0; i < indexAccessor.count; i++)
-      indices[i] = readIndex(indexOffset + i * indexSize);
-    const appendAccessor = (data, type = 'VEC3', componentType = 5126, bounds = false) => {
-      const accessor = {
-        bufferView: append(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)),
-        componentType,
-        count: data.length / ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[type]),
-        type
-      };
-      if (bounds) {
-        // glTF requires min/max on POSITION accessors.
-        accessor.min = [Infinity, Infinity, Infinity];
-        accessor.max = [-Infinity, -Infinity, -Infinity];
-        for (let i = 0; i < data.length; i += 3)
-          for (let axis = 0; axis < 3; axis++) {
-            accessor.min[axis] = Math.min(accessor.min[axis], data[i + axis]);
-            accessor.max[axis] = Math.max(accessor.max[axis], data[i + axis]);
-          }
-      }
-      return model.accessors.push(accessor) - 1;
-    };
-    // The hair geometry with the fringe actually cut.
-    const cut = cutHairGeometry(positions, indices, attributes);
-    const result = { ...primitive, attributes: {}, indices: appendAccessor(cut.index, 'SCALAR', 5125) };
-    for (const [name, { array, itemSize }] of Object.entries(cut.attributes)) {
-      // JOINTS must stay an integer accessor in glTF.
-      const data = name.startsWith('JOINTS') ? new Uint16Array(array) : array;
-      result.attributes[name] = appendAccessor(
-        data, ['SCALAR', 'VEC2', 'VEC3', 'VEC4'][itemSize - 1],
-        name.startsWith('JOINTS') ? 5123 : 5126, name === 'POSITION');
-    }
-    if (primitive.targets) {
-      result.targets = primitive.targets.map((target) => {
-        const remapped = {};
-        for (const [name, accessorIndex] of Object.entries(target)) {
-          const accessor = model.accessors[accessorIndex];
-          const { array: sourceValues, itemSize } = readAccessor(accessor, { floatOnly: true });
-          const array = new Float32Array(cut.mapping.length * itemSize);
-          cut.mapping.forEach(([source, end, t], i) => {
-            for (let k = 0; k < itemSize; k++) {
-              const from = sourceValues[source * itemSize + k];
-              const to = sourceValues[end * itemSize + k];
-              array[i * itemSize + k] = from + (to - from) * t;
-            }
-          });
-          remapped[name] = appendAccessor(array, accessor.type);
-        }
-        return remapped;
-      });
-    }
-    return result;
-  };
-  if (hairNode && isDefault && !preserveChoices && settings.choices.hair === 'parallelHair') {
-    const mesh = model.meshes[hairNode.mesh];
-    mesh.primitives = mesh.primitives.map(cutPrimitive);
-  } else if (hairNode && isDefault && preserveChoices &&
-      !model.nodes.some((node) => node.name === PARALLEL_HAIR_NODE)) {
-    if (hairNode.children?.length)
-      throw new Error('Hair node has children; cannot duplicate it for hairstyle switching');
-    const mesh = model.meshes[hairNode.mesh];
-    const duplicate = model.meshes.push({
-      ...mesh, name: PARALLEL_HAIR_NODE, primitives: mesh.primitives.map(cutPrimitive)
-    }) - 1;
-    const nodeIndex = model.nodes.push({ ...hairNode, name: PARALLEL_HAIR_NODE, mesh: duplicate }) - 1;
-    const hairIndex = model.nodes.indexOf(hairNode);
-    const parent = model.nodes.find((node) => node.children?.includes(hairIndex));
-    if (parent) parent.children.push(nodeIndex);
-    else (model.scenes[model.scene ?? 0].nodes ??= []).push(nodeIndex);
   }
   const hidden = preserveChoices ? null : applyShape(model, definition, settings, (index) => views[index], append);
   useFloatUvs(model, binary, append);

@@ -27,18 +27,7 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   const plan = createVrcPlan(source, value, label);
   const parameters = new Map(plan.parameters.map((parameter) => [parameter.name, parameter]));
   const initial = new Map(plan.parameters.map((parameter) => [parameter.name, parameter.initial]));
-  const definition = {
-    ...source,
-    choices: [...source.choices, {
-      id: 'hair', value: 'standardHair',
-      options: [
-        { id: 'standardHair', nodes: ['Hair'] },
-        { id: 'parallelHair', nodes: ['HairParallel'] }
-      ]
-    }],
-    toggles: source.toggles.map((toggle) => toggle.id === 'hair'
-      ? { ...toggle, nodes: [...toggle.nodes, 'HairParallel'] } : toggle)
-  };
+  const definition = source;
   const expected = (settings) => ({
     visible: visibleNodes(definition, settings), morphs: customizationMorphs(definition, settings.choices)
   });
@@ -82,29 +71,21 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   assert.ok(exported.nodes.some(({ name, mesh }) => name === 'Kimono' && Number.isInteger(mesh)));
   assert.ok(exported.meshes.find(({ name }) => name === 'Face').extras.targetNames.includes('eyes_narrower'));
   assert.equal(bundle.layers.filter(({ states }) => states.filter(({ initial }) => initial).length !== 1).length, 0);
-  // Hairstyle switching: both meshes are exported, sharing skin and material,
-  // and the plan's initial state shows the selected blunt bangs only.
-  const hair = exported.nodes.find(({ name }) => name === 'Hair');
-  const parallel = exported.nodes.find(({ name }) => name === 'HairParallel');
-  assert.ok(Number.isInteger(hair.mesh) && Number.isInteger(parallel.mesh));
-  assert.notEqual(parallel.mesh, hair.mesh);
-  assert.equal(parallel.skin, hair.skin);
-  const scene = exported.scenes[exported.scene ?? 0].nodes;
-  assert.ok(scene.includes(exported.nodes.indexOf(hair)));
-  assert.ok(scene.includes(exported.nodes.indexOf(parallel)));
+  // Hairstyle switching: the VRM ships both fringes as separate meshes that
+  // share skin and material, and the initial state shows the selected one only.
+  const bangs = exported.nodes.find(({ name }) => name === 'Hair Bangs');
+  const blunt = exported.nodes.find(({ name }) => name === 'Hair Blunt');
+  assert.ok(Number.isInteger(bangs.mesh) && Number.isInteger(blunt.mesh));
+  assert.equal(blunt.skin, bangs.skin);
   const primitiveOf = (node) => exported.meshes[node.mesh].primitives[0];
-  assert.equal(primitiveOf(parallel).material, primitiveOf(hair).material);
-  const countOf = (node, attribute) => exported.accessors[primitiveOf(node).attributes[attribute]].count;
-  assert.notEqual(countOf(parallel, 'POSITION'), countOf(hair, 'POSITION'));
-  assert.ok(exported.accessors[primitiveOf(parallel).attributes.POSITION].min);
-  assert.ok(exported.accessors[primitiveOf(parallel).attributes.POSITION].max);
+  assert.equal(primitiveOf(blunt).material, primitiveOf(bangs).material);
   const hairParameter = bundle.parameters.find(({ id }) => id === 'hair');
   assert.deepEqual(hairParameter.items.map(({ id }) => id), ['standardHair', 'parallelHair']);
   assert.equal(hairParameter.initial, 1);
-  const hairLayer = bundle.layers.find(({ nodes }) => nodes.includes('HairParallel'));
+  const hairLayer = bundle.layers.find(({ nodes }) => nodes.includes('Hair Blunt'));
   const initialState = hairLayer.states.find(({ initial }) => initial);
-  assert.equal(initialState.active[hairLayer.nodes.indexOf('Hair')], false);
-  assert.equal(initialState.active[hairLayer.nodes.indexOf('HairParallel')], true);
+  assert.equal(initialState.active[hairLayer.nodes.indexOf('Hair Bangs')], false);
+  assert.equal(initialState.active[hairLayer.nodes.indexOf('Hair Blunt')], true);
   // The standard style is the initial state when it is selected in MetaRoom.
   const standard = createVrcPlan(source, { choices: {} }, label);
   assert.equal(standard.parameters.find(({ id }) => id === 'hair').initial, 0);
@@ -227,12 +208,12 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   }
   assert.ok(affected <= 64, `quest affected transforms ${affected}`);
   // The baked Quest model drops the unselected wardrobe variants and the
-  // alternate hairstyle mesh, keeping only the chosen appearance.
+  // unselected fringe, keeping only the chosen appearance.
   const questModel = readModel(Buffer.from(quest.vrm, 'base64'));
   const questNodes = new Set(questModel.nodes.filter(({ mesh }) => mesh !== undefined).map(({ name }) => name));
-  for (const dropped of ['Jacket', 'Shirt', 'Skirt', 'Shorts', 'Maid Blouse', 'Hakama Skirt', 'Maid Skirt', 'HairParallel'])
+  for (const dropped of ['Jacket', 'Shirt', 'Skirt', 'Shorts', 'Maid Blouse', 'Hakama Skirt', 'Maid Skirt', 'Hair Bangs'])
     assert.ok(!questNodes.has(dropped), dropped);
-  for (const kept of ['Kimono', 'Hakama Pants', 'Hair'])
+  for (const kept of ['Kimono', 'Hakama Pants', 'Hair', 'Hair Blunt'])
     assert.ok(questNodes.has(kept), kept);
   const triangles = (m) => m.meshes.reduce((sum, mesh) => sum + mesh.primitives.reduce(
     (part, primitive) => part + m.accessors[primitive.indices].count / 3, 0), 0);
@@ -471,6 +452,14 @@ test('VRChat Quest export emits a static performance audit artifact', async () =
   assert.match(source, /not a VRChat SDK Performance Rank result/);
 });
 
+test('VRChat exporter keeps the loaded avatar and its material names', async () => {
+  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
+  // A Single-mode scene opened after loading destroys the avatar.
+  assert.ok(source.indexOf('EditorSceneManager.NewScene(') < source.indexOf('importer.Load()'));
+  // CreateAsset renames objects to the file name; zone materials are found by name.
+  assert.match(source, /asset is Material \? "\.mat" : "\.asset"/);
+});
+
 test('VRChat exporter warns when converting MToon surface materials', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /private static void WarnMToonCompatibility\(Material material\)/);
@@ -484,7 +473,12 @@ test('VRChat exporter warns when converting MToon surface materials', async () =
   assert.match(source, /material\.SetTexture\("_ShadeTexture", shadeTexture\)/);
   assert.match(source, /material\.SetColor\("_ShadeColor", shadeColor\)/);
   assert.match(source, /struct SurfaceOutputToon/);
-  assert.match(source, /float3 viewDir; INTERNAL_DATA/);
+  assert.match(source, /float3 viewDir; float3 worldNormal; INTERNAL_DATA/);
+  // Found by compiling in Unity: LightingToon_GI needs the UnityGI form, and
+  // alphatest:_Cutoff already declares _Cutoff in the cutout variant.
+  assert.match(source, /half4 LightingToon\(SurfaceOutputToon s, half3 viewDir, UnityGI gi\)/);
+  assert.match(source, /var cutoff = variant == "Cutout" \? "" :/);
+  assert.match(source, /ShaderUtil\.CompilePass\(probe, pass, true\)[\s\S]*ShaderUtil\.ShaderHasError\(shader\)/);
   assert.match(source, /WorldNormalVector\(IN, o\.Normal\)/);
   assert.match(source, /o\.Shade = tex2D\(_ShadeTexture, shadeUv\)\.rgb \* _ShadeColor\.rgb/);
   assert.match(source, /half3 shade = lerp\(s\.Shade, fixed3\(1,1,1\), toon\)/);

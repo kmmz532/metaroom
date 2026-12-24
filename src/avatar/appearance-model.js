@@ -12,7 +12,6 @@
 // 設定は { colors: { 部分: '#rrggbb' }, choices: { 項目: 選択肢 }, hidden: [項目] } とし、標準と異なるものだけを持つ
 import * as THREE from 'three';
 import { materialsOf } from '@metaroom/avatar/avatar-textures.js';
-import { cutHairGeometry, hairstyleChoice } from './hairstyle.js';
 
 const COLOR = /^#[0-9a-f]{6}$/;
 const MAX_LENGTH = 2000;
@@ -317,14 +316,7 @@ export function readCustomization(parser) {
   const layers = new Map();
   for (const [material, { view, zones }] of Object.entries(source.masks ?? {}))
     layers.set(material, { zones, mask: () => parser.getDependency('bufferView', view) });
-  const choices = [...(source.choices ?? [])];
-  // Default avatars get generated hairstyles unless the model defines its own.
-  const hairNode = parser.json.nodes?.find((node) => node.name === 'Hair' && node.mesh !== undefined);
-  // Generated bangs are for the default avatars, identified by their wardrobe.
-  const isDefault = ['top', 'bottom', 'eyes'].every((id) => choices.some((choice) => choice.id === id));
-  if (hairNode && isDefault && !choices.some((choice) => choice.id === 'hair'))
-    choices.push(hairstyleChoice());
-  return { zones: source.zones, choices, toggles: source.toggles ?? [], layers };
+  return { zones: source.zones, choices: source.choices ?? [], toggles: source.toggles ?? [], layers };
 }
 
 export function createAppearanceProvider(invalidate) {
@@ -484,7 +476,7 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
   function applyShape(next) {
     const morphs = customizationMorphs(definition, next.choices);
     // Reset every known morph first, or switching back to a morph-less
-    // option (standard bangs) would leave the previous weight applied.
+    // option (round eyes) would leave the previous weight applied.
     const names = new Set(definition.choices.flatMap((choice) =>
       choice.options.flatMap((option) => Object.keys(option.morphs ?? {}))));
     for (const name of names)
@@ -659,59 +651,7 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     }
   }
 
-  // Blunt bangs swap the Hair geometry for one with the fringe actually
-  // cut, so nothing below the line remains to sway into view.
-  const hair = findNode('Hair');
-  const originalGeometry = hair?.geometry;
-  let cutGeometry = null;
-  const applyBangs = (next) => {
-    if (!hair?.isMesh || !definition.choices.some((choice) => choice.id === 'hair')) return;
-    const wanted = (next.choices.hair ?? 'standardHair') === 'parallelHair';
-    if (wanted && !cutGeometry) {
-      const attributes = {};
-      for (const [name, attribute] of Object.entries(originalGeometry.attributes))
-        attributes[name] = {
-          array: attribute.array, itemSize: attribute.itemSize, normalized: attribute.normalized
-        };
-      const cut = cutHairGeometry(
-        originalGeometry.attributes.position.array, originalGeometry.index.array, attributes,
-        originalGeometry.groups);
-      cutGeometry = new THREE.BufferGeometry();
-      for (const [name, { array, itemSize }] of Object.entries(cut.attributes))
-        // skinWeight は 0〜255 の正規化属性。normalized を落とすと重みが
-        // 255 倍になって頂点が飛び、描画も当たり判定も髪に届かなくなる
-        cutGeometry.setAttribute(name, new THREE.BufferAttribute(
-          name === 'skinIndex' ? new Uint16Array(array) : array, itemSize,
-          attributes[name].normalized));
-      cutGeometry.setIndex(new THREE.BufferAttribute(cut.index, 1));
-      // 輪郭線の材質があると材質が配列になり、グループがないと何も描かれない
-      for (const group of cut.groups) cutGeometry.addGroup(group.start, group.count, group.materialIndex);
-      // Remap morph targets onto the cut vertices so expressions still work.
-      for (const [kind, targets] of Object.entries(originalGeometry.morphAttributes)) {
-        cutGeometry.morphAttributes[kind] = targets.map((target) => {
-          const array = new Float32Array(cut.mapping.length * target.itemSize);
-          cut.mapping.forEach(([source, end, t], i) => {
-            for (let k = 0; k < target.itemSize; k++)
-              array[i * target.itemSize + k] = target.array[source * target.itemSize + k] +
-                (target.array[end * target.itemSize + k] - target.array[source * target.itemSize + k]) * t;
-          });
-          return new THREE.BufferAttribute(array, target.itemSize);
-        });
-      }
-      cutGeometry.morphTargetsRelative = originalGeometry.morphTargetsRelative;
-      // スキニングで形が変わるので、元の範囲を引き継いでカリングで消えないようにする
-      cutGeometry.boundingBox = originalGeometry.boundingBox?.clone() ?? null;
-      cutGeometry.boundingSphere = originalGeometry.boundingSphere?.clone() ?? null;
-    }
-    const target = wanted ? cutGeometry : originalGeometry;
-    if (hair.geometry !== target) {
-      hair.geometry = target;
-      hair.frustumCulled = false;
-      hair.updateMorphTargets();
-    }
-  };
   applyShape(value);
-  applyBangs(value);
   return {
     get value() {
       return value;
@@ -720,7 +660,6 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     set(next) {
       value = cleanCustomValue(definition, next);
       applyShape(value);
-      applyBangs(value);
       invalidate();
       running ??= paint()
         .catch((error) => {
@@ -734,11 +673,6 @@ export function createCustomizer(definition, root, { shared = false, invalidate 
     },
     dispose() {
       disposed = true;
-      if (hair && originalGeometry) {
-        hair.geometry = originalGeometry;
-        hair.updateMorphTargets();
-      }
-      cutGeometry?.dispose();
       for (const layer of painted.values()) restoreLayer(layer);
       for (const material of owned) material.dispose();
     }

@@ -180,54 +180,13 @@ test('morph bake also bakes normals', () => {
   assert.notEqual(primitive.attributes.NORMAL, 1);
 });
 
-test('VRChat hairstyle export decodes normalized Uint16 UV attributes', async () => {
-  const file = await readFile(new URL('../avatars/voxel.vrm', import.meta.url));
+test('blunt bangs replace the standard bangs in a customized export', async () => {
+  const file = await readFile(new URL('../avatars/kernel.vrm', import.meta.url));
   const source = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
-  const view = new DataView(source);
-  const jsonLength = view.getUint32(12, true);
-  const model = documentOf(source);
-  const binary = new Uint8Array(source, 20 + jsonLength + 8);
-  const hair = model.nodes.find((node) => node.name === 'Hair');
-  const primitive = model.meshes[hair.mesh].primitives[0];
-  const originalIndex = primitive.attributes.TEXCOORD_0;
-  const original = model.accessors[originalIndex];
-  const sourceView = model.bufferViews[original.bufferView];
-  const sourceOffset = (sourceView.byteOffset ?? 0) + (original.byteOffset ?? 0);
-  const sourceStride = sourceView.byteStride ?? 8;
-  const sourceData = new DataView(binary.buffer, binary.byteOffset, binary.byteLength);
-  const values = new Uint16Array(original.count * 2);
-  for (let i = 0; i < original.count; i++)
-    for (let axis = 0; axis < 2; axis++) {
-      const value = sourceData.getFloat32(sourceOffset + i * sourceStride + axis * 4, true);
-      values[i * 2 + axis] = Math.round(Math.max(0, Math.min(1, value)) * 65535);
-    }
-  const aligned = (binary.length + 3) & ~3;
-  const extended = new Uint8Array(aligned + values.byteLength);
-  extended.set(binary);
-  extended.set(new Uint8Array(values.buffer), aligned);
-  const bufferView = model.bufferViews.push({
-    buffer: 0, byteOffset: aligned, byteLength: values.byteLength
-  }) - 1;
-  const accessor = model.accessors.push({
-    bufferView, componentType: 5123, normalized: true,
-    count: original.count, type: original.type, min: [0, 0], max: [1, 1]
-  }) - 1;
-  primitive.attributes.TEXCOORD_0 = accessor;
-  model.buffers[0].byteLength = extended.length;
-  const normalizedSource = packGlb(model, extended);
-  const output = await (await exportCustomizedVrm(normalizedSource, {}, { preserveChoices: true })).arrayBuffer();
-  const exported = documentOf(output);
-  const duplicate = exported.nodes.find((node) => node.name === 'HairParallel');
-  assert.ok(duplicate, 'cut hairstyle mesh is exported');
-  const uvIndex = exported.meshes[duplicate.mesh].primitives[0].attributes.TEXCOORD_0;
-  const uv = exported.accessors[uvIndex];
-  assert.equal(uv.componentType, 5126);
-  assert.equal(uv.normalized, undefined);
-  const outputView = exported.bufferViews[uv.bufferView];
-  const outputBinary = new Uint8Array(output, 20 + new DataView(output).getUint32(12, true) + 8);
-  const outputData = new DataView(outputBinary.buffer, outputBinary.byteOffset, outputBinary.byteLength);
-  for (let i = 0; i < uv.count * 2; i++) {
-    const value = outputData.getFloat32((outputView.byteOffset ?? 0) + (uv.byteOffset ?? 0) + i * 4, true);
-    assert.ok(Number.isFinite(value) && value >= 0 && value <= 1, `valid UV component ${i}: ${value}`);
-  }
+  const meshesOf = async (value) => new Set(documentOf(await (await exportCustomizedVrm(source, value)).arrayBuffer())
+    .nodes.filter(({ mesh }) => mesh !== undefined).map(({ name }) => name));
+  const standard = await meshesOf({});
+  assert.ok(standard.has('Hair') && standard.has('Hair Bangs') && !standard.has('Hair Blunt'));
+  const blunt = await meshesOf({ choices: { hair: 'parallelHair' } });
+  assert.ok(blunt.has('Hair') && blunt.has('Hair Blunt') && !blunt.has('Hair Bangs'));
 });

@@ -1,3 +1,5 @@
+2026-12-24: VRChat書き出しをUnity 2022.3.22f1 / SDK 3.10.7 / UniVRM 0.128.1 のbatch modeで実行し、生成が失敗する不具合を修正（読み込み後のシーン作成によるアバターの破棄、アセット保存時のマテリアル名の消失、色替えシェーダーのコンパイルエラー）。シェーダーは生成時に全パスをコンパイルし、エラーがあれば中止する。ぱっつん前髪は実行時の切断を廃止し、標準アバターのVRMが持つ `Hair Blunt` メッシュと切り替える。未検証: SDK Builder、Build & Test、VRChat上の見た目と表情。Quest版は三角形数・メッシュ数・ボーン数がモバイルの上限を超える。
+
 2026-12-22: VRM→VRChat の MaterialValueBinding を追加監査。UniVRM の `_ST_S` / `_ST_T` を統合し、Unity のテクスチャプロパティ `.scale.x/y`・`.offset.x/y` に変換。マテリアルカーブの型も派生Renderer型ではなく `typeof(Renderer)` に修正し、回帰チェックを追加。CI（lint / core / sample）は成功。Unity Editor のコンパイル・SDK Builder・Build & Test は未実施で、実アバターの見た目/再生は未検証。
 
 2026-12-21: V2-08のHost離脱処理を実装（Muse）。endpointに close を追加し未応答要求を host-left で確定、以後の要求を拒否。基準World P2Pでは切断・Host変更を検出してトースト通知。Nodeテストで確認、実機離脱は未検証。

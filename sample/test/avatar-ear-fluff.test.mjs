@@ -28,5 +28,5 @@ for (const name of ['kernel', 'pixel', 'shell', 'voxel'])
       counts[zone] = (counts[zone] ?? 0) + 1;
       if (zone === 'earFluff') assert.equal(data[pixel + 1], 0);
     }
-    assert.deepEqual(counts, { hair: 314, earFluff: 879 });
+    assert.deepEqual(counts, { hair: 344, earFluff: 879 });
   });
