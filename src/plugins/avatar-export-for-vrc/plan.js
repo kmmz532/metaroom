@@ -1,5 +1,10 @@
 import { cleanCustomValue, customizationMorphs, visibleNodes, wornZones } from '../../avatar/appearance-model.js';
 
+export const hideShape = (node) => `Hide ${node}`;
+
+// 書き出す衣装の範囲。worn: 着ているものだけ / all: すべて / { 選択肢の id: [含める項目の id] }
+export const WARDROBE = Object.freeze({ worn: 'worn', all: 'all' });
+
 const supportedChoices = new Set(['top', 'bottom', 'eyes', 'hair']);
 
 // Colour zones live inside shared material textures, split by a mask image
@@ -19,8 +24,9 @@ function materialZones(definition) {
   return Object.entries(definition.masks ?? {}).map(([name, { zones }]) => ({ name, zones }));
 }
 
-function colorPlan(definition, initial, label, usedBits) {
+function colorPlan(definition, initial, label, usedBits, dropped) {
   const zones = definition.zones ?? [];
+  const absent = ({ nodes }) => nodes?.length > 0 && nodes.every((node) => dropped.has(node));
   const materialsOf = new Map(zones.map(({ id }) => [id, []]));
   const materials = materialZones(definition).map(({ name, zones: ids }) => ({
     name,
@@ -33,7 +39,7 @@ function colorPlan(definition, initial, label, usedBits) {
   })).filter(({ zones: list }) => list.length);
   const worn = new Set(wornZones(definition, initial).map(({ id }) => id));
   const capacity = Math.max(0, Math.floor((PARAMETER_BUDGET_BITS - usedBits) / 8));
-  const ordered = [...zones].sort((a, b) => Number(worn.has(b.id)) - Number(worn.has(a.id)));
+  const ordered = zones.filter((zone) => !absent(zone)).sort((a, b) => Number(worn.has(b.id)) - Number(worn.has(a.id)));
   const selected = new Set(ordered.slice(0, capacity).map(({ id }) => id));
   const colors = zones.flatMap((zone, i) => selected.has(zone.id) && materialsOf.get(zone.id)?.length ? [{
     name: 'MetaRoom/Color/' + zone.id, id: zone.id, label: label('zone', zone),
@@ -66,15 +72,16 @@ function combinations(parameters) {
 // order, because VRChat syncs cross-platform parameters by list position
 // and type, not by name; dropping entries would misalign every toggle
 // after them for PC viewers.
-export function createVrcPlan(definition, value, label, { quest = false, reservedBits = 0 } = {}) {
+export function createVrcPlan(definition, value, label, { quest = false, reservedBits = 0, dropped = new Set() } = {}) {
   definition = { ...definition, choices: definition.choices.filter(({ id }) => supportedChoices.has(id)) };
   const initial = cleanCustomValue(definition, value);
-  const choices = definition.choices.map((choice) => ({
+  // A choice with a single option has nothing to switch, so it gets no parameter.
+  const choices = definition.choices.map((choice) => choice.options.length < 2 ? null : ({
     name: 'MetaRoom/Choice/' + choice.id, id: choice.id, label: label('choice', choice),
     items: choice.options.map((option) => ({ id: option.id, label: label('option', option) })),
     initial: choice.options.findIndex(({ id }) => id === (initial.choices[choice.id] ?? choice.value))
   }));
-  const toggles = definition.toggles.map((toggle) => ({
+  const toggles = definition.toggles.map((toggle) => !toggle.nodes.length ? null : ({
     name: 'MetaRoom/Part/' + toggle.id, id: toggle.id, label: label('toggle', toggle), toggle: true,
     items: [{ id: 'off' }, { id: 'on' }], initial: Number(!initial.hidden.includes(toggle.id))
   }));
@@ -89,9 +96,9 @@ export function createVrcPlan(definition, value, label, { quest = false, reserve
       options.filter(({ covers }) => covers?.includes(node)).flatMap(({ nodes = [] }) => nodes)
     ));
     const parents = definition.choices.flatMap(({ options }, i) => options.some(({ nodes = [], covers = [] }) =>
-      covers.includes(node) || nodes.some((name) => name === node || upstream.has(name))) ? [choices[i]] : []);
+      covers.includes(node) || nodes.some((name) => name === node || upstream.has(name))) ? [choices[i]] : []).filter(Boolean);
     const switches = definition.toggles.flatMap(({ nodes, covers = [] }, i) =>
-      [...nodes, ...covers].some((name) => name === node || upstream.has(name)) ? [toggles[i]] : []);
+      [...nodes, ...covers].some((name) => name === node || upstream.has(name)) ? [toggles[i]] : []).filter(Boolean);
     groupFor([...parents, ...switches]).nodes.push(node);
   }
   const shapes = new Set(definition.choices.flatMap(({ options }) =>
@@ -99,9 +106,9 @@ export function createVrcPlan(definition, value, label, { quest = false, reserve
   ));
   for (const shape of shapes) {
     groupFor(definition.choices.flatMap(({ options }, i) =>
-      options.some(({ morphs }) => Object.hasOwn(morphs ?? {}, shape)) ? [choices[i]] : [])).shapes.push(shape);
+      options.some(({ morphs }) => Object.hasOwn(morphs ?? {}, shape)) ? [choices[i]] : []).filter(Boolean)).shapes.push(shape);
   }
-  const layers = [...groups.values()].map(({ parameters, nodes, shapes }) => ({
+  const layers = [...groups.values()].filter(({ parameters }) => parameters.length).map(({ parameters, nodes, shapes }) => ({
     names: parameters.map(({ name }) => name), nodes, shapes,
     states: combinations(parameters).map((values) => {
       const settings = { ...initial, choices: { ...initial.choices }, hidden: [...initial.hidden] };
@@ -120,14 +127,15 @@ export function createVrcPlan(definition, value, label, { quest = false, reserve
       };
     })
   }));
-  const usedBits = choices.length * 8 + toggles.length + reservedBits;
+  const parameters = [...choices, ...toggles].filter(Boolean);
+  const usedBits = parameters.reduce((sum, { toggle }) => sum + (toggle ? 1 : 8), 0) + reservedBits;
   if (usedBits > PARAMETER_BUDGET_BITS)
     throw new RangeError(
       `Avatar appearance controls need ${usedBits} expression-parameter bits; VRChat allows ${PARAMETER_BUDGET_BITS}.`
     );
-  const { colors, materials } = colorPlan(definition, initial, label, usedBits);
-  if (quest) return { quest: true, parameters: [...choices, ...toggles], layers: [], colors, materials: [] };
-  return { parameters: [...choices, ...toggles], layers, colors, materials };
+  const { colors, materials } = colorPlan(definition, initial, label, usedBits, dropped);
+  if (quest) return { quest: true, parameters, layers: [], colors, materials: [] };
+  return { parameters, layers, colors, materials };
 }
 
 
@@ -206,78 +214,6 @@ export function resolveVrcGestureExpression(left, right, gesturePlan) {
   return byGesture.get(right) ?? byGesture.get(left) ?? null;
 }
 
-// VRM spring bones (secondaryAnimation) become VRChat PhysBones. The two
-// solvers differ, so the mapping is an approximation, not an equivalence:
-// stiffiness (a force, roughly 0-4) maps to pull, dragForce (0-1 damping)
-// maps to momentum (inertia kept) and stiffness (orientation kept),
-// gravityPower maps to gravity along the vertical component of gravityDir
-// (horizontal gravity has no PhysBone equivalent and is dropped), and
-// hitRadius is the collision radius. One PhysBone per spring root bone;
-// collider spheres are copied as-is, deduplicated across groups. A root
-// with no children (a single bone) needs an endpoint for PhysBone to
-// simulate it, so it gets the VRM 0.x virtual tail: 7 cm along the
-// direction from its parent.
-const clamp01 = (value) => Math.min(1, Math.max(0, value));
-
-export function springBonePlan(model) {
-  const secondary = model?.extensions?.VRM?.secondaryAnimation;
-  const nodes = model?.nodes ?? [];
-  if (!secondary?.boneGroups?.length) return { physBones: [], physBoneColliders: [] };
-  const nameOf = (index, what) => {
-    const name = nodes[index]?.name;
-    if (!name) throw new Error(`Spring bone ${what} node ${index} has no name`);
-    return name;
-  };
-  const colliders = [];
-  const colliderIndex = new Map();
-  const groups = (secondary.colliderGroups ?? []).map((group) =>
-    (group.colliders ?? []).map((collider) => {
-      const entry = {
-        node: nameOf(group.node, 'collider'),
-        position: [collider.offset?.x ?? 0, collider.offset?.y ?? 0, collider.offset?.z ?? 0],
-        radius: collider.radius ?? 0
-      };
-      const key = JSON.stringify(entry);
-      if (!colliderIndex.has(key)) {
-        colliderIndex.set(key, colliders.length);
-        colliders.push(entry);
-      }
-      return colliderIndex.get(key);
-    }));
-  const physBones = [];
-  for (const group of secondary.boneGroups) {
-    const stiffiness = Math.max(0, group.stiffiness ?? 1);
-    const drag = clamp01(group.dragForce ?? 0.4);
-    const dir = group.gravityDir ?? { x: 0, y: -1, z: 0 };
-    const length = Math.hypot(dir.x ?? 0, dir.y ?? 0, dir.z ?? 0) || 1;
-    const forces = {
-      pull: stiffiness / (stiffiness + 6),
-      momentum: (1 - drag) * 0.9,
-      stiffness: drag * 0.5,
-      gravity: clamp01(group.gravityPower ?? 0) * (-(dir.y ?? 0) / length),
-      gravityFalloff: 0.5,
-      radius: group.hitRadius ?? 0
-    };
-    const assigned = [...new Set((group.colliderGroups ?? []).flatMap((index) => {
-      if (!groups[index]) throw new Error(`Spring bone collider group ${index} is missing`);
-      return groups[index];
-    }))];
-    for (const bone of group.bones ?? []) {
-      const node = nodes[bone];
-      const entry = { root: nameOf(bone, 'root'), ...forces, colliders: assigned };
-      if (!node.children?.length) {
-        const [x = 0, y = 0, z = 0] = node.translation ?? [];
-        const distance = Math.hypot(x, y, z);
-        entry.endpoint = distance > 0
-          ? [x / distance * 0.07, y / distance * 0.07, z / distance * 0.07]
-          : [0, 0.07, 0];
-      }
-      physBones.push(entry);
-    }
-  }
-  return { physBones, physBoneColliders: colliders };
-}
-
 function parseModel(sourceBytes) {
   const view = new DataView(sourceBytes);
   const jsonEnd = 20 + view.getUint32(12, true);
@@ -332,13 +268,66 @@ function withExistingNodes(definition, model) {
   };
 }
 
-export async function createVrcInput({ source, value, definition, name, label, encodeTexture, images, quest = false }) {
+// 衣装の選択肢を、書き出すものだけに絞る。目の形などメッシュを持たない選択肢は、すべて残す
+export function limitWardrobe(definition, value, include) {
+  if (include === WARDROBE.all) return definition;
+  const { choices } = cleanCustomValue(definition, value);
+  const limited = definition.choices.map((choice) => {
+    if (!choice.options.some(({ nodes }) => nodes?.length)) return choice;
+    const worn = choices[choice.id] ?? choice.value;
+    const wanted = include === WARDROBE.worn ? [] : include[choice.id] ?? [];
+    return { ...choice, options: choice.options.filter(({ id }) => id === worn || wanted.includes(id)) };
+  });
+  // 外した衣装のメッシュは、表示を切り替える部位の対象からも外す
+  const nodesOf = (list) => new Set(list.flatMap(({ options }) => options.flatMap(({ nodes = [] }) => nodes)));
+  const kept = nodesOf(limited);
+  const removed = new Set([...nodesOf(definition.choices)].filter((node) => !kept.has(node)));
+  return { ...definition, choices: limited,
+    toggles: definition.toggles.map((toggle) => ({ ...toggle, nodes: toggle.nodes.filter((node) => !removed.has(node)) })) };
+}
+
+// 書き出す範囲でどう操作しても見えないメッシュと、表示が切り替わるメッシュを調べる
+function meshUsage(full, limited, value, label) {
+  const plan = createVrcPlan(limited, value, label);
+  const initial = cleanCustomValue(limited, value);
+  const visible = visibleNodes(limited, initial);
+  const states = new Map();
+  for (const { nodes, states: rows } of plan.layers)
+    for (const [i, node] of nodes.entries()) states.set(node, new Set(rows.map(({ active }) => active[i])));
+  const dropped = new Set();
+  const switched = new Set();
+  for (const node of visibleNodes(full, initial).keys()) {
+    const seen = states.get(node) ?? new Set([visible.get(node) ?? false]);
+    if (!seen.has(true)) dropped.add(node);
+    else if (seen.has(false)) switched.add(node);
+  }
+  const animated = new Set(plan.layers.flatMap(({ shapes }) => shapes));
+  return { dropped, switched, keep: animated,
+    bake: Object.fromEntries(Object.entries(customizationMorphs(limited, initial.choices)).filter(([shape]) => !animated.has(shape))) };
+}
+
+// メッシュをまとめるため、表示の切り替えは畳むモーフの強さで表す
+function layersWithShapes(layers, switched) {
+  return layers.map(({ names, nodes, shapes, states }) => {
+    const hidden = nodes.map((node, i) => ({ node, i })).filter(({ node }) => switched.has(node));
+    return {
+      names, nodes: [], shapes: [...shapes, ...hidden.map(({ node }) => hideShape(node))],
+      states: states.map((state) => ({ ...state, active: [],
+        weights: [...state.weights, ...hidden.map(({ i }) => state.active[i] ? 0 : 1)] }))
+    };
+  }).filter(({ shapes }) => shapes.length);
+}
+
+// dryRun: モデルを作らずに、操作の一覧と性能の見込みだけを返す
+export async function createVrcInput({ source, value, definition, name, label, encodeTexture, images, quest = false, include = WARDROBE.worn, dryRun = false }) {
   const { exportCustomizedVrm } = await import('../avatar-customize/vrm-export.js');
   // Read the VRM face inventory before planning appearance parameters so
   // its manual-expression selector can reserve its 8-bit sync budget.
   const sourceBytes = await source.arrayBuffer();
   const sourceModel = parseModel(sourceBytes).model;
-  definition = withExistingNodes(definition, sourceModel);
+  const full = withExistingNodes(definition, sourceModel);
+  definition = limitWardrobe(full, value, include);
+  const usage = meshUsage(full, definition, value, label);
   const facePlan = createVrcFacePlan(sourceModel);
   const manualExpressions = facePlan.expressions.filter(({ custom, preset, bindCount, materialValueCount }) =>
     (bindCount > 0 || materialValueCount > 0) && (custom || ['joy', 'angry', 'sorrow', 'fun'].includes(preset)));
@@ -350,41 +339,52 @@ export async function createVrcInput({ source, value, definition, name, label, e
         ?? expression.name
     }))
   } : null;
-  const plan = createVrcPlan(definition, value, label, { quest, reservedBits: faceParameter ? 8 : 0 });
+  const plan = createVrcPlan(definition, value, label, { quest, reservedBits: faceParameter ? 8 : 0, dropped: usage.dropped });
   if (faceParameter) plan.parameters.push(faceParameter);
-  // Carry the original VRM material slot through the JSON. Unity/UniVRM may
-  // rename imported materials (for example, "Model 75"), so names are not
-  // a stable cross-tool identifier.
+  // Materials that only dropped meshes use are not in the exported VRM.
   const vrmMaterials = sourceModel.extensions?.VRM?.materialProperties ?? [];
-  for (const material of plan.materials) {
-    const materialIndex = vrmMaterials.findIndex(({ name }) => name === material.name);
-    if (materialIndex < 0)
-      throw new Error(`VRM material slot is missing for colour mask ${material.name}`);
-    material.materialIndex = materialIndex;
-  }
+  const usedMaterials = new Set(sourceModel.nodes.filter(({ mesh, name: node }) => mesh !== undefined && !usage.dropped.has(node))
+    .flatMap(({ mesh }) => sourceModel.meshes[mesh].primitives.map(({ material }) => vrmMaterials[material]?.name)));
+  plan.materials = plan.materials.filter(({ name: material }) => usedMaterials.has(material));
+  for (const color of plan.colors) color.materials = color.materials.filter((material) => usedMaterials.has(material));
+  plan.colors = plan.colors.filter(({ materials }) => materials.length);
   // Bake every zone neutral (shade only); the Unity material colour per
   // zone restores the initial colour and the radial menu rotates it.
   // Quest bakes the current appearance (choices, toggles, colours and
   // paint) and drops the unused wardrobe meshes; PC keeps every variant
   // switchable and bakes zones neutral for the radial colour menu.
-  let model = await exportCustomizedVrm(sourceBytes, value,
-    { preserveChoices: !quest, neutralColors: !quest, encodeTexture });
-  const masks = await maskImages(definition, sourceBytes, plan.materials);
-  for (const material of plan.materials) {
-    const mask = masks.get(material.name);
-    if (!mask) throw new Error(`Colour mask is missing for material ${material.name}`);
-    material.mask = base64(mask);
-  }
-  const gesturePlan = createVrcGesturePlan(facePlan);
-  let springs = springBonePlan(sourceModel);
+  const model = await exportCustomizedVrm(sourceBytes, value, { preserveChoices: !quest, neutralColors: !quest,
+    encodeTexture: dryRun ? async (image) => image : encodeTexture });
+  const bytes = await model.arrayBuffer();
+  let result;
   if (quest) {
     // Merge, reduce and re-atlas the baked model to fit the mobile Medium rank.
     const { optimizeForQuest } = await import('./quest-model.js');
-    ({ vrm: model, ...springs } = await optimizeForQuest(await model.arrayBuffer(), { images }));
+    result = await optimizeForQuest(bytes, { images, dryRun });
+  } else {
+    const masks = await maskImages(definition, sourceBytes, plan.materials);
+    for (const { name: material } of plan.materials)
+      if (!masks.get(material)) throw new Error(`Colour mask is missing for material ${material}`);
+    // Drop unused outfits and merge the rest to fit the PC Good rank.
+    const { optimizeForPc } = await import('./pc-model.js');
+    result = await optimizeForPc(bytes, { ...usage, masks, images, dryRun });
+    plan.layers = layersWithShapes(plan.layers, usage.switched);
+    if (!dryRun) for (const material of plan.materials) material.mask = base64(masks.get(material.name));
   }
+  const { vrm, stats, ...springs } = result;
+  if (dryRun) return { ...plan, stats };
+  const exported = new Uint8Array(await vrm.arrayBuffer());
+  // Unity/UniVRM may rename imported materials (for example, "Model 75"), so
+  // names are not a stable cross-tool identifier. Carry the material slot.
+  const slots = parseModel(exported.buffer).model.extensions.VRM.materialProperties;
+  for (const material of plan.materials) {
+    material.materialIndex = slots.findIndex(({ name: slot }) => slot === material.name);
+    if (material.materialIndex < 0) throw new Error(`VRM material slot is missing for colour mask ${material.name}`);
+  }
+  const gesturePlan = createVrcGesturePlan(facePlan);
   // Additive metadata: version remains 2; older Unity tools ignore these optional fields.
   return {
-    version: 2, name, vrm: base64(new Uint8Array(await model.arrayBuffer())),
+    version: 2, name, vrm: base64(exported), stats,
     ...plan, ...springs, facePlan, gesturePlan,
     faceCapabilities: summarizeVrcFaceCapabilities(facePlan)
   };

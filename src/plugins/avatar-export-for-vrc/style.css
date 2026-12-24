@@ -1,0 +1,68 @@
+.vrc-export {
+  display: grid;
+  gap: 12px;
+}
+.vrc-export p {
+  margin: 0;
+}
+.vrc-export-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.vrc-export-items:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.vrc-export-items fieldset {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.vrc-export-items legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: #94a3b8;
+}
+.vrc-export-rank {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.vrc-export-rank[aria-busy="true"] {
+  opacity: 0.5;
+}
+.vrc-export-rank caption {
+  padding-bottom: 6px;
+  font-weight: 600;
+  text-align: left;
+}
+.vrc-export-rank :is(th, td) {
+  padding: 5px 0 5px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: right;
+}
+.vrc-export-rank th:first-child {
+  padding-left: 0;
+  font-weight: normal;
+  text-align: left;
+}
+.vrc-export-rank :is([data-rank="Excellent"], [data-rank="Good"]) {
+  color: #86efac;
+}
+.vrc-export-rank [data-rank="Medium"] {
+  color: #fde68a;
+}
+.vrc-export-rank :is([data-rank="Poor"], [data-rank="VeryPoor"]) {
+  color: #fca5a5;
+}
+.vrc-export-rank td {
+  white-space: nowrap;
+}

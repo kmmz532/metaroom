@@ -45,7 +45,7 @@ namespace MetaRoom
         }
         [Serializable] private class PhysBoneCollider
         {
-            public string node; public float[] position; public float radius;
+            public string node; public float[] position, axis; public float radius, height;
         }
         [Serializable] private class Input
         {
@@ -391,13 +391,14 @@ namespace MetaRoom
                             folder + "/" + assetName + (asset is Material ? ".mat" : ".asset")));
                     });
 
+                    CompressTextures(root, folder);
                     var descriptor = SetupAvatar(root, data, folder);
                     var pipelineManager = root.GetComponent<PipelineManager>();
                     if (!pipelineManager) pipelineManager = root.AddComponent<PipelineManager>();
                     var linkedBlueprintId = LoadLinkedBlueprintId(data.avatarLinkId);
                     if (!string.IsNullOrEmpty(linkedBlueprintId)) pipelineManager.blueprintId = linkedBlueprintId;
                     WriteAvatarLinkInfo(folder, data.avatarLinkId);
-                    if (data.quest) WriteQuestAudit(root, folder);
+                    WriteAudit(root, folder, data.quest);
                     EditorUtility.SetDirty(descriptor);
                     foreach (var component in root.GetComponentsInChildren<MonoBehaviour>(true))
                         if (component == loaded || component.GetType().Namespace == "VRM")
@@ -606,9 +607,9 @@ namespace MetaRoom
                 };
         }
 
-        // VRM spring bones converted by plan.js: one PhysBone per spring
-        // root bone (Advanced integration, so momentum and stiffness both
-        // apply), sphere colliders copied from the VRM collider groups.
+        // VRM spring bones converted by model-parts.js: one PhysBone per
+        // spring group (Advanced integration, so momentum and stiffness both
+        // apply), with each collider group merged into a sphere or capsule.
         // Collision is limited to the listed colliders and grabbing/posing
         // are off, matching VRM, which has neither. The VRM components
         // themselves are removed after SetupAvatar returns.
@@ -625,7 +626,14 @@ namespace MetaRoom
             var colliders = (data.physBoneColliders ?? new PhysBoneCollider[0]).Select(entry =>
             {
                 var collider = Find(entry.node).gameObject.AddComponent<VRCPhysBoneCollider>();
-                collider.shapeType = VRCPhysBoneColliderBase.ShapeType.Sphere;
+                collider.shapeType = entry.height > 0
+                    ? VRCPhysBoneColliderBase.ShapeType.Capsule : VRCPhysBoneColliderBase.ShapeType.Sphere;
+                if (entry.height > 0)
+                {
+                    collider.height = entry.height;
+                    collider.rotation = Quaternion.FromToRotation(Vector3.up,
+                        new Vector3(entry.axis[0], entry.axis[1], entry.axis[2]));
+                }
                 collider.radius = entry.radius;
                 collider.position = entry.position != null && entry.position.Length == 3
                     ? new Vector3(entry.position[0], entry.position[1], entry.position[2])
@@ -656,9 +664,10 @@ namespace MetaRoom
                     return colliders[index];
                 }).ToList();
                 if (entry.endpoint != null && entry.endpoint.Length == 3)
-                    physBone.endpointPosition = new Vector3(entry.endpoint[0], entry.endpoint[1], entry.endpoint[2]);
-                // Quest merges a spring group into one component on the
-                // roots' parent; everything else under it is ignored.
+                    // Node translations are glTF (right-handed); UniVRM flips Z.
+                    physBone.endpointPosition = new Vector3(entry.endpoint[0], entry.endpoint[1], -entry.endpoint[2]);
+                // A spring group is one component on the roots' parent;
+                // everything else under it is ignored.
                 physBone.ignoreTransforms = (entry.ignore ?? new string[0]).Select(Find).ToList();
             }
         }
@@ -1136,7 +1145,7 @@ namespace MetaRoom
         }
 
 
-        private static void WriteQuestAudit(GameObject root, string folder)
+        private static void WriteAudit(GameObject root, string folder, bool mobile)
         {
             var renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                 .Where(renderer => renderer && renderer.sharedMesh).ToArray();
@@ -1147,39 +1156,81 @@ namespace MetaRoom
             var physBones = root.GetComponentsInChildren<VRCPhysBone>(true).Length;
             var colliders = root.GetComponentsInChildren<VRCPhysBoneCollider>(true).Length;
             // The SDK's own calculator decides the rank shown in VRChat.
-            var stats = new AvatarPerformanceStats(true);
-            AvatarPerformance.CalculatePerformanceStats(root.name, root, stats, true);
+            var stats = new AvatarPerformanceStats(mobile);
+            AvatarPerformance.CalculatePerformanceStats(root.name, root, stats, mobile);
             var overall = stats.GetPerformanceRatingForCategory(AvatarPerformanceCategory.Overall);
             var warnings = new List<string>();
             // Mobile clients hide avatars below Medium by default.
-            if (overall > PerformanceRating.Medium)
+            var target = mobile ? PerformanceRating.Medium : PerformanceRating.Good;
+            if (overall > target)
                 foreach (AvatarPerformanceCategory category in Enum.GetValues(typeof(AvatarPerformanceCategory)))
                 {
                     if (category == AvatarPerformanceCategory.None || category == AvatarPerformanceCategory.Overall ||
                         category == AvatarPerformanceCategory.AvatarPerformanceCategoryCount) continue;
                     var rating = stats.GetPerformanceRatingForCategory(category);
-                    if (rating > PerformanceRating.Medium) warnings.Add(category + " is " + rating + ".");
+                    if (rating > target) warnings.Add(category + " is " + rating + ".");
                 }
 
             var report = new StringBuilder();
-            report.AppendLine("MetaRoom Quest avatar audit");
-            report.AppendLine("SDK performance rank (mobile): " + overall);
+            report.AppendLine(mobile ? "MetaRoom Quest avatar audit" : "MetaRoom PC avatar audit");
+            report.AppendLine("SDK performance rank: " + overall);
             report.AppendLine("Triangles: " + triangles);
             report.AppendLine("Skinned Mesh Renderers: " + renderers.Length);
             report.AppendLine("Distinct skinned bones: " + bones);
             report.AppendLine("PhysBone components: " + physBones);
             report.AppendLine("PhysBone colliders: " + colliders);
             report.AppendLine("Affected PhysBone transforms: " + stats.physBone?.transformCount);
+            report.AppendLine("PhysBone collision checks: " + stats.physBone?.collisionCheckCount);
             report.AppendLine("Material slots: " + stats.materialCount);
             report.AppendLine("Texture memory (MB): " + stats.textureMegabytes);
             report.AppendLine();
-            report.AppendLine(warnings.Count == 0 ? "All categories are Medium or better." :
+            report.AppendLine(warnings.Count == 0 ? "All categories are " + target + " or better." :
                 "Warnings:\n- " + string.Join("\n- ", warnings));
-            var path = folder + "/QuestAudit.txt";
+            var path = folder + (mobile ? "/QuestAudit.txt" : "/PerformanceAudit.txt");
             File.WriteAllText(Path.Combine(Application.dataPath, path.Substring("Assets/".Length)), report.ToString());
             AssetDatabase.ImportAsset(path);
-            foreach (var warning in warnings) Debug.LogWarning("MetaRoom Quest audit: " + warning);
-            Debug.Log("MetaRoom Quest audit:\n" + report);
+            foreach (var warning in warnings) Debug.LogWarning("MetaRoom audit: " + warning);
+            Debug.Log("MetaRoom audit:\n" + report);
+        }
+
+        // UniVRM creates uncompressed textures without mipmaps. Import them as
+        // PNG files instead, so Unity compresses them for each platform.
+        private static void CompressTextures(GameObject root, string folder)
+        {
+            var replaced = new Dictionary<Texture, Texture2D>();
+            foreach (var material in root.GetComponentsInChildren<Renderer>(true)
+                .SelectMany(renderer => renderer.sharedMaterials).Where(material => material).Distinct())
+                foreach (var property in material.GetTexturePropertyNames())
+                {
+                    if (!(material.GetTexture(property) is Texture2D texture) || !texture.isReadable) continue;
+                    if (!replaced.TryGetValue(texture, out var imported))
+                    {
+                        var path = AssetDatabase.GenerateUniqueAssetPath(folder + "/" + SafeAssetName(texture.name) + ".png");
+                        File.WriteAllBytes(Path.Combine(Application.dataPath, path.Substring("Assets/".Length)), texture.EncodeToPNG());
+                        AssetDatabase.ImportAsset(path);
+                        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                        importer.sRGBTexture = UnityEngine.Experimental.Rendering.GraphicsFormatUtility.IsSRGBFormat(texture.graphicsFormat);
+                        importer.maxTextureSize = 2048;
+                        // Block compression needs power-of-two sizes for mipmaps.
+                        importer.npotScale = TextureImporterNPOTScale.ToLarger;
+                        importer.streamingMipmaps = true;
+                        importer.wrapMode = texture.wrapMode;
+                        importer.textureCompression = TextureImporterCompression.CompressedHQ;
+                        importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+                        {
+                            name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.ASTC_4x4
+                        });
+                        importer.SaveAndReimport();
+                        imported = replaced[texture] = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                    }
+                    material.SetTexture(property, imported);
+                    EditorUtility.SetDirty(material);
+                }
+            foreach (var texture in replaced.Keys)
+            {
+                var path = AssetDatabase.GetAssetPath(texture);
+                if (path.StartsWith(folder + "/", StringComparison.Ordinal)) AssetDatabase.DeleteAsset(path);
+            }
         }
 
         // Quest (Android) avatars may only use the VRChat/Mobile shaders
@@ -1223,19 +1274,6 @@ namespace MetaRoom
                     EditorUtility.SetDirty(material);
                 }
                 renderer.sharedMaterials = materials;
-            }
-            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { folder }))
-            {
-                var path = AssetDatabase.GUIDToAssetPath(guid);
-                if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) continue;
-                importer.maxTextureSize = 2048;
-                importer.npotScale = TextureImporterNPOTScale.ToNearest;
-                importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
-                {
-                    name = "Android", overridden = true, maxTextureSize = 2048,
-                    format = TextureImporterFormat.ASTC_4x4
-                });
-                importer.SaveAndReimport();
             }
         }
 
@@ -1407,7 +1445,7 @@ namespace MetaRoom
         Tags {{ {tags} }}
         Cull [_CullMode]
         CGPROGRAM
-        #pragma {pragma} fullforwardshadows
+        #pragma {pragma} fullforwardshadows vertex:vert addshadow
         #pragma target 3.0
         sampler2D _MainTex;
         sampler2D _MaskTex;
@@ -1429,6 +1467,12 @@ namespace MetaRoom
         half _RimLightingMix;
         half _BumpScale;
 {cutoff}{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; float3 worldNormal; INTERNAL_DATA }};
+        // ""Hide"" blend shapes shorten the normals of the parts they hide.
+        // Drop those triangles entirely.
+        void vert(inout appdata_full v)
+        {{
+            if (dot(v.normal, v.normal) < 0.25) v.vertex.xyz = 0;
+        }}
         struct SurfaceOutputToon
         {{
             fixed3 Albedo;

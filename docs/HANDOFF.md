@@ -1,4 +1,4 @@
-2026-12-24: VRChat書き出しをUnity 2022.3.22f1 / SDK 3.10.7 / UniVRM 0.128.1 のbatch modeで実行し、生成が失敗する不具合を修正（読み込み後のシーン作成によるアバターの破棄、アセット保存時のマテリアル名の消失、色替えシェーダーのコンパイルエラー）。シェーダーは生成時に全パスをコンパイルし、エラーがあれば中止する。ぱっつん前髪は実行時の切断を廃止し、標準アバターのVRMが持つ `Hair Blunt` メッシュと切り替える。未検証: SDK Builder、Build & Test、VRChat上の見た目と表情。Quest版は `quest-model.js` で三角形15,000・メッシュ1・マテリアル2に作り直し、標準アバター4体がSDKの計算でモバイルのMediumとなることを確認した。
+2026-12-24: VRChat書き出しをUnity 2022.3.22f1 / SDK 3.10.7 / UniVRM 0.128.1 のbatch modeで実行し、生成が失敗する不具合を修正（読み込み後のシーン作成によるアバターの破棄、アセット保存時のマテリアル名の消失、色替えシェーダーのコンパイルエラー）。シェーダーは生成時に全パスをコンパイルし、エラーがあれば中止する。ぱっつん前髪は実行時の切断を廃止し、標準アバターのVRMが持つ `Hair Blunt` メッシュと切り替える。未検証: SDK Builder、Build & Test、VRChat上の見た目と表情。Quest版は `quest-model.js` で三角形15,000・メッシュ1・マテリアル2に作り直し、標準アバター4体がSDKの計算でモバイルのMediumとなることを確認した。PC版は `pc-model.js` でメッシュ2・三角形70,000以下に作り直し、含める衣装を書き出し時に選ぶ。KernelはSDKの計算でGoodとなる（着ているものだけ・すべて）。
 
 2026-12-22: VRM→VRChat の MaterialValueBinding を追加監査。UniVRM の `_ST_S` / `_ST_T` を統合し、Unity のテクスチャプロパティ `.scale.x/y`・`.offset.x/y` に変換。マテリアルカーブの型も派生Renderer型ではなく `typeof(Renderer)` に修正し、回帰チェックを追加。CI（lint / core / sample）は成功。Unity Editor のコンパイル・SDK Builder・Build & Test は未実施で、実アバターの見た目/再生は未検証。
 

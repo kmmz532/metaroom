@@ -1,9 +1,11 @@
 import { createElement as el } from '../../util.js';
 import { createVrcInput } from './plan.js';
+import { rankOf } from './performance.js';
 import { createZip } from './zip.js';
 import exporterSource from './com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs?raw';
 import vccTemplateInstaller from './Install-MetaroomVccTemplate.ps1?raw';
 import vccTemplateLauncher from './Install-MetaroomVccTemplate.bat?raw';
+import './style.css';
 
 const setupReadme = `Metaroom VRChat avatar setup
 
@@ -23,22 +25,64 @@ The installer adds UniVRM 0.128.1 and the Metaroom exporter. Git for Windows mus
 export const lang = {
   ja_jp: {
     'avatarExportForVrc.title': 'VRChat向けに書き出す',
-    'avatarExportForVrc.instructions': 'PC版・Quest版をまとめたZIPを保存できます。両方を同じUnityプロジェクトに生成するとBlueprint IDを共有し、VRChat SDK公開APIから現在のプラットフォーム向けにアップロードできます。',
-    'avatarExportForVrc.save': 'PC版 Unity導入ZIPを保存',
-    'avatarExportForVrc.saveQuest': 'Quest版 Unity導入ZIPを保存（見た目固定）',
-    'avatarExportForVrc.savePair': 'PC + Quest版をまとめて保存',
+    'avatarExportForVrc.platform': '出力する版',
+    'avatarExportForVrc.platform.both': 'PC版とQuest版',
+    'avatarExportForVrc.platform.pc': 'PC版のみ',
+    'avatarExportForVrc.platform.quest': 'Quest版のみ',
+    'avatarExportForVrc.wardrobe': '含める衣装・髪型',
+    'avatarExportForVrc.wardrobe.worn': '着ているものだけ',
+    'avatarExportForVrc.wardrobe.selected': '選んだものを追加する',
+    'avatarExportForVrc.wardrobe.all': 'すべて',
+    'avatarExportForVrc.wardrobe.note': '含めた衣装・髪型は、PC版ではVRChat内で切り替えられます。Quest版の見た目は、現在の状態に固定されます。',
+    'avatarExportForVrc.rank': 'パフォーマンスランクの見込み',
+    'avatarExportForVrc.rank.note': '三角形が上限を超える場合は、自動で減らします。正式なランクはUnityでの生成後に確認できます。',
+    'avatarExportForVrc.rank.item': '項目',
+    'avatarExportForVrc.rank.overall': '総合',
+    'avatarExportForVrc.rank.triangles': '三角形',
+    'avatarExportForVrc.rank.skinnedMeshes': 'スキンメッシュ',
+    'avatarExportForVrc.rank.materials': 'マテリアル',
+    'avatarExportForVrc.rank.bones': 'ボーン',
+    'avatarExportForVrc.rank.textureMegabytes': 'テクスチャ（MB）',
+    'avatarExportForVrc.rank.physBones': 'PhysBone',
+    'avatarExportForVrc.rank.physBoneTransforms': 'PhysBoneの影響を受けるボーン',
+    'avatarExportForVrc.rank.physBoneColliders': 'PhysBoneのコライダー',
+    'avatarExportForVrc.rank.physBoneChecks': 'PhysBoneの衝突判定',
+    'avatarExportForVrc.save': 'ZIPを保存',
+    'avatarExportForVrc.measuring': 'ランクを計算しています…',
+    'avatarExportForVrc.measureFailed': 'ランクを計算できませんでした。',
     'avatarExportForVrc.busy': 'ZIPを準備しています…',
-    'avatarExportForVrc.saved': 'Unity導入ZIPを保存しました。',
+    'avatarExportForVrc.saved': 'ZIPを保存しました。',
     'avatarExportForVrc.failed': 'VRChat向けのZIPを書き出せませんでした。'
   },
   en_us: {
     'avatarExportForVrc.title': 'Export for VRChat',
-    'avatarExportForVrc.instructions': 'Save a combined PC + Quest ZIP. Generate both variants in the same Unity project to share one Blueprint ID, then upload the current platform through the VRChat SDK public API.',
-    'avatarExportForVrc.save': 'Save PC Unity setup ZIP',
-    'avatarExportForVrc.saveQuest': 'Save Quest Unity setup ZIP (fixed appearance)',
-    'avatarExportForVrc.savePair': 'Save PC + Quest bundle',
+    'avatarExportForVrc.platform': 'Versions',
+    'avatarExportForVrc.platform.both': 'PC and Quest',
+    'avatarExportForVrc.platform.pc': 'PC only',
+    'avatarExportForVrc.platform.quest': 'Quest only',
+    'avatarExportForVrc.wardrobe': 'Outfits and hairstyles',
+    'avatarExportForVrc.wardrobe.worn': 'Worn only',
+    'avatarExportForVrc.wardrobe.selected': 'Add selected items',
+    'avatarExportForVrc.wardrobe.all': 'All',
+    'avatarExportForVrc.wardrobe.note': 'Included items can be switched in VRChat on PC. The Quest version keeps the current appearance.',
+    'avatarExportForVrc.rank': 'Estimated performance rank',
+    'avatarExportForVrc.rank.note': 'Triangles over the limit are reduced automatically. The official rank is available after generation in Unity.',
+    'avatarExportForVrc.rank.item': 'Item',
+    'avatarExportForVrc.rank.overall': 'Overall',
+    'avatarExportForVrc.rank.triangles': 'Triangles',
+    'avatarExportForVrc.rank.skinnedMeshes': 'Skinned meshes',
+    'avatarExportForVrc.rank.materials': 'Material slots',
+    'avatarExportForVrc.rank.bones': 'Bones',
+    'avatarExportForVrc.rank.textureMegabytes': 'Textures (MB)',
+    'avatarExportForVrc.rank.physBones': 'PhysBones',
+    'avatarExportForVrc.rank.physBoneTransforms': 'PhysBone transforms',
+    'avatarExportForVrc.rank.physBoneColliders': 'PhysBone colliders',
+    'avatarExportForVrc.rank.physBoneChecks': 'PhysBone collision checks',
+    'avatarExportForVrc.save': 'Save ZIP',
+    'avatarExportForVrc.measuring': 'Calculating the rank…',
+    'avatarExportForVrc.measureFailed': 'Could not calculate the rank.',
     'avatarExportForVrc.busy': 'Preparing ZIP…',
-    'avatarExportForVrc.saved': 'Unity setup ZIP saved.',
+    'avatarExportForVrc.saved': 'ZIP saved.',
     'avatarExportForVrc.failed': 'Could not export the VRChat ZIP.'
   }
 };
@@ -61,41 +105,125 @@ export default function avatarExportForVrc({ player: { avatar } }) {
         const customization = avatar.customization;
         const source = sourceOf(customization);
         const name = avatar.name;
-        const body = el('div');
-        const status = el('p');
-        status.setAttribute('role', 'status');
-        const save = el('button', 'btn', { type: 'button', textContent: text('save') });
-        const saveQuest = el('button', 'btn', { type: 'button', textContent: text('saveQuest') });
-        const savePair = el('button', 'btn', { type: 'button', textContent: text('savePair') });
+        const { definition } = customization;
         const avatarLinkId = crypto.randomUUID();
         const label = (kind, item) => item.label ?? (kind === 'toggle'
           ? t(`metaroom.avatar.part.${item.id}`)
           : t(`avatarCustomize.${kind}.${item.id}`));
-        const { definition } = customization;
-        const saveData = (quest) => async () => {
-          if (avatar.customization?.definition !== definition) return;
-          const { value } = customization;
-          save.disabled = saveQuest.disabled = true;
+        const body = el('div', 'vrc-export');
+        const select = (key, values) => {
+          const field = el('label', 'vrc-export-row');
+          const input = el('select');
+          for (const value of values) input.append(el('option', '', { value, textContent: text(`${key}.${value}`) }));
+          field.append(el('span', '', { textContent: text(key) }), input);
+          return { field, input };
+        };
+        const platform = select('platform', ['both', 'pc', 'quest']);
+        const wardrobe = select('wardrobe', ['worn', 'selected', 'all']);
+
+        // 「選んだものを追加する」で選ぶ一覧。着ているものは外せない
+        const items = el('div', 'vrc-export-items');
+        const checks = [];
+        for (const choice of definition.choices) {
+          if (!choice.options.some(({ nodes }) => nodes?.length)) continue;
+          const group = el('fieldset');
+          group.append(el('legend', '', { textContent: label('choice', choice) }));
+          for (const option of choice.options) {
+            const worn = (customization.value.choices[choice.id] ?? choice.value) === option.id;
+            const input = el('input', '', { type: 'checkbox', checked: worn, disabled: worn });
+            const row = el('label', 'vrc-export-row');
+            row.append(el('span', '', { textContent: label('option', option) }), input);
+            group.append(row);
+            checks.push({ choice: choice.id, option: option.id, input });
+          }
+          items.append(group);
+        }
+
+        const rank = el('table', 'vrc-export-rank');
+        const status = el('p');
+        status.setAttribute('role', 'status');
+        const save = el('button', 'btn btn-blue', { type: 'button', textContent: text('save') });
+
+        const targets = () => ({ both: ['pc', 'quest'], pc: ['pc'], quest: ['quest'] })[platform.input.value];
+        const include = () => {
+          if (wardrobe.input.value !== 'selected') return wardrobe.input.value;
+          const chosen = {};
+          for (const { choice, option, input } of checks) if (input.checked) (chosen[choice] ??= []).push(option);
+          return chosen;
+        };
+        const build = (target, options) => createVrcInput({
+          source, value: customization.value, definition, label, include: include(), quest: target === 'quest',
+          name: target === 'quest' ? `${name} Quest` : name, ...options
+        });
+        const isCurrent = () => avatar.customization?.definition === definition;
+
+        const showRank = (results) => {
+          const cell = (tag, content, rated) => {
+            const element = el(tag, '', { textContent: content });
+            if (rated) element.dataset.rank = rated;
+            return element;
+          };
+          const row = (...cells) => { const line = el('tr'); line.append(...cells); return line; };
+          const rankName = (id) => id.replace('VeryPoor', 'Very Poor');
+          const number = (value) => value.toLocaleString(undefined, { maximumFractionDigits: 0 });
+          rank.replaceChildren(
+            el('caption', '', { textContent: text('rank') }),
+            row(cell('th', text('rank.item')), ...results.map(({ target }) => cell('th', target === 'pc' ? 'PC' : 'Quest'))),
+            row(cell('th', text('rank.overall')), ...results.map((result) => cell('td', rankName(result.rank), result.rank))),
+            ...results[0].items.map(({ key }, i) => row(cell('th', text(`rank.${key}`)),
+              ...results.map(({ items: list }) => cell('td', `${number(list[i].value)} · ${rankName(list[i].rank)}`, list[i].rank))))
+          );
+        };
+        // 設定を続けて変えたときは、最後の設定の結果だけを表示する
+        let request = 0;
+        async function measure() {
+          const current = ++request;
+          items.hidden = wardrobe.input.value !== 'selected';
+          status.textContent = text('measuring');
+          rank.setAttribute('aria-busy', 'true');
+          try {
+            const results = [];
+            for (const target of targets()) {
+              const { stats } = await build(target, { dryRun: true });
+              if (current !== request) return;
+              results.push({ target, ...rankOf(stats, target) });
+            }
+            showRank(results);
+            status.textContent = '';
+          } catch (error) {
+            if (current !== request) return;
+            console.warn('VRChat performance estimate failed', error);
+            rank.replaceChildren();
+            status.textContent = text('measureFailed');
+          } finally {
+            if (current === request) rank.removeAttribute('aria-busy');
+          }
+        }
+
+        async function saveZip() {
+          if (!isCurrent()) return;
+          request++; // 計算中の見込みは破棄する
+          const inputs = [platform.input, wardrobe.input, save, ...checks.map(({ input }) => input)].filter(({ disabled }) => !disabled);
+          for (const input of inputs) input.disabled = true;
           status.textContent = text('busy');
           try {
-            const result = await createVrcInput({
-              source, value, definition, label, quest,
-              name: quest ? `${name} Quest` : name
-            });
-            result.avatarLinkId = avatarLinkId;
             const basename = safeName(name);
             const folder = `Metaroom_${basename}`;
-            const files = [
-              { name: `${folder}/${basename}${quest ? '-quest' : ''}.metaroom-vrc.json`, data: JSON.stringify(result) },
+            const list = targets();
+            const files = [];
+            for (const target of list) {
+              const data = JSON.stringify({ ...await build(target), avatarLinkId });
+              files.push({ name: `${folder}/${basename}${target === 'quest' ? '-quest' : ''}.metaroom-vrc.json`, data });
+            }
+            files.push(
               { name: `${folder}/Install-MetaroomVccTemplate.ps1`, data: vccTemplateInstaller },
               { name: `${folder}/Install-MetaroomVccTemplate.bat`, data: vccTemplateLauncher },
               { name: `${folder}/MetaroomExporter/Editor/MetaroomVrcExporter.cs`, data: exporterSource },
               { name: `${folder}/README.txt`, data: setupReadme }
-            ];
-            const archive = await createZip(files);
+            );
             const link = el('a', '', {
-              href: URL.createObjectURL(archive),
-              download: `${folder}${quest ? '-Quest' : ''}.zip`
+              href: URL.createObjectURL(await createZip(files)),
+              download: `${folder}-${list.map((target) => target === 'pc' ? 'PC' : 'Quest').join('-')}.zip`
             });
             link.click();
             setTimeout(() => URL.revokeObjectURL(link.href), 2000);
@@ -104,50 +232,17 @@ export default function avatarExportForVrc({ player: { avatar } }) {
             console.warn('VRChat avatar export failed', error);
             status.textContent = text('failed');
           } finally {
-            save.disabled = saveQuest.disabled = false;
+            for (const input of inputs) input.disabled = false;
           }
-        };
-        save.addEventListener('click', saveData(false));
-        saveQuest.addEventListener('click', saveData(true));
-        const savePairData = async () => {
-          if (avatar.customization?.definition !== definition) return;
-          const { value } = customization;
-          save.disabled = saveQuest.disabled = savePair.disabled = true;
-          status.textContent = text('busy');
-          try {
-            const [pcResult, questResult] = await Promise.all([
-              createVrcInput({ source, value, definition, label, quest: false, name }),
-              createVrcInput({ source, value, definition, label, quest: true, name: `${name} Quest` })
-            ]);
-            pcResult.avatarLinkId = questResult.avatarLinkId = avatarLinkId;
-            const basename = safeName(name);
-            const folder = `Metaroom_${basename}`;
-            const files = [
-              { name: `${folder}/${basename}.metaroom-vrc.json`, data: JSON.stringify(pcResult) },
-              { name: `${folder}/${basename}-quest.metaroom-vrc.json`, data: JSON.stringify(questResult) },
-              { name: `${folder}/Install-MetaroomVccTemplate.ps1`, data: vccTemplateInstaller },
-              { name: `${folder}/Install-MetaroomVccTemplate.bat`, data: vccTemplateLauncher },
-              { name: `${folder}/MetaroomExporter/Editor/MetaroomVrcExporter.cs`, data: exporterSource },
-              { name: `${folder}/README.txt`, data: setupReadme }
-            ];
-            const archive = await createZip(files);
-            const link = el('a', '', {
-              href: URL.createObjectURL(archive),
-              download: `${folder}-PC-Quest.zip`
-            });
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(link.href), 2000);
-            status.textContent = text('saved');
-          } catch (error) {
-            console.warn('VRChat paired avatar export failed', error);
-            status.textContent = text('failed');
-          } finally {
-            save.disabled = saveQuest.disabled = savePair.disabled = false;
-          }
-        };
-        savePair.addEventListener('click', savePairData);
-        body.append(el('p', '', { textContent: text('instructions') }), save, saveQuest, savePair, status);
-        return dialog.openDialog('avatar-export-for-vrc', text('title'), body);
+        }
+        for (const input of [platform.input, wardrobe.input, ...checks.map((check) => check.input)])
+          input.addEventListener('change', measure);
+        save.addEventListener('click', saveZip);
+        body.append(platform.field, wardrobe.field, items, el('p', '', { textContent: text('wardrobe.note') }),
+          rank, el('p', '', { textContent: text('rank.note') }), status);
+        if (dialog.openDialog('avatar-export-for-vrc', text('title'), body, save) === false) return false;
+        measure();
+        return true;
       }
       menu.add('avatar', () => ({
         label: text('title'), icon: 'download', order: 31,

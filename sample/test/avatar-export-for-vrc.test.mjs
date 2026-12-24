@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { createVrcFacePlan, createVrcGesturePlan, createVrcInput, createVrcPlan, resolveVrcGestureExpression, springBonePlan, summarizeVrcFaceCapabilities } from '../../src/plugins/avatar-export-for-vrc/plan.js';
+import { createVrcFacePlan, createVrcGesturePlan, createVrcInput, createVrcPlan, resolveVrcGestureExpression, summarizeVrcFaceCapabilities } from '../../src/plugins/avatar-export-for-vrc/plan.js';
+import { rankOf } from '../../src/plugins/avatar-export-for-vrc/performance.js';
 import { QUEST_LIMITS } from '../../src/plugins/avatar-export-for-vrc/quest-model.js';
 import { customizationMorphs, visibleNodes } from '../../src/avatar/appearance-model.js';
 import sharp from 'sharp';
@@ -72,32 +73,32 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   }
   walk(new Map(initial), 0);
 
-  const bundle = await createVrcInput({ source: new Blob([bytes]), value, definition: source, name: 'Voxel', label, encodeTexture });
+  const bundle = await createVrcInput({ source: new Blob([bytes]), value, definition: source, name: 'Voxel', label, encodeTexture, images, include: 'all' });
   const exported = readModel(Buffer.from(bundle.vrm, 'base64'));
   // Unity/UniVRM uses generic "Model N" names when VRM 0.x glTF material
   // names are absent; the exporter must restore the canonical VRM names.
   for (const { name } of bundle.materials)
     assert.ok(exported.materials.some((material) => material.name === name),
       `exported VRM keeps customization material name: ${name}`);
-  assert.ok(exported.nodes.some(({ name, mesh }) => name === 'Jacket' && Number.isInteger(mesh)));
-  assert.ok(exported.nodes.some(({ name, mesh }) => name === 'Kimono' && Number.isInteger(mesh)));
-  assert.ok(exported.meshes.find(({ name }) => name === 'Face').extras.targetNames.includes('eyes_narrower'));
+  // Outfits are merged into two meshes; hide shapes switch them instead.
+  assert.deepEqual(exported.nodes.filter(({ mesh }) => mesh !== undefined).map(({ name }) => name), ['Face', 'Body']);
+  const shapesOf = (name) => exported.meshes[exported.nodes.find((node) => node.name === name).mesh].extras.targetNames;
+  assert.ok(shapesOf('Face').includes('eyes_narrower') && shapesOf('Face').includes('blink'));
+  for (const name of ['Jacket', 'Kimono', 'Maid Blouse', 'Hair Bangs', 'Hair Blunt'])
+    assert.ok(shapesOf('Body').includes(`Hide ${name}`), name);
   assert.equal(bundle.layers.filter(({ states }) => states.filter(({ initial }) => initial).length !== 1).length, 0);
-  // Hairstyle switching: the VRM ships both fringes as separate meshes that
-  // share skin and material, and the initial state shows the selected one only.
-  const bangs = exported.nodes.find(({ name }) => name === 'Hair Bangs');
-  const blunt = exported.nodes.find(({ name }) => name === 'Hair Blunt');
-  assert.ok(Number.isInteger(bangs.mesh) && Number.isInteger(blunt.mesh));
-  assert.equal(blunt.skin, bangs.skin);
-  const primitiveOf = (node) => exported.meshes[node.mesh].primitives[0];
-  assert.equal(primitiveOf(blunt).material, primitiveOf(bangs).material);
+  // Every state hides exactly the meshes that the wardrobe plan hides.
+  for (const layer of plan.layers) for (const [i, node] of layer.nodes.entries()) {
+    if (!model.nodes.some(({ name }) => name === node)) continue; // shared definitions may name absent meshes
+    const target = bundle.layers.find(({ shapes }) => shapes.includes(`Hide ${node}`));
+    assert.ok(target, node);
+    assert.deepEqual(target.names, layer.names);
+    assert.deepEqual(target.states.map(({ weights }) => weights[target.shapes.indexOf(`Hide ${node}`)]),
+      layer.states.map(({ active }) => active[i] ? 0 : 1), node);
+  }
   const hairParameter = bundle.parameters.find(({ id }) => id === 'hair');
   assert.deepEqual(hairParameter.items.map(({ id }) => id), ['standardHair', 'parallelHair']);
   assert.equal(hairParameter.initial, 1);
-  const hairLayer = bundle.layers.find(({ nodes }) => nodes.includes('Hair Blunt'));
-  const initialState = hairLayer.states.find(({ initial }) => initial);
-  assert.equal(initialState.active[hairLayer.nodes.indexOf('Hair Bangs')], false);
-  assert.equal(initialState.active[hairLayer.nodes.indexOf('Hair Blunt')], true);
   // The standard style is the initial state when it is selected in MetaRoom.
   const standard = createVrcPlan(source, { choices: {} }, label);
   assert.equal(standard.parameters.find(({ id }) => id === 'hair').initial, 0);
@@ -146,41 +147,31 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
     if (++sampled >= 200) break;
   }
   assert.ok(sampled > 0);
-  // PhysBones: every VRM spring root becomes one PhysBone, collider
-  // spheres are copied and shared, and forces stay in PhysBone range.
-  const secondary = model.extensions.VRM.secondaryAnimation;
-  const roots = secondary.boneGroups.flatMap(({ bones }) => bones.map((bone) => model.nodes[bone].name));
-  assert.deepEqual(bundle.physBones.map(({ root }) => root), roots);
-  const spheres = secondary.colliderGroups.reduce((sum, { colliders }) => sum + colliders.length, 0);
-  assert.equal(bundle.physBoneColliders.length, spheres);
+  // PhysBones: one per spring group, inside the Good limits.
+  assert.equal(rankOf(bundle.stats, 'pc').rank, 'Good');
+  assert.ok(bundle.physBones.length > 0 && bundle.physBones.length <= 8);
+  assert.ok(bundle.physBoneColliders.length > 0 && bundle.physBoneColliders.length <= 8);
   for (const bone of bundle.physBones) {
-    for (const key of ['pull', 'momentum', 'stiffness', 'gravityFalloff'])
+    for (const key of ['pull', 'momentum', 'stiffness', 'gravityFalloff', 'gravity'])
       assert.ok(bone[key] >= 0 && bone[key] <= 1, `${bone.root} ${key} ${bone[key]}`);
-    assert.ok(bone.gravity >= 0 && bone.gravity <= 1, `${bone.root} gravity ${bone.gravity}`);
     assert.ok(bone.radius > 0, bone.root);
+    assert.equal(bone.endpoint.length, 3);
+    for (const name of [bone.root, ...bone.ignore])
+      assert.equal(exported.nodes.filter((node) => node.name === name).length, 1, name);
     for (const index of bone.colliders)
       assert.ok(bundle.physBoneColliders[index], `${bone.root} collider ${index}`);
   }
-  const fringe = bundle.physBones.find(({ root }) => root === 'Hair Fringe 1');
-  assert.deepEqual(fringe.colliders.map((index) => bundle.physBoneColliders[index].node),
-    ['Head', 'Head', 'Head', 'Head']);
-  assert.equal(fringe.radius, 0.012);
-  // The single-bone Tie Tip chain gets a 7 cm endpoint; chained roots do not.
-  const tie = bundle.physBones.find(({ root }) => root === 'Tie Tip');
-  assert.ok(Math.abs(Math.hypot(...tie.endpoint) - 0.07) < 1e-9);
-  assert.equal(fringe.endpoint, undefined);
-  // Stiffer VRM groups pull harder; no spring data means no PhysBones.
-  const skirt = bundle.physBones.find(({ root }) => root === 'Skirt 01');
-  assert.ok(skirt.pull > fringe.pull);
-  assert.deepEqual(springBonePlan({ nodes: [] }), { physBones: [], physBoneColliders: [] });
-  assert.deepEqual(springBonePlan(null), { physBones: [], physBoneColliders: [] });
+  // A row of spheres along a leg becomes one capsule.
+  const leg = bundle.physBoneColliders.find(({ node }) => node === 'LeftUpperLeg');
+  assert.ok(leg.height > leg.radius * 2);
+  assert.ok(Math.abs(Math.hypot(...leg.axis) - 1) < 1e-6);
 
   // Quest: appearance is baked, so no layers or mask materials, but the
   // parameter list (choices, toggles, colours) stays identical to PC in
   // order and type because VRChat syncs cross-platform parameters by
   // position. The model is merged and reduced to the mobile Medium rank.
   const quest = await createVrcInput({
-    source: new Blob([bytes]), value, definition: source, name: 'Voxel Quest', label, encodeTexture, images, quest: true
+    source: new Blob([bytes]), value, definition: source, name: 'Voxel Quest', label, encodeTexture, images, include: 'all', quest: true
   });
   assert.equal(quest.quest, true);
   assert.deepEqual(quest.parameters, bundle.parameters);
@@ -202,10 +193,10 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
     ignore.forEach(node);
     assert.equal(endpoint.length, 3);
     assert.deepEqual(colliders, []);
-    // Every simulated bone is a leaf: deeper chain bones are merged into it.
+    const count = ({ children = [] }) => 1 + children.reduce((sum, index) => sum + count(questModel.nodes[index]), 0);
     const swinging = node(root).children.map((index) => questModel.nodes[index]).filter(({ name }) => !ignore.includes(name));
-    assert.ok(swinging.length > 0 && swinging.every(({ children }) => !children), root);
-    affected += 1 + swinging.length;
+    assert.ok(swinging.length > 0, root);
+    affected += 1 + swinging.reduce((sum, entry) => sum + count(entry), 0);
   }
   assert.ok(affected <= QUEST_LIMITS.physBoneTransforms, `quest affected transforms ${affected}`);
   // One skinned mesh with an opaque and a transparent material.
@@ -243,7 +234,7 @@ test('VRChat plan reserves face-expression sync budget before allocating colour 
   const definition = {
     zones: [{ id: 'hair', color: '#ffffff' }, { id: 'skin', color: '#ffffff' }],
     choices: [],
-    toggles: Array.from({ length: 240 }, (_, i) => ({ id: `part${i}`, nodes: [] })),
+    toggles: Array.from({ length: 240 }, (_, i) => ({ id: `part${i}`, nodes: [`Part ${i}`] })),
     masks: { material: { zones: ['hair', 'skin'] } }
   };
   const withoutFace = createVrcPlan(definition, {}, (_, item) => item.id);
@@ -252,14 +243,14 @@ test('VRChat plan reserves face-expression sync budget before allocating colour 
   assert.equal(withFace.colors.length, 1, 'manual face selection must reserve 8 sync bits before allocating colour parameters');
   assert.throws(() => createVrcPlan({
     ...definition,
-    toggles: Array.from({ length: 249 }, (_, i) => ({ id: `part${i}`, nodes: [] }))
+    toggles: Array.from({ length: 249 }, (_, i) => ({ id: `part${i}`, nodes: [`Part ${i}`] }))
   }, {}, (_, item) => item.id, { reservedBits: 8 }), /need 257 expression-parameter bits/);
 });
 
 test('VRChat plan rejects expression parameters over the 256-bit budget', () => {
   const definition = {
     zones: [], choices: [],
-    toggles: Array.from({ length: 257 }, (_, i) => ({ id: `part${i}`, nodes: [] })),
+    toggles: Array.from({ length: 257 }, (_, i) => ({ id: `part${i}`, nodes: [`Part ${i}`] })),
     masks: {}
   };
   assert.throws(() => createVrcPlan(definition, {}, (_, item) => item.id),
@@ -447,9 +438,9 @@ test('VRChat exporter preserves UniVRM MToon outline companion materials', async
 
 test('VRChat Quest export emits a static performance audit artifact', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
-  assert.match(source, /WriteQuestAudit\(root, folder\)/);
+  assert.match(source, /WriteAudit\(root, folder, data\.quest\)/);
   assert.match(source, /QuestAudit\.txt/);
-  assert.match(source, /AvatarPerformance\.CalculatePerformanceStats\(root\.name, root, stats, true\)/);
+  assert.match(source, /AvatarPerformance\.CalculatePerformanceStats\(root\.name, root, stats, mobile\)/);
   // Hair and clothes are double-sided; only the particle shaders blend.
   assert.match(source, /VRChat\/Mobile\/Toon Standard/);
   assert.match(source, /SetFloat\("_Culling", cull\)/);
@@ -582,9 +573,8 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(source.includes('The matching Quest JSON was not found'));
   assert.ok(source.includes('MetaRoom/Upload Selected Avatar (Current Platform)'));
   const plugin = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/index.js', import.meta.url), 'utf8');
-  assert.ok(plugin.includes('avatarExportForVrc.savePair'));
-  assert.ok(plugin.includes('pcResult.avatarLinkId = questResult.avatarLinkId = avatarLinkId'));
-  assert.ok(plugin.includes('-quest.metaroom-vrc.json'));
+  assert.ok(plugin.includes('{ ...await build(target), avatarLinkId }'));
+  assert.ok(plugin.includes("target === 'quest' ? '-quest' : ''}.metaroom-vrc.json"));
   assert.ok(plugin.includes('Upload Selected Avatar (Current Platform)'));
   assert.ok(source.includes('IVRCSdkAvatarBuilderApi'));
   assert.ok(source.includes('BuildAndUpload reserves a new Blueprint ID itself'));
@@ -623,4 +613,45 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   const pairedBytes = Buffer.from(await paired.arrayBuffer());
   assert.ok(pairedBytes.includes(Buffer.from('avatar-quest.metaroom-vrc.json')));
   assert.equal((pairedBytes.toString().match(/pair-123/g) || []).length, 2);
+});
+
+test('VRChat export includes only the chosen outfits and stays within the target ranks', async () => {
+  const bytes = await readFile(new URL('../avatars/kernel.vrm', import.meta.url));
+  const definition = readModel(bytes).extras.customize;
+  const value = { choices: { top: 'kimono' } };
+  const run = (options) => createVrcInput({
+    source: new Blob([bytes]), value, definition, name: 'kernel', label: (_, item) => item.id, encodeTexture, images, dryRun: true, ...options
+  });
+  const hides = ({ layers }) => new Set(layers.flatMap(({ shapes }) => shapes).filter((name) => name.startsWith('Hide ')));
+  const choice = ({ parameters }, name) => parameters.find(({ id, toggle }) => id === name && !toggle);
+
+  const worn = await run({});
+  assert.equal(choice(worn, 'top'), undefined);
+  assert.equal(choice(worn, 'bottom'), undefined);
+  assert.equal(choice(worn, 'eyes').items.length, 3);
+  assert.ok(hides(worn).has('Hide Kimono'));
+  for (const absent of ['Jacket', 'Maid Blouse', 'Maid Skirt', 'Shorts', 'Hair Blunt']) assert.ok(!hides(worn).has(`Hide ${absent}`), absent);
+  assert.ok(!worn.colors.some(({ id }) => ['jacket', 'maidDress', 'hakama'].includes(id)));
+  assert.ok(worn.colors.some(({ id }) => id === 'kimono'));
+
+  const chosen = await run({ include: { top: ['maidBlouse'], bottom: [] } });
+  assert.deepEqual(choice(chosen, 'top').items.map(({ id }) => id), ['kimono', 'maidBlouse']);
+  assert.equal(choice(chosen, 'top').initial, 0);
+  assert.equal(choice(chosen, 'bottom'), undefined);
+  assert.ok(hides(chosen).has('Hide Maid Blouse') && !hides(chosen).has('Hide Jacket'));
+
+  for (const include of ['worn', 'all']) for (const quest of [false, true]) {
+    const { stats } = await run({ include, quest });
+    assert.equal(rankOf(stats, quest ? 'quest' : 'pc').rank, quest ? 'Medium' : 'Good', `${include} ${quest}`);
+  }
+  // PC and Quest share the parameter list, whatever the wardrobe.
+  assert.deepEqual((await run({ include: { top: ['maidBlouse'] }, quest: true })).parameters, chosen.parameters);
+});
+
+test('Performance rank is the worst category', () => {
+  const stats = { triangles: 1000, skinnedMeshes: 1, materials: 1, bones: 60, textureMegabytes: 5 };
+  assert.equal(rankOf(stats, 'pc').rank, 'Excellent');
+  assert.equal(rankOf({ ...stats, materials: 8 }, 'pc').rank, 'Good');
+  assert.equal(rankOf({ ...stats, triangles: 70001 }, 'pc').rank, 'VeryPoor');
+  assert.equal(rankOf({ ...stats, materials: 2 }, 'quest').rank, 'Medium');
 });
