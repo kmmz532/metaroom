@@ -3,7 +3,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import * as THREE from 'three';
 import { createPluginHost } from '../src/plugins.js';
 import screen, { projectQuad } from '../src/plugins/screen/index.js';
-import { createScreen } from '../src/plugins/screen/surface.js';
+import { isHtmlOcclusionBlocker } from '../src/plugins/screen/surface.js';
 
 const element = () => ({ style: {}, append() {}, setAttribute() {}, remove() {} });
 const saved = {};
@@ -80,9 +80,9 @@ test('カメラが別の物の子でも、ワールド座標で表裏を判定�
 });
 
 
-test('Code Lab 用の透過オクルーダー設定を受け付ける', () => {
-  const group = new THREE.Group();
-  const api = createScreen({ group, includeTransparentOccluders: true });
-  assert.equal(api.panel.material.depthTest, true);
-  api.dispose();
+test('HTML遮蔽は既定で薄い透過物を無視し、Code Lab設定時は遮蔽対象に含める', () => {
+  const translucent = [{ transparent: true, opacity: 0.5 }];
+  assert.equal(isHtmlOcclusionBlocker(translucent), false);
+  assert.equal(isHtmlOcclusionBlocker(translucent, true), true);
+  assert.equal(isHtmlOcclusionBlocker([{ transparent: false }]), true);
 });
