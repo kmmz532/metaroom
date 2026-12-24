@@ -362,9 +362,10 @@ namespace MetaRoom
             using (var glb = new GlbBinaryParser(Convert.FromBase64String(data.vrm), "").Parse())
             using (var importer = new VRMImporterContext(new VRMData(glb)))
             {
+                // Open the scene first: a Single-mode scene destroys whatever was loaded before it.
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, openSdkUi ? NewSceneMode.Additive : NewSceneMode.Single);
                 var loaded = importer.Load();
                 var root = loaded.Root;
-                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, openSdkUi ? NewSceneMode.Additive : NewSceneMode.Single);
                 SceneManager.MoveGameObjectToScene(root, scene);
                 bool sceneClosed = false;
                 string rootName = SafeAssetName(data.name);
@@ -379,8 +380,13 @@ namespace MetaRoom
                     loaded.ShowMeshes();
                     loaded.TransferOwnership((_, asset) =>
                     {
-                        if (!AssetDatabase.Contains(asset))
-                            AssetDatabase.CreateAsset(asset, AssetDatabase.GenerateUniqueAssetPath(folder + "/Model.asset"));
+                        if (AssetDatabase.Contains(asset)) return;
+                        // CreateAsset renames the object to its file name. Keep the VRM name:
+                        // zone materials and expression bindings are looked up by it. The
+                        // .mat extension keeps a texture of the same name from taking it.
+                        var assetName = string.IsNullOrWhiteSpace(asset.name) ? "Model" : SafeAssetName(asset.name);
+                        AssetDatabase.CreateAsset(asset, AssetDatabase.GenerateUniqueAssetPath(
+                            folder + "/" + assetName + (asset is Material ? ".mat" : ".asset")));
                     });
 
                     var descriptor = SetupAvatar(root, data, folder);
