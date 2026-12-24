@@ -183,3 +183,23 @@ test('dynamic snapshot restore rejects unknown types and invalid state without p
   assert.equal(runtime.restoreSnapshot(badState).code, 'invalid-state');
   assert.deepEqual(runtime.createSnapshot(), before);
 });
+
+
+test('dynamic object lifecycle events are committed and observers cannot re-enter mutations', () => {
+  const runtime = new WorldRuntime('dynamic-events');
+  runtime.registerObjectType({
+    typeId: 'counter', validate: state => Number.isSafeInteger(state?.count),
+    actions: {}
+  });
+  const events = [];
+  runtime.subscribe(event => {
+    events.push(event.eventType);
+    assert.equal(runtime.removeObject(event.object.id).code, 'world-action-in-progress');
+  });
+  const object = runtime.createObject({ id: 'one', typeId: 'counter', initialState: { count: 1 } });
+  assert.equal(object.active, true);
+  const removed = runtime.removeObject('one');
+  assert.equal(removed.ok, true);
+  assert.equal(object.disposed, true);
+  assert.deepEqual(events, ['object-created', 'object-removed']);
+});

@@ -45,6 +45,19 @@ export class WorldRuntime {
     return state;
   }
 
+  #notify(event) {
+    const wasExecuting = this.#executing;
+    this.#executing = true;
+    let notificationErrors = 0;
+    try {
+      for (const entry of [...this.#listeners]) {
+        try { entry.listener(event); }
+        catch { notificationErrors++; }
+      }
+    } finally { this.#executing = wasExecuting; }
+    return notificationErrors;
+  }
+
   #record(id, typeId, state, validate, handlers) {
     const instance = new WorldObject(id, typeId);
     const current = Object.freeze({ id, typeId, version: 0, state });
@@ -81,6 +94,7 @@ export class WorldRuntime {
     const state = this.#validateInitialState(definition.validate, initialState);
     const record = this.#record(id, typeId, state, definition.validate, definition.handlers);
     this.#records.set(id, record);
+    this.#notify(Object.freeze({ worldId: this.id, eventType: 'object-created', object: record.current }));
     return record.instance;
   }
 
@@ -95,11 +109,7 @@ export class WorldRuntime {
       worldId: this.id, eventType: 'object-removed',
       object: Object.freeze({ id: record.current.id, typeId: record.current.typeId, version: record.current.version })
     });
-    let notificationErrors = 0;
-    for (const entry of [...this.#listeners]) {
-      try { entry.listener(event); }
-      catch { notificationErrors++; }
-    }
+    const notificationErrors = this.#notify(event);
     return { ok: true, event, notificationErrors };
   }
 
@@ -214,11 +224,7 @@ export class WorldRuntime {
       const current = Object.freeze({ ...previous, version: previous.version + 1, state: next });
       const event = Object.freeze({ worldId: this.id, eventType: 'object-state-changed', actionType, object: current });
       record.current = current;
-      let notificationErrors = 0;
-      for (const entry of [...this.#listeners]) {
-        try { entry.listener(event); }
-        catch { notificationErrors++; }
-      }
+      const notificationErrors = this.#notify(event);
       return { ok: true, changed: true, object: current, event, notificationErrors };
     } finally {
       this.#executing = false;
