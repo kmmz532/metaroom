@@ -246,7 +246,7 @@ test('seats and movable colliders reach the player, and follow the object to whe
   assert.ok(Math.abs(collider.minX + 0.1) < 1e-6 && Math.abs(collider.maxX - 0.3) < 1e-6);
   assert.equal(mover.apply('stool', [10, 0, 0, 'hall']), true);
   assert.deepEqual(at('player:colliders', 'home'), []);
-  assert.equal(at('player:colliders', 'hall')[0].minX, 9.8);
+  assert.ok(Math.abs(at('player:colliders', 'hall')[0].minX - 9.8) < 1e-6);
   assert.deepEqual(at('player:seats', 'hall').map((seat) => [seat.id, seat.x]), [['stool', 10]]);
   objects.get('stool').visible = false; // carried
   assert.deepEqual([...at('player:colliders', 'hall'), ...at('player:seats', 'hall')], []);

@@ -182,6 +182,7 @@ context.hooks.on('frame', update, {
 | `keybind` | キー操作（`{ key, label, group? }`）。同じ ID の `command` をそのキーで実行する。割り当ては `createControls` が保存し、`buildControlsEditor` で設定画面に出す |
 | `setting` | 設定の項目 |
 | `interactable` | 調べる・座るなど、操作できる物 |
+| `seat` | 座れる椅子（`createPlayer` の `seats` の要素と同じ形式か `{ seat }`）。椅子の `room` を指定すると、その部屋にいる間だけ座れる |
 | `lang` | 言語ファイルの内容 |
 | `movement` | 通常の移動に代わる動き（`{ active(), update(dt) }`）。`active()` が真の間、`update` が移動を引き受ける（ドアをくぐるなど） |
 | `room` | 部屋（部屋・廊下など、歩ける1つの空間。後述） |
