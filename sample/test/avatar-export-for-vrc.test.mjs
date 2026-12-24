@@ -87,10 +87,14 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   const manualFace = bundle.parameters.find(({ name }) => name === 'MetaRoom/Face/Manual');
   assert.ok(manualFace.items.some(({ id }) => id === 'custom:blush'),
     'material-only custom expressions must remain selectable');
-  assert.deepEqual(bundle.gesturePlan.mappings, [
-    { preset: 'joy', gesture: 4 }, { preset: 'angry', gesture: 6 },
-    { preset: 'sorrow', gesture: 7 }, { preset: 'fun', gesture: 5 }
-  ]);
+  assert.ok(manualFace.items.every(({ label: text }) => / \/ /.test(text)), 'every expression has a readable menu name');
+  // Every hand gesture except neutral shows an expression that the menu also offers.
+  assert.deepEqual(bundle.gesturePlan.mappings.map(({ gesture }) => gesture), [1, 2, 3, 4, 5, 6, 7]);
+  for (const { id } of bundle.gesturePlan.mappings) assert.ok(manualFace.items.some((item) => item.id === id), id);
+  // VRChat's standing emotes are the built-in VRCEmote values 1-8.
+  const emotes = bundle.parameters.find(({ name }) => name === 'VRCEmote');
+  assert.deepEqual(emotes.items.map(({ id }) => id),
+    ['wave', 'clap', 'point', 'cheer', 'dance', 'backflip', 'sadness', 'die']);
   const bits = bundle.parameters.reduce((sum, parameter) => sum + (parameter.toggle ? 1 : 8), 0) + bundle.colors.length * 8;
   assert.ok(bits <= 256, `parameter budget ${bits}`);
   assert.equal(bundle.colors.length, source.zones.length);
@@ -272,28 +276,26 @@ test('VRChat face capability summary distinguishes VRM vowels from 15 visemes an
   assert.deepEqual(summarizeVrcFaceCapabilities({ expressions: [] }).lipSync, { requestedMode: 'jaw-flap-blendshape', blendShapeName: 'a' });
 });
 
-test('VRChat gesture plan maps only available presets and resolves right-hand priority', () => {
+test('VRChat gesture plan maps only available expressions and resolves right-hand priority', () => {
   const face = { expressions: [
     { id: 'joy', preset: 'joy', custom: false },
     { id: 'angry', preset: 'angry', custom: false },
-    { id: 'custom:customSmile', preset: 'unknown', custom: true }
+    { id: 'custom:eyeJito', preset: 'unknown', custom: true }
   ] };
-  const plan = createVrcGesturePlan(face, { customExpression: 'custom:customSmile' });
+  const plan = createVrcGesturePlan(face);
   assert.deepEqual(plan.mappings, [
-    { preset: 'joy', gesture: 4 },
-    { preset: 'angry', gesture: 6 },
-    { id: 'custom:customSmile', gesture: 3 }
+    { id: 'custom:eyeJito', gesture: 3 },
+    { id: 'joy', gesture: 4 },
+    { id: 'angry', gesture: 6 }
   ]);
   assert.equal(resolveVrcGestureExpression(4, 6, plan), 'angry');
   assert.equal(resolveVrcGestureExpression(6, 4, plan), 'joy');
   assert.equal(resolveVrcGestureExpression(4, 0, plan), 'joy');
   assert.equal(resolveVrcGestureExpression(0, 6, plan), 'angry');
   assert.equal(resolveVrcGestureExpression(1, 2, plan), null);
-  assert.equal(resolveVrcGestureExpression(3, 0, plan), 'custom:customSmile');
-  const withoutCustom = createVrcGesturePlan(face);
-  assert.equal(resolveVrcGestureExpression(3, 0, withoutCustom), null);
+  assert.equal(resolveVrcGestureExpression(3, 0, plan), 'custom:eyeJito');
   assert.deepEqual(createVrcGesturePlan({ expressions: [{ id: 'fun', preset: 'fun', custom: false }] }).mappings,
-    [{ preset: 'fun', gesture: 5 }]);
+    [{ id: 'fun', gesture: 5 }]);
 });
 
 test('VRM face plan rejects duplicate standard presets and unnamed custom expressions', () => {
@@ -435,9 +437,10 @@ test('VRChat exporter keeps the loaded avatar and its material names', async () 
   assert.match(source, /asset is Material \? "\.mat" : "\.asset"/);
 });
 
-test('VRChat exporter warns when converting MToon surface materials', async () => {
+test('VRChat exporter transfers MToon surface properties and reports the conversion once', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
-  assert.match(source, /private static void WarnMToonCompatibility\(Material material\)/);
+  assert.match(source, /LogMToonConversion\(converted\);/);
+  assert.match(source, /ControlType\.RadialPuppet,\s*subParameters = new\[\]/, 'radial menus drive their sub-parameter');
   assert.match(source, /var shadeTexture = material\.HasProperty\("_ShadeTexture"\)/);
   assert.match(source, /var bumpMap = material\.HasProperty\("_BumpMap"\)/);
   assert.match(source, /material\.SetTexture\("_BumpMap", bumpMap\)/);
@@ -481,8 +484,6 @@ test('VRChat exporter warns when converting MToon surface materials', async () =
   assert.match(source, /o\.Emission \+= tex2D\(_RimTexture, rimUv\)/);
   assert.match(source, /o\.Emission = tex2D\(_EmissionMap, emissionUv\)\.rgb \* _EmissionColor\.rgb/);
   assert.match(source, /_EmissionMap \(""Emission Map""/);
-  assert.match(source, /WarnMToonCompatibility\(material\);\s*material\.shader = shader/);
-  assert.match(source, /complete MToon lighting model is not/);
 });
 
 test('VRChat Unity setup ZIP includes an installer that generates assets directly for SDK upload', async () => {

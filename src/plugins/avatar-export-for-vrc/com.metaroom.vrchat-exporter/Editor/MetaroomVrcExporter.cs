@@ -62,7 +62,7 @@ namespace MetaRoom
         {
             public string id, name, preset; public bool custom; public int bindCount, materialValueCount;
         }
-        [Serializable] private class GestureMapping { public string id, preset; public int gesture; }
+        [Serializable] private class GestureMapping { public string id; public int gesture; }
 
         [MenuItem("MetaRoom/Generate VRChat Avatar")]
         public static void GenerateFromMenu()
@@ -537,7 +537,8 @@ namespace MetaRoom
             asset.parameters = data.parameters.Select(parameter => new VRCExpressionParameters.Parameter
             {
                 name = parameter.name, valueType = parameter.toggle ? VRCExpressionParameters.ValueType.Bool : VRCExpressionParameters.ValueType.Int,
-                defaultValue = parameter.initial, saved = true, networkSynced = true
+                // An emote in progress must not restart after changing worlds.
+                defaultValue = parameter.initial, saved = parameter.name != EmoteParameter, networkSynced = true
             }).Concat((data.colors ?? new ColorParameter[0]).Select(color => new VRCExpressionParameters.Parameter
             {
                 name = color.name, valueType = VRCExpressionParameters.ValueType.Float,
@@ -675,7 +676,8 @@ namespace MetaRoom
         private static AnimatorController BuildController(GameObject root, Input data, string folder, VRMBlendShapeProxy blendShapeProxy)
         {
             var controller = AnimatorController.CreateAnimatorControllerAtPath(folder + "/FX.controller");
-            foreach (var entry in data.parameters)
+            // The default Action layer plays emotes, not this controller.
+            foreach (var entry in data.parameters.Where(parameter => parameter.name != EmoteParameter))
                 controller.AddParameter(new AnimatorControllerParameter
                 {
                     name = entry.name, type = entry.toggle ? AnimatorControllerParameterType.Bool : AnimatorControllerParameterType.Int,
@@ -762,6 +764,7 @@ namespace MetaRoom
 
 
         private const string ManualFaceParameter = "MetaRoom/Face/Manual";
+        private const string EmoteParameter = "VRCEmote";
 
         private sealed class FaceMaterialBinding
         {
@@ -998,8 +1001,7 @@ namespace MetaRoom
 
             var gestureMappings = (data.gesturePlan?.mappings ?? new GestureMapping[0])
                 .Select(mapping => (mapping, expression: expressions.FirstOrDefault(entry =>
-                    (mapping.id != null && entry.expression.id == mapping.id) ||
-                    (mapping.preset != null && entry.expression.preset == mapping.preset))))
+                    entry.expression.id == mapping.id)))
                 .Where(entry => entry.expression.expression != null).ToArray();
             if (gestureMappings.Length > 0)
             {
@@ -1277,23 +1279,21 @@ namespace MetaRoom
             }
         }
 
+        // Expected on every PC export, so this is one message and not a warning per material.
+        private static void LogMToonConversion(ICollection<string> materials)
+        {
+            if (materials.Count == 0) return;
+            Debug.Log("Metaroom converted MToon materials to MetaRoom/ZoneColor so that their colours can be changed: " +
+                string.Join(", ", materials) + ". Shading can differ slightly from MToon.");
+        }
+
         // Colour zones share material textures, so per-zone colour needs the
         // mask in the shader: the exported texture is neutral shade, and each
         // zone is multiplied by its _ZoneColor<index> material colour.
-        private static void WarnMToonCompatibility(Material material)
-        {
-            if (!material || material.shader == null ||
-                material.shader.name.IndexOf("MToon", StringComparison.OrdinalIgnoreCase) < 0) return;
-
-            Debug.LogWarning("MetaRoom VRChat export converts the MToon surface material '" +
-                material.name + "' to MetaRoom/ZoneColor. Basic Normal, Emission, Shade, Rim, Sphere Add " +
-                "and UV Animation properties are transferred, but the complete MToon lighting model is not. " +
-                "The separate UniVRM outline companion is retained.");
-        }
-
         private static void SetupZoneMaterials(GameObject root, Input data, string folder)
         {
             var shaders = new Dictionary<string, Shader>();
+            var converted = new List<string>();
             foreach (var entry in data.materials)
             {
                 // Resolve by the original VRM material slot, not its display name:
@@ -1359,7 +1359,8 @@ namespace MetaRoom
                     var cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.5f;
                     var cull = material.HasProperty("_CullMode") ? material.GetFloat("_CullMode") : 2;
                     var queue = material.renderQueue;
-                    WarnMToonCompatibility(material);
+                    if (material.shader && material.shader.name.IndexOf("MToon", StringComparison.OrdinalIgnoreCase) >= 0)
+                        converted.Add(material.name);
                     material.shader = shader;
                     material.renderQueue = queue;
                     material.SetTexture("_MainTex", mainTex);
@@ -1395,6 +1396,7 @@ namespace MetaRoom
                     EditorUtility.SetDirty(material);
                 }
             }
+            LogMToonConversion(converted);
         }
 
         private static Shader WriteZoneShader(string folder, string variant)
@@ -1582,14 +1584,16 @@ namespace MetaRoom
             }
             var root = input.parameters.Where(parameter => !parameter.toggle).Select(parameter => Link(parameter.label,
                 Page(parameter.items.Select((item, index) => Toggle(item.label, parameter.name,
-                    parameter.name == ManualFaceParameter ? index + 1 : index)).ToArray()))).ToList();
+                    // 0 means "none" for expressions and emotes.
+                    parameter.name == ManualFaceParameter || parameter.name == EmoteParameter ? index + 1 : index)).ToArray()))).ToList();
             var parts = input.parameters.Where(parameter => parameter.toggle)
                 .Select(parameter => Toggle(parameter.label, parameter.name, 1)).ToArray();
             if (parts.Length > 0) root.Add(Link("Parts / パーツ", Page(parts)));
             var colors = (input.quest || input.colors == null ? new ColorParameter[0] : input.colors).Select(color => new Control
             {
+                // A puppet drives its sub-parameter; "parameter" would only be set while the puppet is open.
                 name = color.label, type = Control.ControlType.RadialPuppet,
-                parameter = new Control.Parameter { name = color.name }
+                subParameters = new[] { new Control.Parameter { name = color.name } }
             }).ToArray();
             if (colors.Length > 0) root.Add(Link("Colors / 色", Page(colors)));
             return Page(root.ToArray());

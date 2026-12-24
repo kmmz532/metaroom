@@ -185,30 +185,70 @@ export function summarizeVrcFaceCapabilities(facePlan) {
   };
 }
 
-const GESTURE_EXPRESSION_PRESETS = Object.freeze([
-  { preset: 'joy', gesture: 4 },
-  { preset: 'angry', gesture: 6 },
-  { preset: 'sorrow', gesture: 7 },
-  { preset: 'fun', gesture: 5 }
+// Menu names of the default avatars' expressions. Unlisted ones keep their VRM name.
+const EXPRESSION_LABELS = Object.freeze({
+  joy: '喜び / Joy',
+  angry: '怒り / Angry',
+  sorrow: '悲しみ / Sorrow',
+  fun: '楽しみ / Fun',
+  'custom:eyeSmile': '笑い目 / Smiling eyes',
+  'custom:eyeAngry': '怒り目 / Angry eyes',
+  'custom:eyeJito': 'ジト目 / Half-closed eyes',
+  'custom:eyeWide': '驚き目 / Wide eyes',
+  'custom:browUp': '眉を上げる / Brows up',
+  'custom:browDown': '眉を下げる / Brows down',
+  'custom:browSad': '困り眉 / Sad brows',
+  'custom:browAngry': '怒り眉 / Angry brows',
+  'custom:mouthSmile': 'ほほえむ口 / Smile',
+  'custom:mouthGrin': '笑う口 / Grin',
+  'custom:mouthFrown': 'への字口 / Frown',
+  'custom:mouthTriangle': '三角の口 / Triangle mouth',
+  'custom:cheekPuff': 'ふくれっ面 / Puffed cheeks',
+  'custom:blush': '赤面 / Blush',
+  'custom:pale': '青ざめ / Pale',
+  'custom:sweat': '冷や汗 / Sweat'
+});
+
+// VRChat's default Action layer plays its standing emotes from this built-in
+// parameter (1-8, in this order). A custom Expressions Menu replaces the
+// default one, so the emotes must be listed again to stay reachable.
+const EMOTE_PARAMETER = Object.freeze({
+  name: 'VRCEmote', label: 'エモート / Emotes', toggle: false, initial: 0,
+  items: [
+    { id: 'wave', label: '手を振る / Wave' },
+    { id: 'clap', label: '拍手 / Clap' },
+    { id: 'point', label: '指さし / Point' },
+    { id: 'cheer', label: '応援 / Cheer' },
+    { id: 'dance', label: 'ダンス / Dance' },
+    { id: 'backflip', label: 'バク転 / Backflip' },
+    { id: 'sadness', label: '落ち込む / Sadness' },
+    { id: 'die', label: '倒れる / Die' }
+  ]
+});
+
+// VRChat hand gestures: 1 fist, 2 open hand, 3 point, 4 victory,
+// 5 rock'n'roll, 6 hand gun, 7 thumbs up. 0 (neutral) has no expression.
+const GESTURE_EXPRESSIONS = Object.freeze([
+  { id: 'custom:cheekPuff', gesture: 1 },
+  { id: 'custom:eyeWide', gesture: 2 },
+  { id: 'custom:eyeJito', gesture: 3 },
+  { id: 'joy', gesture: 4 },
+  { id: 'fun', gesture: 5 },
+  { id: 'angry', gesture: 6 },
+  { id: 'sorrow', gesture: 7 }
 ]);
 
 // This is a pure input resolver used by the exporter and its tests. A
 // mapped right-hand gesture wins; otherwise the left hand is considered.
 // Unmapped gestures and Neutral are deliberately treated as no expression.
-export function createVrcGesturePlan(facePlan, { customExpression = null } = {}) {
-  const available = new Set((facePlan?.expressions ?? [])
-    .filter(({ custom }) => !custom).map(({ preset }) => preset));
-  const mappings = GESTURE_EXPRESSION_PRESETS.flatMap(({ preset, gesture }) =>
-    available.has(preset) ? [{ preset, gesture }] : []);
-  if (customExpression && (facePlan?.expressions ?? []).some(({ id, custom }) =>
-    custom && id === customExpression))
-    mappings.push({ id: customExpression, gesture: 3 });
-  return { mappings };
+export function createVrcGesturePlan(facePlan) {
+  const available = new Set((facePlan?.expressions ?? []).map(({ id }) => id));
+  return { mappings: GESTURE_EXPRESSIONS.filter(({ id }) => available.has(id)) };
 }
 
 export function resolveVrcGestureExpression(left, right, gesturePlan) {
   const byGesture = new Map((gesturePlan?.mappings ?? [])
-    .map(({ id, preset, gesture }) => [gesture, id ?? preset]));
+    .map(({ id, gesture }) => [gesture, id]));
   return byGesture.get(right) ?? byGesture.get(left) ?? null;
 }
 
@@ -320,7 +360,7 @@ function layersWithShapes(layers, switched) {
 export async function createVrcInput({ source, value, definition, name, label, encodeTexture, images, quest = false, include = WARDROBE.worn, dryRun = false }) {
   const { exportCustomizedVrm } = await import('../avatar-customize/vrm-export.js');
   // Read the VRM face inventory before planning appearance parameters so
-  // its manual-expression selector can reserve its 8-bit sync budget.
+  // its manual-expression selector and the emotes can reserve their sync budget.
   const sourceBytes = await source.arrayBuffer();
   const sourceModel = parseModel(sourceBytes).model;
   const full = withExistingNodes(definition, sourceModel);
@@ -333,12 +373,12 @@ export async function createVrcInput({ source, value, definition, name, label, e
     name: 'MetaRoom/Face/Manual', label: '表情 / Expressions', toggle: false, initial: 0,
     items: manualExpressions.map((expression) => ({
       id: expression.id,
-      label: ({ joy: '喜び / Joy', angry: '怒り / Angry', sorrow: '悲しみ / Sorrow', fun: '楽しみ / Fun' })[expression.preset]
-        ?? expression.name
+      label: EXPRESSION_LABELS[expression.id] ?? expression.name
     }))
   } : null;
-  const plan = createVrcPlan(definition, value, label, { quest, reservedBits: faceParameter ? 8 : 0, dropped: usage.dropped });
+  const plan = createVrcPlan(definition, value, label, { quest, reservedBits: faceParameter ? 16 : 8, dropped: usage.dropped });
   if (faceParameter) plan.parameters.push(faceParameter);
+  plan.parameters.push(EMOTE_PARAMETER);
   // Materials that only dropped meshes use are not in the exported VRM.
   const vrmMaterials = sourceModel.extensions?.VRM?.materialProperties ?? [];
   const usedMaterials = new Set(sourceModel.nodes.filter(({ mesh, name: node }) => mesh !== undefined && !usage.dropped.has(node))
