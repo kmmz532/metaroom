@@ -105,7 +105,7 @@ class Screen {
     const { phase, question, answers, scores, endsAt } = quiz.state;
     const current = QUESTIONS[question];
     const score = Object.entries(scores).map(([id, points]) => `${id} ${points}点`).join('、');
-    this.quiz.textContent = phase === 'waiting' ? 'クイズ: 青い板の近くで出題できます'
+    this.quiz.textContent = phase === 'waiting' ? 'クイズ: 奥の板の近くで出題できます'
       : phase === 'question' ? `${current.text} 残り${Math.max(0, Math.ceil(endsAt - this.world.time))}秒`
         : `正解は「${current.choices[current.answer]}」${score && `（${score}）`}`;
     const list = this.world.actionsFor(this.id).flatMap((action) => {
