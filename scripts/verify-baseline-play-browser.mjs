@@ -318,7 +318,8 @@ async function background(page) {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value ? 'hidden' : 'visible' });
     document.dispatchEvent(new Event('visibilitychange'));
   }, hidden);
-  await place(page, [0, 0, 4], NORTH);
+  // An open lane: a slow machine may walk far before the page is hidden.
+  await place(page, [1.5, 0, 4], NORTH);
   await page.keyboard.down('KeyW');
   await until(page, 'walk before hiding', () => globalThis.baseline.player.group.position.z < 3.8);
   await setHidden(true);
