@@ -177,3 +177,20 @@ test('a blocked declared approach pose fails with a reason instead of pushing in
   assert.equal(interaction.run(), action);
   assert.equal(interaction.isApproaching(), true);
 });
+
+test('an approach follows a small move but stops when the target leaves the approach range', () => {
+  let used = 0;
+  const failures = [];
+  const action = { target: { x: 2, y: 1, z: 0 }, reach: 1, run: () => used++ };
+  const { hooks, interaction } = setup(action);
+  hooks.on('action:approach-failed', ({ reason }) => failures.push(reason));
+  assert.equal(interaction.run(), action);
+  action.target.x = 2.3;
+  interaction.update(.05);
+  assert.equal(interaction.isApproaching(), true);
+  action.target.x = 9;
+  interaction.update(.05);
+  assert.equal(interaction.isApproaching(), false);
+  assert.deepEqual(failures, ['target-moved']);
+  assert.equal(used, 0);
+});

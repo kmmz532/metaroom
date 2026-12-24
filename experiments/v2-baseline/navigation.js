@@ -13,10 +13,11 @@ export function createBaselineNavigation({ worldId, spawns, currentRoom, apply }
     current: { worldId, roomId: currentRoom, spawnId: 'entrance' },
     apply
   });
+  const destination = roomId => ({ worldId, roomId, spawnId: 'entrance' });
   return {
     registry,
-    arrival: roomId => registry.resolveSync({ worldId, roomId, spawnId: 'entrance' }),
-    visit: roomId => transition.request({ worldId, roomId, spawnId: 'entrance' }),
+    destination,
+    visit: roomId => transition.request(destination(roomId)),
     current: transition.current,
     inProgress: transition.inProgress
   };

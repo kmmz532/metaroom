@@ -46,6 +46,31 @@ test('duplicate requests and cancel cannot double-teleport', async () => {
   assert.equal((await transition.request(annex)).ok, true);
 });
 
+test('cancel ends a stalled preparation at once, and its late end changes nothing', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const applied = [];
+  const transition = setup(({ destination }) => applied.push(destination.roomId));
+  const stalled = transition.request(annex, { prepare: () => gate });
+  await Promise.resolve();
+  assert.equal(transition.cancel(), true);
+  assert.equal((await stalled).code, 'transition-cancelled');
+  assert.equal(transition.inProgress(), false);
+  assert.equal(transition.cancel(), false);
+  assert.equal((await transition.request(lobby)).ok, true);
+  release();
+  await new Promise(resolve => setTimeout(resolve));
+  assert.deepEqual(applied, ['lobby']);
+  assert.deepEqual(transition.current(), lobby);
+});
+
+test('an arrival that throws is refused by the synchronous resolver too', t => {
+  t.mock.method(console, 'error', () => {});
+  const registry = createDestinationRegistry();
+  registry.register(annex, () => { throw new Error('broken'); });
+  assert.deepEqual(registry.resolveSync(annex), { ok: false, code: 'transition-failed' });
+});
+
 test('baseline menu navigation resolves through the destination registry', async () => {
   const { createBaselineNavigation } = await import('../experiments/v2-baseline/navigation.js');
   const applied = [];

@@ -135,53 +135,63 @@ export function createPortals({
     update(dt) {
       const current = active;
       if (!current) return false;
-      const info = { portal: current.portal, from: current.from, to: current.to };
-      if (current.phase === 'prepare') {
-        if (current.portal.prepare && !current.portal.prepare(dt, info)) return false;
-        current.phase = 'crossing';
+      // 演出や移動先の指定が失敗しても、操作できない状態を残さない
+      try {
+        return advance(current, dt);
+      } catch (error) {
+        console.error(error);
+        if (current.phase === 'finish') active = null;
+        else fail(current, 'transition-failed');
+        return false;
       }
-      if (current.phase === 'crossing') {
-        let destination = current.portal.destination?.(current.from);
-        let arrivalYaw;
-        if (current.portal.destinationRef) {
-          const resolved = destinations?.resolveSync(current.portal.destinationRef(current.from))
-            ?? { ok: false, code: 'no-destination-registry' };
-          const pos = resolved.arrival?.position;
-          destination = Array.isArray(pos) ? { x: pos[0], z: pos[2] } : pos;
-          arrivalYaw = resolved.arrival?.yaw;
-          if (!resolved.ok || !destination || !Number.isFinite(destination.x) || !Number.isFinite(destination.z)) {
-            active = null;
-            hooks?.emit('portal:failed', {
-              id: current.portal.id, from: current.from, to: current.to,
-              code: resolved.ok ? 'invalid-arrival' : resolved.code
-            });
-            return false;
-          }
-        }
-        if (current.portal.teleport) {
-          player.position.x = destination.x;
-          player.position.z = destination.z;
-          const facing = arrivalYaw ?? current.portal.facing?.(current.from);
-          if (facing !== undefined) {
-            player.rotation.y = facing;
-            view.setYaw?.(facing);
-          }
-        }
-        const walking = current.portal.teleport
-          ? false
-          : walkToward(dt, current.portal.waypoint?.(current.from, player.position, destination) ?? destination);
-        if (Math.hypot(player.position.x - destination.x, player.position.z - destination.z) < 0.001) {
-          room = current.to;
-          current.phase = 'finish';
-          hooks?.emit('portal:enter', { id: current.portal.id, from: current.from, to: current.to });
-          if (current.portal.teleport && !current.portal.finish && active === current) active = null;
-        }
-        return walking;
-      }
-      if (!current.portal.finish || current.portal.finish(dt, info)) active = null;
-      return false;
     }
   };
+  function fail(current, code) {
+    active = null;
+    hooks?.emit('portal:failed', { id: current.portal.id, from: current.from, to: current.to, code });
+    return false;
+  }
+  function advance(current, dt) {
+    const info = { portal: current.portal, from: current.from, to: current.to };
+    if (current.phase === 'prepare') {
+      if (current.portal.prepare && !current.portal.prepare(dt, info)) return false;
+      current.phase = 'crossing';
+    }
+    if (current.phase === 'crossing') {
+      let destination = current.portal.destination?.(current.from);
+      let arrivalYaw;
+      if (current.portal.destinationRef) {
+        const resolved = destinations?.resolveSync(current.portal.destinationRef(current.from))
+          ?? { ok: false, code: 'no-destination-registry' };
+        const pos = resolved.arrival?.position;
+        destination = Array.isArray(pos) ? { x: pos[0], z: pos[2] } : pos;
+        arrivalYaw = resolved.arrival?.yaw;
+        if (!resolved.ok) return fail(current, resolved.code);
+      }
+      if (!Number.isFinite(destination?.x) || !Number.isFinite(destination.z)) return fail(current, 'invalid-arrival');
+      if (current.portal.teleport) {
+        const facing = arrivalYaw ?? current.portal.facing?.(current.from);
+        player.position.x = destination.x;
+        player.position.z = destination.z;
+        if (facing !== undefined) {
+          player.rotation.y = facing;
+          view.setYaw?.(facing);
+        }
+      }
+      const walking = current.portal.teleport
+        ? false
+        : walkToward(dt, current.portal.waypoint?.(current.from, player.position, destination) ?? destination);
+      if (Math.hypot(player.position.x - destination.x, player.position.z - destination.z) < 0.001) {
+        room = current.to;
+        current.phase = 'finish';
+        hooks?.emit('portal:enter', { id: current.portal.id, from: current.from, to: current.to });
+        if (current.portal.teleport && !current.portal.finish && active === current) active = null;
+      }
+      return walking;
+    }
+    if (!current.portal.finish || current.portal.finish(dt, info)) active = null;
+    return false;
+  }
 
   // 出入口を追加する。取り消す関数を返す
   function add(portal) {
@@ -225,6 +235,7 @@ export default function portal({ actions = true, ...options }) {
       context.register('movement', 'portal', api.controller);
       // 出入口を通っている間は、近くの操作を選ばない
       context.hooks.guard('action:find', () => !api.current());
+      context.hooks.on('portal:failed', () => context.ui?.showToast?.(context.t('portal.failed')));
       // auto の出入口は、届く距離に入ったら使う（入ったまま戻ってこないよう、出るまで同じ出入口は使わない）
       let inside = new Set();
       context.hooks.on('player:before-update', () => {

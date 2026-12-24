@@ -1,6 +1,7 @@
 // Stable geometry for both the browser and headless regression/benchmark runs.
 import * as THREE from 'three';
-import { Door, DOOR_ID } from './device-state.js';
+import { ObjectView } from 'metaroom';
+import { Door, DOOR_ID, Marker } from './device-state.js';
 
 export const FIXTURE_VERSION = 1;
 export const AREAS = {
@@ -126,15 +127,8 @@ export function portalDefinitions(navigation = null) {
   return PORTALS.map(({ id, from, to, position }) => ({
     id, rooms: [from, to], anchor: position, reach: .6, name: to, verb: 'Enter',
     teleport: true,
-    destination: () => {
-      const resolved = navigation?.arrival(to);
-      if (resolved?.ok) {
-        const [x, , z] = resolved.arrival.position;
-        return { x, z };
-      }
-      return SPAWNS[to];
-    },
-    facing: () => navigation?.arrival(to)?.arrival?.yaw ?? SPAWNS[to].yaw
+    ...(navigation ? { destinationRef: () => navigation.destination(to) }
+      : { destination: () => SPAWNS[to], facing: () => SPAWNS[to].yaw })
   }));
 }
 
@@ -150,6 +144,12 @@ export function baselineDevice(world, activeRoom, onChange = () => {}) {
         onChange(door.state.open, door.state.count);
       };
       context.entities.place(DOOR_ID, door, { prompts: false, onChange: show });
+      context.entities.define('marker', Marker, { prompts: false, view: marker => {
+        const view = new ObjectView(marker);
+        view.name = marker.id;
+        view.add(new THREE.Mesh(new THREE.BoxGeometry(.3, .3, .3), new THREE.MeshStandardMaterial({ color: 0xc9a34f })));
+        return view;
+      } });
       show();
       const change = () => context.entities.perform(door, 'toggle');
       const action = (id, room, get) => {

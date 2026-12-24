@@ -43,7 +43,7 @@ async function start() {
       player.view.setYaw(arrival.yaw);
     }
   });
-  host.use(portal({ room: 'lab', player: { group: player.group }, portals: portalDefinitions(navigation),
+  host.use(portal({ room: 'lab', player: { group: player.group }, portals: portalDefinitions(navigation), destinations: navigation.registry,
     view: { setYaw: yaw => player.view.setYaw(yaw) },
     posture: { isSitting: () => player.sitState.active, isJumping: () => player.movement.jump.active,
       isProne: () => player.movement.isProne() }
@@ -105,7 +105,7 @@ async function start() {
     if (portals.isUsing() || navigation.inProgress() || player.sitState.active ||
         player.movement.jump.active || player.movement.isProne() ||
         player.group.position.y !== 0) return false;
-    navigation.visit(id);
+    navigation.visit(id).then(({ ok }) => { if (!ok) app.showToast('Travel failed. You stayed in place.'); });
     return true;
   }
   for (const id of Object.keys(SPAWNS))
@@ -115,7 +115,7 @@ async function start() {
   // Local experiment only; the normal Sample does not load this page.
   if (new URLSearchParams(location.search).has('debug')) {
     globalThis.baseline = {
-      app, player, portals, world, visit, door: host.plugins.get('baseline-device').door, probes: PROBES,
+      app, player, portals, world, visit, navigation, door: host.plugins.get('baseline-device').door, probes: PROBES,
       performance: () => app.performance?.data(),
       resetPerformance: () => app.performance?.reset(),
       rendererInfo: () => ({ memory: { ...app.renderer.info.memory }, render: { ...app.renderer.info.render } })

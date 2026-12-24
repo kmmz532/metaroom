@@ -29,7 +29,12 @@ export function createDestinationRegistry() {
     resolveSync(destination) {
       const entry = destinations.get(destinationKey(destination));
       if (!entry) return { ok: false, code: 'unknown-destination' };
-      const arrival = entry.resolve({ ...entry.destination });
+      let arrival;
+      try { arrival = entry.resolve({ ...entry.destination }); }
+      catch (error) {
+        console.error(error);
+        return { ok: false, code: 'transition-failed' };
+      }
       if (!arrival || typeof arrival !== 'object' || arrival instanceof Promise) {
         return { ok: false, code: 'invalid-arrival' };
       }
@@ -47,7 +52,8 @@ export function createDestinationRegistry() {
 
 // One transition at a time: duplicate requests while preparing are refused
 // as 'transition-in-progress' (button mashing cannot double-teleport),
-// cancel() aborts before commit, and any failure leaves `current` intact.
+// cancel() ends the request before commit without waiting for a stalled
+// preparation, and any failure leaves `current` intact.
 export function createTransition({ registry, current, apply }) {
   let state = current ?? null;
   let pending = null;
@@ -55,27 +61,33 @@ export function createTransition({ registry, current, apply }) {
     current: () => state,
     inProgress: () => pending !== null,
     cancel() {
-      if (!pending) return false;
-      pending.cancelled = true;
+      if (!pending || pending.committing) return false;
+      pending.cancel({ ok: false, code: 'transition-cancelled', current: state });
+      pending = null;
       return true;
     },
     async request(destination, { prepare } = {}) {
       if (pending) return { ok: false, code: 'transition-in-progress', current: state };
-      const token = { cancelled: false };
+      const token = { committing: false };
+      const cancelled = new Promise(resolve => { token.cancel = resolve; });
       pending = token;
-      try {
-        const resolved = await registry.resolve(destination);
-        if (!resolved.ok) return { ...resolved, current: state };
-        if (prepare) await prepare(resolved);
-        if (token.cancelled) return { ok: false, code: 'transition-cancelled', current: state };
-        await apply(resolved);
-        state = resolved.destination;
-        return { ok: true, destination: state, arrival: resolved.arrival };
-      } catch {
-        return { ok: false, code: 'transition-failed', current: state };
-      } finally {
-        if (pending === token) pending = null;
-      }
+      const travel = async () => {
+        try {
+          const resolved = await registry.resolve(destination);
+          if (!resolved.ok) return { ...resolved, current: state };
+          if (prepare && pending === token) await prepare(resolved);
+          if (pending !== token) return null; // cancelled: the caller already has its result
+          token.committing = true;
+          await apply(resolved);
+          state = resolved.destination;
+          return { ok: true, destination: state, arrival: resolved.arrival };
+        } catch {
+          return { ok: false, code: 'transition-failed', current: state };
+        } finally {
+          if (pending === token) pending = null;
+        }
+      };
+      return Promise.race([cancelled, travel()]);
     }
   };
 }

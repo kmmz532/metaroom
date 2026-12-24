@@ -269,6 +269,7 @@
   "object.held": "ほかの人が持っています",
   "object.notHeld": "持っていません",
   "object.unavailable": "操作できませんでした",
+  "portal.failed": "移動できませんでした",
   "object.failed": "処理中にエラーが発生しました",
   "object.too-many": "これ以上増やせません",
   "object.too-far": "離れすぎています",
