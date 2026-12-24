@@ -175,7 +175,8 @@ test('描画先は id か要素で選べ、既定の要素だけは無ければ�
     assert.equal(mine.names.size, 0);
     assert.equal(mine.removed, false);
   }
-  assert.throws(() => resolveContainer('typo', doc), /container には.*typo/);
+  assert.throws(() => resolveContainer('typo', doc), /container には.*typo$/);
+  assert.throws(() => resolveContainer('later', { ...doc, readyState: 'loading' }), /より後に書いた要素/);
   assert.throws(() => resolveContainer(undefined, { body: null, write() {} }), /<body> の中/);
   const early = { ...doc, body: null, write(html) { assert.equal(html, '<body>'); this.body = doc.body; } };
   assert.equal(resolveContainer(undefined, early).element.id, 'canvas-container');

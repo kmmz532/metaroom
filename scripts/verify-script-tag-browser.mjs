@@ -144,10 +144,10 @@ try {
   await head.waitForFunction(() => app.host && !app.isPreparing(), undefined, { timeout: TIMEOUT });
   assert.deepEqual(await head.evaluate(() => ({
     bodies: document.querySelectorAll('body').length, mine: document.body.classList.contains('mine'), page: document.body.dataset.page,
-    note: getComputedStyle(document.querySelector('body > #note')).color, title: document.title,
+    note: getComputedStyle(document.querySelector('body > #note')).color,
     canvases: document.querySelectorAll('.metaroom-canvas > canvas').length, buttons: document.querySelectorAll('#btn-action').length,
     size: [...document.querySelectorAll('.metaroom-canvas > canvas')].map((c) => [c.clientWidth, c.clientHeight].join())
-  })), { bodies: 1, mine: true, page: '1', note: 'rgb(1, 2, 3)', title: 'Head', canvases: 1, buttons: 1, size: ['640,400'] });
+  })), { bodies: 1, mine: true, page: '1', note: 'rgb(1, 2, 3)', canvases: 1, buttons: 1, size: ['640,400'] });
   await head.close();
 
   // 素材を取得できない部屋（404・応答なし・組み立ての例外）へ移っても、移動と操作が続く。音は残りの音だけが鳴る

@@ -20,7 +20,8 @@ export function resolveContainer(container = DEFAULT_CONTAINER, doc = document) 
     doc.body.prepend(element);
   }
   if (typeof element?.append !== 'function')
-    throw new Error(`createMetaroom: container には、ページにある要素の id か要素を指定してください: ${container}`);
+    throw new Error(`createMetaroom: container には、ページにある要素の id か要素を指定してください: ${container}`
+      + (doc.readyState === 'loading' ? '（<script> より後に書いた要素は、まだ参照できません）' : ''));
   const marked = element !== doc.body && !element.classList.contains('metaroom-canvas');
   if (marked) element.classList.add('metaroom-canvas');
   return {
