@@ -146,7 +146,7 @@ export function portalDefinitions(navigation = null) {
   }));
 }
 
-// Existing Plugin Host and SharedStates are entry points to the logical state.
+// The Plugin Host is the entry point to the logical state.
 export function baselineDevice(world, activeRoom, onChange = () => {}, { requestToggle = null } = {}) {
   return {
     id: 'baseline-device',
@@ -159,11 +159,6 @@ export function baselineDevice(world, activeRoom, onChange = () => {}, { request
         if (event.object.id === DOOR_ID) notify(event.object);
       }));
       notify(runtime.read(DOOR_ID));
-      context.shared.define('baseline:door-open', {
-        read: world.isOpen,
-        apply: value => applyDoorAction(runtime, 'set-open', value),
-        validate: value => typeof value === 'boolean'
-      });
       const change = () => requestToggle ? requestToggle() : applyDoorAction(runtime, 'toggle');
       const action = (id, room, get) => {
         const available = () => world.presentationActive() && activeRoom() === room;

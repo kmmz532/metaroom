@@ -48,15 +48,7 @@ export function collectCatalog(root = '.') {
     .map(([name, uses]) => ({ name, uses, known: isKnownHook(name) }))
     .sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name));
 
-  const shared = { value: 0, define: 0, defineFiles: [] };
-  for (const { file, text } of sources) {
-    shared.value += [...text.matchAll(/\.shared\.value\(/g)].length;
-    const defines = [...text.matchAll(/\.shared\.define\(/g)].length;
-    if (defines) {
-      shared.define += defines;
-      shared.defineFiles.push(file);
-    }
-  }
+  const places = sources.reduce((sum, { text }) => sum + [...text.matchAll(/\bentities\.place\(/g)].length, 0);
 
   const largest = sources
     .map(({ file, text }) => ({ file, lines: text.split('\n').length - 1 }))
@@ -68,7 +60,7 @@ export function collectCatalog(root = '.') {
     areas,
     hooks,
     knownHooks: KNOWN_HOOKS.size,
-    shared,
+    places,
     largest,
     exports: Object.keys(pkg.exports ?? {}),
   };
@@ -91,10 +83,9 @@ export function catalogMarkdown(catalog) {
   for (const { name, uses } of catalog.hooks) lines.push(`| ${name} | ${uses} |`);
   lines.push(
     '',
-    '## 共有State',
+    '## 共有する物',
     '',
-    `- 宣言形 \`shared.value\` 呼び出し: ${catalog.shared.value}件`,
-    `- 手書き \`shared.define\` 呼び出し: ${catalog.shared.define}件（${catalog.shared.defineFiles.join(', ') || 'なし'}）`,
+    `- \`entities.place\` 呼び出し: ${catalog.places}か所`,
     '',
     '## 大きいファイル（上位10）',
     '',

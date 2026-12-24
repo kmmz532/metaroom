@@ -2,7 +2,7 @@
 // アバター・送る姿勢・参加者の動かし方・座席・部屋・毎フレームの更新は createPlayer の戻り値（context.player）と、
 // チャットの表示は chat プラグイン（あれば）とつなぐ。
 // options は createMultiplayer と同じ（multiplayer.js の先頭に一覧がある）。指定した項目は既定のものを置き換える。
-// 戻り値の API: locks（共有のロック）・flush(key)・isConnected()・isHost()・selfId()・hostId()・isSeatOccupied(seat)・hostCharacter(id, read)・memberLabel(id)・members()・
+// 戻り値の API: isConnected()・isHost()・selfId()・hostId()・isSeatOccupied(seat)・hostCharacter(id, read)・memberLabel(id)・members()・
 // shareScreen(stream)・openPanel()・isPanelOpen()・leave()
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
@@ -34,7 +34,7 @@ export default function multiplayer(options = {}) {
         },
         ...options,
         independentNetwork: true,
-        host: { hooks: context.hooks, shared: context.shared, registries: { register: context.register } }
+        host: { hooks: context.hooks, registries: { register: context.register } }
       });
       context.hooks.on('simulation:tick', (dt,info) => {
         try { updateNetwork(dt,info); } catch (error) { console.warn('Multiplayer network update failed', error); }

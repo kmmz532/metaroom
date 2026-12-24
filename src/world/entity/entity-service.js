@@ -139,8 +139,10 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
   function perform(target, name, value = null) {
     const id = typeof target === 'string' ? target : target?.id;
     if (!placed.has(id)) return Promise.resolve({ ok: false, reason: 'object.unavailable' });
+    // 参加中かどうかで結果が変わらないよう、いつも送れる形にしてから渡す
+    const action = JSON.parse(JSON.stringify({ id, name, ...(value !== null && { value }) }));
     return new Promise((resolve) => {
-      queue.push({ action: { id, name, ...(value !== null && { value }) }, resolve });
+      queue.push({ action, resolve });
     });
   }
 

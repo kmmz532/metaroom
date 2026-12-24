@@ -317,70 +317,6 @@ export function createHooks() {
   };
 }
 
-// マルチプレイで共有する状態。key ごとに read（送る値）・apply（受け取った値）・validate（検証）を持つ
-export function createSharedStates() {
-  const states = new Map();
-  const DEFINE_KEYS = ['read', 'apply', 'validate', 'accept', 'equal', 'lock'];
-  function define(key, spec = {}) {
-    if (states.has(key)) throw new Error(`共有状態 ${key} はすでに定義されています`);
-    for (const name of Object.keys(spec))
-      if (!DEFINE_KEYS.includes(name)) throw new Error(`共有状態 ${key} の宣言に不明な項目 ${name} があります`);
-    if (typeof spec.read !== 'function' || typeof spec.apply !== 'function')
-      throw new Error(`共有状態 ${key} には read と apply が必要です`);
-    states.set(key, { validate: () => true, ...spec });
-    return () => states.delete(key);
-  }
-  return {
-    // spec: { read, apply, validate?, accept?, equal? }（equal は値が変わったかの比較。既定は Object.is。
-    // accept はホストから届いた値の検証。既定は validate）
-    define,
-    get: (key) => states.get(key),
-    keys: () => [...states.keys()],
-    // 宣言形の共有値。read/apply/validate を手書きせず、初期値と検証と変化時の処理だけ書く。
-    // 戻り値 { get, set, dispose }。set は検証に通れば値を変えて onChange を呼ぶ（通らなければ理由付きで失敗）
-    value(key, spec = {}) {
-      const VALUE_KEYS = ['initial', 'get', 'validate', 'accept', 'onChange', 'equal', 'lock', 'notifyOnEqual'];
-      for (const name of Object.keys(spec))
-        if (!VALUE_KEYS.includes(name)) throw new Error(`共有状態 ${key} の宣言に不明な項目 ${name} があります`);
-      const { initial, get, validate = () => true, accept, onChange = () => {}, equal, lock, notifyOnEqual = false } = spec;
-      if (get !== undefined && typeof get !== 'function')
-        throw new Error(`共有状態 ${key} の get は関数で指定してください`);
-      if (get && 'initial' in spec)
-        throw new Error(`共有状態 ${key} は initial と get を両方指定できません`);
-      // get を渡すと、値の持ち主は別にある（画面の現在URL・描いた絵など）。
-      // 送る値はその都度 get() で読み、届いた値との比較も get() の現在値で行う
-      let current = get ? get() : initial;
-      if (!validate(current)) throw new Error(`共有状態 ${key} の初期値が不正です`);
-      const same = equal ?? Object.is;
-      const readCurrent = () => (get ? get() : current);
-      // source は 'local'（自分の set）か 'remote'（ほかの参加者から届いた値）
-      const apply = (next, source = 'remote') => {
-        // notifyOnEqual: 値が同じでも「届いたこと」自体で分岐する持ち主（ball等）向け
-        if (!notifyOnEqual && same(readCurrent(), next)) return readCurrent();
-        current = next;
-        onChange(next, source);
-        return readCurrent();
-      };
-      const dispose = define(key, {
-        read: readCurrent,
-        apply: (next) => apply(next, 'remote'),
-        validate,
-        ...(accept ? { accept } : {}),
-        ...(equal ? { equal } : {}),
-        ...(lock ? { lock } : {})
-      });
-      return {
-        get: readCurrent,
-        set(next) {
-          if (!validate(next)) throw new Error(`共有状態 ${key} の値が不正です`);
-          return apply(next, 'local');
-        },
-        dispose
-      };
-    }
-  };
-}
-
 // アクションメニューの項目。group（tools など）ごとに並べる
 function createMenuRegistry() {
   const groups = new Map();
@@ -479,7 +415,6 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
     hooks,
     events: { on: hooks.on, emit: hooks.emit },
     registries,
-    shared: createSharedStates(),
     menu: createMenuRegistry(),
     settings: createRegistry(),
     plugins: new Map(),
@@ -574,16 +509,6 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
         host.use(plugin, options);
         disposers.push(() => host.unload(plugin.id));
         return host;
-      },
-      shared: {
-        define: track(host.shared.define),
-        get: host.shared.get,
-        keys: host.shared.keys,
-        value: (key, spec) => {
-          const handle = host.shared.value(key, spec);
-          disposers.push(handle.dispose);
-          return handle;
-        }
       },
       menu: {
         add: track(host.menu.add),

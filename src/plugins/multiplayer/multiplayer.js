@@ -1,7 +1,7 @@
 // マルチプレイ。@metaroom/p2p で部屋をつなぎ、次のものを参加者と共有する。
 //   - 参加者の位置・向き・姿勢・動作（変化がある間は毎秒15回、ない間は毎秒2回。ホストが中継する）
 //   - アバター（@metaroom/avatar で GLB に変換し、分割して送る。Private は暗号化する。共有の設定は保存する）
-//   - プラグインが context.shared.value / define で定義した状態（StateSync）と、同時に1人だけが操作するためのロック
+//   - context.entities に置いた物（entityTransport を通信路として渡す）
 //   - 表示名とチャット（chat プラグインの createChatRelay）・画面共有
 //
 // options
@@ -34,8 +34,6 @@
 //                             spatial は位置から、聞く人に対する音量と左右（{ gain, pan }）を求める
 //   chat:send（通知）を受け取り、発言を送る / chat:receive（書き換え）で届いた発言を書き換える
 //
-// 共有状態の spec に lock: true を指定すると、ロックを持っている参加者だけが書き換えられる。
-// accept(value) を指定すると、ホストから届いた値は validate の代わりにこれで確かめる
 import { getLocalBlinkClock } from '@metaroom/avatar/avatar-expression.js';
 import { applyClothVariants } from '@metaroom/avatar/avatar-remote.js';
 import { createSequenceFilter } from '@metaroom/p2p/links.js';
@@ -43,8 +41,6 @@ import { createMemberList } from '@metaroom/p2p/members.js';
 import { inviteUrl as roomInviteUrl, normalizeRoomCode, parseInviteHash } from '@metaroom/p2p/room-code.js';
 import { createScreenShare } from '@metaroom/p2p/screen-share.js';
 import { createStarSession, peerJsTransport } from '@metaroom/p2p/session.js';
-import { SharedLocks } from '@metaroom/p2p/shared-locks.js';
-import { StateSync } from '@metaroom/p2p/state-sync.js';
 import * as THREE from 'three';
 import { createAvatarLod } from '../../avatar/avatar-lod.js';
 import {
@@ -91,7 +87,7 @@ export function createMultiplayer({
   independentNetwork = false,
   bounds = DEFAULT_BOUNDS
 }) {
-  const { hooks, shared } = host;
+  const { hooks } = host;
   const showChatMessage = (message) => chat.show?.(message);
   const showChatBubble = (id, text, head) => chat.bubble?.(id, text, head);
   const removeChatBubble = (id) => chat.removeBubble?.(id);
@@ -114,7 +110,6 @@ export function createMultiplayer({
       status: showSessionStatus,
       open: onLinkOpen,
       message: onLinkMessage,
-      close: onLinkClose,
       members: (ids) => updateMembers(ids),
       call: (c, p) => screens.receive(c, p),
       leave: resetRoom
@@ -122,44 +117,6 @@ export function createMultiplayer({
   });
   const links = session.links,
     remotes = new Map();
-  const sharedLocks = new SharedLocks({
-    broadcast,
-    sendHost: (m) => broadcast(m),
-    isHost: () => session.isHost,
-    self: () => session.selfId
-  });
-  const stateSync = new StateSync({
-    broadcast,
-    send,
-    isHost: () => session.isHost,
-    // lock: true の状態はロックを持つ参加者だけが、それ以外はロックがないかロックを持つ参加者が書き換えられる
-    authorize: (key, sender) =>
-      shared.get(key)?.lock
-        ? sharedLocks.owner(key) === sender
-        : !sharedLocks.owner(key) || sharedLocks.owner(key) === sender,
-    isConnected: () => !!session.selfId && session.anyOpen()
-  });
-  // 共有状態は、持ち主のプラグインが context.shared.value（宣言形）で定義する。
-  // 後から定義されたものの登録と、取り消されたものの除去を、毎フレーム行う
-  const registeredStates = new Map(); // キー → 登録した spec
-  function registerSharedStates() {
-    for (const [key, spec] of registeredStates) {
-      if (shared.get(key) === spec) continue;
-      registeredStates.delete(key);
-      stateSync.fields.delete(key);
-      stateSync.baseline.delete(key);
-      stateSync.pending.delete(key);
-    }
-    for (const key of shared.keys()) {
-      if (registeredStates.has(key)) continue;
-      const spec = shared.get(key);
-      registeredStates.set(key, spec);
-      stateSync.register(key, {
-        ...spec,
-        validate: (value) => (session.isHost ? spec.validate : (spec.accept ?? spec.validate))(value)
-      });
-    }
-  }
   // ほかの参加者が座っている椅子か（腰を下ろした参加者が、座面の近くにいるか）
   function isSeatOccupied(seat) {
     for (const { character } of remotes.values()) {
@@ -479,8 +436,6 @@ export function createMultiplayer({
   function resetRoom() {
     hooks.emit('multiplayer:leave');
     relay.clear();
-    sharedLocks.reset();
-    stateSync.reset();
     avatars.reset();
     screens.closeAll();
     members.reset();
@@ -572,16 +527,10 @@ export function createMultiplayer({
   // 接続ごとの受信の状態（状態の通し番号と、ホストが受け付けた時刻）
   const linkState = new WeakMap();
   function onLinkOpen(c) {
-    registerSharedStates();
     stateGate.reset();
     characters.resend();
     linkState.set(c, { last: 0, sequences: createSequenceFilter() });
-    if (session.isHost) {
-      avatars.introduce(c);
-      stateSync.initial(c);
-      sharedLocks.initial(c);
-    }
-    stateSync.snapshot();
+    if (session.isHost) avatars.introduce(c);
     sendProfile();
     // 後から参加した人にも、ほかの参加者の表示名を知らせる
     relay.introduce(c);
@@ -671,8 +620,6 @@ export function createMultiplayer({
     return spatialFootstep(position, playerGroup.position, right);
   }
   function onLinkMessage(c, m) {
-    if (m.type?.startsWith?.('sync-')) registerSharedStates();
-    if (sharedLocks.receive(c, m) || stateSync.receive(m, c.peer, c)) return;
     if (m.type?.startsWith?.('avatar-')) {
       avatars.receive(c, m).catch((error) => console.warn('Avatar transfer failed', error));
       return;
@@ -726,15 +673,6 @@ export function createMultiplayer({
       remove(m.id);
     }
   }
-  // 参加者の姿と表示名は、続いて届く参加者の一覧の退出（members の onLeave）で片付ける。
-  // 先に消すと、退出の知らせに表示名を出せない
-  function onLinkClose(c) {
-    sharedLocks.drop(c.peer);
-    if (!session.isHost) {
-      sharedLocks.reset();
-      stateSync.reset();
-    }
-  }
   const start = (asHost) => session.start(asHost, normalizeRoomCode(input.value));
   panel.querySelector('[data-host]').onclick = () => start(true);
   panel.querySelector('[data-join]').onclick = () => start(false);
@@ -767,13 +705,6 @@ export function createMultiplayer({
   }
   document.addEventListener('visibilitychange', onVisibilityChange);
   function updateNetwork(dt, {woke=false,interrupted=false}={}) {
-    registerSharedStates();
-    try {
-      sharedLocks.tick();
-      stateSync.tick();
-    } catch (error) {
-      console.warn('Shared state update failed', error);
-    }
     avatars.update();
     sendLocalState(dt,woke||interrupted);
   }
@@ -926,14 +857,6 @@ export function createMultiplayer({
     broadcast({ type: 'state', seq: (stateSequence = (stateSequence + 1) >>> 0), time: performance.now(), id, ...state });
   }
 
-  // 共有状態を今すぐ送り、key の変更がホストに受け付けられるまで待つ
-  async function flushSharedState(key) {
-    registerSharedStates();
-    if (isConnected() && !session.isHost && !stateSync.revisions.has(key)) return false;
-    stateSync.tick();
-    return stateSync.settled(key);
-  }
-
   // プラグインを外すときに、部屋を離れて画面の部品を片付ける
   function dispose() {
     session.leave();
@@ -982,8 +905,6 @@ export function createMultiplayer({
     entityTransport,
     remoteStates,
     nextAutoBlinkIn,
-    locks: sharedLocks,
-    flush: flushSharedState,
     isConnected,
     isHost: () => session.isHost,
     selfId: () => session.selfId,

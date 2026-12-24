@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { createPluginHost } from '../../src/plugins.js';
+import { createEntityService } from '../../src/world/entity/entity-service.js';
 import { installGarden } from '../rooms/garden/install.js';
 import { createFambiaFactoryRoom } from '../rooms/fambia-factory/index.js';
 
@@ -34,7 +35,7 @@ test('garden and factory install from a plugin context', () => {
   };
   globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   try {
-    const host = createPluginHost({
+    const services = {
       t: (key) => key,
       ui: {
         dialog: { openDialog() {}, onDialogClose() {} },
@@ -43,7 +44,9 @@ test('garden and factory install from a plugin context', () => {
       },
       render: { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera() },
       invalidate() {}
-    });
+    };
+    const host = createPluginHost(services);
+    services.entities = createEntityService({ hooks: host.hooks, registries: host.registries, scene: services.render.scene, player: () => null });
     let garden;
     let factory;
     host.use({
@@ -57,6 +60,7 @@ test('garden and factory install from a plugin context', () => {
     assert.equal(typeof garden.installPlay, 'function');
     assert.ok(factory.colliders.length > 0);
     assert.ok(host.plugins.has('water'));
+    assert.ok(services.entities.get('garden-paint'));
     assert.ok(host.registries.of('room').has('garden'));
   } finally {
     globalThis.document = oldDocument;

@@ -27,6 +27,7 @@ import { summarizeDecisionHistory } from './decision-trace.js';
 import { DECISION_POLICIES, decisionBudget } from './decision-policy.js';
 import { buildMessages, examples, TOOL_SPECS } from './tool-specs.js';
 import { createBallPlay } from './ball-play.js';
+import { CompanionProfile } from './profile.js';
 import { createStyle, DEFAULT_STYLE, ROAM_RADIUS, STYLES } from './style.js';
 import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
 import { chooseSeat, nearbySeats, readSeatOrder, sequenceRequest } from './seating.js';
@@ -81,7 +82,6 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
       let companionName=cleanCompanionName(loadPref(pref('name'),''));
       const displayName=()=>companionName||t('aiCompanion.name');
       let customValues=loadPref(pref('customization'),{},v=>v&&typeof v==='object'&&!Array.isArray(v));
-      let receivedProfile=null;
       // 一覧にない値（外した標準アバターなど）は、最初のアバターにする
       const choices = { ...Object.fromEntries(avatars.map((a) => [a.id, a.name ?? a.id])), [BOX]: t('aiCompanion.avatar.box') };
       let choice = loadPref(pref('avatar'), avatars[0]?.id ?? BOX, (id) => id === CUSTOM || id in choices);
@@ -860,6 +860,7 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
       function frame(dt) {
         if(editingAvatar&&!editingAvatar())context.ui.dialog.closeDialog();
         updateGuest(dt);
+        shareProfile(dt);
         if (!body) return;
         if (!leads()) {
           if (body.isVisible()) {
@@ -979,9 +980,10 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         if (guest && typeof data?.text === 'string') show(cleanReply(data.text, 120), guest.body);
       });
       function dressGuest() {
-        if (!guest || !receivedProfile) return;
+        const received = profile.state.profile;
+        if (!guest || leads() || !validProfile(received)) return;
         const { body: target } = guest;
-        const { avatar, value, name } = receivedProfile;
+        const { avatar, value, name } = received;
         if (guest.name !== name) {
           guest.name = name;
           chat.bubbles.setName(ID, name || t('aiCompanion.name'), target.overhead);
@@ -990,7 +992,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         guest.avatar = avatar;
         target.setAvatar(avatar === BOX ? null : avatar, value).then(() => {
           // 読み込んでいる間に届いた調整を反映する
-          if (guest?.body === target && guest.avatar === avatar && receivedProfile?.avatar === avatar) target.customization?.set(receivedProfile.value);
+          const now = profile.state.profile;
+          if (guest?.body === target && guest.avatar === avatar && now?.avatar === avatar) target.customization?.set(now.value);
         }).catch((error) => {
           console.error('AI companion avatar failed', error);
           return target.setAvatar(null);
@@ -998,15 +1001,23 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
       }
       // 読み込んだアバターはほかの参加者が持っていないため、標準のアバターで表示してもらう
       const sharedAvatar = () => (choice === CUSTOM ? avatars[0]?.id ?? BOX : choice);
-      context.shared.value('ai-companion:appearance',{
-        get:()=>leads()?{name:companionName,avatar:sharedAvatar(),value:choice===CUSTOM?null:readCustomValue(customValues[choice])}:receivedProfile,
-        // 書き換えるのはホストだけとし、ほかの参加者からの変更は onChange で捨てる
-        validate:()=>true,
-        accept:v=>v===null||Boolean(v&&typeof v==='object'&&typeof v.name==='string'&&cleanCompanionName(v.name)===v.name&&(v.avatar===BOX||avatars.some(a=>a.id===v.avatar))&&(v.value===null||readCustomValue(v.value))),
-        equal:(a,b)=>JSON.stringify(a)===JSON.stringify(b),
-        onChange:v=>{if(leads())return;receivedProfile=v;dressGuest();}
+      const validProfile = (v) => typeof v?.name === 'string' && cleanCompanionName(v.name) === v.name &&
+        (v.avatar === BOX || avatars.some((a) => a.id === v.avatar)) && (v.value === null || Boolean(readCustomValue(v.value)));
+      const profile = new CompanionProfile(validProfile);
+      context.entities.place(`${ID}.profile`, profile, {
+        onChange: dressGuest
       });
-      hooks.on('multiplayer:leave',()=>{dropGuest();receivedProfile=null;});
+      // 動かしている間は、自分の設定を共有する。変わっていなければ何も送らない
+      let profileWait = 0;
+      function shareProfile(dt) {
+        profileWait -= dt;
+        if (profileWait > 0 || !leads()) return;
+        profileWait = 0.5;
+        const own = { name: companionName, avatar: sharedAvatar(), value: choice === CUSTOM ? null : readCustomValue(customValues[choice]) };
+        const { leader, profile: shared } = profile.state;
+        if (leader !== context.entities.selfId || JSON.stringify(shared) !== JSON.stringify(own)) context.entities.perform(profile, 'set', own);
+      }
+      hooks.on('multiplayer:leave', dropGuest);
       function updateGuest(dt) {
         const state = leads() ? null : character.received();
         if (!state) return dropGuest();

@@ -134,97 +134,18 @@ test('通知を受け取り、取り消せる', () => {
   assert.deepEqual(calls, [0.1]);
 });
 
-test('メニュー・共有状態を登録できる', () => {
+test('メニューの項目を登録できる', () => {
   const host = createPluginHost();
   host.use({
     id: 'furniture',
     setup(context) {
       context.menu.add('tools', { label: '家具配置' });
-      context.shared.define('furniture', { read: () => 1, apply() {} });
     }
   });
   assert.deepEqual(
     host.menu.list('tools').map((item) => item.label),
     ['家具配置']
   );
-  assert.deepEqual(host.shared.keys(), ['furniture']);
-  assert.equal(host.shared.get('furniture').validate(), true);
-  assert.throws(() => host.shared.get('x').read());
-});
-
-test('shared.value は宣言形で共有でき、不正値は理由付きで弾く', () => {
-  const host = createPluginHost();
-  const seen = [];
-  let handle;
-  host.use({ id: 'p', setup(context) {
-    handle = context.shared.value('lamp', { initial: true, validate: (v) => typeof v === 'boolean', onChange: (v) => seen.push(v) });
-  } });
-  assert.equal(handle.get(), true);
-  handle.set(false);
-  assert.deepEqual(seen, [false]);
-  assert.equal(host.shared.get('lamp').read(), false);
-  host.shared.get('lamp').apply(true);
-  assert.equal(handle.get(), true);
-  assert.throws(() => handle.set('yes'), /不正/);
-  host.unload('p');
-  assert.deepEqual(host.shared.keys(), []);
-});
-
-test('shared.value は lock/accept を持ち、同じ値では onChange せず、宣言ミスを弾く', () => {
-  const host = createPluginHost();
-  const seen = [];
-  const handle = host.shared.value('door', {
-    initial: 0,
-    validate: (v) => Number.isInteger(v),
-    accept: (v) => v >= 0,
-    lock: true,
-    onChange: (v, source) => seen.push([v, source])
-  });
-  handle.set(0);
-  assert.deepEqual(seen, []);
-  handle.set(1);
-  host.shared.get('door').apply(1);
-  host.shared.get('door').apply(2);
-  assert.deepEqual(seen, [[1, 'local'], [2, 'remote']]);
-  assert.equal(host.shared.get('door').lock, true);
-  assert.equal(host.shared.get('door').accept(-1), false);
-  assert.throws(() => host.shared.value('x', { initial: 'a', validate: (v) => typeof v === 'number' }), /初期値/);
-  assert.throws(() => host.shared.value('y', { initial: 0, onChnage() {} }), /不明な項目 onChnage/);
-  assert.throws(() => host.shared.define('z', { read: () => 0, apply() {}, bogus: 1 }), /不明な項目 bogus/);
-  assert.throws(() => host.shared.define('w', { read: () => 0 }), /read と apply/);
-  handle.dispose();
-});
-
-test('shared.value は get で値の持ち主が別にある場合も宣言形で書ける', () => {
-  const host = createPluginHost();
-  let owner = 3;
-  const seen = [];
-  const handle = host.shared.value('basket', {
-    get: () => owner,
-    validate: (v) => Number.isInteger(v) && v >= 0,
-    onChange: (v, source) => { owner = v; seen.push([v, source]); }
-  });
-  owner = 2; // 持ち主側で直接変わっても、送る値は現在値を読む
-  assert.equal(host.shared.get('basket').read(), 2);
-  assert.equal(handle.get(), 2);
-  host.shared.get('basket').apply(2); // 現在値と同じなら onChange しない
-  host.shared.get('basket').apply(5);
-  handle.set(5);
-  handle.set(1);
-  assert.deepEqual(seen, [[5, 'remote'], [1, 'local']]);
-  const arrivals = [];
-  const ball = host.shared.value('ball', {
-    get: () => owner,
-    equal: (a, b) => Math.abs(a - b) < 0.5,
-    notifyOnEqual: true,
-    onChange: (v) => arrivals.push(v)
-  });
-  host.shared.get('ball').apply(owner); // 同じ値でも「届いたこと」で分岐する持ち主には通知する
-  assert.deepEqual(arrivals, [owner]);
-  ball.dispose();
-  assert.throws(() => host.shared.value('both', { initial: 0, get: () => 0 }), /両方/);
-  assert.throws(() => host.shared.value('bad', { get: 0 }), /関数/);
-  handle.dispose();
 });
 
 test('フックは優先度順に呼び、filter は値を書き換え、guard は取りやめを判定する', () => {

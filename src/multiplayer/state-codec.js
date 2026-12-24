@@ -1,7 +1,7 @@
 const encoder = new TextEncoder(),
   decoder = new TextDecoder('utf-8', { fatal: true });
 const MAGIC = 0x4357;
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 export const COMPACT_POSITION_LIMIT = 32;
 export const POSITION_LIMIT = 2048;
 // Both formats preserve millimetre precision. Flag 2 selects int32 coordinates.

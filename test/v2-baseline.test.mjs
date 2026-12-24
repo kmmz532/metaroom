@@ -50,21 +50,16 @@ test('baseline can travel via current portal API in both directions', () => {
   }
 });
 
-test('baseline shared state validates type, applies presentation/collision and unregisters on unload', () => {
+test('the door action applies presentation and collision, and unloading the device keeps the state', () => {
   const { host, world } = createHeadlessBaseline();
-  const shared = host.shared.get('baseline:door-open');
-  assert.equal(shared.validate('true'), false);
-  assert.equal(shared.validate(true), true);
-  shared.apply(true);
+  assert.equal(applyDoorAction(world.runtime, 'set-open', 'true').ok, false);
+  applyDoorAction(world.runtime, 'set-open', true);
   assert.equal(world.runtime.read(DOOR_ID).version, 1);
-  assert.equal(shared.read(), true);
   assert.equal(world.door.mesh.visible, false);
-  shared.apply(false);
-  assert.equal(world.runtime.read(DOOR_ID).version, 2);
+  applyDoorAction(world.runtime, 'set-open', false);
   assert.equal(world.door.mesh.visible, true);
   assert.equal(world.rooms.annex.colliders.includes(world.door.data), true);
   assert.ok(host.unload('baseline-device'));
-  assert.equal(host.shared.get('baseline:door-open'), undefined);
   assert.equal(host.registries.of('interactable').has('baseline-board'), false);
   assert.equal(world.runtime.read(DOOR_ID).version, 2);
 });
