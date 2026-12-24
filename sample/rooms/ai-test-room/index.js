@@ -73,6 +73,28 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       run: () => resonance.triggerNode(index),
     }));
   }
+  // Use the same readable label treatment for all instrument controls.
+  const addControlLabel = (button, title, fontSize = 48) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#182b38';
+    ctx.fillRect(0, 0, 256, 96);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold ' + fontSize + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, 128, 48, 240);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.58, 0.22),
+      new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
+    );
+    label.position.set(button.position.x, 1.12, button.position.z);
+    resonance.group.add(label);
+  };
   // Separate controls outside the pitch ring avoid accidental notes while editing.
   const controls = [
     ['undo', resonanceText('undoName'), resonanceText('undo'), resonance.undoNote, 0x4fc3f7],
@@ -86,25 +108,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     );
     button.position.set((i - 1) * 0.65, 0.85, -3.3);
     resonance.group.add(button);
-    const labelCanvas = document.createElement('canvas');
-    labelCanvas.width = 256;
-    labelCanvas.height = 96;
-    const labelContext = labelCanvas.getContext('2d');
-    labelContext.fillStyle = '#182b38';
-    labelContext.fillRect(0, 0, 256, 96);
-    labelContext.fillStyle = '#ffffff';
-    labelContext.font = 'bold 48px sans-serif';
-    labelContext.textAlign = 'center';
-    labelContext.textBaseline = 'middle';
-    labelContext.fillText(verb, 128, 48);
-    const labelTexture = new THREE.CanvasTexture(labelCanvas);
-    labelTexture.colorSpace = THREE.SRGBColorSpace;
-    const label = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.58, 0.22),
-      new THREE.MeshBasicMaterial({ map: labelTexture, side: THREE.DoubleSide })
-    );
-    label.position.set(button.position.x, 1.12, button.position.z);
-    resonance.group.add(label);
+    addControlLabel(button, verb);
     exhibit('ai-test-resonance-' + id, () => ({
       target: { x: resonance.group.position.x + button.position.x, z: resonance.group.position.z + button.position.z },
       reach: 1.1, name, verb, run,
@@ -143,25 +147,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   }));
   // Label the two outer controls just like the central editing buttons.
   for (const [button, title] of [[modeButton, resonanceText('mode')], [tempoButton, resonanceText('speed')]]) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 96;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#182b38';
-    ctx.fillRect(0, 0, 256, 96);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 48px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(title, 128, 48);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    const label = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.58, 0.22),
-      new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
-    );
-    label.position.set(button.position.x, 1.12, button.position.z);
-    resonance.group.add(label);
+    addControlLabel(button, title);
   }
   // Memory controls occupy a second row, outside the pitch ring.
   for (let slot = 0; slot < 3; slot++) {
@@ -174,25 +160,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       );
       button.position.set((slot - 1) * 1.35 + (save ? -0.31 : 0.31), 0.85, -2.65);
       resonance.group.add(button);
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 96;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#182b38';
-      ctx.fillRect(0, 0, 256, 96);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 42px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(verb + ' ' + (slot + 1), 128, 48);
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      const label = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.58, 0.22),
-        new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
-      );
-      label.position.set(button.position.x, 1.12, button.position.z);
-      resonance.group.add(label);
+      addControlLabel(button, verb + ' ' + (slot + 1), 42);
       exhibit('ai-test-resonance-memory-' + slot + '-' + (save ? 'save' : 'load'), () => {
         const filled = resonance.hasMemory(slot);
         button.material.emissiveIntensity = filled ? 0.8 : 0.25;
