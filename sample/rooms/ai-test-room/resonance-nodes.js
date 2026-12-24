@@ -9,6 +9,7 @@ export function createResonanceNodes(THREE, options = {}) {
     position = { x: 6.5, y: 0, z: -6.5 },
     radius = 2.4,
     nodeCount = 7,
+    translate = (key, fallback) => fallback,
     playAudioTone = () => {},
   } = options;
 
@@ -50,16 +51,16 @@ export function createResonanceNodes(THREE, options = {}) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 42px sans-serif';
-    ctx.fillText('Resonance Nodes', plateCanvas.width / 2, 72);
+    ctx.fillText(translate('title', 'Resonance Nodes'), plateCanvas.width / 2, 72);
     ctx.fillStyle = '#81d4fa';
     ctx.font = '28px sans-serif';
     ctx.fillText('by Gemini', plateCanvas.width / 2, 110);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Walk (auto) or interact; Save / Load 1–3', plateCanvas.width / 2, 140);
+    ctx.fillText(translate('guide', 'Walk (auto) or interact; Save / Load 1–3'), plateCanvas.width / 2, 140);
     ctx.fillStyle = '#4fc3f7';
-    ctx.fillText('Blue: auto / Violet: manual composition', plateCanvas.width / 2, 170);
+    ctx.fillText(translate('modeGuide', 'Blue: auto / Violet: manual composition'), plateCanvas.width / 2, 170);
     ctx.fillStyle = '#ffb74d';
-    ctx.fillText('Amber ring: replaying', plateCanvas.width / 2, 198);
+    ctx.fillText(translate('replayGuide', 'Amber ring: replaying'), plateCanvas.width / 2, 198);
   }
 
   const plateTexture = staticCanvasTexture(plateCanvas);
