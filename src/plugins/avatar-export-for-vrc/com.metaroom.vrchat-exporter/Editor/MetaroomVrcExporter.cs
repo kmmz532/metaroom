@@ -690,7 +690,7 @@ namespace MetaRoom
             var transforms = root.GetComponentsInChildren<Transform>(true).ToLookup(transform => transform.name);
             var renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             controller.RemoveLayer(0);
-            foreach (var layer in data.quest ? new Layer[0] : data.layers)
+            foreach (var layer in data.layers)
             {
                 var machine = new AnimatorStateMachine { name = "Appearance " + controller.layers.Length };
                 AssetDatabase.AddObjectToAsset(machine, controller);
@@ -743,11 +743,11 @@ namespace MetaRoom
             // Face expressions share one FX layer. Manual selection is one
             // synced Int parameter; GestureLeft/Right are built-in read-only
             // inputs and are never added to Expression Parameters.
-            if (!data.quest && data.facePlan != null)
+            if (data.facePlan != null)
                 AddFaceLayer(controller, root, data, blendShapeProxy);
             // Quest keeps the parameter list identical to PC (VRChat syncs
-            // cross-platform parameters by position) but animates none of
-            // them: the appearance is baked at export time.
+            // cross-platform parameters by position), but its mobile shader
+            // has baked colours, so nothing animates the colour parameters.
             if (!data.quest)
                 foreach (var color in data.colors ?? new ColorParameter[0])
                     AddColorLayer(controller, root, color);
@@ -1580,14 +1580,13 @@ namespace MetaRoom
                 AssetDatabase.CreateAsset(asset, AssetDatabase.GenerateUniqueAssetPath(folder + "/Expressions.asset"));
                 return asset;
             }
-            if (input.quest) return Page(new Control[0]);
             var root = input.parameters.Where(parameter => !parameter.toggle).Select(parameter => Link(parameter.label,
                 Page(parameter.items.Select((item, index) => Toggle(item.label, parameter.name,
                     parameter.name == ManualFaceParameter ? index + 1 : index)).ToArray()))).ToList();
             var parts = input.parameters.Where(parameter => parameter.toggle)
                 .Select(parameter => Toggle(parameter.label, parameter.name, 1)).ToArray();
             if (parts.Length > 0) root.Add(Link("Parts / パーツ", Page(parts)));
-            var colors = (input.colors ?? new ColorParameter[0]).Select(color => new Control
+            var colors = (input.quest || input.colors == null ? new ColorParameter[0] : input.colors).Select(color => new Control
             {
                 name = color.label, type = Control.ControlType.RadialPuppet,
                 parameter = new Control.Parameter { name = color.name }

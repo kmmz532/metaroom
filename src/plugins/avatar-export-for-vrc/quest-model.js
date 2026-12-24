@@ -2,10 +2,11 @@
 // 見た目を焼き込んだ VRM 0.x（vrm-export.js の出力）を受け取り、次の処理を行う。
 //   - 揺れる骨を束ね、不要になった骨の重みを残る骨へ移す
 //   - 切り抜き（cutout）を実際の形に切り、面を減らし、1つのメッシュにまとめる
+//   - 切り替える部品に、体の内側へ畳むモーフ（Hide …）を付ける
 //   - テクスチャを1枚に並べ直し、材質を不透明・半透明の2つにする
 import { RANK_LIMITS } from './performance.js';
 import {
-  addAtlas, addMaterial, buildAtlas, canvasImages, countTriangles, cutTransparent, foldHidden, moveWeights, openVrm,
+  addAtlas, addHideShape, addMaterial, anchorsOf, buildAtlas, canvasImages, countTriangles, cutTransparent, foldHidden, moveWeights, openVrm,
   planSprings, readParts, readTints, replaceMeshes, simplify, weightedBones
 } from './model-parts.js';
 
@@ -13,11 +14,13 @@ export const QUEST_LIMITS = RANK_LIMITS.quest.Medium;
 const ATLAS_SIZE = 2048;
 
 // 服などのすぐ下にあり、外から見えない面を除く。面を減らしたときに下の肌が突き抜けることも防ぐ。
-// 揺れる髪のように別々に動くものの下は残すため、同じ骨に付く面だけを覆いとみなす
-function removeCovered(parts, transparent) {
+// 揺れる髪のように別々に動くものの下は残すため、同じ骨に付く面だけを覆いとみなす。
+// 外せる服（switched）の下は、外したときに見えるため除かない
+function removeCovered(parts, transparent, switched) {
   const REACH = 0.015;
   const LOOSE = 0.03; // ゆとりのある服の下は、除かずに重なりの枚数だけ内側へ寄せる
   const SINK = 0.004;
+  const MAX_LAYERS = 3; // 同時に着ない服の重なりで、寄せすぎない
   const START = 0.00002;
   const cellOf = (value) => Math.floor(value / REACH);
   const grid = new Map();
@@ -64,10 +67,10 @@ function removeCovered(parts, transparent) {
     if (part.targets.size) return part; // 顔は表情で動く
     const covered = new Map();
     const isCovered = (vertex) => {
-      if (!covered.has(vertex)) covered.set(vertex, coversOf(vertex, REACH) > 0);
+      if (!covered.has(vertex)) covered.set(vertex, coversOf(vertex, REACH, true) > 0);
       return covered.get(vertex);
     };
-    const coversOf = (vertex, reach) => {
+    const coversOf = (vertex, reach, fixedOnly = false) => {
       const origin = point(part, vertex);
       const direction = [0, 1, 2].map((k) => part.normal[vertex * 3 + k]);
       const joints = jointsOf(part, vertex);
@@ -78,7 +81,7 @@ function removeCovered(parts, transparent) {
         for (let y = from[1]; y <= to[1]; y++)
           for (let z = from[2]; z <= to[2]; z++)
             for (const entry of grid.get(`${x},${y},${z}`) ?? [])
-              if (entry.part !== part && !covers.has(entry.part) && joints.some((joint) => entry.joints.has(joint)) &&
+              if (entry.part !== part && !(fixedOnly && switched.has(entry.part.name)) && !covers.has(entry.part) && joints.some((joint) => entry.joints.has(joint)) &&
                 hits(entry, origin, direction, reach)) covers.add(entry.part);
       return covers.size;
     };
@@ -91,18 +94,20 @@ function removeCovered(parts, transparent) {
     const indices = triangles.filter((triangle) => triangle.some((vertex) => seen.has(place(vertex)))).flat();
     const position = [...part.position];
     for (const vertex of new Set(indices)) {
-      const depth = coversOf(vertex, LOOSE) * SINK;
+      const depth = Math.min(coversOf(vertex, LOOSE), MAX_LAYERS) * SINK;
       for (let k = 0; k < 3; k++) position[vertex * 3 + k] -= part.normal[vertex * 3 + k] * depth;
     }
     return { ...part, position, indices };
   }).filter(({ indices }) => indices.length);
 }
 
+// dropped: 使わないメッシュ / switched: 表示を切り替えるメッシュ / keep・bake: 残すモーフと焼き込むモーフ
 // dryRun: 作り直さずに、性能の見込みだけを返す
-export async function optimizeForQuest(bytes, { images: codec = canvasImages, dryRun = false } = {}) {
+export async function optimizeForQuest(bytes, { dropped, switched, keep, bake, images: codec = canvasImages, dryRun = false }) {
   const vrm = await openVrm(bytes);
   const { model } = vrm;
-  const { parts: read, inverse, bindings } = readParts(model, vrm.readView);
+  const anchors = anchorsOf(model);
+  const { parts: read, inverse, bindings } = readParts(model, vrm.readView, { skip: dropped, keep, bake });
   // 判定を行うコライダーは付けない
   const { moved, links, physBones, physBoneColliders, counts } = planSprings(model, weightedBones(read),
     { ...QUEST_LIMITS, physBoneColliders: 0 });
@@ -124,9 +129,10 @@ export async function optimizeForQuest(bytes, { images: codec = canvasImages, dr
     const { _BlendMode, _Cutoff = 0.5 } = properties[part.material].floatProperties;
     return _BlendMode === 1 ? cutTransparent(part, images.get(part.material), _Cutoff) : part;
   });
-  const parts = simplify(removeCovered(cut, transparent), QUEST_LIMITS.triangles);
+  const parts = simplify(removeCovered(cut, transparent, switched), QUEST_LIMITS.triangles);
   const texture = await addAtlas(vrm, buildAtlas(parts, images, tints, transparent, ATLAS_SIZE), 'Quest Atlas', codec);
   for (const part of parts) if (opened.has(part.material)) foldHidden(part, openedBy(part));
+  for (const part of parts) if (switched.has(part.name)) addHideShape(part, anchors);
   const primitives = [false, true].flatMap((blend) => {
     const members = parts.filter((part) => transparent.has(part.material) === blend);
     return members.length ? [{ parts: members,

@@ -129,7 +129,7 @@ VRChat の Eye Look を基本とし、VRM の視線設定・眼球ボーンを�
 - `Use All Tracking Keys` は false。OSC Face Tracking / 全 Unified Expressions を有効にしたアバターとして扱わない。
 - Face Tracking Blendshapes Set は左右まぶたの基本キーを候補として設定する。実際に割り当てられるBlendShape名はUnity側で読み込んだMeshから決まる。
 - Eye Look は Humanoid LeftEye / RightEye の両方が必要な Bone Rotation。
-- Quest は固定外見であり、PC の表情・Gesture・OSC 機能を提供しない。
+- Quest は手動表情と Gesture を提供し、色の変更とまぶたの Face Tracking を提供しない。
 
 OSC対応は「外部アプリが送信できる」ことだけでは完了としない。SDK設定、Blendshapes Set、Use All Tracking Keys、必要キー、Build & Test、実機の受信を一通り検証する。15 Visemes対応も、VRMの5母音を単純に重複割当てするのではなく、モデル側の15形状または品質を検証した生成形状が揃った場合に限る。
 

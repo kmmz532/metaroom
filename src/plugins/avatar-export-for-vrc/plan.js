@@ -64,10 +64,8 @@ function combinations(parameters) {
 }
 
 // Quest (Android) avatars may only use VRChat's mobile shaders, so the
-// mask/zone-colour shader and the radial colour menu cannot run there,
-// and the wardrobe variants alone exceed the mobile triangle, mesh and
-// material budgets many times over. The Quest plan therefore bakes the
-// current appearance at export time: no FX layers, no menu controls.
+// mask/zone-colour shader and the radial colour menu cannot run there.
+// The Quest plan bakes the current colours and keeps the choices and parts.
 // The parameter list itself stays identical to the PC plan, in the same
 // order, because VRChat syncs cross-platform parameters by list position
 // and type, not by name; dropping entries would misalign every toggle
@@ -134,7 +132,7 @@ export function createVrcPlan(definition, value, label, { quest = false, reserve
       `Avatar appearance controls need ${usedBits} expression-parameter bits; VRChat allows ${PARAMETER_BUDGET_BITS}.`
     );
   const { colors, materials } = colorPlan(definition, initial, label, usedBits, dropped);
-  if (quest) return { quest: true, parameters, layers: [], colors, materials: [] };
+  if (quest) return { quest: true, parameters, layers, colors, materials: [] };
   return { parameters, layers, colors, materials };
 }
 
@@ -350,17 +348,16 @@ export async function createVrcInput({ source, value, definition, name, label, e
   plan.colors = plan.colors.filter(({ materials }) => materials.length);
   // Bake every zone neutral (shade only); the Unity material colour per
   // zone restores the initial colour and the radial menu rotates it.
-  // Quest bakes the current appearance (choices, toggles, colours and
-  // paint) and drops the unused wardrobe meshes; PC keeps every variant
-  // switchable and bakes zones neutral for the radial colour menu.
-  const model = await exportCustomizedVrm(sourceBytes, value, { preserveChoices: !quest, neutralColors: !quest,
+  // Quest bakes the current colours and paint; PC bakes zones neutral for
+  // the radial colour menu. Both keep the included variants switchable.
+  const model = await exportCustomizedVrm(sourceBytes, value, { preserveChoices: true, neutralColors: !quest,
     encodeTexture: dryRun ? async (image) => image : encodeTexture });
   const bytes = await model.arrayBuffer();
   let result;
   if (quest) {
     // Merge, reduce and re-atlas the baked model to fit the mobile Medium rank.
     const { optimizeForQuest } = await import('./quest-model.js');
-    result = await optimizeForQuest(bytes, { images, dryRun });
+    result = await optimizeForQuest(bytes, { ...usage, images, dryRun });
   } else {
     const masks = await maskImages(definition, sourceBytes, plan.materials);
     for (const { name: material } of plan.materials)
@@ -368,9 +365,9 @@ export async function createVrcInput({ source, value, definition, name, label, e
     // Drop unused outfits and merge the rest to fit the PC Good rank.
     const { optimizeForPc } = await import('./pc-model.js');
     result = await optimizeForPc(bytes, { ...usage, masks, images, dryRun });
-    plan.layers = layersWithShapes(plan.layers, usage.switched);
     if (!dryRun) for (const material of plan.materials) material.mask = base64(masks.get(material.name));
   }
+  plan.layers = layersWithShapes(plan.layers, usage.switched);
   const { vrm, stats, ...springs } = result;
   if (dryRun) return { ...plan, stats };
   const exported = new Uint8Array(await vrm.arrayBuffer());

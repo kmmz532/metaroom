@@ -1,5 +1,6 @@
 // VRM 0.x のメッシュ・骨・絵をまとめ直す共通処理。PC版（pc-model.js）とQuest版（quest-model.js）が使う
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
+import { hideShape } from './plan.js';
 import { compactVrm } from '../avatar-customize/vrm-compact.js';
 import { packVrm, readVrm } from '../avatar-customize/vrm-export.js';
 
@@ -329,6 +330,7 @@ export function cutTransparent(part, image, cutoff) {
 }
 
 // 形・法線・絵・表情のずれを長さ（m）に換算し、どの部品も同じずれまで面を減らす
+const CLOSE_ENOUGH = 0.985; // 上限のこの割合まで使えたら、探すのをやめる
 export function simplify(parts, limit) {
   const faces = new Set(parts.filter(({ expressive }) => expressive).map(({ material }) => material));
   const inputs = parts.map((part) => {
@@ -379,6 +381,7 @@ export function simplify(parts, limit) {
       if (total(result) <= limit) {
         best = result;
         high = middle;
+        if (total(result) >= limit * CLOSE_ENOUGH) break;
       } else low = middle;
     }
     if (!best) throw new Error(`Could not reduce the Quest avatar to ${limit} triangles`);
@@ -780,6 +783,40 @@ export function replaceMeshes({ model, append }, meshes, { inverse, bindings, mo
   if (vrm.firstPerson) vrm.firstPerson.meshAnnotations = built.map(({ mesh }) => ({ mesh, firstPersonFlag: 'Auto' }));
   // 揺れは PhysBone で表す
   vrm.secondaryAnimation = { boneGroups: [], colliderGroups: [] };
+}
+
+// 骨ごとに、畳む先（最も近い人体の骨の関節）の位置を求める
+export function anchorsOf(model) {
+  const human = new Set(model.extensions.VRM.humanoid.humanBones.map(({ node }) => node));
+  const anchors = new Map();
+  const visit = (index, origin, anchor) => {
+    const { translation = [0, 0, 0], rotation = [0, 0, 0, 1], children = [] } = model.nodes[index];
+    if (rotation.slice(0, 3).some((value) => Math.abs(value) > 1e-4)) throw new Error('VRChat export needs an unrotated VRM 0.x skeleton');
+    const position = origin.map((value, k) => value + translation[k]);
+    const next = human.has(index) || !anchor ? position : anchor;
+    anchors.set(index, next);
+    for (const child of children) visit(child, position, human.has(index) ? position : anchor);
+  };
+  for (const root of model.scenes[model.scene ?? 0].nodes) visit(root, [0, 0, 0], null);
+  return anchors;
+}
+
+export function addHideShape(part, anchors) {
+  const delta = new Float32Array(part.position.length);
+  for (let i = 0; i < part.position.length / 3; i++) {
+    for (let k = 0; k < 3; k++) {
+      let target = 0;
+      let total = 0;
+      for (let j = 0; j < 4; j++) {
+        const weight = part.weights[i * 4 + j];
+        if (!(weight > 0)) continue;
+        target += anchors.get(part.joints[i * 4 + j])[k] * weight;
+        total += weight;
+      }
+      delta[i * 3 + k] = total ? target / total - part.position[i * 3 + k] : 0;
+    }
+  }
+  part.targets.set(hideShape(part.name), delta);
 }
 
 export const countTriangles = (parts) => parts.reduce((sum, { indices }) => sum + indices.length / 3, 0);

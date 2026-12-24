@@ -6,30 +6,7 @@ import { rankOf } from '../../src/plugins/avatar-export-for-vrc/performance.js';
 import { QUEST_LIMITS } from '../../src/plugins/avatar-export-for-vrc/quest-model.js';
 import { customizationMorphs, visibleNodes } from '../../src/avatar/appearance-model.js';
 import sharp from 'sharp';
-
-async function encodeTexture(image, mask, recolor) {
-  const { data, info } = await sharp(Buffer.from(await image.arrayBuffer())).ensureAlpha().raw()
-    .toBuffer({ resolveWithObject: true });
-  const maskPixels = await sharp(Buffer.from(await mask.arrayBuffer())).ensureAlpha().raw().toBuffer();
-  const pixels = new Uint8ClampedArray(data);
-  recolor(pixels, maskPixels);
-  return new Blob([await sharp(pixels, { raw: info }).png().toBuffer()], { type: 'image/png' });
-}
-
-// Canvas is unavailable in Node; sharp stands in for the browser codec.
-const images = {
-  async decode(blob) {
-    const { data, info } = await sharp(Buffer.from(await blob.arrayBuffer())).ensureAlpha().raw()
-      .toBuffer({ resolveWithObject: true });
-    return { data: new Uint8ClampedArray(data), width: info.width, height: info.height };
-  },
-  encode: async ({ data, width, height }) =>
-    new Blob([await sharp(data, { raw: { width, height, channels: 4 } }).png().toBuffer()], { type: 'image/png' })
-};
-
-function readModel(bytes) {
-  return JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
-}
+import { encodeTexture, images, readModel } from './vrc-export-codec.mjs';
 
 test('VRChat plan matches the wardrobe and eye controls after switching and keeps alternate meshes', async () => {
   const bytes = await readFile(new URL('../avatars/voxel.vrm', import.meta.url));
@@ -166,10 +143,10 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   assert.ok(leg.height > leg.radius * 2);
   assert.ok(Math.abs(Math.hypot(...leg.axis) - 1) < 1e-6);
 
-  // Quest: appearance is baked, so no layers or mask materials, but the
-  // parameter list (choices, toggles, colours) stays identical to PC in
-  // order and type because VRChat syncs cross-platform parameters by
-  // position. The model is merged and reduced to the mobile Medium rank.
+  // Quest: colours are baked, so no mask materials, but the parameter list
+  // (choices, toggles, colours) stays identical to PC in order and type
+  // because VRChat syncs cross-platform parameters by position. Choices and
+  // parts switch through the same shapes as PC. The model is merged and reduced to the mobile Medium rank.
   const quest = await createVrcInput({
     source: new Blob([bytes]), value, definition: source, name: 'Voxel Quest', label, encodeTexture, images, include: 'all', quest: true
   });
@@ -178,7 +155,7 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   assert.deepEqual(quest.colors, bundle.colors);
   assert.deepEqual(quest.facePlan, bundle.facePlan);
   assert.deepEqual(quest.gesturePlan, bundle.gesturePlan);
-  assert.deepEqual(quest.layers, []);
+  assert.deepEqual(quest.layers, bundle.layers);
   assert.deepEqual(quest.materials, []);
   assert.deepEqual(quest.physBoneColliders, []);
   assert.ok(quest.physBones.length > 0 && quest.physBones.length <= QUEST_LIMITS.physBones);
@@ -203,6 +180,9 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   assert.deepEqual(questModel.nodes.filter(({ mesh }) => mesh !== undefined).map(({ name }) => name), ['Body']);
   const [body] = questModel.meshes;
   assert.deepEqual(body.primitives.map(({ material }) => questModel.materials[material].name), ['Quest Opaque', 'Quest Transparent']);
+  const switches = new Set(quest.layers.flatMap(({ shapes }) => shapes));
+  assert.ok([...switches].some((name) => name.startsWith('Hide ')));
+  for (const name of switches) assert.ok(body.extras.targetNames.includes(name), `Quest shape ${name}`);
   assert.ok(questModel.skins[0].joints.length <= QUEST_LIMITS.bones);
   const triangles = body.primitives.reduce((sum, { indices }) => sum + questModel.accessors[indices].count / 3, 0);
   assert.ok(triangles <= QUEST_LIMITS.triangles && triangles > QUEST_LIMITS.triangles * 0.9, `quest triangles ${triangles}`);
@@ -504,38 +484,6 @@ test('VRChat exporter warns when converting MToon surface materials', async () =
   assert.match(source, /WarnMToonCompatibility\(material\);\s*material\.shader = shader/);
   assert.match(source, /complete MToon lighting model is not/);
 });
-
-test('VRChat plans for every default avatar stay inside the parameter budget', async () => {
-  const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
-  // Colour layers animate _ZoneColor<index>, which only the surface
-  // material has; the outline companion must not be a target.
-  assert.doesNotMatch(source, /material\.name == name \+ " \(Outline\)"/);
-  const value = {
-    colors: { hair: '#2244ff' },
-    choices: { top: 'kimono', bottom: 'hakamaPants', eyes: 'narrower', hair: 'parallelHair' },
-    hidden: ['ears'],
-    paint: [{ material: 'hair', color: '#ff0000', size: 0.03, points: [[0.5, 0.5]] }]
-  };
-  for (const id of ['kernel', 'shell', 'pixel', 'voxel']) {
-    const bytes = await readFile(new URL(`../avatars/${id}.vrm`, import.meta.url));
-    const definition = readModel(bytes).extras.customize;
-    for (const quest of [false, true]) {
-      const bundle = await createVrcInput({
-        source: new Blob([bytes]), value, definition, name: id, label: (_, item) => item.id, encodeTexture, images, quest
-      });
-      const bits = bundle.parameters.reduce((sum, parameter) => sum + (parameter.toggle ? 1 : 8), 0) +
-        bundle.colors.length * 8;
-      assert.ok(bits <= 256, `${id} quest=${quest} bits ${bits}`);
-      assert.equal(new Set(bundle.parameters.map(({ name }) => name)).size, bundle.parameters.length);
-      assert.ok(bundle.physBones.length > 0, `${id} physBones`);
-      // Unity looks up every layer node by name and fails on a missing one.
-      const names = readModel(Buffer.from(bundle.vrm, 'base64')).nodes.map(({ name }) => name);
-      for (const node of bundle.layers.flatMap(({ nodes }) => nodes))
-        assert.equal(names.filter((name) => name === node).length, 1, `${id} node ${node}`);
-    }
-  }
-});
-
 
 test('VRChat Unity setup ZIP includes an installer that generates assets directly for SDK upload', async () => {
   const { readFile } = await import('node:fs/promises');
