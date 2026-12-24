@@ -12,6 +12,7 @@ export const QUEST_LIMITS = Object.freeze({
   triangles: 15000, skinnedMeshes: 2, materials: 2, bones: 150, physBones: 6, physBoneTransforms: 32
 });
 const ATLAS_SIZE = 2048;
+const BLEED = 16; // 絵の縁の色を、何画素外まで広げるか
 const GUTTER = 6; // 縮小表示で隣の絵がにじまないための余白（画素）
 const MIN_AREA = 192; // 絵を移すときの最小の幅と高さ（元の絵の画素）
 const FACE_DETAIL = 3; // 顔の絵を使う面は、ほかより細かく残す
@@ -467,6 +468,25 @@ function packRects(rects, size) {
   return placed;
 }
 
+// 絵のない画素を隣の色で埋める。縮小表示で、切り抜きの縁に背景の色がにじむことを防ぐ
+function bleedColors(data, filled, size) {
+  let edge = [];
+  for (let i = 0; i < filled.length; i++) if (filled[i]) edge.push(i);
+  for (let step = 0; step < BLEED && edge.length; step++) {
+    const next = [];
+    for (const from of edge) {
+      const x = from % size;
+      for (const to of [x > 0 ? from - 1 : -1, x < size - 1 ? from + 1 : -1, from - size, from + size]) {
+        if (to < 0 || to >= filled.length || filled[to]) continue;
+        filled[to] = 1;
+        for (let c = 0; c < 3; c++) data[to * 4 + c] = data[from * 4 + c];
+        next.push(to);
+      }
+    }
+    edge = next;
+  }
+}
+
 // 使っている範囲だけを1枚に並べ、部品の UV を書き換える
 function buildAtlas(parts, images, tints, transparent) {
   let areas = parts.map((part) => {
@@ -513,6 +533,7 @@ function buildAtlas(parts, images, tints, transparent) {
       h: Math.ceil((item.bounds[3] - item.bounds[1]) * scaleOf(item)) + GUTTER * 2 })), ATLAS_SIZE);
   }
   const data = new Uint8ClampedArray(ATLAS_SIZE * ATLAS_SIZE * 4);
+  const filled = new Uint8Array(ATLAS_SIZE * ATLAS_SIZE);
   for (const [key, spot] of placed) {
     const { material, bounds, parts: members, face } = areas[key];
     const ratio = scaleOf({ face });
@@ -540,6 +561,7 @@ function buildAtlas(parts, images, tints, transparent) {
           }
         }
         const to = ((spot.y + y) * ATLAS_SIZE + spot.x + x) * 4;
+        if (alpha > 0.1) filled[to / 4] = 1;
         for (let c = 0; c < 3; c++) data[to + c] = (alpha > 0.001 ? sum[c] / alpha : plain[c]) * tint[c];
         data[to + 3] = blended ? alpha * 255 * tint[3] : 255;
       }
@@ -551,6 +573,7 @@ function buildAtlas(parts, images, tints, transparent) {
       }
     }
   }
+  bleedColors(data, filled, ATLAS_SIZE);
   return { data, width: ATLAS_SIZE, height: ATLAS_SIZE };
 }
 
