@@ -5,10 +5,14 @@
 //     audio/footstep-<床の種類>-<番号> を使用する
 //   volumeKey: 全体の音量を保存する名前（prefs.js）
 //   settings: 設定画面に「サウンド」（音量）を加えるか（既定 true）/ testSound: 音量を変えたときに鳴らす効果音の名前（既定 audio/click）
-// 戻り値の API:
-//   playSfx(name, { gain, delay, at, share, spatial }): 効果音を鳴らす。gain は既定の音量に掛ける。at（{ x, y, z }）を渡すと、マルチプレイの参加者にも
-//     その位置の音として鳴らす（share: false で送らない）。spatial（{ gain, pan }）で自分の画面での音量と左右を変える
-//   playLoop(name, { gain, pan, fade }): 繰り返し再生する（自分の画面のみ）。戻り値は { set({ gain, pan }), stop(fade) }
+// 戻り値の API（音の入口はここに一本化。Core に playSound のような別入口は置かない）:
+//   playSfx(name, { volume, shared, at, rate, pan, delay, loop, spatial }): 音を鳴らす。name は素材の名前か音声ファイルのURL。
+//     volume は音量（既定 1。gain は同じ意味の旧名）。shared: true でマルチプレイの参加者にも鳴らす。
+//     at（[x, y, z] か { x, y, z }）を渡すとその位置の音として聞こえ、既定で参加者にも送る（shared: false で送らない。
+//     share は shared の旧名）。rate は再生速度、pan は左右（-1〜1）、delay は遅らせる秒数。
+//     loop: true は繰り返し再生で自分の画面だけ（shared とは併用できない）。spatial（{ gain, pan }）は
+//     自分の画面での音量と左右。戻り値の stop() で止められる
+//   playLoop(name, { volume, pan, fade }): 繰り返し再生する（自分の画面のみ）。戻り値は { set({ gain, pan }), stop(fade) }
 //   playFootstep(run, side, { gain, pan, surface })・volume()・setVolume(value)
 //   caption(name, { gain, pan }): 字幕に音の説明（言語ファイルの subtitle.<name>）を出す。直接鳴らした音に使う
 import { createAudio } from '../../audio.js';
@@ -41,8 +45,13 @@ export default function audio({
       const base = createAudio({ ...options, footsteps: steps });
       const isSound = (url) => /^data:audio\/|\.(mp3|wav|ogg|m4a)([?#]|$)/i.test(url);
       // 効果音を使える状態にする。素材の音は最初にまとめて読み込む
+      const isUrl = (name) =>
+        /^(data:|blob:|https?:\/\/|\/|\.\/|\.\.\/)/.test(name) || /\.[a-z0-9]+([?#]|$)/i.test(name);
       const prepare = (name) =>
-        base.addEffect(name, { url: effects[name]?.url ?? assets?.url?.(name), gain: effects[name]?.gain ?? 1 });
+        base.addEffect(name, {
+          url: effects[name]?.url ?? assets?.url?.(name) ?? (isUrl(name) ? name : undefined),
+          gain: effects[name]?.gain ?? 1
+        });
       for (const name of Object.keys(effects)) prepare(name);
       for (const name of assets?.names?.() ?? []) if (isSound(assets.url(name))) prepare(name);
       // 字幕。言語ファイルに subtitle.<音の名前> がある音だけを表示する
@@ -67,24 +76,77 @@ export default function audio({
         caption('footstep', spatial);
       });
       // 参加者が鳴らした効果音を、その位置の音として鳴らす
-      hooks.on('multiplayer:event', (name, data, { spatial }) => {
+      hooks.on('multiplayer:event', (name, data, { spatial } = {}) => {
         if (name !== 'audio:sfx' || typeof data?.name !== 'string') return;
-        const at = Array.isArray(data.at) ? { x: data.at[0], y: data.at[1], z: data.at[2] } : null;
+        const at =
+          Array.isArray(data.at) && data.at.length === 3 && data.at.every(Number.isFinite)
+            ? { x: data.at[0], y: data.at[1], z: data.at[2] }
+            : null;
         prepare(data.name);
-        const heard = spatial(at);
-        const gain = Number.isFinite(data.gain) ? Math.max(0, Math.min(2, data.gain)) : 1;
-        base.playSfx(data.name, 0, { ...heard, gain: heard.gain * gain });
+        const heard = at && spatial ? spatial(at) : { gain: 1, pan: 0 };
+        const sent = data.volume ?? data.gain;
+        const gain = Number.isFinite(sent) ? Math.max(0, Math.min(2, sent)) : 1;
+        const rate = Number.isFinite(data.rate) ? Math.max(0.25, Math.min(4, data.rate)) : 1;
+        base.playSfx(data.name, 0, { ...heard, gain: heard.gain * gain, rate, maxWait: 5 });
         caption(data.name, heard);
       });
-      function playSfx(name, { gain = 1, delay = 0, at = null, share = true, spatial = { gain: 1, pan: 0 } } = {}) {
+      const SFX_KEYS = new Set(['volume', 'gain', 'shared', 'share', 'at', 'rate', 'pan', 'delay', 'loop', 'spatial']);
+      // volume/gain・shared/share のように同じ意味の名前が2つある場合は、食い違ったら理由を出す
+      function alias(options, main, legacy) {
+        if (options[main] !== undefined && options[legacy] !== undefined && options[main] !== options[legacy])
+          throw new Error(`playSfx: ${main} と ${legacy} は同じ意味です。どちらか一方で指定してください`);
+        return options[main] ?? options[legacy];
+      }
+      function positionOf(at) {
+        if (at === undefined || at === null) return null;
+        const values = Array.isArray(at) ? at : [at.x, at.y, at.z];
+        if (values.length !== 3 || !values.every(Number.isFinite))
+          throw new Error('playSfx: at は [x, y, z] か { x, y, z } の数で指定してください');
+        return values;
+      }
+      function playSfx(name, options = {}) {
+        if (typeof name !== 'string' || !name)
+          throw new Error("playSfx: 音の名前かURLを指定してください（例: playSfx('audio/click')）");
+        if (!options || typeof options !== 'object' || Array.isArray(options))
+          throw new Error('playSfx: オプションはオブジェクトで指定してください');
+        const unknown = Object.keys(options).filter((key) => !SFX_KEYS.has(key));
+        if (unknown.length)
+          throw new Error(`playSfx: 知らないオプション ${unknown.join('・')}（使えるのは ${[...SFX_KEYS].join('・')}）`);
+        const volume = alias(options, 'volume', 'gain') ?? 1;
+        const at = positionOf(options.at);
+        // at がある音は従来どおり既定で参加者にも送る。at が無い音は shared: true のときだけ送る
+        const shared = alias(options, 'shared', 'share') ?? Boolean(at);
+        const { delay = 0, rate = 1, pan, loop = false, spatial = { gain: 1, pan: 0 } } = options;
+        if (!Number.isFinite(volume) || volume < 0)
+          throw new Error('playSfx: volume は 0 以上の数で指定してください');
+        if (!Number.isFinite(rate) || rate <= 0) throw new Error('playSfx: rate は正の数で指定してください');
+        if (pan !== undefined && !(pan >= -1 && pan <= 1))
+          throw new Error('playSfx: pan は -1〜1 で指定してください');
+        if (!Number.isFinite(delay) || delay < 0)
+          throw new Error('playSfx: delay は 0 以上の秒数で指定してください');
+        if (typeof shared !== 'boolean') throw new Error('playSfx: shared は true か false で指定してください');
+        if (typeof loop !== 'boolean') throw new Error('playSfx: loop は true か false で指定してください');
+        if (loop && shared) throw new Error('playSfx: loop は自分の画面だけです。shared とは併用できません');
+        if (loop && delay > 0) throw new Error('playSfx: loop と delay は併用できません');
+        const heard = { gain: spatial?.gain ?? 1, pan: pan ?? spatial?.pan ?? 0 };
         prepare(name);
-        base.playSfx(name, delay, { ...spatial, gain: spatial.gain * gain });
-        if (delay > 0) setTimeout(() => caption(name, spatial), delay * 1000);
-        else caption(name, spatial);
-        if (!share || !at) return;
-        const send = () => hooks.emit('multiplayer:send', 'audio:sfx', { name, gain, at: [at.x, at.y, at.z] });
-        if (delay > 0) setTimeout(send, delay * 1000);
-        else send();
+        if (loop) return playLoop(name, { gain: volume * heard.gain, pan: heard.pan });
+        // 初めての音は読み込み・デコードを待つ（足音のような溜め込み防止で捨てない）
+        const handle = base.playSfx(name, delay, {
+          gain: heard.gain * volume,
+          pan: heard.pan,
+          rate,
+          maxWait: 5
+        });
+        if (delay > 0) setTimeout(() => caption(name, heard), delay * 1000);
+        else caption(name, heard);
+        if (shared) {
+          const data = { name, gain: volume, rate, ...(at ? { at } : {}) };
+          const send = () => hooks.emit('multiplayer:send', 'audio:sfx', data);
+          if (delay > 0) setTimeout(send, delay * 1000);
+          else send();
+        }
+        return handle;
       }
       if (settings)
         context.settings.addSection({
@@ -103,7 +165,7 @@ export default function audio({
               value: () => base.volume(),
               set: (v) => base.setVolume(Number(v)),
               // 動かし終えたときに、変更後の音量で鳴らして確かめられるようにする
-              commit: () => testSound && playSfx(testSound, { share: false })
+              commit: () => testSound && playSfx(testSound, { shared: false })
             },
             {
               type: 'toggle',
@@ -116,10 +178,13 @@ export default function audio({
             }
           ]
         });
-      function playLoop(name, options) {
+      function playLoop(name, options = {}) {
+        const { volume, ...rest } = options;
+        const gain = alias(options, 'volume', 'gain');
+        const resolved = { ...rest, ...(gain !== undefined ? { gain } : {}) };
         prepare(name);
-        caption(name, options);
-        return base.playLoop(name, options);
+        caption(name, resolved);
+        return base.playLoop(name, resolved);
       }
       return { ...base, playSfx, playLoop, caption };
     }

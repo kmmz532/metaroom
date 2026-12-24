@@ -6,8 +6,10 @@
 //
 // 既定に入れる基準:
 //   - どの部屋でも要る（チャット・コマンド・マルチプレイ・入力・デバッグ）
-//   - 部屋の素材や配置に依存しない（audioは素材、shadersは見た目、
-//     avatar-customize等はplayerと保存先の判断が要るので入れない）
+//   - 部屋の素材や配置に依存しない（shadersは見た目、
+//     avatar-customize等はplayerと保存先の判断が要るので入れない。
+//     audioは素材が無くてもURLの音・音量設定・共有再生が動くので入れる。
+//     足音は素材が渡された部屋でのみ鳴る）
 //   - 引数なしで正しく動く。設定が要るものは plugins.options で渡せる
 //
 // photo・avatar-loader・multiplayer は context.player が要るため、createMetaroom の時点では入れず
@@ -23,6 +25,7 @@ export const DEFAULT_PLUGIN_IDS = Object.freeze([
   'settings',
   'help',
   'menu',
+  'audio',
   'photo',
   'avatar-loader',
   'multiplayer'

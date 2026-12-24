@@ -24,7 +24,7 @@
 //     update は描画済みなら true、別のカメラを使うなら { camera, rendered } を返す
 //     update が描画を自分で行う場合は true を返す
 //     起動時と、表示する部屋が変わったときは、シェーダーが揃うまで前の画面のまま待つ（shader-readiness.js）
-//   app.addBox/addSphere/addCylinder/addFloor/addCollider/playSound: 制作者向けの小さなAPI（creator-api.js）
+//   app.addBox/addSphere/addCylinder/addFloor/addCollider: 制作者向けの小さなAPI（creator-api.js）
 //   app.performance: 重さの計測（?debug のときだけ。performance-monitor.js）
 //   app.hitches(): 画面が引っかかったフレームの記録（hitch-log.js）
 import * as THREE from 'three';
@@ -583,9 +583,9 @@ export function createMetaroom({
     get activeHooks() { return activeContinuousHooks(); },
     get activeHookDetails() { return activeContinuousHookDetails(); }
   });
-  // 制作者向けの小さなAPI（addBox・playSound 等。creator-api.js）。
+  // 制作者向けの小さなAPI（addBox 等。creator-api.js。音は audio プラグインの playSfx）。
   // app にもプラグインの context にも同じものを出す
-  const creator = createCreatorApi({ scene, hooks, assets, invalidate });
+  const creator = createCreatorApi({ scene, hooks, invalidate });
   Object.assign(services, {
     ...creator,
     // 実体は担当ごとにまとめる。context直下には契約（登録・購読・言語など）だけを置く
@@ -650,7 +650,7 @@ export function createMetaroom({
     keepRendering,
     scheduleAt,
     scheduleIn,
-    // 物を置く・音を鳴らす（creator-api.js）。Three.js を直接触る代わりの入口
+    // 物を置く（creator-api.js）。Three.js を直接触る代わりの入口
     ...creator,
     assets,
     shaders,

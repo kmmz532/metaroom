@@ -43,6 +43,7 @@ import settings from './plugins/settings/index.js';
 import photo from './plugins/photo/index.js';
 import help from './plugins/help/index.js';
 import menu from './plugins/menu/index.js';
+import audio from './plugins/audio/index.js';
 import avatarLoader from './plugins/avatar-loader/index.js';
 
 export * from './index.js';
@@ -69,6 +70,7 @@ function defaultDefinitions() {
     { id: 'settings', create: (options) => settings(options) },
     { id: 'help', create: (options) => help(options) },
     { id: 'menu', create: (options) => menu(options) },
+    { id: 'audio', create: (options) => audio(options) },
     { id: 'photo', afterPlayer: true, create: (options) => photo(options) },
     { id: 'avatar-loader', afterPlayer: true, create: (options) => avatarLoader(options) },
     {

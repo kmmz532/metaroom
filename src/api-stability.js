@@ -46,7 +46,7 @@ export const API_STABILITY = Object.freeze({
   attach: 'stable',
   createAttachment: 'stable',
   colliderFromObject: 'stable',
-  createCreatorApi: 'experimental', // addBox・playSound 等の制作者向け入口（app / context 経由が正）
+  createCreatorApi: 'experimental', // addBox 等の制作者向け入口（app / context 経由が正）
   // 共有・保存の土台
   WorldRuntime: 'stable',
   createWorldHost: 'stable',

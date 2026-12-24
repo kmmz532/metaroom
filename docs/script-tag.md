@@ -86,6 +86,7 @@ Core自体はプラグイン0個でも動く土台のままで、npm版・sample
 | `settings` | 設定画面への入口（topbar右端の歯車ボタン） | `createMetaroom` |
 | `help` | 操作ガイド（中身＋topbarの「操作」ボタン） | `createMetaroom` |
 | `menu` | アクションメニューへの入口（右下の「メニュー」ボタン・キー・標準項目） | `createMetaroom` |
+| `audio` | 音（`playSfx`・音量設定・字幕。足音は素材がある部屋のみ） | `createMetaroom` |
 | `photo` | 写真モードへの入口（右下の「写真」ボタン） | `createPlayer` の直後 |
 | `avatar-loader` | アバター読み込み（モデル読込・フォルダ・衣装切替・標準に戻す・名前・ドロップ読み込み） | `createPlayer` の直後 |
 | `multiplayer` | ルーム作成・参加、参加者表示、共有状態・ロック（topbarにボタン） | `createPlayer` の直後 |
@@ -99,8 +100,10 @@ Core自体はプラグイン0個でも動く土台のままで、npm版・sample
 パスから決める。ページを移しても招待コードを保ちたい場合は下の
 `options` で `idPrefix` を明示する。
 
-素材や配置に依存するもの（`audio` の足音素材、`shaders` の見た目、
-`avatar-customize` 等）は既定に入れない。必要な部屋が自分で足す。
+素材や配置に依存するもの（`shaders` の見た目、`avatar-customize` 等）は
+既定に入れない。必要な部屋が自分で足す。`audio` は素材が無くても
+URLの音・音量設定・参加者への共有再生が動くので既定に入れる
+（足音は素材が渡された部屋でのみ鳴る）。
 
 外し方・設定の仕方:
 
@@ -253,25 +256,28 @@ block.dispose();                                                  // 消す
   で少し広く、`{ follow: true }` で動く物（足場・扉）に追従する
 - 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
 
-音も `app.playSound` で鳴らせる。素材の名前（`audio/click` 等）か音声ファイルのURLを渡す。
+音は `audio` プラグインの `playSfx` で鳴らす（全部入り版では既定で入る。
+軽い版 `metaroom-core.min.js` には入らない）。素材の名前か音声ファイルのURLを渡す。
 ブラウザの決まりで、最初の操作（タップ・クリック・キー）の後から鳴る。
 
 ```js
-app.playSound('audio/click');
-app.playSound('./bell.mp3', { volume: 0.8, rate: 1.2, pan: -0.5, delay: 0.2 });
-const rain = app.playSound('./rain.mp3', { loop: true, volume: 0.3 });
+const audio = app.host.plugins.get('audio');
+audio.playSfx('./bell.mp3', { volume: 0.8, rate: 1.2, pan: -0.5, delay: 0.2 });
+const rain = audio.playSfx('./rain.mp3', { loop: true, volume: 0.3 });
 rain.stop();
 // マルチプレイの参加者にも鳴らす。at は音の位置（遠い人には小さく聞こえる）
-app.playSound('./bell.mp3', { shared: true, at: [0, 1, -3], volume: 0.8 });
+audio.playSfx('./bell.mp3', { shared: true, at: [0, 1, -3], volume: 0.8 });
 ```
 
-- `volume`（音量、既定 1）・`rate`（再生速度）・`pan`（左右 -1〜1）・
-  `delay`（遅らせる秒数）・`loop`（繰り返し。自分の画面だけ）・
-  `shared`（参加者にも鳴らすか。既定 `false`）・`at`（音の位置）
-- 戻り値の `stop()` で止められる。全体の音量は設定の「サウンド」と同じ保存先を読む
-- 足音や字幕まで要る部屋は `audio` プラグインを使う（こちらは入口の簡易版）
+- `volume`（音量、既定 1。`gain` は同じ意味の旧名）・`rate`（再生速度）・
+  `pan`（左右 -1〜1）・`delay`（遅らせる秒数）・`loop`（繰り返し。自分の画面だけ）・
+  `shared`（参加者にも鳴らすか。`at` を渡した場合は既定で送り、`shared: false` で止める。
+  `share` は同じ意味の旧名）・`at`（音の位置。`[x, y, z]` か `{ x, y, z }`）
+- 戻り値の `stop()` で止められる。全体の音量は設定の「サウンド」で変えられる
+- 外したい場合は `plugins: { exclude: ['audio'] }`
 
-プラグインの中では `context.addBox` / `context.playSound` 等、同じものが使える。
+プラグインの中では `context.addBox` 等、物を置く入口が同じように使える。
+音は `context.plugin('audio', { optional: true })?.playSfx(...)` と取る。
 
 ## topbar（標準HUD）の見た目
 

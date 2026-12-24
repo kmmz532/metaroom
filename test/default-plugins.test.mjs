@@ -19,7 +19,7 @@ const definition = (id, extra = {}) => ({
 
 test('既定の組はチャット・マルチプレイ等で、multiplayerはplayer後に入る', () => {
   assert.deepEqual(DEFAULT_PLUGIN_IDS, [
-    'debug', 'emotes', 'gamepad', 'command', 'chat-markdown', 'chat', 'settings', 'help', 'menu', 'photo', 'avatar-loader', 'multiplayer'
+    'debug', 'emotes', 'gamepad', 'command', 'chat-markdown', 'chat', 'settings', 'help', 'menu', 'audio', 'photo', 'avatar-loader', 'multiplayer'
   ]);
   const app = fakeApp();
   const installer = installDefaultPlugins(app, [
@@ -60,8 +60,8 @@ test('excludeした既定プラグインは生成も登録もされず、options
 
 test('既定でないidへのoptions・defaults:falseとの併用・excludeとの併用は理由付きエラー', () => {
   assert.throws(
-    () => validateDefaultPluginOptions({ options: { audio: {} } }),
-    /audio は既定プラグインではありません/
+    () => validateDefaultPluginOptions({ options: { shaders: {} } }),
+    /shaders は既定プラグインではありません/
   );
   assert.throws(
     () => validateDefaultPluginOptions({ defaults: false, options: { chat: {} } }),
