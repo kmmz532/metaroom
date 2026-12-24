@@ -16,7 +16,7 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 const COLORS = ['#e85d75', '#4da3ff', '#53c98b', '#f4bd68'];
 
 export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hooks, text, colliders, nameplate, localPlayer }) {
-  const spot = roomPoint('G', -3.4, 3.9);
+  const spot = roomPoint('I', 0, -1.2);
   const bx = x + spot.x, bz = z + spot.z;
   const mp = () => host.plugins.get('multiplayer');
   const connected = () => mp()?.isConnected?.() === true;
