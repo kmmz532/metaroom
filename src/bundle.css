@@ -4,3 +4,8 @@
 @import url("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css");
 @import "./ui/style.css";
 @import "./ui/side-dialog.css";
+/* 既定プラグインのCSSもここに含める。全部入り版と軽い版は同じ
+   metaroom.min.css を出し、後からビルドする軽い版が上書きするので、
+   JS側のimportだけに頼ると既定プラグイン分が消える（chat入力欄が
+   素のまま左上に出た）。 */
+@import "./plugins/chat/chat-bubbles.css";

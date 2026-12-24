@@ -28,6 +28,9 @@ test('bundle build is a single minified IIFE named Metaroom', () => {
   assert.match(css, /@import "\.\/ui\/style\.css"/);
   assert.match(css, /@import "\.\/ui\/side-dialog\.css"/);
   assert.match(css, /font-awesome/);
+  // 既定プラグインのCSSは共通CSSに含める（軽い版のビルドが同じ
+  // metaroom.min.css を上書きするので、JS側importだけだと消える）
+  assert.match(css, /@import "\.\/plugins\/chat\/chat-bubbles\.css"/);
   const pkg = JSON.parse(read('package.json'));
   assert.match(pkg.scripts['bundle:build'], /vite\.bundle\.config\.js/);
   // 配信（sample:build）にも同じファイルが含まれる
