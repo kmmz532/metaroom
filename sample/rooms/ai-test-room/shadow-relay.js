@@ -101,9 +101,9 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     pads.forEach(pad => pad.material.emissive.setHex(0));
   };
   const start = () => {
-    reset();
     const p = localPlayer?.group?.position;
     if (!inside(p)) return;
+    reset();
     samples.push({ t: 0, x: p.x, y: p.y, z: p.z });
     phase = 'record';
   };
@@ -151,7 +151,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       target: { x: origin.x + 1.5, z: origin.z },
       reach: 0.65, name: 'Shadow Relay / Replay', verb: 'Rewind echo',
       run: () => {
-        if (phase !== 'replay' && phase !== 'won') return;
+        if ((phase !== 'replay' && phase !== 'won') || !inside(localPlayer?.group?.position)) return;
         phase = 'replay'; elapsed = 0; cursor = 0; held = 0;
         ghost.position.set(samples[0].x, 0.72 + samples[0].y, samples[0].z);
         ghost.rotation.y = 0;
@@ -171,7 +171,10 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     return {
       target: { x: origin.x - 1.5, z: origin.z }, reach: 0.65,
       name: 'Echo speed: ' + rates[rateIndex] + 'x', verb: 'Change speed',
-      run: () => { rateIndex = (rateIndex + 1) % rates.length; }
+      run: () => {
+        if ((phase !== 'replay' && phase !== 'won') || !inside(localPlayer?.group?.position)) return;
+        rateIndex = (rateIndex + 1) % rates.length;
+      }
     };
   });
   hooks.on('frame', dt => {
