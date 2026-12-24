@@ -4,7 +4,7 @@
 //   player: プレイヤーの Group / radius: 体の半径（m）
 //   world: {
 //     clampToRoom(pos, radius): いる場所の範囲に収める。家具などの当たり判定を使う場所なら true を返す
-//     colliders(): 当たり判定の箱の配列 { minX, maxX, minZ, maxZ, topY? }
+//     colliders(): 当たり判定の箱の配列 { minX, maxX, minZ, maxZ, topY?, round?, polygon? }
 //     supports(): 乗れる箱の配列（topY を持つもの）
 //     ceiling: 天井の高さ
 //   }

@@ -225,7 +225,7 @@ createPlayer は、今いる部屋の範囲にプレイヤーとカメラを収�
 |---|---|---|
 | `seat` | `{ height, face?, approach?, ... }` | 座れる。`face` は座った人が向く方向、`approach` は近づく方向（物の向きからの差・度）。座席は `seats` に入る |
 | `movable` | `{ radius, gripHeight, gripWidth, lift, top?, size? }` | 持ち運べる。`top`（上面の高さ）を指定すると上に乗れる。`size` は当たり判定の `[幅, 奥行き]`。`movable`（Map）に入り、object-move プラグインの `objects` に渡す |
-| `collider` | `true` か `{ top, box }` | 通れない。物の大きさの箱を `colliders` に入れる。`top: true` で上に乗れる。`box: [minX, maxX, minZ, maxZ]` を指定すると、見た目の大きさではなく物のローカル座標のその範囲を使う |
+| `collider` | `true` か `{ top, box }` | 通れない。物の外形（箱・円・凸多角形）を `colliders` に入れる。`top: true` で上に乗れる。`box: [minX, maxX, minZ, maxZ]` を指定すると、見た目の大きさではなく物のローカル座標のその範囲を使う |
 
 物を置いたときと片付けたときに、フック `object:place`（`{ id, instance, def, object }`）と `object:remove`（`{ id, instance }`）を通知する。`objects.instance(id)` は配置個体の `WorldObject` を返す。`instance.active` は配置済み・未破棄を表し、`instance.bind(resource)` でCollider・操作対象などを同じ個体に関連付けられる。`WorldObject.of(resource)` で参照を取得できる。これはローカル実行時の識別であり保存/通信データではない。
 
@@ -328,7 +328,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `player:posture` | 判定 | なし。`false` を返すと、しゃがむ・ジャンプなど姿勢を変えない |
 | `player:lie-down` | 判定 | なし。`false` を返すとうつ伏せにならない |
 | `player:stand-from-prone` | 判定 | なし。`false` を返すと、ジャンプのキーでうつ伏せから起きない |
-| `player:colliders` | 書き換え | 当たり判定の配列 `{ minX, maxX, minZ, maxZ, topY?, round?, inner?, height?, minY?, blocksInteraction? }`。`round: true` は範囲に内接する円柱、`inner` はその中央に開いた穴の半径、`topY` は乗れる高さ（0.12 m以下の段差は歩いたまま上り下りする）、`height` と `minY` は投げた物に対する上端と下端とする（`height` を省略すると `topY`、それもなければ上に限りがない壁）。`blocksInteraction: false` は移動衝突を維持したまま操作の遮蔽から外す |。メッシュからは `colliderFromObject(mesh)` でこの形の箱を作れる（`{ follow: true }` で動くメッシュに追従） |
+| `player:colliders` | 書き換え | 当たり判定の配列 `{ minX, maxX, minZ, maxZ, topY?, round?, inner?, polygon?, height?, minY?, blocksInteraction? }`。`round: true` は範囲に内接する円柱、`inner` はその中央に開いた穴の半径、`polygon: [[x, z], …]` は底面が凸多角形の柱（範囲は多角形を囲む値を指定する）、`topY` は乗れる高さ（0.12 m以下の段差は歩いたまま上り下りする）、`height` と `minY` は投げた物に対する上端と下端とする（`height` を省略すると `topY`、それもなければ上に限りがない壁）。`blocksInteraction: false` は移動衝突を維持したまま操作の遮蔽から外す 。メッシュからは `colliderFromObject(mesh)` で作成でき、外形に合わせて箱・円・凸多角形を選択する（`{ follow: true }` で動くメッシュに追従） |
 | `player:supports` | 書き換え | 乗れる箱の配列。`player:colliders` のうち `topY` を持つ箱は自動で含まれるので、台座などはコライダー登録だけで乗れる |
 | `player:pose-context` | 書き換え | 自分のアバターの姿勢に渡す状態（`heldRight`・`penGrip`・`tremor` など）。`heldAim` は物を持つ腕の向き `[左右, 上下, 傾き]`（ラジアン）で、利用者がキーで変えた値が入る。ほかの参加者へは自動で送信する |
 | `player:remote-pose-context` | 書き換え | 参加者のアバターの姿勢に渡す状態と、受け取った動作 `action`。`player:pose-context` で加えた項目は、ここでも `action` から加える |

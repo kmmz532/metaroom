@@ -1,107 +1,65 @@
-// メッシュ／オブジェクトの見た目から、player:colliders 用の当たり判定の箱を作る。
+// メッシュ／オブジェクトの見た目から、player:colliders 用の当たり判定を作る。
 //
 //   const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
 //   box.position.set(0, 0.5, -3);
 //   app.scene.add(box);
 //   app.hooks.filter('player:colliders', (list) => [...list, colliderFromObject(box)]);
 //
-// 箱はワールド座標の軸平行な範囲（AABB）。回転した物は、その外接範囲になる。
-// topY は箱の上面の高さで、その上に乗れる。乗れない壁にしたい場合は
+// 底面の形は、真上から見た外形に合わせて選ばれる（ワールド座標）。
+//   軸に沿った箱         → 箱
+//   円柱・球             → 円（round）
+//   回転した箱・三角柱など → 凸多角形（polygon）
+// 高さ方向は、どの形も下端から上端までまっすぐ立った柱として扱う。
+// 凹んだ形は、へこみを埋めた外形になる。
+//
+// topY は上面の高さで、その上に乗れる。乗れない壁にしたい場合は
 // { top: false } を渡すと topY を付けない（上に限りがない壁になる）。
 // 余白が要る場合は { margin: 0.05 } で水平方向に広げる。
 //
-// 動く物（足場・扉など）は { follow: true } で追従する箱になる。
-// 共通の追従仕組み（attachment）で親オブジェクトの現在姿勢から
-// 毎回計算されるので、動かしても作り直しは要らない。
+// 動く物（足場・扉など）は { follow: true } で追従する判定になる。
+// 移動・回転・拡縮したときだけ計算し直すので、作り直しは要らない。
 // 形そのもの（子の配置・ジオメトリ）が変わる場合は作り直すこと。
 import * as THREE from 'three';
-import { createAttachment } from './attachment.js';
+import { footprintOf, outerVertices, verticesOf } from './footprint.js';
 
-function checkObject(object) {
-  if (!object || typeof object.updateWorldMatrix !== 'function')
-    throw new Error('colliderFromObject: a THREE.Object3D (mesh or group) is required');
-}
-
-// オブジェクト自身の座標系での外接範囲。follow のとき、姿勢だけが
-// 変わっても形はこの範囲のままとして扱う。
-function localBox(object) {
-  object.updateWorldMatrix(true, true);
-  const inverse = new THREE.Matrix4().copy(object.matrixWorld).invert();
-  const box = new THREE.Box3();
-  const part = new THREE.Box3();
-  const relative = new THREE.Matrix4();
-  object.traverse((child) => {
-    if (!child.geometry) return;
-    if (!child.geometry.boundingBox) child.geometry.computeBoundingBox();
-    if (!child.geometry.boundingBox) return;
-    relative.multiplyMatrices(inverse, child.matrixWorld);
-    part.copy(child.geometry.boundingBox).applyMatrix4(relative);
-    box.union(part);
-  });
-  return box;
-}
+// 傾いても外形が崩れないよう、15度ごとの仰角で外側の頂点を残す
+const TILTS = [-75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75];
 
 export function colliderFromObject(object, { top = true, margin = 0, follow = false } = {}) {
-  checkObject(object);
+  if (!object || typeof object.updateWorldMatrix !== 'function')
+    throw new Error('colliderFromObject: a THREE.Object3D (mesh or group) is required');
   if (!(margin >= 0) || !Number.isFinite(margin))
     throw new Error(`colliderFromObject: margin must be a non-negative number, got ${margin}`);
-  if (!follow) {
-    object.updateWorldMatrix(true, true);
-    const box = new THREE.Box3().setFromObject(object);
-    if (box.isEmpty() || ![box.min.x, box.max.x, box.min.z, box.max.z].every(Number.isFinite))
-      throw new Error('colliderFromObject: object has no measurable geometry');
-    const collider = {
-      minX: box.min.x - margin,
-      maxX: box.max.x + margin,
-      minZ: box.min.z - margin,
-      maxZ: box.max.z + margin
-    };
-    if (top) collider.topY = box.max.y;
-    if (Number.isFinite(box.min.y) && box.min.y > 0) collider.minY = box.min.y;
+  const measure = (points) => {
+    const measured = footprintOf(points, margin);
+    if (!measured) throw new Error('colliderFromObject: object has no measurable geometry');
+    const collider = measured.shape;
+    if (top) collider.topY = measured.top;
+    // 床から浮いた物は、下を通れる
+    if (measured.bottom > 0) collider.minY = measured.bottom;
     return collider;
-  }
+  };
+  if (!follow) return measure(outerVertices(verticesOf(object)));
 
-  const local = localBox(object);
-  if (local.isEmpty() || ![local.min.x, local.max.x, local.min.z, local.max.z].every(Number.isFinite))
-    throw new Error('colliderFromObject: object has no measurable geometry');
-  const center = local.getCenter(new THREE.Vector3());
-  const half = local.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-  const attachment = createAttachment({
-    parent: object,
-    local: { x: center.x, y: center.y, z: center.z }
-  });
-  // 現在の姿勢でのワールドAABB。向き（yaw）で水平の広がりが変わる。
+  object.updateWorldMatrix(true, false);
+  const local = outerVertices(verticesOf(object, object.matrixWorld.clone().invert()), TILTS);
+  const measuredAt = new THREE.Matrix4();
+  const point = new THREE.Vector3();
+  let latest = null;
   const current = () => {
-    const pose = attachment.pose();
-    const scale = object.getWorldScale(new THREE.Vector3());
-    const hx = half.x * Math.abs(scale.x);
-    const hz = half.z * Math.abs(scale.z);
-    const cos = Math.abs(Math.cos(pose.yaw));
-    const sin = Math.abs(Math.sin(pose.yaw));
-    const ex = cos * hx + sin * hz + margin;
-    const ez = sin * hx + cos * hz + margin;
-    const topOffset = (local.max.y - center.y) * Math.abs(scale.y);
-    const bottomOffset = (local.min.y - center.y) * Math.abs(scale.y);
-    return {
-      minX: pose.x - ex,
-      maxX: pose.x + ex,
-      minZ: pose.z - ez,
-      maxZ: pose.z + ez,
-      topY: pose.y + topOffset,
-      minY: pose.y + bottomOffset
-    };
+    object.updateWorldMatrix(true, false);
+    if (latest && measuredAt.equals(object.matrixWorld)) return latest;
+    const points = [];
+    for (let i = 0; i < local.length; i += 3) {
+      point.fromArray(local, i).applyMatrix4(object.matrixWorld);
+      points.push(point.x, point.y, point.z);
+    }
+    measuredAt.copy(object.matrixWorld);
+    return (latest = measure(points));
   };
-  const fields = {
-    minX: () => current().minX,
-    maxX: () => current().maxX,
-    minZ: () => current().minZ,
-    maxZ: () => current().maxZ
-  };
-  if (top) fields.topY = () => current().topY;
-  // 下端が床より上にあるときだけ minY を出す（静止版と同じ読み方）。
-  fields.minY = () => {
-    const { minY } = current();
-    return minY > 0 ? minY : undefined;
-  };
-  return attachment.bind({}, fields);
+  current();
+  const collider = {};
+  for (const key of ['minX', 'maxX', 'minZ', 'maxZ', 'minY', 'round', 'polygon', ...(top ? ['topY'] : [])])
+    Object.defineProperty(collider, key, { enumerable: true, get: () => current()[key] });
+  return collider;
 }

@@ -1,4 +1,5 @@
 import { circleOf, colliderBottom, colliderTop } from './collision.js';
+import { polygonContact, polygonInterval } from './polygon.js';
 
 const EPSILON = 1e-8;
 const finitePoint = (p) => Number.isFinite(p?.x) && Number.isFinite(p?.y) && Number.isFinite(p?.z);
@@ -44,13 +45,14 @@ function interior(point, box) {
   if (!(point.y > colliderBottom(box) && point.y < colliderTop(box) &&
       point.x > box.minX && point.x < box.maxX &&
       point.z > box.minZ && point.z < box.maxZ)) return false;
+  if (box.polygon) return polygonContact(point, box.polygon).gap < 0;
   if (!box.round) return true;
   const c = circleOf(box);
   const d = (point.x - c.x) ** 2 + (point.z - c.z) ** 2;
   return d < c.r ** 2 && (c.inner === 0 || d > c.inner ** 2);
 }
 
-// A box/cylinder has one solid interval; a hollow cylinder can have two.
+// A box, prism or cylinder has one solid interval; a hollow cylinder can have two.
 // A single-point touch (including the endpoint on a near surface) is not an
 // obstruction. No rendering objects or Three.js raycasters are needed.
 function solidIntervals(from, delta, box) {
@@ -60,6 +62,10 @@ function solidIntervals(from, delta, box) {
   const z = slab(from.z, delta.z, box.minZ, box.maxZ);
   const bounds = intersect(x, y, z);
   if (!bounds) return [];
+  if (box.polygon) {
+    const through = intersect(bounds, polygonInterval(from.x, from.z, delta.x, delta.z, box.polygon));
+    return through ? [through] : [];
+  }
   if (!box.round) return [bounds];
   const c = circleOf(box);
   const cx = from.x - c.x, cz = from.z - c.z;
@@ -90,6 +96,7 @@ function crossesSheet(from, delta, box) {
   const p = { x: from.x + t * delta.x, y: from.y + t * delta.y, z: from.z + t * delta.z };
   for (const [key, min, max] of axes)
     if (key !== axis && !(p[key] > min && p[key] < max)) return false;
+  if (box.polygon) return axis === 'y' && polygonContact(p, box.polygon).gap < 0;
   if (!box.round) return true;
   if (axis !== 'y') return false;
   const c = circleOf(box);

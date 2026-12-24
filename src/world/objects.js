@@ -13,15 +13,23 @@
 // metaroom が用意する性質
 //   seat: 座れる。{ height, face?（座った人が向く方向。物の向きからの差・度）, approach?（近づく方向・度）, ...ほかの項目 }
 //   movable: 持ち運べる・配置を変えられる（object-move プラグインに渡す）。{ radius, gripHeight, gripWidth, lift, top?, size? }
-//   collider: 通れない。true で物の大きさの箱を作る。{ top: true } で上に乗れる（机など）
+//   collider: 通れない。true で物の外形（箱・円・凸多角形）を判定にする。{ top: true } で上に乗れる（机など）
 // 「調べる」「画面を映す」などの性質は、プラグインが object-trait に登録して追加する
 import * as THREE from 'three';
 import { runDisposers } from '../plugins.js';
 import { WorldObject } from './world-object.js';
+import { footprintOf, outerVertices, verticesOf } from './footprint.js';
 
 const DEG = Math.PI / 180;
 const CORE_TRAITS = ['seat', 'movable', 'collider'];
 const RESERVED = new Set(['type', 'position', 'rotation', 'params', 'label']);
+
+// 物のローカル座標の範囲 [minX, maxX, minZ, maxZ] の四隅を、ワールド座標で返す
+function footprintCorners(object, [x0, x1, z0, z1]) {
+  const corner = new THREE.Vector3();
+  return [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].flatMap(([x, z]) =>
+    object.localToWorld(corner.set(x, 0, z)).toArray());
+}
 
 export function defineRoom(room) {
   if (!room?.id) throw new Error('部屋には id が必要です');
@@ -41,7 +49,6 @@ export function createObjects(host, { parent }) {
   const movable = new Map();
   const colliders = [];
   const worldPos = new THREE.Vector3();
-  const box = new THREE.Box3();
 
   // 性質を合わせる。種類の既定（traits）に、置いた物の指定を重ねる。false を指定するとその性質を外す
   function traitsOf(type, def) {
@@ -187,21 +194,19 @@ export function createObjects(host, { parent }) {
       apply({ instance, value, object }) {
         const options = value === true ? {} : value;
         // box: [minX, maxX, minZ, maxZ] を指定すると、見た目ではなく物のローカル座標の範囲を使う（取っ手などを除く）
-        if (options.box) {
-          const [x0, x1, z0, z1] = options.box;
-          const height = box.setFromObject(object).max.y;
-          const top = Number.isFinite(height) ? height : 0;
-          box.makeEmpty();
-          for (const [x, z] of [
-            [x0, z0],
-            [x1, z0],
-            [x0, z1],
-            [x1, z1]
-          ])
-            box.expandByPoint(object.localToWorld(worldPos.set(x, top, z)));
-        } else box.setFromObject(object);
-        const collider = instance.bind({ minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z });
-        if (options.top === true) collider.topY = box.max.y;
+        const vertices = verticesOf(object);
+        const measured = footprintOf(options.box
+          ? footprintCorners(object, options.box)
+          : outerVertices(vertices));
+        if (!measured) return;
+        const collider = instance.bind(measured.shape);
+        if (options.top === true) {
+          collider.topY = 0;
+          if (vertices.length) {
+            collider.topY = -Infinity;
+            for (let i = 1; i < vertices.length; i += 3) collider.topY = Math.max(collider.topY, vertices[i]);
+          }
+        }
         else if (Number.isFinite(options.top)) collider.topY = options.top;
         return listItem(colliders, collider);
       }

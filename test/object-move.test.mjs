@@ -110,12 +110,15 @@ test('1人称で向いていない方の物を持っても、物の向きは変�
 
 test('置いた物の当たり判定は size と向きに合い、top があれば乗れる高さを持つ', () => {
   const { mover, objects } = setup();
-  assert.deepEqual(mover.carriedColliders(), [{ minX: -0.3, maxX: 0.3, minZ: -0.3, maxZ: 0.3 }]);
+  assert.deepEqual(mover.carriedColliders(), [{ minX: -0.3, maxX: 0.3, minZ: -0.3, maxZ: 0.3, round: true }]);
   Object.assign(objects.get('box'), { top: 0.3, size: [0.4, 0.6] });
   mover.apply('box', [1, 0, Math.PI / 2, 'home']);
   const [box] = mover.carriedColliders();
   assert.equal(box.topY, 0.3);
   assert.ok(Math.abs(box.maxX - 1.3) < 1e-9 && Math.abs(box.maxZ - 0.2) < 1e-9);
+  assert.equal(box.round, undefined);
+  mover.apply('box', [1, 0, Math.PI / 4, 'home']);
+  assert.equal(mover.carriedColliders()[0].polygon.length, 4);
 });
 
 test('canHandle が false の間は、持ち続けるが置けない', async () => {

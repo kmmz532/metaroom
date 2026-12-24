@@ -2,7 +2,7 @@
 // interactables and spawns declare the space they need to be usable;
 // registration/CI checks that an approach position actually exists.
 // Colliders use the same shape as movement/occlusion everywhere else:
-// { id?, minX, maxX, minZ, maxZ, minY?, topY?/height?, round?, inner? }.
+// { id?, minX, maxX, minZ, maxZ, minY?, topY?/height?, round?, inner?, polygon? }.
 import { colliderBottom, colliderTop, overlapsBoxXZ } from '../physics/collision.js';
 
 const finitePose = (pose) =>

@@ -1,3 +1,5 @@
+import { polygonContact } from '../physics/polygon.js';
+
 // World-space interaction volumes can reuse collision boxes or describe smaller handles.
 // Never infer them from the whole rendered mesh (decorations and invisible geometry differ).
 export function closestInteractionPoint(position, bounds, out, anchorY = 0) {
@@ -13,7 +15,8 @@ export function closestInteractionPoint(position, bounds, out, anchorY = 0) {
         minX > maxX || minY > maxY || minZ > maxZ) continue;
     let x = clamp(position.x, minX, maxX), z = clamp(position.z, minZ, maxZ);
     const y = clamp(position.y, minY, maxY);
-    if (box.round) {
+    if (box.polygon) ({ x, z } = polygonContact(position, box.polygon));
+    else if (box.round) {
       const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
       const radius = (maxX - minX) / 2, inner = clamp(box.inner ?? 0, 0, radius);
       const dx = position.x - cx, dz = position.z - cz, distance = Math.hypot(dx, dz);

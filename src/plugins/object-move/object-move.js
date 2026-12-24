@@ -26,6 +26,7 @@ import * as THREE from 'three';
 import { isBackdrop } from '../../ui/dialog.js';
 import { wrapAngle } from '../../util.js';
 import { coversXZ, overlapsBoxXZ } from '../../physics/collision.js';
+import { footprintOf } from '../../world/footprint.js';
 
 export function createObjectMover({
   objects,
@@ -352,20 +353,19 @@ export function createObjectMover({
     for (const [id, f] of objects) if (f.seat === seat) return isCarried(id);
     return false;
   }
-  // 物の当たり判定の箱。向きに合わせて広げ、top があれば上に乗れる
+  // 物の当たり判定。size があれば向きどおりの矩形、なければ円。top があれば上に乗れる
   function boxOf(f) {
+    const { x, wz: z } = f.target;
     const [w, d] = f.size ?? [f.radius * 2, f.radius * 2];
     const yaw = f.size ? f.group.rotation.y : 0;
-    const sin = Math.abs(Math.sin(yaw)),
-      cos = Math.abs(Math.cos(yaw));
-    const halfX = (w * cos + d * sin) / 2,
-      halfZ = (w * sin + d * cos) / 2;
-    const box = {
-      minX: f.target.x - halfX,
-      maxX: f.target.x + halfX,
-      minZ: f.target.wz - halfZ,
-      maxZ: f.target.wz + halfZ
-    };
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw);
+    const { shape: box } = footprintOf([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => {
+      const lx = (a * w) / 2,
+        lz = (b * d) / 2;
+      return [x + lx * cos + lz * sin, 0, z - lx * sin + lz * cos];
+    }));
+    if (!f.size) box.round = true;
     if (Number.isFinite(f.top)) box.topY = f.top;
     return box;
   }

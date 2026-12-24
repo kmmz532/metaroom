@@ -1,8 +1,11 @@
+import { polygonContact } from './polygon.js';
+
 // Collision primitives shared by movement, navigation and thrown objects.
 //
 // A collider is { minX, maxX, minZ, maxZ } in world space, plus optionally:
 //   round: the footprint is the circle inscribed in the (square) box, not the box itself
 //   inner: with round, the radius of an open middle, as in the rim of a basin
+//   polygon: the footprint is this convex polygon [[x, z], ...], within the box (which must enclose it)
 //   topY: the height an actor can stand on
 //   height: the physical top, for objects that can fly over (defaults to topY; omitted means endless)
 //   minY: the physical bottom, for objects that can pass below (defaults to endless)
@@ -24,6 +27,7 @@ function rimSide(pos, c) {
 // Is the point over the footprint, grown by `grow`?
 export function coversXZ(pos, box, grow = 0) {
   if (pos.x < box.minX - grow || pos.x > box.maxX + grow || pos.z < box.minZ - grow || pos.z > box.maxZ + grow) return false;
+  if (box.polygon) return polygonContact(pos, box.polygon).gap <= grow;
   if (!box.round) return true;
   const c = circleOf(box), { distance } = rimSide(pos, c);
   return distance <= c.r + grow && distance >= c.inner - grow;
@@ -32,6 +36,7 @@ export function coversXZ(pos, box, grow = 0) {
 export function overlapsBoxXZ(pos, box, radius) {
   const inside = pos.x > box.minX - radius && pos.x < box.maxX + radius &&
     pos.z > box.minZ - radius && pos.z < box.maxZ + radius;
+  if (inside && box.polygon) return polygonContact(pos, box.polygon).gap < radius;
   if (!inside || !box.round) return inside;
   const c = circleOf(box);
   const { distance } = rimSide(pos, c);
@@ -39,6 +44,13 @@ export function overlapsBoxXZ(pos, box, radius) {
 }
 
 export function resolveBoxXZ(pos, box, radius) {
+  if (box.polygon) {
+    if (!overlapsBoxXZ(pos, box, radius)) return false;
+    const { gap, nx, nz } = polygonContact(pos, box.polygon);
+    pos.x += nx * (radius - gap + 1e-9);
+    pos.z += nz * (radius - gap + 1e-9);
+    return true;
+  }
   if (box.round) {
     const c = circleOf(box);
     const dx = pos.x - c.x, dz = pos.z - c.z;
@@ -66,7 +78,7 @@ export function resolveBoxXZ(pos, box, radius) {
   return true;
 }
 
-// Push a sphere out of a collider's solid shape (a box or an upright cylinder).
+// Push a sphere out of a collider's solid shape (a box, or an upright cylinder or prism).
 // Returns the contact normal { x, y, z }, or null when they do not touch.
 export function resolveSphere(pos, radius, box) {
   if (!overlapsBoxXZ(pos, box, radius)) return null;
@@ -74,7 +86,11 @@ export function resolveSphere(pos, radius, box) {
   const top = colliderTop(box);
   if (pos.y - radius >= top || pos.y + radius <= bottom) return null;
   let x, z, sideX, sideZ, sideDepth;
-  if (box.round) {
+  if (box.polygon) {
+    const contact = polygonContact(pos, box.polygon);
+    ({ x, z, nx: sideX, nz: sideZ } = contact);
+    sideDepth = -contact.gap;
+  } else if (box.round) {
     const c = circleOf(box);
     const dx = pos.x - c.x, dz = pos.z - c.z;
     const { distance, inward } = rimSide(pos, c);

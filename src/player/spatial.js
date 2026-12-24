@@ -15,7 +15,7 @@ function containsXZ(position, support, contactRadius = 0) {
   if (!Number.isFinite(support.minX) || !Number.isFinite(support.maxX) ||
       !Number.isFinite(support.minZ) || !Number.isFinite(support.maxZ)) return false;
   const reach = typeof support.heightAt === 'function' ? 0 : contactRadius;
-  if (support.round) return coversXZ(position, support, reach + EPSILON);
+  if (support.round || support.polygon) return coversXZ(position, support, reach + EPSILON);
   if (reach === 0) {
     return position.x >= support.minX - EPSILON && position.x <= support.maxX + EPSILON &&
       position.z >= support.minZ - EPSILON && position.z <= support.maxZ + EPSILON;
