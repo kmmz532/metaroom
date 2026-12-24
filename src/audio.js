@@ -24,27 +24,37 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
     ...Object.entries(effects).map(([name, e]) => [name, e.url]),
     ...Object.entries(steps).flatMap(([surface, list]) => list.map((url, i) => [`footstep-${surface}-${i}`, url]))
   ]);
-  const fetchRecording = (url) =>
-    fetch(url)
-      .then((response) => (response.ok ? response.arrayBuffer() : null))
-      .catch(() => null);
-  const recordings = new Map([...urls].map(([name, url]) => [name, fetchRecording(url)]));
+  // 使えない音は鳴らさずに続け、理由を1つの音につき1度だけ知らせる
+  const unusable = (name, reason) => {
+    console.warn(`[metaroom] 音 ${name} を使用できません: ${reason?.message ?? reason}`);
+    return null;
+  };
+  const fetchRecording = (name, url) =>
+    Promise.resolve()
+      .then(() => fetch(url))
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.arrayBuffer();
+      })
+      .catch((error) => unusable(name, error));
+  const recordings = new Map([...urls].map(([name, url]) => [name, fetchRecording(name, url)]));
   const gains = new Map(Object.entries(effects).map(([name, e]) => [name, e.gain ?? 1]));
   const buffers = new Map();
   const loops = new Set();
-  const decode = (recording) =>
-    recording.then((data) => (data ? context.decodeAudioData(data) : null)).catch(() => null);
+  const decode = (name, recording) =>
+    recording.then((data) => (data ? context.decodeAudioData(data) : null)).catch((error) => unusable(name, error));
   let context = null;
   let volume = loadPref(volumeKey, 1, (v) => v >= 0 && v <= 1, { share: 'volume' });
   const lastFootstep = {};
   let primed = false;
   let resumePending = null;
+  let unavailable = false; // 音声機能を開始できない端末では、音なしで続ける
 
   function getContext() {
     if (!context) {
       configureAudioSession(globalThis.navigator, audioSessionType);
       context = new AudioContext();
-      for (const [name, recording] of recordings) buffers.set(name, decode(recording));
+      for (const [name, recording] of recordings) buffers.set(name, decode(name, recording));
     }
     return context;
   }
@@ -52,7 +62,15 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
   const unlock = (event) => {
     if(event?.isTrusted===false)return;
     configureAudioSession(globalThis.navigator, audioSessionType);
-    const ctx = getContext();
+    if (unavailable) return;
+    let ctx;
+    try {
+      ctx = getContext();
+    } catch (error) {
+      unavailable = true;
+      console.warn('[metaroom] 音声を開始できません', error);
+      return;
+    }
     // Touch presses can start walking before Safari grants activation on release.
     // Start a silent sample synchronously in the first eligible gesture, not
     // in a fetch/decode callback (which no longer has user activation).
@@ -214,11 +232,12 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
     // spatial: 聞く人に対する音量と左右（{ gain, pan }）。離れた場所の音に使用する
     addEffect(name, { url, gain = 1 }) {
       if (recordings.has(name) || !url) return;
-      const recording = fetchRecording(url);
+      const recording = fetchRecording(name, url);
       recordings.set(name, recording);
       gains.set(name, gain);
-      if (context) buffers.set(name, decode(recording));
+      if (context) buffers.set(name, decode(name, recording));
     },
+    hasEffect: (name) => gains.has(name),
     // 戻り値の stop() で鳴らす前・鳴っている最中どちらでも止められる
     playSfx(name, delay = 0, { gain: level = 1, pan = 0, rate = 1, maxWait } = {}) {
       const gain = gains.get(name);

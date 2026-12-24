@@ -12,6 +12,7 @@ import { compileShadows, resetLights } from '../shader-warmup.js';
 
 const START_SECONDS = 8; // 初期表示・素材読み込みの直後は避ける
 const READY_SECONDS = 20; // コンパイルを待つ時間の上限
+const LOAD_SECONDS = 20; // 素材の読み込みを待つ時間の上限。応答がなければ、その部屋を後にして次へ進む
 const COMPILE_PROGRAMS = 1; // 1フレームで作り始めるシェーダーは1つまで
 const STEP_MS = 2; // 起動中の描画を優先し、1フレームの準備時間を短くする
 
@@ -19,7 +20,7 @@ const STEP_MS = 2; // 起動中の描画を優先し、1フレームの準備時
 //   rooms: 登録先 room / currentId(): 今いる部屋
 //   neighbors(id): 近隣部屋 ID（null/undefined なら登録順、空配列なら先読み対象なし）
 //   busy(): 部屋を移る途中など、準備を休むときか / wrap(draw): 実際の描画と同じフックで包む
-export function createRoomWarmup({ renderer, scene, camera, rooms, currentId, neighbors = null, busy = () => false, wrap = (draw) => draw }) {
+export function createRoomWarmup({ renderer, scene, camera, rooms, currentId, neighbors = null, busy = () => false, wrap = (draw) => draw, now = () => performance.now() }) {
   const done = new Set();
   let clock = 0;
   let running = null;
@@ -66,7 +67,8 @@ export function createRoomWarmup({ renderer, scene, camera, rooms, currentId, ne
 
   function* warm(id, room) {
     while (!buildRoom(room, STEP_MS)) yield;
-    while (!prepareRoom(room)) yield;
+    const until = now() + LOAD_SECONDS * 1000;
+    while (!prepareRoom(room) && now() < until) yield;
     if (room.group) return yield* warmGroup(id, room.group);
     // 見本を作っている間に打ち切られても片付ける
     let stopped = false;

@@ -6,7 +6,14 @@ const builds = new WeakMap();
 // budget（ms）の間だけ進める。組み立てが終わっていれば true
 export function buildRoom(room, budget = Infinity, now = () => performance.now()) {
   if (!room?.build) return true;
-  if (!builds.has(room)) builds.set(room, room.build());
+  if (!builds.has(room)) {
+    builds.set(room, null); // 作り始めに失敗しても、毎フレーム繰り返さない
+    try {
+      builds.set(room, room.build());
+    } catch (error) {
+      console.warn('Room build failed', error);
+    }
+  }
   const steps = builds.get(room);
   if (!steps) return true;
   const end = now() + budget;

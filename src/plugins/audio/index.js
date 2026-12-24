@@ -30,6 +30,9 @@ export function splitFootsteps(assets) {
   return steps;
 }
 
+// 参加者が送ってくる音のうち、手元にないものを取得する数の上限
+const MAX_RECEIVED_SOUNDS = 64;
+
 export default function audio({
   effects = {},
   footsteps,
@@ -52,6 +55,20 @@ export default function audio({
           url: effects[name]?.url ?? assets?.url?.(name) ?? (isUrl(name) ? name : undefined),
           gain: effects[name]?.gain ?? 1
         });
+      const unknownSounds = new Set();
+      // 登録も素材もない名前。書き間違いに気付けるよう、名前ごとに1度だけ知らせる
+      function checkKnown(name) {
+        prepare(name);
+        if (base.hasEffect(name) || unknownSounds.has(name)) return;
+        unknownSounds.add(name);
+        console.warn(`[metaroom] 音 ${name} がありません。素材の名前か音声ファイルのURLを指定してください`);
+      }
+      // 標準の動作に付く音は、素材がなければ鳴らさない
+      function playIfAvailable(name, options) {
+        prepare(name);
+        if (base.hasEffect(name)) playSfx(name, options);
+      }
+      let receivedSounds = 0;
       for (const name of Object.keys(effects)) prepare(name);
       for (const name of assets?.names?.() ?? []) if (isSound(assets.url(name))) prepare(name);
       // 字幕。言語ファイルに subtitle.<音の名前> がある音だけを表示する
@@ -69,7 +86,7 @@ export default function audio({
       hooks.on('player:footstep', (run, side, surface) => base.playFootstep(run, side, { surface }));
       // 腰を下ろした音。座面の素材（seat.surface）がなければクッションとする
       hooks.on('player:seated', (seat, at) =>
-        playSfx(`audio/sit-${seat.floor ? 'floor' : (seat.surface ?? 'cushion')}`, { at })
+        playIfAvailable(`audio/sit-${seat.floor ? 'floor' : (seat.surface ?? 'cushion')}`, { at })
       );
       hooks.on('multiplayer:footstep', (run, side, spatial, surface) => {
         base.playFootstep(run, side, { ...spatial, surface });
@@ -82,7 +99,12 @@ export default function audio({
           Array.isArray(data.at) && data.at.length === 3 && data.at.every(Number.isFinite)
             ? { x: data.at[0], y: data.at[1], z: data.at[2] }
             : null;
-        prepare(data.name);
+        if (!base.hasEffect(data.name)) {
+          if (receivedSounds >= MAX_RECEIVED_SOUNDS) return;
+          prepare(data.name);
+          if (!base.hasEffect(data.name)) return;
+          receivedSounds++;
+        }
         const heard = at && spatial ? spatial(at) : { gain: 1, pan: 0 };
         const sent = data.volume ?? data.gain;
         const gain = Number.isFinite(sent) ? Math.max(0, Math.min(2, sent)) : 1;
@@ -129,7 +151,7 @@ export default function audio({
         if (loop && shared) throw new Error('playSfx: loop は自分の画面だけです。shared とは併用できません');
         if (loop && delay > 0) throw new Error('playSfx: loop と delay は併用できません');
         const heard = { gain: spatial?.gain ?? 1, pan: pan ?? spatial?.pan ?? 0 };
-        prepare(name);
+        checkKnown(name);
         if (loop) return playLoop(name, { gain: volume * heard.gain, pan: heard.pan });
         // 初めての音は読み込み・デコードを待つ（足音のような溜め込み防止で捨てない）
         const handle = base.playSfx(name, delay, {
@@ -165,7 +187,7 @@ export default function audio({
               value: () => base.volume(),
               set: (v) => base.setVolume(Number(v)),
               // 動かし終えたときに、変更後の音量で鳴らして確かめられるようにする
-              commit: () => testSound && playSfx(testSound, { shared: false })
+              commit: () => testSound && playIfAvailable(testSound, { shared: false })
             },
             {
               type: 'toggle',
@@ -182,7 +204,7 @@ export default function audio({
         const { volume, ...rest } = options;
         const gain = alias(options, 'volume', 'gain');
         const resolved = { ...rest, ...(gain !== undefined ? { gain } : {}) };
-        prepare(name);
+        checkKnown(name);
         caption(name, resolved);
         return base.playLoop(name, resolved);
       }

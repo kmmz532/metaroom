@@ -159,6 +159,8 @@ export default function videoPlayer() {
           video.crossOrigin = 'anonymous';
           videos.set(id, video);
           if (shared) follower = createFollower(nativeControls(video, ready, blocked), () => sharedState(id));
+          // 共有中の再生は follower が始めるため、取得の失敗は要素から受け取る
+          if (shared) video.addEventListener('error', () => { if (videos.get(id) === video) failed(); });
           video.src = source.url;
           screens.showVideo(id, video);
           if (!shared) video.play().catch(failed);

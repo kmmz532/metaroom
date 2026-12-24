@@ -637,7 +637,12 @@ export function createScreen(options = {}) {
         video.muted = true;
         video.playsInline = true;
         video.loop = true;
-        if (typeof element.source === 'string') video.src = element.source;
+        if (typeof element.source === 'string') {
+          video.addEventListener?.('error', () => {
+            if (video.getAttribute('src')) console.warn(`[metaroom] screen: 動画を読み込めません: ${element.source}`);
+          });
+          video.src = element.source;
+        }
         else video.srcObject = element.source;
         video.play?.().catch?.(() => {});
       }

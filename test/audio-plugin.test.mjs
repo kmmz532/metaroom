@@ -101,3 +101,58 @@ test('shared playSfx receiver plays spatially, with or without at', async () => 
     rain.stop();
   } finally { cleanup(); }
 });
+
+test('a sound that is missing, broken or misspelled stays silent, is reported once and leaves the others playing', async () => {
+  const { api, hooks, sources, settle, cleanup } = await setupAudio();
+  const warned = [], warn = console.warn, fetched = [];
+  console.warn = (...args) => warned.push(args.join(' '));
+  globalThis.fetch = async (url) => {
+    fetched.push(url);
+    if (url.includes('offline')) throw new TypeError('Failed to fetch');
+    return { ok: !url.includes('gone'), status: 404, arrayBuffer: async () => new ArrayBuffer(1) };
+  };
+  try {
+    for (let i = 0; i < 3; i++) for (const name of ['/gone.mp3', '/offline.mp3', 'audio/clik']) {
+      assert.equal(typeof api.playSfx(name).stop, 'function');
+      api.playLoop(name).stop();
+    }
+    await settle();
+    assert.equal(sources.length, 0);
+    assert.equal(warned.length, 3);
+    for (const [i, part] of ['audio/clik がありません', 'gone.mp3 を使用できません: HTTP 404', 'offline.mp3 を使用できません: Failed to fetch'].entries())
+      assert.ok(warned.sort((a, b) => a.includes('がありません') ? -1 : a < b ? -1 : 1)[i].includes(part), warned.join('\n'));
+    hooks.emit('player:seated', { floor: true }, { x: 0, y: 0, z: 0 }); // the bundled sound is not installed here
+    assert.equal(warned.length, 3);
+    api.playSfx('/fine.mp3');
+    await settle();
+    assert.equal(sources.length, 1);
+
+    // a participant cannot make this page fetch without end
+    fetched.length = 0;
+    for (let i = 0; i < 500; i++) hooks.emit('multiplayer:event', 'audio:sfx', { name: `/flood-${i}.mp3` });
+    await settle();
+    assert.equal(fetched.length, 64);
+  } finally { console.warn = warn; cleanup(); }
+});
+
+test('a device that cannot start audio keeps running without sound', async () => {
+  const listeners = {}, warned = [], warn = console.warn, realFetch = globalThis.fetch;
+  globalThis.window = { addEventListener: (name, run) => { listeners[name] = run; } };
+  globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) });
+  globalThis.AudioContext = class { constructor() { throw new Error('NotSupportedError'); } };
+  console.warn = (...args) => warned.push(args[0]);
+  try {
+    const { createAudio } = await import('../src/audio.js');
+    const audio = createAudio({ effects: { bell: { url: 'bell.mp3' } }, footsteps: ['step.mp3'] });
+    for (let i = 0; i < 3; i++) listeners.pointerdown({ type: 'pointerdown', isTrusted: true });
+    audio.playSfx('bell').stop();
+    audio.playFootstep(1, 1);
+    audio.playLoop('bell').stop();
+    assert.equal(warned.length, 1);
+  } finally {
+    console.warn = warn;
+    globalThis.fetch = realFetch;
+    for (const name of ['window', 'localStorage', 'AudioContext']) delete globalThis[name];
+  }
+});

@@ -5,7 +5,7 @@ import { createRoomWarmup } from '../src/world/area-warmup.js';
 
 const box = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
 
-function setup(extra, { busy = () => false, neighbors } = {}) {
+function setup(extra, { busy = () => false, neighbors, now } = {}) {
   const scene = new THREE.Scene();
   const lobby = new THREE.Group();
   lobby.add(box());
@@ -25,7 +25,7 @@ function setup(extra, { busy = () => false, neighbors } = {}) {
     }
   };
   const state = { current: 'lobby' };
-  const warmup = createRoomWarmup({ renderer, scene, camera: null, rooms: { entries: () => rooms }, currentId: () => state.current, neighbors, busy });
+  const warmup = createRoomWarmup({ renderer, scene, camera: null, rooms: { entries: () => rooms }, currentId: () => state.current, neighbors, busy, now });
   const run = async (frames) => {
     for (let i = 0; i < frames; i++) {
       warmup.update(0.5);
@@ -184,4 +184,43 @@ test('drops the preview when the player enters that room first', async () => {
   await run(10);
   assert.deepEqual(events, ['dispose']);
   assert.equal(compiled.length, before);
+});
+
+test('a room whose materials never arrive does not stop the other rooms from warming', async () => {
+  const stuck = new THREE.Group();
+  const garden = new THREE.Group();
+  stuck.visible = garden.visible = false;
+  stuck.add(box());
+  garden.add(box());
+  let time = 0;
+  const { compiled, run } = setup((scene) => {
+    scene.add(stuck, garden);
+    return [['stuck', { group: stuck, prepare: () => new Promise(() => {}) }], ['garden', { group: garden }]];
+  }, { now: () => (time += 500) });
+  await run(200);
+  assert.ok(compiled.some(({ object }) => object === garden.children[0]));
+});
+
+test('a room whose build or materials fail is still shown, and is not retried every frame', async () => {
+  const { createPluginHost } = await import('../src/plugins.js');
+  const { createRooms } = await import('../src/world/areas.js');
+  const { prepareRoom } = await import('../src/world/area-build.js');
+  const warned = [], warn = console.warn;
+  console.warn = (...args) => warned.push(args[0]);
+  try {
+    const host = createPluginHost();
+    const room = { group: new THREE.Group(), bounds: { minX: -1, maxX: 1, minZ: -1, maxZ: 1 }, builds: 0,
+      build() { this.builds++; throw new Error('broken'); }, prepare() { throw new Error('404'); } };
+    room.group.visible = false;
+    host.registries.register('room', 'broken', room);
+    const rooms = createRooms(host);
+    const position = { x: 5, z: 0 };
+    for (let i = 0; i < 5; i++) { rooms.updateVisibility(); rooms.clamp(position); prepareRoom(room); }
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(room.builds, 1);
+    assert.equal(room.group.visible, true);
+    assert.equal(position.x, 1);
+    assert.equal(prepareRoom(room), true);
+    assert.deepEqual(warned, ['Room build failed', 'Room preparation failed']);
+  } finally { console.warn = warn; }
 });
