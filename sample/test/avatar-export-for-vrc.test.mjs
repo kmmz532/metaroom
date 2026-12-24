@@ -85,17 +85,26 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   assert.equal(bundle.version, 2);
   assert.ok(bundle.facePlan.expressions.some(({ preset }) => preset === 'joy'));
   const manualFace = bundle.parameters.find(({ name }) => name === 'MetaRoom/Face/Manual');
-  assert.ok(manualFace.items.some(({ id }) => id === 'custom:blush'),
-    'material-only custom expressions must remain selectable');
+  // The colours take most of the bits, so only a few expressions get an on/off control, the effects first.
+  assert.deepEqual(bundle.faceControls.map(({ expression }) => expression),
+    ['custom:eyeSmile', 'custom:eyeAngry', 'custom:blush', 'custom:pale', 'custom:sweat']);
+  assert.ok(bundle.faceControls.every(({ toggle }) => toggle));
+  const offered = [...manualFace.items.map(({ id }) => id), ...bundle.faceControls.map(({ expression }) => expression)];
+  assert.equal(new Set(offered).size, 21);
+  assert.equal(offered.length, 21, 'every expression is offered once');
+  // The strength of the blush changes by opening thin layers one after another.
+  const blushGroup = exported.extensions.VRM.blendShapeMaster.blendShapeGroups.find(({ name: group }) => group === 'blush');
+  assert.equal(new Set(blushGroup.binds.map(({ mesh, index }) => exported.meshes[mesh].extras.targetNames[index])).size, 5);
   assert.ok(manualFace.items.every(({ label: text }) => / \/ /.test(text)), 'every expression has a readable menu name');
   // Every hand gesture except neutral shows an expression that the menu also offers.
   assert.deepEqual(bundle.gesturePlan.mappings.map(({ gesture }) => gesture), [1, 2, 3, 4, 5, 6, 7]);
-  for (const { id } of bundle.gesturePlan.mappings) assert.ok(manualFace.items.some((item) => item.id === id), id);
+  for (const { id } of bundle.gesturePlan.mappings)
+    assert.ok(offered.includes(id), id);
   // VRChat's standing emotes are the built-in VRCEmote values 1-8.
   const emotes = bundle.parameters.find(({ name }) => name === 'VRCEmote');
   assert.deepEqual(emotes.items.map(({ id }) => id),
     ['wave', 'clap', 'point', 'cheer', 'dance', 'backflip', 'sadness', 'die']);
-  const bits = bundle.parameters.reduce((sum, parameter) => sum + (parameter.toggle ? 1 : 8), 0) + bundle.colors.length * 8;
+  const bits = [...bundle.parameters, ...bundle.faceControls].reduce((sum, parameter) => sum + (parameter.toggle ? 1 : 8), 0) + bundle.colors.length * 8;
   assert.ok(bits <= 256, `parameter budget ${bits}`);
   assert.equal(bundle.colors.length, source.zones.length);
   const hairColor = bundle.colors.find(({ id }) => id === 'hair');
@@ -643,6 +652,12 @@ test('VRChat export keeps the MToon materials and their textures without the col
   // The eye reflection (lens) must not be merged into the effect material.
   for (const name of ['face', 'lens', 'hair', 'clothes'])
     assert.ok(texture(exported, Buffer.from(bundle.vrm, 'base64'), name).equals(texture(original, bytes, name)), name);
+  // Without the colours, every part of the face has its own control and a radial menu where it can be gradual.
+  assert.deepEqual(bundle.parameters.find(({ name }) => name === 'MetaRoom/Face/Manual').items.map(({ id }) => id),
+    ['joy', 'angry', 'sorrow', 'fun', 'metaroom:surprised']);
+  assert.equal(new Set(bundle.faceControls.map(({ name }) => name)).size, 16);
+  assert.deepEqual(bundle.faceControls.filter(({ toggle }) => toggle).map(({ expression }) => expression), ['custom:sweat']);
+  assert.deepEqual(bundle.faceControls.filter(({ steps }) => steps).map(({ expression }) => expression), ['custom:blush', 'custom:pale']);
 });
 
 test('VRChat exporter only makes MToon skip the hidden parts', async () => {

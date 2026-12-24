@@ -49,7 +49,7 @@ MToon 表面マテリアルを置換する際は、UV Animation は Scroll X/Y�
 | 機能 | 現行の出力 | 対応状況 |
 |---|---|---|
 | エモート | VRChat標準の立ち姿8種類と、MetaRoomのエモート（自作したものを含む）を1つのメニューに表示。パラメーターは `VRCEmote` で、標準は1〜8、MetaRoomは17以降。MetaRoomの動きは `emotes.js` が骨の回転に変換し、Unityが人型アニメーションとしてSDK標準のAction Layerの複製に追加する。同じ項目を再び選択するまで繰り返す | Unityでの再生は確認済み（Kernel、SDK 3.10.7）。VRChat上の動作は未検証 |
-| 手動表情 / Gesture | FX Animator、手動 Int Toggle、右手優先・左手 fallback。Gestureはグー＝ふくれっ面、パー＝驚き、指さし＝ジト目、ピース＝喜び、ロック＝楽しみ、指鉄砲＝怒り、サムズアップ＝悲しみ | 実装済み。Unityでの生成と、Quest 版（Kernel・全衣装）の衣装・部位・表情・Gesture の再生は確認済み（2026-12-24、SDK 3.10.7）。VRChat上の動作は未検証 |
+| 手動表情 / Gesture | FX Animator。全体の表情は手動 Int Toggle、目・眉・口・効果は部位ごとの Radial Puppet（冷や汗は Toggle）で、同時に使用できる。赤面は5段階、青ざめは3段階で、Quest 版では入・切のみ。色の変更と併用して256ビットに収まらない場合は、効果を優先して残りを全体の表情の一覧に置く。右手優先・左手 fallback。Gestureはグー＝ふくれっ面、パー＝驚き、指さし＝ジト目、ピース＝喜び、ロック＝楽しみ、指鉄砲＝怒り、サムズアップ＝悲しみ | 実装済み。Unityでの生成と、Quest 版（Kernel・全衣装）の衣装・部位・表情・Gesture の再生は確認済み（2026-12-24、SDK 3.10.7）。VRChat上の動作は未検証 |
 | 驚き | 目の見開き、困り眉、口の震え、視線の揺れを8.2秒の繰り返しとして再生する（`surprise.js`）。FX Layerは目の骨を動かせないため、視線は瞳を動かすブレンドシェイプで表す | Unityでの表示は確認済み（Kernel、PC・Quest）。VRChat上の動作は未検証 |
 | Blink | PC は Face Tracking の EyeClosedLeft/Right、Quest は共通 `blink` のみ | 部分対応 |
 | Eye Look | Humanoid の左右 Eye ボーンによる Bone Rotation | 両ボーンがある場合のみ |

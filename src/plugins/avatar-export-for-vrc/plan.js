@@ -216,6 +216,36 @@ const EXPRESSION_LABELS = Object.freeze({
   'custom:sweat': '冷や汗 / Sweat'
 });
 
+// Expressions that move one part of the face. Each gets its own control, so that
+// they combine with each other and with a whole-face expression. A radial menu sets
+// the strength; blush and pale change in steps on PC and are on or off on Quest.
+const EFFECTS = '効果 / Effects';
+const FACE_PARTS = Object.freeze([
+  { group: '目 / Eyes', ids: ['eyeSmile', 'eyeAngry', 'eyeJito', 'eyeWide'] },
+  { group: '眉 / Brows', ids: ['browUp', 'browDown', 'browSad', 'browAngry'] },
+  { group: '口 / Mouth', ids: ['mouthSmile', 'mouthGrin', 'mouthFrown', 'mouthTriangle', 'cheekPuff'] },
+  { group: EFFECTS, ids: ['blush', 'pale'], steps: true },
+  { group: EFFECTS, ids: ['sweat'], toggle: true }
+]);
+
+// The appearance and colour controls come first. In the remaining bits, as many expressions
+// as possible get an on/off control, and then a radial menu, starting with the effects.
+// The others stay in the list of whole-face expressions.
+function faceControlsOf(expressions, freeBits) {
+  const available = new Set(expressions.map(({ id }) => id));
+  const controls = FACE_PARTS.flatMap(({ group, ids, toggle = false, steps = false }) => ids.map((id) => `custom:${id}`)
+    .filter((id) => available.has(id))
+    .map((id) => ({ name: `MetaRoom/Face/${id.slice('custom:'.length)}`, label: EXPRESSION_LABELS[id], group, toggle, steps, expression: id })));
+  const byPriority = [...controls].sort((a, b) => Number(b.group === EFFECTS) - Number(a.group === EFFECTS)).slice(0, freeBits);
+  let free = freeBits - byPriority.length;
+  for (const control of byPriority) {
+    if (control.toggle) continue;
+    if (free >= 7) free -= 7;
+    else Object.assign(control, { toggle: true, steps: false });
+  }
+  return controls.filter((control) => byPriority.includes(control));
+}
+
 // VRChat's default Action layer plays its standing emotes from this built-in
 // parameter (1-8, in this order). A custom Expressions Menu replaces the
 // default one, so the emotes must be listed again to stay reachable.
@@ -244,7 +274,7 @@ function emoteParameter(vrcEmotes, emotes) {
 }
 
 // What the export dialog can switch off. Everything is included by default.
-export const FEATURES = Object.freeze({ expressionMenu: true, gestures: true, colors: false, vrcEmotes: true });
+export const FEATURES = Object.freeze({ expressionMenu: true, expressionParts: true, gestures: true, colors: false, vrcEmotes: true });
 
 // VRChat hand gestures: 1 fist, 2 open hand, 3 point, 4 victory,
 // 5 rock'n'roll, 6 hand gun, 7 thumbs up. 0 (neutral) has no expression.
@@ -378,7 +408,7 @@ function layersWithShapes(layers, switched) {
 
 // dryRun: モデルを作らずに、操作の一覧と性能の見込みだけを返す
 export async function createVrcInput({ source, value, definition, name, label, encodeTexture, images, quest = false, include = WARDROBE.worn, features, emotes = [], dryRun = false }) {
-  const { expressionMenu, gestures, colors: colorMenu, vrcEmotes } = { ...FEATURES, ...features };
+  const { expressionMenu, expressionParts, gestures, colors: colorMenu, vrcEmotes } = { ...FEATURES, ...features };
   const ownEmotes = emotes.slice(0, MAX_METAROOM_EMOTES).map((emote, i) => ({ ...emote, id: `metaroom-${i + 1}` }));
   const { exportCustomizedVrm } = await import('../avatar-customize/vrm-export.js');
   // Read the VRM face inventory before planning appearance parameters so
@@ -391,19 +421,11 @@ export async function createVrcInput({ source, value, definition, name, label, e
   const facePlan = createVrcFacePlan(sourceModel);
   const manualExpressions = facePlan.expressions.filter(({ custom, preset, bindCount, materialValueCount }) =>
     (bindCount > 0 || materialValueCount > 0) && (custom || ['joy', 'angry', 'sorrow', 'fun'].includes(preset)));
-  const faceParameter = expressionMenu && manualExpressions.length ? {
-    name: 'MetaRoom/Face/Manual', label: '表情 / Expressions', toggle: false, initial: 0,
-    items: manualExpressions.map((expression) => ({
-      id: expression.id,
-      label: EXPRESSION_LABELS[expression.id] ?? expression.name
-    }))
-  } : null;
   const emoteMenu = emoteParameter(vrcEmotes, ownEmotes);
+  const faceMenu = expressionMenu && manualExpressions.length > 0;
   const plan = createVrcPlan(definition, value, label, {
-    quest, colorMenu, reservedBits: (faceParameter ? 8 : 0) + (emoteMenu ? 8 : 0), dropped: usage.dropped
+    quest, colorMenu, reservedBits: (faceMenu ? 8 : 0) + (emoteMenu ? 8 : 0), dropped: usage.dropped
   });
-  if (faceParameter) plan.parameters.push(faceParameter);
-  if (emoteMenu) plan.parameters.push(emoteMenu);
   // Materials that only dropped meshes use are not in the exported VRM.
   const vrmMaterials = sourceModel.extensions?.VRM?.materialProperties ?? [];
   const usedMaterials = new Set(sourceModel.nodes.filter(({ mesh, name: node }) => mesh !== undefined && !usage.dropped.has(node))
@@ -411,6 +433,19 @@ export async function createVrcInput({ source, value, definition, name, label, e
   plan.materials = plan.materials.filter(({ name: material }) => usedMaterials.has(material));
   for (const color of plan.colors) color.materials = color.materials.filter((material) => usedMaterials.has(material));
   plan.colors = plan.colors.filter(({ materials }) => materials.length);
+  const usedBits = [...plan.parameters, ...plan.colors.map(() => ({ toggle: false }))]
+    .reduce((sum, { toggle }) => sum + (toggle ? 1 : 8), (faceMenu ? 8 : 0) + (emoteMenu ? 8 : 0));
+  const faceControls = faceMenu && expressionParts ? faceControlsOf(manualExpressions, PARAMETER_BUDGET_BITS - usedBits) : [];
+  if (faceMenu) {
+    const separate = new Set(faceControls.map(({ expression }) => expression));
+    plan.parameters.push({
+      name: 'MetaRoom/Face/Manual', label: '表情 / Expressions', toggle: false, initial: 0,
+      items: manualExpressions.filter(({ id }) => !separate.has(id))
+        .map((expression) => ({ id: expression.id, label: EXPRESSION_LABELS[expression.id] ?? expression.name }))
+    });
+  }
+  if (emoteMenu) plan.parameters.push(emoteMenu);
+  plan.faceControls = faceControls;
   const zoned = new Set(plan.materials.map(({ name: material }) => material));
   // Without the colour menu every material stays MToon.
   if (!colorMenu) plan.materials = [];

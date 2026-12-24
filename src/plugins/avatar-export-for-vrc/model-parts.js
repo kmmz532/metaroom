@@ -416,6 +416,31 @@ export function foldHidden(part, name) {
   }
 }
 
+// 半透明の絵を薄い層に分けて重ねる。層を順に開くと、濃さを段階的に変えられる
+// counts: 表情の名前 → 層の数 / 戻り値の layers: 1層目のモーフ → 2層目以降のモーフ
+export function stackLayers(parts, { opened, openedBy, groups, counts }) {
+  const layers = new Map();
+  const divided = new Map(); // 材質 → 層の数
+  const stacked = parts.flatMap((part) => {
+    const count = opened.has(part.material) ? counts[groups[opened.get(part.material)].name] ?? 1 : 1;
+    if (count === 1) return [part];
+    const name = openedBy(part);
+    const names = Array.from({ length: count - 1 }, (_, i) => `${name} ${i + 2}`);
+    layers.set(name, names);
+    divided.set(part.material, count);
+    return [part, ...names.map((layer) => ({ ...structuredClone(part), layer,
+      targets: new Map([...part.targets].map(([key, delta]) => [key === name ? layer : key, Float32Array.from(delta)])) }))];
+  });
+  return { parts: stacked, layers, divided };
+}
+
+// count 枚を重ねたときに、元の濃さになる絵
+export function thinImage(image, opacity, count) {
+  const data = Uint8ClampedArray.from(image.data);
+  for (let i = 3; i < data.length; i += 4) data[i] = 255 * (1 - (1 - data[i] / 255 * opacity) ** (1 / count));
+  return { width: image.width, height: image.height, data };
+}
+
 // 空いている長方形の一覧から、余りが最も小さい場所へ順に置く
 function packRects(rects, size) {
   let free = [{ x: 0, y: 0, w: size, h: size }];
@@ -698,8 +723,8 @@ export function addMaterial({ model }, { name, parts, blend, texture }) {
 }
 
 // メッシュをすべて meshes（{ name, primitives: [{ material, parts }] }）に置き換える
-// hides: 部品を隠すモーフの名前
-export function replaceMeshes({ model, append }, meshes, { inverse, bindings, moved, links, hides = new Set() }) {
+// hides: 部品を隠すモーフの名前 / layers: stackLayers の結果
+export function replaceMeshes({ model, append }, meshes, { inverse, bindings, moved, links, hides = new Set(), layers = new Map() }) {
   const vrm = model.extensions.VRM;
   const accessor = (entry) => model.accessors.push(entry) - 1;
   const all = meshes.flatMap(({ primitives }) => primitives.flatMap(({ parts }) => parts));
@@ -779,7 +804,7 @@ export function replaceMeshes({ model, append }, meshes, { inverse, bindings, mo
     const weights = new Map();
     for (const { mesh, index, weight } of group.binds ?? []) {
       const name = bindings.get(`${mesh}:${index}`);
-      if (name) weights.set(name, weight);
+      if (name) for (const key of [name, ...layers.get(name) ?? []]) weights.set(key, weight);
     }
     group.binds = built.flatMap(({ mesh, morphs }) => [...weights].filter(([name]) => morphs.includes(name))
       .map(([name, weight]) => ({ mesh, index: morphs.indexOf(name), weight })));

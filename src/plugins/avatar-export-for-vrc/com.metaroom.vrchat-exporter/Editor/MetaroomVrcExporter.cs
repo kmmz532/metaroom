@@ -54,7 +54,7 @@ namespace MetaRoom
             public ColorParameter[] colors; public MaterialMask[] materials;
             public PhysBone[] physBones; public PhysBoneCollider[] physBoneColliders;
             // Optional version-2 metadata consumed by the face FX builder.
-            public FacePlan facePlan; public GesturePlan gesturePlan;
+            public FacePlan facePlan; public GesturePlan gesturePlan; public FaceControl[] faceControls;
             // MetaRoom emotes: local bone rotations (glTF axes) per frame.
             public string[] emoteBones; public Emote[] emotes;
         }
@@ -67,6 +67,8 @@ namespace MetaRoom
             // A looping expression made of other expressions and blend shapes over time.
             public float duration; public ExpressionCurve[] curves;
         }
+        // A menu control of one part of the face, combined with the others.
+        [Serializable] private class FaceControl { public string name, label, group, expression; public bool toggle, steps; }
         [Serializable] private class ExpressionCurve { public string expression, shape; public float[] values; }
         [Serializable] private class GestureMapping { public string id; public int gesture; }
 
@@ -686,7 +688,11 @@ namespace MetaRoom
                 name = parameter.name, valueType = parameter.toggle ? VRCExpressionParameters.ValueType.Bool : VRCExpressionParameters.ValueType.Int,
                 // An emote in progress must not restart after changing worlds.
                 defaultValue = parameter.initial, saved = parameter.name != EmoteParameter, networkSynced = true
-            }).Concat((data.colors ?? new ColorParameter[0]).Select(color => new VRCExpressionParameters.Parameter
+            }).Concat((data.faceControls ?? new FaceControl[0]).Select(control => new VRCExpressionParameters.Parameter
+            {
+                name = control.name, defaultValue = 0, saved = true, networkSynced = true,
+                valueType = control.toggle ? VRCExpressionParameters.ValueType.Bool : VRCExpressionParameters.ValueType.Float
+            })).Concat((data.colors ?? new ColorParameter[0]).Select(color => new VRCExpressionParameters.Parameter
             {
                 name = color.name, valueType = VRCExpressionParameters.ValueType.Float,
                 defaultValue = 0, saved = true, networkSynced = true
@@ -931,8 +937,12 @@ namespace MetaRoom
         {
             // The menu and the hand gestures can be exported independently.
             var manual = data.parameters.FirstOrDefault(parameter => parameter.name == ManualFaceParameter);
-            var items = manual?.items ?? (data.gesturePlan?.mappings ?? new GestureMapping[0])
-                .Select(mapping => new Item { id = mapping.id }).ToArray();
+            var manualItems = manual?.items ?? new Item[0];
+            var controls = data.faceControls ?? new FaceControl[0];
+            // The menu values are the positions in manualItems, so the other expressions follow them.
+            var items = manualItems.Concat((data.gesturePlan?.mappings ?? new GestureMapping[0]).Select(mapping => mapping.id)
+                .Concat(controls.Select(control => control.expression)).Distinct()
+                .Where(id => manualItems.All(item => item.id != id)).Select(id => new Item { id = id })).ToArray();
             if (items.Length == 0) return;
             if (!proxy || proxy.BlendShapeAvatar == null)
                 throw new InvalidDataException("VRM BlendShapeAvatar is missing; cannot build face expressions.");
@@ -1205,7 +1215,7 @@ namespace MetaRoom
             }
 
             if (manual != null)
-                foreach (var (expression, _, value) in expressions)
+                foreach (var (expression, _, value) in expressions.Take(manualItems.Length))
                     AddTransition(states[expression.id], (ManualFaceParameter, value));
 
             var gestureMappings = (data.gesturePlan?.mappings ?? new GestureMapping[0])
@@ -1236,6 +1246,64 @@ namespace MetaRoom
             else
             {
                 AddTransition(neutral, (ManualFaceParameter, 0));
+            }
+
+            // One layer per part of the face. While a control is off its layer writes nothing,
+            // so the shared layer above sets the shape; otherwise the control wins.
+            var idle = new AnimationClip { name = "Face Control Off" };
+            if (controls.Length > 0) AssetDatabase.AddObjectToAsset(idle, controller);
+            foreach (var control in controls)
+            {
+                controller.AddParameter(new AnimatorControllerParameter
+                {
+                    name = control.name,
+                    type = control.toggle ? AnimatorControllerParameterType.Bool : AnimatorControllerParameterType.Float
+                });
+                var layer = new AnimatorStateMachine { name = control.name.Replace('/', ' ') };
+                AssetDatabase.AddObjectToAsset(layer, controller);
+                controller.AddLayer(new AnimatorControllerLayer { name = layer.name, defaultWeight = 1, stateMachine = layer });
+                var clip = new AnimationClip { name = layer.name };
+                var targets = (expressions.First(entry => entry.expression.id == control.expression).clip.Values ?? new BlendShapeBinding[0])
+                    .Select(binding => (binding.Weight, found: shapeBindings.TryGetValue((binding.RelativePath ?? "") + "\0" + binding.Index, out var target), target))
+                    .Where(entry => entry.found).ToArray();
+                // "blush", "blush 2", "blush 3" are thin layers of the same picture, opened one after another.
+                int Level(string shape) => int.TryParse(shape.Substring(shape.LastIndexOf(' ') + 1), out var level) ? level : 1;
+                var levels = control.steps ? targets.Select(entry => Level(entry.target.shape)).DefaultIfEmpty(1).Max() : 1;
+                foreach (var (weight, _, target) in targets)
+                {
+                    var curve = AnimationCurve.Linear(0, control.toggle ? weight : 0, 1, weight);
+                    if (control.steps)
+                    {
+                        var start = (Level(target.shape) - 1f) / levels;
+                        curve = start == 0 ? AnimationCurve.Constant(0, 1, weight)
+                            : new AnimationCurve(new Keyframe(0, 0), new Keyframe(start, weight), new Keyframe(1, weight));
+                        for (var i = 0; i < curve.length; i++) AnimationUtility.SetKeyRightTangentMode(curve, i, AnimationUtility.TangentMode.Constant);
+                    }
+                    BindCurve(clip, root.transform, target.renderer.transform, typeof(SkinnedMeshRenderer), "blendShape." + target.shape, curve);
+                }
+                AssetDatabase.AddObjectToAsset(clip, controller);
+                var off = layer.AddState("Off");
+                off.motion = idle;
+                var on = layer.AddState("On");
+                on.motion = clip;
+                on.writeDefaultValues = off.writeDefaultValues = false;
+                if (!control.toggle)
+                {
+                    // The radial menu value is the position in the clip.
+                    on.timeParameterActive = true;
+                    on.timeParameter = control.name;
+                }
+                layer.defaultState = off;
+                void Switch(AnimatorState from, AnimatorState to, bool active)
+                {
+                    var transition = from.AddTransition(to);
+                    transition.hasExitTime = false;
+                    transition.duration = 0;
+                    if (control.toggle) transition.AddCondition(active ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0, control.name);
+                    else transition.AddCondition(active ? AnimatorConditionMode.Greater : AnimatorConditionMode.Less, 0.01f, control.name);
+                }
+                Switch(off, on, true);
+                Switch(on, off, false);
             }
         }
 
@@ -1552,7 +1620,9 @@ namespace MetaRoom
                         importer.npotScale = TextureImporterNPOTScale.ToLarger;
                         importer.streamingMipmaps = true;
                         importer.wrapMode = texture.wrapMode;
-                        importer.textureCompression = TextureImporterCompression.CompressedHQ;
+                        // Layers of a very transparent picture add up the compression errors.
+                        importer.textureCompression = texture.name == "Face Effects"
+                            ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
                         importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
                         {
                             name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.ASTC_4x4
@@ -2038,19 +2108,26 @@ namespace MetaRoom
                 AssetDatabase.CreateAsset(asset, AssetDatabase.GenerateUniqueAssetPath(folder + "/Expressions.asset"));
                 return asset;
             }
+            Control Radial(string label, string parameter) => new Control
+            {
+                // A puppet drives its sub-parameter; "parameter" would only be set while the puppet is open.
+                name = label, type = Control.ControlType.RadialPuppet,
+                subParameters = new[] { new Control.Parameter { name = parameter } }
+            };
+            var faceGroups = (input.faceControls ?? new FaceControl[0]).GroupBy(control => control.group).Select(group =>
+                Link(group.Key, Page(group.Select(control => control.toggle
+                    ? Toggle(control.label, control.name, 1) : Radial(control.label, control.name)).ToArray()))).ToArray();
+            Menu FaceParts(string name, Menu page) => name != ManualFaceParameter || faceGroups.Length == 0 ? page
+                : Page(new[] { Link("全体 / Whole face", page) }.Concat(faceGroups).ToArray());
             var root = input.parameters.Where(parameter => !parameter.toggle).Select(parameter => Link(parameter.label,
-                Page(parameter.items.Select((item, index) => Toggle(item.label, parameter.name,
+                FaceParts(parameter.name, Page(parameter.items.Select((item, index) => Toggle(item.label, parameter.name,
                     // 0 means "none" for expressions and emotes.
-                    parameter.name == EmoteParameter ? item.value : parameter.name == ManualFaceParameter ? index + 1 : index)).ToArray()))).ToList();
+                    parameter.name == EmoteParameter ? item.value : parameter.name == ManualFaceParameter ? index + 1 : index)).ToArray())))).ToList();
             var parts = input.parameters.Where(parameter => parameter.toggle)
                 .Select(parameter => Toggle(parameter.label, parameter.name, 1)).ToArray();
             if (parts.Length > 0) root.Add(Link("Parts / パーツ", Page(parts)));
-            var colors = (input.quest || input.colors == null ? new ColorParameter[0] : input.colors).Select(color => new Control
-            {
-                // A puppet drives its sub-parameter; "parameter" would only be set while the puppet is open.
-                name = color.label, type = Control.ControlType.RadialPuppet,
-                subParameters = new[] { new Control.Parameter { name = color.name } }
-            }).ToArray();
+            var colors = (input.quest || input.colors == null ? new ColorParameter[0] : input.colors)
+                .Select(color => Radial(color.label, color.name)).ToArray();
             if (colors.Length > 0) root.Add(Link("Colors / 色", Page(colors)));
             return Page(root.ToArray());
         }

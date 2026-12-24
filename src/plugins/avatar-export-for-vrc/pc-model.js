@@ -5,12 +5,14 @@ import { RANK_LIMITS } from './performance.js';
 import { hideShape } from './plan.js';
 import {
   addAtlas, addHideShape, addMaterial, anchorsOf, buildAtlas, canvasImages, countTriangles, foldHidden, moveWeights, openVrm,
-  planSprings, readParts, readTints, replaceMeshes, simplify, weightedBones
+  planSprings, readParts, readTints, replaceMeshes, simplify, stackLayers, thinImage, weightedBones
 } from './model-parts.js';
 import { addGazeShapes } from './surprise.js';
 
 export const PC_LIMITS = RANK_LIMITS.pc.Good;
 const EFFECTS_SIZE = 1024;
+// 濃さを調節できる表情と、その段階の数
+const EFFECT_LEVELS = { blush: 5, pale: 3 };
 
 // 画像の幅と高さ（PNG・JPEG）
 async function imageSize(blob) {
@@ -46,7 +48,9 @@ export async function optimizeForPc(bytes, { dropped, switched, keep, bake, zone
   const effects = new Set([...materials].filter((material) =>
     properties[material].floatProperties._BlendMode >= 2 && !zoned.has(nameOf(material))));
   const { tints, opened, openedBy } = readTints(model, effects, bindings);
-  const source = moveWeights(read, moved).filter((part) => !opened.has(part.material) || openedBy(part));
+  const { parts: source, layers, divided } = stackLayers(
+    moveWeights(read, moved).filter((part) => !opened.has(part.material) || openedBy(part)),
+    { opened, openedBy, groups: model.extensions.VRM.blendShapeMaster?.blendShapeGroups ?? [], counts: EFFECT_LEVELS });
   // 表情の動く範囲だけを別のメッシュにして、残りの負荷を減らす
   const faceMaterials = new Set(source.filter(({ expressive }) => expressive).map(({ material }) => material));
   const plain = [...materials].filter((material) => !effects.has(material));
@@ -58,8 +62,10 @@ export async function optimizeForPc(bytes, { dropped, switched, keep, bake, zone
       [...(await Promise.all([
         ...plain.map((material) => vrm.imageOf(material)),
         ...plain.filter((material) => vrm.hasShadeImage(material)).map((material) => vrm.imageOf(material, '_ShadeTexture'))
-      ].map(imageSize))), ...(effects.size ? [[EFFECTS_SIZE, EFFECTS_SIZE]] : [])],
-      await Promise.all(plain.filter((material) => masks.has(nameOf(material))).map((material) => imageSize(new Blob([masks.get(nameOf(material))])))))
+      ].map(imageSize)))],
+      await Promise.all(plain.filter((material) => masks.has(nameOf(material))).map((material) => imageSize(new Blob([masks.get(nameOf(material))]))))) +
+      // 表情の絵は、縮小版を含めて圧縮しない
+      (effects.size ? EFFECTS_SIZE ** 2 * 4 * 4 / 3 / 2 ** 20 : 0)
   };
   if (dryRun) return { stats };
 
@@ -68,10 +74,15 @@ export async function optimizeForPc(bytes, { dropped, switched, keep, bake, zone
   let effect = null;
   if (effectParts.length) {
     const images = new Map();
-    for (const material of effects) images.set(material, await codec.decode(vrm.imageOf(material)));
+    for (const material of effects) {
+      const image = await codec.decode(vrm.imageOf(material));
+      const count = divided.get(material);
+      images.set(material, count ? thinImage(image, tints.get(material)[3], count) : image);
+      if (count) tints.set(material, [...tints.get(material).slice(0, 3), 1]);
+    }
     const texture = await addAtlas(vrm, buildAtlas(effectParts, images, tints, effects, EFFECTS_SIZE), 'Face Effects', codec);
     effect = addMaterial(vrm, { name: 'Face Effects', parts: effectParts, blend: true, texture });
-    for (const part of effectParts) if (opened.has(part.material)) foldHidden(part, openedBy(part));
+    for (const part of effectParts) if (opened.has(part.material)) foldHidden(part, part.layer ?? openedBy(part));
   }
   for (const part of parts) {
     addGazeShapes(model, part, anchors);
@@ -86,6 +97,6 @@ export async function optimizeForPc(bytes, { dropped, switched, keep, bake, zone
     }
     return { name, primitives: [...slots].map(([material, list]) => ({ material, parts: list })) };
   }).filter(({ primitives }) => primitives.length);
-  replaceMeshes(vrm, meshes, { inverse, bindings, moved, links, hides: new Set([...switched].map(hideShape)) });
+  replaceMeshes(vrm, meshes, { inverse, bindings, moved, links, hides: new Set([...switched].map(hideShape)), layers });
   return { vrm: vrm.pack(), physBones, physBoneColliders, stats: { ...stats, triangles: countTriangles(parts) } };
 }
