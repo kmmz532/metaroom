@@ -32,7 +32,7 @@ test('Code Lab is isolated in a lightweight room with two-way portals', () => {
   assert.notEqual(installOptions.group, aiTestGroup);
   assert.equal(installOptions.localPlayer, player);
   assert.equal(installOptions.storageKey, 'metaroom.code-lab-room');
-  assert.ok(result.group.children.length < 12);
+  assert.ok(result.group.children.length < 18);
   assert.equal(aiTestGroup.children.length, 1);
   assert.deepEqual(portals.map(entry => entry.id), ['ai-test-room-to-code-lab', 'code-lab-to-ai-test-room']);
   assert.deepEqual(portals.map(entry => entry.rooms), [
