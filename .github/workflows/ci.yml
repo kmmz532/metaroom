@@ -30,6 +30,9 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+        env:
+          # 使用しないGPU用ファイルを外部から取得しない（取得の時間切れでCIが失敗するため）
+          ONNXRUNTIME_NODE_INSTALL: skip
       - run: npm run lint
 
   test:
@@ -51,5 +54,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+        env:
+          # 使用しないGPU用ファイルを外部から取得しない（取得の時間切れでCIが失敗するため）
+          ONNXRUNTIME_NODE_INSTALL: skip
       - name: Run ${{ matrix.shard }} tests
         run: node --test --test-reporter=./scripts/failure-only-reporter.mjs ${{ matrix.test-glob }}

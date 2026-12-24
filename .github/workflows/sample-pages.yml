@@ -33,6 +33,9 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+        env:
+          # 使用しないGPU用ファイルを外部から取得しない（取得の時間切れでCIが失敗するため）
+          ONNXRUNTIME_NODE_INSTALL: skip
       - run: npm run lint
       - name: Test Pages recovery policy
         run: python3 -m unittest discover -s .github/actions/resilient-pages -p 'test_*.py'
