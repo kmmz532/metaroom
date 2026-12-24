@@ -71,11 +71,13 @@ export function getMachineRecipeStatus(state, machineId, recipeId, { fromInvento
 }
 export function addMachineInput(state, machineId, item, amount = 1) {
   const machine = state.machines[machineId];
-  if (!machine || !Number.isInteger(amount) || amount <= 0) return false;
+  if (!machine || !Number.isSafeInteger(amount) || amount <= 0) return false;
   const recipe = Object.values(state.recipes).find(candidate =>
     machineAccepts(machine, candidate.id) && candidate.inputs?.some(input => input.item === item));
   if (!recipe) return false;
-  machine.inputs[item] = (machine.inputs[item] ?? 0) + amount;
+  const nextAmount = (machine.inputs[item] ?? 0) + amount;
+  if (!Number.isSafeInteger(nextAmount)) return false;
+  machine.inputs[item] = nextAmount;
   return true;
 }
 export function startMachineRecipe(state, machineId, recipeId, { fromInventory = false } = {}) {
