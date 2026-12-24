@@ -220,7 +220,7 @@ host.use(shaderStyles({ prefPrefix: 'sample:' }));
 // ---- チャット（chat プラグインの画面。送受信はマルチプレイが行う） ----
 host.use(command());
 host.use(chatMarkdown());
-host.use(chat({ t, toolbar: document.querySelector('.toolbar') }));
+host.use(chat({ t, toolbar: frame }));
 const chatUi = host.plugins.get('chat');
 // ---- マルチプレイ（multiplayer プラグイン。パネルとボタンはプラグインが作り、プレイヤーとチャットにもつなぐ） ----
 host.use(
@@ -229,7 +229,7 @@ host.use(
     bounds:{x:2048,yMin:-32,yMax:32,z:2048},
     nameStorageKey: 'metaroom-sample:player-name',
     sharePreferenceKey: 'metaroom-sample:avatar-sharing:v1',
-    toolbar: document.querySelector('.toolbar')
+    toolbar: frame
   })
 );
 const mp = host.plugins.get('multiplayer');

@@ -83,6 +83,23 @@ export function createHooks() {
   };
   const items = (kind, name) => kinds[kind].get(name)?.snapshot() || [];
   const activityErrors = new WeakSet();
+  // フックの登録・解除の通知先。常時表示のUI（top-bar:buttons）が
+  // フックの登録・解除に合わせて即座に描き直すために使う
+  const changeListeners = new Set();
+  const notifyChange = (kind, name, action) => {
+    for (const fn of [...changeListeners]) fn({ kind, name, action });
+  };
+  // 登録を取り消す関数を包み、解除も通知する（2回呼んでも通知は1回）
+  const tracked = (kind, name, off) => {
+    let active = true;
+    return () => {
+      if (!active) return false;
+      active = false;
+      const result = off();
+      notifyChange(kind, name, 'remove');
+      return result;
+    };
+  };
   let measureCore = null;
   let measuredCore = new WeakMap();
   let disposed = false;
@@ -216,7 +233,13 @@ export function createHooks() {
             return fn(...args);
           }
         : fn;
-      off = listOf('on', name).add(handler, priority, { active, owner });
+      off = tracked('on', name, listOf('on', name).add(handler, priority, { active, owner }));
+      try {
+        notifyChange('on', name, 'add');
+      } catch (error) {
+        try { off(); } catch { /* 元のエラーを優先する */ }
+        throw error;
+      }
       return off;
     },
     setMeasure(fn) {
@@ -244,18 +267,48 @@ export function createHooks() {
     needsContinuous(name) {
       return continuousListeners(name).length > 0;
     },
-    filter: (name, fn, { priority = 0 } = {}) => { warnUnknown(name); return disposed ? noop : listOf('filter', name).add(fn, priority); },
+    filter(name, fn, { priority = 0 } = {}) {
+      warnUnknown(name);
+      if (disposed) return noop;
+      const off = tracked('filter', name, listOf('filter', name).add(fn, priority));
+      try {
+        notifyChange('filter', name, 'add');
+      } catch (error) {
+        try { off(); } catch { /* 元のエラーを優先する */ }
+        throw error;
+      }
+      return off;
+    },
+    // フックの登録・解除を知らせる。fn({ kind, name, action })。取り消す関数を返す
+    onChange(fn) {
+      if (typeof fn !== 'function') throw new TypeError('hooks.onChange には関数が必要です');
+      if (disposed) return noop;
+      changeListeners.add(fn);
+      return () => changeListeners.delete(fn);
+    },
     applyFilters(name, value, ...args) {
       if (disposed) return value;
       let result = value;
       for (const { fn } of items('filter', name)) result = fn(result, ...args);
       return result;
     },
-    guard: (name, fn, { priority = 0 } = {}) => { warnUnknown(name); return disposed ? noop : listOf('guard', name).add(fn, priority); },
+    guard(name, fn, { priority = 0 } = {}) {
+      warnUnknown(name);
+      if (disposed) return noop;
+      const off = tracked('guard', name, listOf('guard', name).add(fn, priority));
+      try {
+        notifyChange('guard', name, 'add');
+      } catch (error) {
+        try { off(); } catch { /* 元のエラーを優先する */ }
+        throw error;
+      }
+      return off;
+    },
     check: (name, ...args) => disposed || items('guard', name).every(({ fn }) => fn(...args) !== false),
     dispose() {
       if (disposed) return false;
       disposed = true;
+      changeListeners.clear();
       for (const dispose of [...wrapDisposers]) dispose();
       wrapDisposers.clear();
       for (const kind of Object.values(kinds)) kind.clear();
@@ -487,6 +540,7 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
         applyFilters: hooks.applyFilters,
         guard: track(timed(hooks.guard)),
         check: hooks.check,
+        onChange: track(hooks.onChange),
         wrap: track(hooks.wrap)
       },
       register: track(registries.register),

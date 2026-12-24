@@ -103,9 +103,16 @@ export function createChatOverlay({ config, t, onSend, renderMessage = (parent, 
   });
   for (const type of ['pointerdown', 'wheel', 'touchstart']) root.addEventListener(type, (e) => e.stopPropagation());
 
-  // キーボードのない環境向けのボタン
+  // キーボードのない環境向けのボタン。toolbar に frame を渡すと
+  // addButton 経由になり、フック top-bar:buttons で消す・書き換えられる。
+  // 要素を渡した場合は従来どおり直接置く
   let button = null;
-  if (toolbar) {
+  if (toolbar?.addButton) {
+    button = toolbar.addButton({
+      area: 'toolbar', id: 'btn-chat', icon: 'comment', label: t('chat.button'),
+      onClick: () => (isOpen ? close() : open({ immediate: true }))
+    });
+  } else if (toolbar) {
     button = el('button', 'btn', { type: 'button', title: t('chat.button') });
     button.innerHTML = '<i class="icon fa-solid fa-comment" aria-hidden="true"></i><span></span>';
     button.querySelector('span').textContent = t('chat.button');

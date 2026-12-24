@@ -14,7 +14,7 @@
 //   isSharedEmote(id): 共有してよいエモートか / createController(ref): 参加者のアバターの AvatarController を作る
 //   playFootstep(run, side, spatial): 参加者の足音を鳴らす（省略可。フック multiplayer:footstep でも知らせる）
 //   chat: { show({ name, text, kind }), bubble(id, text, head), setName(id, name, head), removeBubble(id) }
-//   ui: { isOpen(), open(), close() } パネルを開いている間の扱い / toolbar: パネルを開くボタンを置く要素
+//   ui: { isOpen(), open(), close() } パネルを開いている間の扱い / toolbar: パネルを開くボタンの置き先（frame か要素）
 //   idPrefix: PeerJS の ID の接頭辞 / protocol: 通信形式の版（既定は state-codec の PROTOCOL_VERSION）
 //   nameStorageKey・sharePreferenceKey: 表示名・アバターの共有設定の保存先
 //   maxRemotes: 表示する参加者の上限 / bounds: 受け付ける位置の範囲 { x, yMin, yMax, z }（既定 ±32 m、通信形式の上限 ±2048 m）
@@ -346,11 +346,6 @@ export function createMultiplayer({
   });
   const input = panel.querySelector('input'),
     status = panel.querySelector('[data-status]');
-  const button = document.createElement('button');
-  button.className = 'btn';
-  button.innerHTML = '<i class="icon fa-solid fa-users" aria-hidden="true"></i><span></span>';
-  button.querySelector('span').textContent = t('multiplayer.button');
-  toolbar?.append(button);
   function openPanel() {
     if (ui.isOpen() || panel.open) return false;
     document.exitPointerLock?.();
@@ -358,7 +353,22 @@ export function createMultiplayer({
     panel.showModal();
     return true;
   }
-  button.onclick = openPanel;
+  // toolbar に frame を渡すと addButton 経由になり、フック top-bar:buttons で
+  // 消す・書き換えられる。要素を渡した場合は従来どおり直接置く
+  let button;
+  if (toolbar?.addButton) {
+    button = toolbar.addButton({
+      area: 'toolbar', id: 'btn-multiplayer', icon: 'users', label: t('multiplayer.button'),
+      onClick: openPanel
+    });
+  } else {
+    button = document.createElement('button');
+    button.className = 'btn';
+    button.innerHTML = '<i class="icon fa-solid fa-users" aria-hidden="true"></i><span></span>';
+    button.querySelector('span').textContent = t('multiplayer.button');
+    toolbar?.append(button);
+    button.onclick = openPanel;
+  }
   // 近くの参加者の設定（非表示・ミュート）を開く。パネルを開き、その参加者の行へ移る
   function openMember(id) {
     if (!openPanel()) return;

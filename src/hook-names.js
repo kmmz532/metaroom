@@ -108,6 +108,7 @@ export const KNOWN_HOOKS = new Set([
   'screen:url',
   'settings:debug',
   'settings:sections',
+  'top-bar:buttons',
   'settings:quality',
   'shader:source',
   'simulation:tick',

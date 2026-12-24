@@ -255,7 +255,7 @@ topbar 本体は `#top-bar`（包む `#top-area`、表示ボタン `#top-bar-han
 z-index は 20（スティック 30、ダイアログ 50）。自前のCSS（Tailwind等）と
 重なる場合はこの値を基準に調整する。表示の仕方は
 `app.frame.setTopBarMode('always' | 'auto' | 'hidden')`、
-ボタン追加は `app.frame.addButton({ area: 'toolbar', label, icon, onClick })`。
+ボタン追加は `app.frame.addButton({ area: 'toolbar', label, icon, onClick })`。既存のボタンを消す・書き換える・足すのはフック `top-bar:buttons`（ボタンの宣言の配列の書き換え。`app.hooks.filter('top-bar:buttons', ...)`。詳しくは plugin-api.md の「上部バーのボタンの書き換え」）。
 
 右下のボタン列（`#view-bar`）には、`createPlayer` が視点切替ボタン
 （1人称・2人称・3人称を順に切り替え、今の視点を表示）を自動で足す。

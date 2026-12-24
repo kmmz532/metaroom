@@ -305,6 +305,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `vr:change` | 通知 | `{ active }`。VR に入ったとき・出たとき |
 | `keys:change` | 通知 | キーの割り当て。createMetaroom のキー操作の割り当てが変わったとき |
 | `menu:items` | 書き換え | アクションメニューの項目の配列 |
+| `top-bar:buttons` | 書き換え | 上部バー（topbar）のボタンの宣言の配列。宣言は `frame.addButton` と同じ形（`area`・`id`・`label`・`icon`・`className`・`shortcut`・`shortcutLabel`・`onClick`）。除けば消え、差し替えれば書き換わり、新しい宣言を足せば増える。配列の順が並び順。フックの登録・解除と `addButton` のときに即座に反映する。足す・書き換えるボタンには `id` が必要で、重複した `id`・不明な項目・`toolbar`/`toolbarEnd` 以外の `area`・配列でない戻り値は理由付きエラー（表示は変わらず、フックも登録されない）。右下のボタン列は対象外 |
 | `settings:sections` | 書き換え | 設定画面の節の配列。開くたびに呼ばれる。節を除けば消え、`label`・`order`・`items`・`build` を差し替えれば書き換わる（`order` の変更は並び直しに効く）。配列でない戻り値・`id` の無い節・重複した `id` は理由付きエラー |
 | `input:keydown` | 判定 | キーの `KeyboardEvent`。`false` を返すと createPlayer はそのキーを扱わない（選択画面のキー操作など） |
 | `input:command` | 書き換え | 実行してよいか（`true`）と操作の ID。メニューを開いている間は使える操作を絞る |
@@ -834,6 +835,24 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 const release = context.ui.frame.suppressTopBar();
 context.onDispose(release);
 ```
+
+### 上部バーのボタンの書き換え
+
+上部バーのボタンは `context.ui.frame.addButton({ area, id, label, icon, className, shortcut, onClick })` で足す（`area` は左の `toolbar` と右の `toolbarEnd`）。既存のボタンを消す・書き換える・足す場合は、フック `top-bar:buttons` でボタンの宣言の配列を受け取り、除いたり差し替えたりして返す。設定画面の `settings:sections` と同じ形で、こちらはフックの登録・解除の時点で即座に反映する（プラグインを外せば元の並びに戻る）。
+
+```js
+// フォルダ読み込みを消し、設定ボタンの名前を変え、自前のボタンを足す
+context.hooks.filter('top-bar:buttons', (buttons) => [
+  ...buttons
+    .filter((button) => button.id !== 'btn-load-avatar-folder')
+    .map((button) => button.id === 'btn-settings' ? { ...button, label: '設定を開く' } : button),
+  { area: 'toolbarEnd', id: 'btn-my', label: '自前', onClick: () => context.ui.showToast('hi') }
+]);
+```
+
+既定のボタンの `id` は、モデル読込 `btn-load-avatar`・フォルダ `btn-load-avatar-folder`・衣装 `btn-cloth`・標準に戻す `btn-reset-avatar`・チャット `btn-chat`・マルチプレイ `btn-multiplayer`・操作ガイド `btn-help`・設定 `btn-settings`。要素は作り直さないので、持ち主が切り替える表示・非表示（衣装・標準に戻すの `hidden`）は書き換えで壊れない。`addButton` の戻り値の要素を `remove()` すると登録も消え、フックを外しても復活しない。右下のボタン列（視点・写真）は対象外。
+
+フックの登録・解除そのものを知りたい場合は `context.hooks.onChange(({ kind, name, action }) => ...)` が使える（`kind` は `on`・`filter`・`guard`、`action` は `add`・`remove`。プラグインを外すと自動で解除する）。
 
 ## command プラグイン
 

@@ -63,7 +63,7 @@ function defaultDefinitions() {
     {
       id: 'chat',
       lang: chatLang,
-      create: (options, app) => chat({ toolbar: app.frame.toolbar, ...options })
+      create: (options, app) => chat({ toolbar: app.frame, ...options })
     },
     { id: 'settings', create: (options) => settings(options) },
     { id: 'help', create: (options) => help(options) },
@@ -75,7 +75,7 @@ function defaultDefinitions() {
       afterPlayer: true,
       create: (options, app) =>
         multiplayer({
-          toolbar: app.frame.toolbar,
+          toolbar: app.frame,
           // 同じページの人同士が同じ部屋に入り、別ページと混ざらない既定値。
           // options で上書きできる（ページを移す場合は idPrefix の明示を推奨）
           idPrefix: `metaroom-${scope}-`,

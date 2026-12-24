@@ -119,7 +119,7 @@ export function createMetaroom({
   Object.assign(shaders, createShaders({ files: shaderFiles, registries: host.registries, hooks }));
 
   // ---- 画面の枠・通知・ダイアログ ----
-  const frame = createFrame({ title, help, autoHide, barLabel: t('metaroom.topBar.show') });
+  const frame = createFrame({ title, help, autoHide, hooks, barLabel: t('metaroom.topBar.show') });
   const showToast = createToast(frame.toast);
   const dialog = createDialog({ t, hooks });
   // 画面（モニター・選択画面・パネルなど）を開いている間。ダイアログを開いている間も含む。
