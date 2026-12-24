@@ -226,5 +226,18 @@ export function buildLayout({ x, z, box, material }) {
     const ray = box(i * 0.42, 2.87, 5.84, 0.22, 0.045, 0.025, brass);
     ray.rotation.z = i * 0.12;
   }
+  // A paired horizon relief on the back wall gives the far end of the
+  // gallery a recognizable destination, echoing the entrance's brass work.
+  // All pieces are flush to the wall and above the exhibit interaction zone.
+  const horizon = material(0x8faeb4);
+  for (const centerX of [0, 12, 24]) {
+    box(centerX, 2.65, -41.92, 2.8, 0.36, 0.06, plaque);
+    box(centerX, 2.59, -41.88, 2.4, 0.035, 0.025, horizon);
+    for (const side of [-1, 1]) {
+      const ridge = box(centerX + side * 0.48, 2.69, -41.88,
+        0.95, 0.045, 0.025, brass);
+      ridge.rotation.z = -side * 0.22;
+    }
+  }
   return { partitions, cameraCutaways };
 }
