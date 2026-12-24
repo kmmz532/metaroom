@@ -24,6 +24,10 @@ test('Code Lab is isolated in a lightweight room with two-way portals', () => {
   assert.equal(rooms.get(CODE_LAB_ROOM).group, result.group);
   assert.equal(result.group.visible, false);
   assert.deepEqual(rooms.get(CODE_LAB_ROOM).bounds, CODE_LAB_BOUNDS);
+  assert.equal(rooms.get(CODE_LAB_ROOM).cameraCutaway.parts.length, 5);
+  assert.ok(rooms.get(CODE_LAB_ROOM).cameraCutaway.parts.every(part =>
+    part.object.isMesh && part.lower.isMesh && part.lower.visible === false
+  ));
   assert.equal(installOptions.group, result.group);
   assert.notEqual(installOptions.group, aiTestGroup);
   assert.equal(installOptions.localPlayer, player);
