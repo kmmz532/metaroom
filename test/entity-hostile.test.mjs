@@ -1,0 +1,102 @@
+// 通信相手から届く不正・巨大な内容で、画面と規則が止まらないことを確かめる
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { EntityObject } from '../src/world/entity/entity-object.js';
+import { EntityClient, EntityHost } from '../src/world/entity/entity-session.js';
+import { EntityWorld } from '../src/world/entity/entity-world.js';
+
+class Board extends EntityObject {
+  static state = { text: '', ticks: 0 };
+  // 作者が型を確かめ忘れた条件
+  static actions = { write: { accepts: (value) => value.length <= 10 }, press: {} };
+  write(_player, text) { this.state.text = text; }
+  press() { this.state.ticks++; }
+}
+class Block extends EntityObject {}
+
+const pose = { position: { x: 0, y: 0, z: 0 }, yaw: 0, points: {} };
+function setup(Session, options) {
+  const errors = [], sent = [];
+  const world = new EntityWorld({ onError: (error) => errors.push(error) });
+  world.define('block', Block, { canSpawn: () => true });
+  world.add('board', new Board());
+  const session = new Session(world, { id: 'me', send: (...message) => sent.push(message.at(-1)), ...options });
+  return { world, session, errors, sent };
+}
+function hostWith(...guests) {
+  const it = setup(EntityHost);
+  const seq = {};
+  for (const id of guests) it.session.receive(id, { type: 'join' });
+  return {
+    ...it,
+    input: (id, ...actions) => it.session.receive(id, { type: 'input', seq: (seq[id] = (seq[id] ?? 0) + 1), pose, actions }),
+    run: (ticks = 6) => { for (let i = 0; i < ticks; i++) it.session.step({ pose }); }
+  };
+}
+const block = (parent) => ({ type: 'block', position: { x: 0, y: 0, z: 0 }, yaw: 0, velocity: { x: 0, y: 0, z: 0 }, following: null, states: [{}], ...(parent && { parent }) });
+const state = (over = {}) => ({ type: 'state', tick: 10, random: 1, ack: 0, counts: {}, objects: {}, removed: [], players: ['me'], refused: [], revealed: {}, ...over });
+
+test('accepts が例外を出す値が届いても、その操作だけを断り、ほかの参加者の操作は進む', () => {
+  const { world, input, run, sent } = hostWith('bad', 'good');
+  input('bad', { id: 'board', name: 'write' }, { id: 'board', name: 'write', value: 5 });
+  input('good', { id: 'board', name: 'press' });
+  const before = world.tick;
+  run();
+  assert.equal(world.object('board').state.ticks, 1);
+  assert.equal(world.object('board').state.text, '');
+  assert.equal(world.tick, before + 6);
+  assert.ok(sent.some((message) => message.refused.length === 1 || message.refused.length === 2));
+});
+
+test('不正な操作と増加の要求を断り、規則は動き続ける', () => {
+  const { world, input, run } = hostWith('bad');
+  const far = { x: 1e300, y: 0, z: 0 };
+  for (const action of [
+    { id: '__proto__', name: 'constructor' }, { id: 'board', name: 'constructor' }, { id: 'board', name: '__proto__' },
+    { id: 'board', name: 'press', value: { a: 1 } }, { remove: 'board' }, { remove: '__proto__' },
+    { spawn: '__proto__' }, { spawn: 'missing' }, { spawn: 'block', position: null }, { spawn: 'block', position: far },
+    { spawn: 'block', yaw: '0' }, { spawn: 'block', state: [] }, { spawn: 'block', state: { unknown: 1 } }
+  ]) { input('bad', action); run(); }
+  assert.deepEqual(world.objects.map(({ id }) => id), ['board']);
+  assert.equal(world.object('board').state.ticks, 0);
+  input('bad', { id: 'board', name: 'press' });
+  run();
+  assert.equal(world.object('board').state.ticks, 1);
+});
+
+test('大量の入力はためる量に上限があり、処理は止まらない', () => {
+  const { world, input, run } = hostWith('bad');
+  let accepted = 0;
+  for (let i = 0; i < 5000; i++) if (input('bad', ...Array(8).fill({ id: 'board', name: 'press' }))) accepted++;
+  assert.ok(accepted <= 90);
+  run(100);
+  assert.equal(world.object('board').state.ticks, accepted * 8);
+});
+
+test('輪になった親子関係や形の壊れた状態を、参加者は受け取らない', () => {
+  const { world, session } = setup(EntityClient);
+  assert.equal(session.receive(state({ objects: { 'block#1': block(), 'block#2': block('block#1') } })), true);
+  session.step({ pose });
+  assert.equal(world.object('block#2').parent, world.object('block#1'));
+  const chain = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`block#${i + 10}`, block(`block#${i + 11}`)]));
+  for (const bad of [
+    { objects: { 'block#1': block('block#2') } }, { objects: { 'block#3': block('block#3') } }, { objects: chain },
+    { counts: { me: 'x' } }, { counts: { me: 2 ** 53 } }, { counts: { me: -1 } }, { counts: [] }, { objects: [] },
+    { tick: 1.5 }, { random: null }, { players: [1] }, { removed: null }, { refused: null }, { revealed: null }
+  ]) assert.equal(session.receive(state({ tick: 11, ...bad })), false, JSON.stringify(bad).slice(0, 80));
+  session.step({ pose });
+  assert.equal(world.object('block#1').parent, null);
+});
+
+test('1つの物の状態だけが壊れていれば、その物を保ち、ほかの物は更新する', () => {
+  const { world, session, errors } = setup(EntityClient);
+  const board = world.dataFor('board');
+  for (const bad of [null, 5, {}, { ...board, position: { x: 'a', y: 0, z: 0 } }, { ...board, states: [] },
+    { ...board, following: { player: 'me', point: 'rightHand', right: 'a', up: 0, forward: 0 } }]) {
+    assert.equal(session.receive(state({ objects: { board: bad, 'block#1': block() } })), true);
+    session.step({ pose });
+    assert.deepEqual(world.dataFor('board'), board);
+    assert.ok(world.object('block#1'));
+  }
+  assert.ok(errors.length >= 1);
+});

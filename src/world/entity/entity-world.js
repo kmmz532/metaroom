@@ -9,6 +9,7 @@ export const DEFAULT_REACH = 1.6;
 // 案内を出した位置と操作が届いた位置のずれを許す距離
 const REACH_MARGIN = 1;
 const MAX_SPAWNED = 4096;
+const MAX_COORDINATE = 1e5; // 増やす要求で受け付ける位置（m）
 const MAX_DEPTH = 32; // 物に物を付けられる段数
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
@@ -64,11 +65,24 @@ const finite = (v) => v !== null && typeof v === 'object' && ['x', 'y', 'z'].eve
 function fits(data, own) {
   return finite(data?.position) && finite(data.velocity) && Number.isFinite(data.yaw) &&
     data.type === own.type && (data.parent === undefined || typeof data.parent === 'string') &&
-    (data.following === null || typeof data.following?.player === 'string') &&
+    (data.following === null || (typeof data.following?.player === 'string' && typeof data.following.point === 'string' &&
+      ['right', 'up', 'forward'].every((key) => Number.isFinite(data.following[key])))) &&
     Array.isArray(data.states) && data.states.length === own.initial.length &&
     data.states.every((state, i) => state && typeof state === 'object' &&
       Object.keys(own.initial[i]).every((key) => Object.hasOwn(state, key)));
 }
+
+// ほかの物を通って自分に戻る親子関係は、たどる処理が終わらなくなる
+export const parentsEnd = (objects, id) => {
+  let depth = 0;
+  for (let at = objects[id]?.parent; at !== undefined; at = Object.hasOwn(objects, at) ? objects[at]?.parent : undefined)
+    if (++depth > MAX_DEPTH) return false;
+  return true;
+};
+// 増やした数。続きの番号を付けるため、足しても変わらない大きさを断る
+export const validCounts = (counts) => isPlain(counts) &&
+  Object.values(counts).every((n) => Number.isSafeInteger(n) && n >= 0 && n < 2 ** 52);
+export const isPlain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const secretFits = (secrets, own) => Array.isArray(secrets) && secrets.length === own.length &&
   secrets.every((secret, i) => secret && typeof secret === 'object' && Object.keys(own[i]).every((key) => Object.hasOwn(secret, key)));
@@ -470,7 +484,7 @@ export class EntityWorld {
     const entry = this.#records.get(id)?.actions.get(name);
     if (!player || !entry) return refused('object.unavailable');
     const { part, spec } = entry;
-    if (spec.accepts ? spec.accepts(value) !== true : value !== null) return refused('object.unavailable');
+    if (!spec.accepts && value !== null) return refused('object.unavailable');
     const reach = spec.reach ?? DEFAULT_REACH;
     if (reach !== Infinity) {
       const at = this.#pose(id).position;
@@ -479,6 +493,7 @@ export class EntityWorld {
         return refused('object.too-far');
     }
     return this.#attempt(() => {
+      if (spec.accepts && spec.accepts(value) !== true) return refused('object.unavailable');
       const result = this.#run(() => part[name](player, value), playerId);
       return result instanceof Refusal ? refused(result.reason) : { ok: true };
     });
@@ -494,7 +509,7 @@ export class EntityWorld {
   }
   #performSpawn(player, { spawn: type, position = { x: 0, y: 0, z: 0 }, yaw = 0, state }) {
     const entry = this.#types.get(type);
-    if (!entry || !finite(position) || !Number.isFinite(yaw) ||
+    if (!entry || !finite(position) || Object.values(position).some((n) => Math.abs(n) > MAX_COORDINATE) || !Number.isFinite(yaw) ||
       (state !== undefined && (state === null || typeof state !== 'object' || Array.isArray(state))))
       return { ok: false, reason: 'object.unavailable' };
     if (this.#full) return { ok: false, reason: 'object.too-many' };
@@ -658,9 +673,7 @@ export class EntityWorld {
   // 保存した内容を、何も変えずに確かめる。使えなければ理由付きのエラーにする
   check({ tick, random, counts = {}, objects, secrets = {} } = {}) {
     const fail = (reason) => { throw new Error(`保存した内容を復元できません: ${reason}`); };
-    const plain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-    if (!Number.isSafeInteger(tick) || !Number.isInteger(random) || !plain(objects) || !plain(counts) || !plain(secrets) ||
-      !Object.values(counts).every(Number.isSafeInteger)) fail('形式が不正です');
+    if (!Number.isSafeInteger(tick) || !Number.isInteger(random) || !isPlain(objects) || !validCounts(counts) || !isPlain(secrets)) fail('形式が不正です');
     for (const [id, data] of Object.entries(objects)) {
       let own = this.#records.get(id);
       if (!own && data?.type === undefined) continue;
@@ -672,9 +685,7 @@ export class EntityWorld {
       }
       if (!validId(id) || !fits(data, own)) fail(id);
       if (Object.hasOwn(secrets, id) && !secretFits(secrets[id], own.initialSecret)) fail(`${id} の secret`);
-      let depth = 0;
-      for (let at = data.parent; at !== undefined; at = objects[at]?.parent)
-        if (++depth > MAX_DEPTH) fail(`${id} の付いている先`);
+      if (!parentsEnd(objects, id)) fail(`${id} の付いている先`);
     }
   }
 }

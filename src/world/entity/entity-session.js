@@ -3,7 +3,7 @@
 // 操作した参加者（Client）は、操作を送ると同時に同じルールを自分の画面で先に動かす。
 // Host の確定した状態が届いたら、そこへ戻してから未確定の入力を順に当て直す。
 // 動いている物も操作もない間は、何も送らず計算もしない。
-import { TICK } from './entity-world.js';
+import { isPlain, parentsEnd, TICK, validCounts } from './entity-world.js';
 
 const MAX_ACTIONS = 8;
 const MAX_QUEUE = 90;
@@ -170,14 +170,15 @@ export class EntityClient {
 
   receive(message) {
     if (message?.type !== 'state' || !Number.isSafeInteger(message.tick) || !Number.isInteger(message.random) ||
-      !message.objects || typeof message.objects !== 'object' || !message.counts || typeof message.counts !== 'object' ||
+      !isPlain(message.objects) || !validCounts(message.counts) ||
       !Array.isArray(message.removed) || !Array.isArray(message.players) ||
       !message.players.every((id) => typeof id === 'string') ||
-      !message.revealed || typeof message.revealed !== 'object' || !Array.isArray(message.refused))
+      !isPlain(message.revealed) || !Array.isArray(message.refused))
       return false;
     const objects = { ...this.#confirmed?.objects, ...message.objects };
     const revealed = { ...this.#confirmed?.revealed, ...message.revealed };
     for (const id of message.removed) { delete objects[id]; delete revealed[id]; }
+    if (!Object.keys(message.objects).every((id) => parentsEnd(objects, id))) return false;
     this.#confirmed = {
       tick: message.tick, random: message.random, counts: message.counts, objects, revealed,
       players: Object.fromEntries(message.players.map((id) => [id, null]))
