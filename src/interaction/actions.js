@@ -10,7 +10,7 @@
 //   occlusion: false は意図的な非物理操作で遮蔽条件を無効にする（プレイヤーの操作判定）
 // stage は判定の順番を表す。
 //   省略: 直接届く操作を自動接近より優先し、同じ区分では距離・視線で選ぶ
-//   first: ほかの操作より先に判定し、あればそれを選ぶ
+//   first: 手の届く距離にあれば、ほかの操作より優先する。離れているときは、省略した場合と同じく自動接近の候補とする
 //   fallback: 同じ直接操作/自動接近の区分に通常操作がなければ選ぶ
 //   override: reach の距離にいれば、近くのほかの物より優先する
 //
@@ -26,7 +26,7 @@ const FACING_PENALTY = 1.5;
 
 export function createActionFinder({ registries, distanceTo, reach = 1, approachRange = 0, accept = () => true, facing, hooks }) {
   const reachOf = () => (typeof reach === 'function' ? reach() : reach);
-  // 直接操作・自動接近の候補を [登録, 操作, 距離] の組で返す（stage: first は距離によらない）。
+  // 直接操作・自動接近の候補を [登録, 操作, 距離] の組で返す。
   // 毎フレーム呼ぶため、使えるかの判定（フックを含む）より先に、距離で絞る
   function candidates(defaultReach, registry) {
     const list = [];
@@ -35,23 +35,21 @@ export function createActionFinder({ registries, distanceTo, reach = 1, approach
       const result = entry.action?.();
       for (const action of Array.isArray(result) ? result : [result]) {
         if (!action) continue;
-        let distance = 0;
-        if (entry.stage !== 'first') {
-          const limit = action.reach ?? defaultReach;
-          distance = distanceTo(action.target, action);
-          if (!Number.isFinite(distance)) continue;
-          if (entry.stage === 'override') {
-            if (distance > limit) continue;
-          } else {
-            distance -= action.margin ?? 0;
-            // 手の届く距離ならそのまま実行し、それより遠くても approachRange 内なら候補にする。
-            // approach: false は、離れた位置から自動接近しない操作。
-            const approachLimit = action.approachRange ?? approachRange;
-            if (distance > limit && (action.approach === false || distance > approachLimit)) continue;
-          }
+        const limit = action.reach ?? defaultReach;
+        // stage: first は、位置を持たない操作も候補にする
+        let distance = entry.stage === 'first' && !action.target ? 0 : distanceTo(action.target, action);
+        if (!Number.isFinite(distance)) continue;
+        if (entry.stage === 'override') {
+          if (distance > limit) continue;
+        } else {
+          distance -= action.margin ?? 0;
+          // 手の届く距離ならそのまま実行し、それより遠くても approachRange 内なら候補にする。
+          // approach: false は、離れた位置から自動接近しない操作。
+          const approachLimit = action.approachRange ?? approachRange;
+          if (distance > limit && (action.approach === false || distance > approachLimit)) continue;
         }
         if (action.available?.() === false || !accept(action)) continue;
-        list.push({ id, registration, entry, action, distance });
+        list.push({ id, registration, entry, action, distance, direct: distance <= limit });
       }
     }
     return list;
@@ -61,7 +59,7 @@ export function createActionFinder({ registries, distanceTo, reach = 1, approach
     const defaultReach = reachOf();
     const registry = registries.of('interactable');
     const list = candidates(defaultReach, registry);
-    const staged = (stage) => list.find(({ entry }) => entry.stage === stage);
+    const staged = (stage) => list.find(({ entry, direct }) => direct && entry.stage === stage);
     let best = staged('first') ?? staged('override') ?? null;
     if (!best) {
       let bestRank = Infinity;
@@ -69,8 +67,7 @@ export function createActionFinder({ registries, distanceTo, reach = 1, approach
       // Direct ordinary → direct fallback → approach ordinary → approach fallback.
       // Facing only ranks candidates in the same group; it cannot promote a distant action.
       for (const candidate of list) {
-        const { entry, action, distance } = candidate;
-        const direct = distance <= (action.reach ?? defaultReach);
+        const { entry, action, distance, direct } = candidate;
         const rank = (direct ? 0 : 2) + (entry.stage === 'fallback' ? 1 : 0);
         if (rank > bestRank) continue;
         const score = facing ? distance + ((1 - facing(action.target, action)) / 2) * FACING_PENALTY : distance;

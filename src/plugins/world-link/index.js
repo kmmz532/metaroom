@@ -131,6 +131,7 @@ export default function worldLink({
           if (!near) return null;
           return {
             target: near.anchor,
+            reach: near.reach ?? 0.62,
             verb: call(near.verb) ?? t('worldLink.verb'),
             name: call(near.name) ?? near.url,
             run: () => use(near.id)

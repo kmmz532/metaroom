@@ -39,8 +39,23 @@ test('first は先に、override は届けばほかより優先する', () => {
   add('near', { action: () => act(0.1, 'near') });
   add('rack', { stage: 'override', action: () => act(0.5, 'rack', { reach: 0.6 }) });
   assert.equal(finder.find().verb, 'rack');
-  add('door', { stage: 'first', action: () => act(5, 'door') });
+  add('door', { stage: 'first', action: () => act(0.9, 'door') });
   assert.equal(finder.find().verb, 'door');
+});
+
+test('離れている first は、手の届く操作に優先せず自動接近の候補になる', () => {
+  const { finder, add } = setup();
+  add('door', { stage: 'first', action: () => act(2, 'door', { reach: 0.6, approachRange: 2.5 }) });
+  assert.equal(finder.find().verb, 'door');
+  add('chair', { action: () => act(0.8, 'chair') });
+  assert.equal(finder.find().verb, 'chair');
+});
+
+test('first は位置を持たない操作も選べる', () => {
+  const { finder, add } = setup();
+  add('near', { action: () => act(0.1, 'near') });
+  add('global', { stage: 'first', action: () => ({ verb: 'global', run() {} }) });
+  assert.equal(finder.find().verb, 'global');
 });
 
 test('フックで取りやめと差し替えができる', () => {
