@@ -3,6 +3,11 @@ import { EntityObject } from 'metaroom/world';
 export const BASELINE_WORLD_ID = 'v2-baseline';
 export const DOOR_ID = 'annex-door';
 
+// Added and removed while the World runs, to verify saving a changing set.
+export class Marker extends EntityObject {
+  static state = { note: '' };
+}
+
 // The door rule, independent of Three.js, DOM and plugin host.
 export class Door extends EntityObject {
   static state = { open: false, count: 0 };

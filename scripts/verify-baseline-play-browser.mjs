@@ -158,6 +158,82 @@ async function travel(page) {
   console.log('PASS A3: portal and menu share the arrival; repeated input leaves a playable state');
 }
 
+async function interrupted(page) {
+  const approach = async () => {
+    await place(page, [5, 0, 1.7], SOUTH);
+    await showsPrompt(page, 'Crate');
+    await page.keyboard.press('KeyE');
+    await until(page, 'start the approach', () => globalThis.baseline.player.interaction.isApproaching() &&
+      globalThis.baseline.player.group.position.z > 1.75);
+  };
+  const stops = async (label, before) => {
+    await until(page, `stop approaching ${label}`, () => !globalThis.baseline.player.interaction.isApproaching());
+    await frames(page, 5);
+    const stopped = await state(page);
+    await frames(page, 15);
+    const later = await state(page);
+    assert.ok(Math.abs(later.z - stopped.z) < .02, `The avatar must not keep walking to ${label}`);
+    assert.equal(later.crateZ, before, `The action must not run on ${label}`);
+  };
+  await approach();
+  const moved = await page.evaluate(() => {
+    const { crate } = globalThis.baseline.world;
+    crate.mesh.position.x -= 9; crate.data.minX -= 9; crate.data.maxX -= 9;
+    return crate.mesh.position.z;
+  });
+  await stops('a moved target', moved);
+  await page.evaluate(() => {
+    const { crate } = globalThis.baseline.world;
+    crate.mesh.position.x += 9; crate.data.minX += 9; crate.data.maxX += 9;
+  });
+  await approach();
+  // Removing the plugin removes every operation of the device.
+  await page.evaluate(() => globalThis.baseline.app.host.unload('baseline-device'));
+  await stops('a removed target', moved);
+  const start = await state(page);
+  await page.evaluate(yaw => globalThis.baseline.player.view.setYaw(yaw), NORTH);
+  await hold(page, 'KeyW', 'walk after an interrupted approach',
+    z => globalThis.baseline.player.group.position.z < z - .3, start.z);
+  console.log('PASS A2: an approach stops when its target moves away or is removed');
+}
+
+async function failedTravel(page) {
+  const toast = message => until(page, `notice ${message}`, wanted => {
+    const element = document.querySelector('#toast-box');
+    return element?.textContent === wanted && !element.classList.contains('hidden');
+  }, message);
+  const visit = id => page.evaluate(room => globalThis.baseline.visit(room), id);
+  const stays = async label => {
+    const before = await state(page);
+    assert.equal(before.room, 'lab', label);
+    assert.equal(await page.evaluate(() => globalThis.baseline.portals.isUsing()), false, label);
+    await page.evaluate(yaw => globalThis.baseline.player.view.setYaw(yaw), SOUTH);
+    await hold(page, 'KeyW', `move after ${label}`, z => globalThis.baseline.player.group.position.z > z + .4, before.z);
+  };
+  const failure = await page.evaluate(() => {
+    const { navigation, app } = globalThis.baseline;
+    const { resolve, resolveSync } = navigation.registry;
+    globalThis.repair = () => Object.assign(navigation.registry, { resolve, resolveSync });
+    navigation.registry.resolve = async () => { throw new Error('load failed'); };
+    navigation.registry.resolveSync = () => { throw new Error('load failed'); };
+    return app.t('portal.failed');
+  });
+  await place(page, [5, 0, -4.6], NORTH);
+  await showsPrompt(page, 'annex');
+  await page.keyboard.press('KeyE');
+  await toast(failure);
+  await stays('a failed portal');
+  assert.equal(await visit('annex'), true);
+  await toast('Travel failed. You stayed in place.');
+  await stays('a failed menu request');
+  await page.evaluate(() => globalThis.repair());
+  await place(page, [5, 0, -4.6], NORTH);
+  await showsPrompt(page, 'annex');
+  await page.keyboard.press('KeyE');
+  await until(page, 'arrive after the failure is repaired', () => globalThis.baseline.portals.room() === 'annex');
+  console.log('PASS A3: failed travel is announced, keeps the avatar in place and playable, and can be retried');
+}
+
 async function recovery(page) {
   for (let i = 0; i < 4 && !await page.evaluate(() => globalThis.baseline.player.firstPerson()); i++) {
     await page.keyboard.press('KeyV');
@@ -263,7 +339,7 @@ try {
   const failures = [];
   const scenarios = [
     ['A7 context loss', recovery], ['A1', floors], ['A7 background', background], ['A2', interactions], ['A2 touch', touch, { hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } }],
-    ['A3', travel]
+    ['A2 interrupted', interrupted], ['A3', travel], ['A3 failure', failedTravel]
   ];
   // Independent contexts; two at a time keeps software WebGL responsive.
   const worker = async () => {

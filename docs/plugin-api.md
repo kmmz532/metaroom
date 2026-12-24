@@ -364,7 +364,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `multiplayer:event` | 通知 | `name`・`data`・`{ id, spatial(position) }`。参加者から出来事が届いたとき。`spatial` は位置から、聞く人に対する `{ gain, pan }` を求める |
 | `multiplayer:footstep` | 通知 | `run`・`side`・`{ gain, pan }`・床の種類。参加者が足を着いたとき。音量と左右は聞く人からの位置で求めた値 |
 | `portal:enter` | 通知 | `{ id, from, to }`。出入口を通り、部屋が変わったとき |
-| `portal:failed` | 通知 | `{ id, from, to, code }`。`destinationRef` が解決できず、その場に留まったとき |
+| `portal:failed` | 通知 | `{ id, from, to, code }`。移動先が解決できない場合や、`prepare`・移動先の指定が例外を出した場合に、その場に留まったとき |
 | `world-link:leave` | 判定 | 出入口。`false` を返すとほかのサーバーへ移らない |
 | `world-link:url` | 書き換え | 移る先の `URL` オブジェクトと出入口。送る値をクエリに追加できる |
 | `world-link:leave` | 通知 | `{ link, url, newTab }`。ほかのサーバーへ移る直前 |
@@ -373,7 +373,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `action:accept` | 書き換え | 候補にするか（`true`）と操作。`false` を返すとその操作を候補から除く |
 | `action:find` | 判定 | なし。`false` を返すと操作を選ばない（出入口を通っている間は portal プラグインが止める） |
 | `action:select` | 書き換え | 選んだ操作と、届く操作（`[登録, 操作, 距離]`）の一覧。`null` を返すと操作を出さない |
-| `action:approach-failed` | 通知 | `{ action, reason, blockerId? }`。自動接近が失敗したとき。`reason` は `approach-blocked`（宣言した立ち位置が塞がっている）／`stalled`／`timeout`／`out-of-reach-on-arrival` |
+| `action:approach-failed` | 通知 | `{ action, reason, blockerId? }`。自動接近が失敗したとき。`reason` は `approach-blocked`（宣言した立ち位置が塞がっている）／`stalled`／`timeout`／`out-of-reach-on-arrival`／`target-moved`（対象が近づける距離の外へ動いた） |
 | `dialog:open` | 判定 | ダイアログの種類。`false` を返すと開かない |
 | `dialog:open` | 通知 | ダイアログの種類 |
 | `dialog:close` | 通知 | ダイアログの種類 |
@@ -981,7 +981,7 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 
 ### 部屋間の移動（portal）
 
-`portal` は `room` 登録先に登録した部屋を出入口で接続する。現在地は `portal.room()` / `portal.setRoom(id)`、出入口の接続先は `rooms: [部屋, 部屋]`。出入口は歩いて通過する形式と、`teleport: true` で即時移動する形式を選べる。`prepare` / `finish` でドアの開閉などの演出を差し込める。到着地点は `destination(from)` で直接返すか、`destinationRef(from)` でDestination（`{ worldId, roomId, spawnId }`）を指し、`destinations`（`createDestinationRegistry()`）の登録側に位置・向きを決めさせる。解決できなければその場に留まり `portal:failed` で理由を通知する。APIの実装は `src/plugins/portal/index.js`。
+`portal` は `room` 登録先に登録した部屋を出入口で接続する。現在地は `portal.room()` / `portal.setRoom(id)`、出入口の接続先は `rooms: [部屋, 部屋]`。出入口は歩いて通過する形式と、`teleport: true` で即時移動する形式を選べる。`prepare` / `finish` でドアの開閉などの演出を差し込める。到着地点は `destination(from)` で直接返すか、`destinationRef(from)` でDestination（`{ worldId, roomId, spawnId }`）を指し、`destinations`（`createDestinationRegistry()`）の登録側に位置・向きを決めさせる。解決できない場合や演出が例外を出した場合はその場に留まり、利用者へ通知して `portal:failed` で理由を渡す。APIの実装は `src/plugins/portal/index.js`。
 
 ### 物体表面の画面（screen / monitor）
 

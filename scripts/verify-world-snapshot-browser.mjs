@@ -187,7 +187,73 @@ try {
   await checkView(a, true, 1, openLabel);
   console.log('PASS: invalid and cancelled imports preserve data; confirmed import restores the exported state');
 
-  const corrupt = { revision: 4, text: '{' };
+  // A failed write keeps the previous record, and saving works again afterwards.
+  await toggle(a);
+  await checkView(a, false, 2);
+  for (const failure of ['throw', 'abort']) {
+    await a.evaluate(kind => {
+      const { put } = IDBObjectStore.prototype;
+      globalThis.repairStorage = () => { IDBObjectStore.prototype.put = put; };
+      IDBObjectStore.prototype.put = function (...args) {
+        if (kind === 'throw') throw new DOMException('quota', 'QuotaExceededError');
+        const request = put.apply(this, args);
+        this.transaction.abort();
+        return request;
+      };
+    }, failure);
+    await a.evaluate(() => { document.querySelector('#toast-box').textContent = ''; });
+    await press(a, 'save');
+    await toast(a, 'Snapshot save failed (storage-unavailable).');
+    await a.evaluate(() => globalThis.repairStorage());
+    assert.deepEqual(await stored(a), imported);
+  }
+  await save(a, 4);
+  console.log('PASS: failed storage writes keep the previous record, and a retry succeeds');
+
+  // Objects added, grouped and removed while running.
+  await a.evaluate(async () => {
+    const { entities } = globalThis.baseline.app;
+    const add = (x, note) => entities.spawn('marker', { position: { x, y: 0, z: 2 } }).then(({ ok, object }) => {
+      if (!ok) throw new Error('spawn failed');
+      object.state.note = note;
+      return object;
+    });
+    const base = await add(-3, 'base'), child = await add(-2, 'child'), extra = await add(-1, 'extra');
+    child.attachTo(base);
+    await entities.remove(extra);
+  });
+  const markers = page => page.evaluate(() => {
+    const { app } = globalThis.baseline;
+    return Object.keys(app.entities.save().objects).filter(id => id.startsWith('marker')).sort().map(id => {
+      const object = app.entities.get(id), view = app.scene.getObjectByName(id);
+      return [id, object.state.note, object.parent?.id ?? null, object.position.x, view?.position.x];
+    });
+  });
+  const settled = page => page.waitForFunction(() => {
+    const { app } = globalThis.baseline;
+    return Object.keys(app.entities.save().objects).filter(id => id.startsWith('marker')).length === 2;
+  }, undefined, { timeout: 10_000 });
+  await settled(a);
+  const grown = await markers(a);
+  assert.deepEqual(grown.map(([, note, parent, x, view]) => [note, parent, x, view]),
+    [['base', null, -3, -3], ['child', grown[0][0], -2, -2]]);
+  await save(a, 5);
+  await a.reload();
+  await ready(a);
+  await settled(a);
+  assert.deepEqual(await markers(a), grown);
+  const restoredId = await a.evaluate(() => globalThis.baseline.app.entities.spawn('marker').then(({ object }) => object.id));
+  assert.ok(!grown.some(([id]) => id === restoredId), 'A new object must not reuse a restored id');
+  // Importing a state without the objects removes them.
+  dialog = accept(a);
+  await chooseImport(a, exported);
+  await dialog;
+  await toast(a, 'Snapshot saved.');
+  assert.deepEqual(await markers(a), []);
+  await checkView(a, true, 1, openLabel);
+  console.log('PASS: added, grouped and removed objects survive a reload, and an import replaces them');
+
+  const corrupt = { revision: 7, text: '{' };
   await stored(a, corrupt);
   await a.reload();
   await ready(a);

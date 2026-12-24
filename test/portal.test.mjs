@@ -118,3 +118,29 @@ test('destinationRef が解決できないとその場に留まり portal:failed
   assert.equal(portals.isUsing(), false);
   assert.deepEqual(failed, [{ id: 'door', from: 'room', to: 'hall', code: 'no-destination-registry' }]);
 });
+
+test('演出や移動先の指定が失敗しても、その場で操作できる状態に戻る', (t) => {
+  t.mock.method(console, 'error', () => {});
+  const broken = () => { throw new Error('broken'); };
+  for (const [extra, code] of [
+    [{ prepare: broken }, 'transition-failed'],
+    [{ destination: broken }, 'transition-failed'],
+    [{ teleport: true, facing: broken }, 'transition-failed'],
+    [{ destination: () => ({ x: Number.NaN, z: 0 }) }, 'invalid-arrival']
+  ]) {
+    const { portals, player, hooks } = setup(extra);
+    const failed = [];
+    hooks.on('portal:failed', (e) => failed.push(e.code));
+    assert.ok(portals.use('door'));
+    portals.controller.update(0.05);
+    assert.deepEqual(failed, [code]);
+    assert.deepEqual([portals.isUsing(), portals.room(), player.position.x, player.position.z], [false, 'room', 0, 0]);
+    assert.equal(portals.canUse('door'), true);
+  }
+  // 着いた後の演出の失敗は、移動の失敗ではない
+  const { portals, hooks } = setup({ finish: broken });
+  hooks.on('portal:failed', () => assert.fail('already arrived'));
+  portals.use('door');
+  for (let i = 0; i < 100 && portals.isUsing(); i++) portals.controller.update(0.05);
+  assert.deepEqual([portals.isUsing(), portals.room()], [false, 'hall']);
+});

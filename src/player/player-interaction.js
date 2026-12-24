@@ -126,6 +126,7 @@ export function createPlayerInteraction(
         lastRemaining: Infinity
       };
       state.lastRemaining = remaining(state, pointB);
+      state.range = (action.approachRange ?? approachRange) + 0.25;
       // 宣言された立ち位置そのものが塞がっていたら、押し続ける前に止める。
       // 既定の接近先は対象の点（家具の内部）なので対象外。
       if (customTarget) {
@@ -220,7 +221,9 @@ export function createPlayerInteraction(
           approaching = null;
         } else {
           const left = remaining(state, pointB);
-          if (left <= 0.02) {
+          // 近づける距離の外へ動いた対象は、追い続けない
+          if (distanceTo(state.action.target, state.action) - (state.action.margin ?? 0) > state.range) failApproach(state.action, 'target-moved');
+          else if (left <= 0.02) {
             approaching = null;
             const distance = distanceTo(state.action.target, state.action) - (state.action.margin ?? 0);
             if (distance <= (state.action.reach ?? activeReach()) && state.selection.isCurrent()) execute(state.action);

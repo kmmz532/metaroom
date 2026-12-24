@@ -269,6 +269,7 @@
   "object.held": "Someone else is holding it",
   "object.notHeld": "You are not holding it",
   "object.unavailable": "The action could not be performed",
+  "portal.failed": "Could not travel to the destination",
   "object.failed": "An error occurred while performing the action",
   "object.too-many": "No more objects can be added",
   "object.too-far": "Too far away",
