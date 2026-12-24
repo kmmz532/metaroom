@@ -33,10 +33,11 @@ export class Host {
     if (this.#peers.delete(id)) this.world.leave(id);
   }
 
-  // id は通信路が確かめた送信元。本文の自己申告は使わない
+  // id は通信路が確かめた送信元。本文の自己申告は使わない。
+  // 番号の飛びは許す。1件を断っても、それ以後の入力は受け付ける
   receive(id, message) {
     const peer = this.#peers.get(id);
-    if (!peer || message?.type !== 'input' || message.seq !== peer.received + 1 || !validPose(message.pose) ||
+    if (!peer || message?.type !== 'input' || !Number.isSafeInteger(message.seq) || message.seq <= peer.received || !validPose(message.pose) ||
       !Array.isArray(message.actions) || message.actions.length > MAX_ACTIONS || peer.queue.length >= MAX_QUEUE)
       return false;
     peer.received = message.seq;

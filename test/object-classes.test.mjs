@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Component, EntityObject } from '../experiments/object-classes/core/entity.js';
+import { Motion } from '../experiments/object-classes/core/motion.js';
 import { Client, Host } from '../experiments/object-classes/core/session.js';
 import { World } from '../experiments/object-classes/core/world.js';
 import { Ball, Mug } from '../experiments/object-classes/objects/ball.js';
@@ -32,7 +33,7 @@ const act = (object, name, value) => ({ object, name, ...(value !== undefined &&
 
 // 遅れのある通信路。delay は片道の刻み数、jitter はそれに足す揺れ。順序は保つ
 function createSession({ guests = ['a'], delay = 3, jitter = 0 } = {}) {
-  let now = 0, noise = 1;
+  let now = 0, noise = 1, stalledUntil = 0;
   const wires = [];
   const wire = (deliver) => {
     const queue = [];
@@ -40,7 +41,7 @@ function createSession({ guests = ['a'], delay = 3, jitter = 0 } = {}) {
     wires.push(() => { while (queue[0]?.at <= now) deliver(queue.shift().message); });
     return (message) => {
       noise = (noise * 48271) % 2147483647;
-      last = Math.max(last, now + delay + (noise % (jitter + 1)));
+      last = Math.max(last, Math.max(now, stalledUntil) + delay + (noise % (jitter + 1)));
       queue.push({ at: last, message: JSON.parse(JSON.stringify(message)) });
       stats.bytes += JSON.stringify(message).length;
     };
@@ -69,7 +70,7 @@ function createSession({ guests = ['a'], delay = 3, jitter = 0 } = {}) {
     }
   };
   run(20);
-  return { host, clients, join, run, stats };
+  return { host, clients, join, run, stats, stop: (ticks) => { stalledUntil = now + ticks; } };
 }
 const objectsOf = (world) => world.save().objects;
 const largest = (corrections, id) => Math.max(0, ...corrections.map((c) => c[id] ? Math.hypot(c[id].x, c[id].y, c[id].z) : 0));
@@ -193,6 +194,36 @@ test('投げたボールは遅れがあっても補正が目立たず、最後�
   }
 });
 
+test('ボールの飛行中に通信が詰まっても、表示は飛ばず、再開後に一致する', (t) => {
+  for (const stall of [4, 15]) {
+    const { host, clients: { a }, run, stop } = createSession({ delay: 3 });
+    const motion = new Motion(a.world.object('ball').position);
+    const onCorrected = a.onCorrected;
+    a.onCorrected = (difference) => { onCorrected(difference); if (difference.ball) motion.corrected(difference.ball); };
+    let shown = null, step = 0;
+    const show = (ticks, inputs) => {
+      for (let i = 0; i < ticks; i++) {
+        run(1, i === 0 ? inputs : {});
+        motion.stepped(a.world.object('ball').position);
+        for (const alpha of [0.5, 1]) {
+          const next = motion.sample(alpha, 1 / 60);
+          if (shown) step = Math.max(step, Math.hypot(next.x - shown.x, next.y - shown.y, next.z - shown.z));
+          shown = next;
+        }
+      }
+    };
+    show(30, { a: { actions: [act('ball', 'pickUp')] } });
+    step = 0;
+    show(5, { a: { actions: [act('ball', 'throw')] } });
+    stop(stall);
+    show(300);
+    t.diagnostic(`詰まり${Math.round(stall * 33)}ms: 1フレームの最大移動 ${(step * 100).toFixed(1)}cm`);
+    assert.ok(step < 0.3, `${step}m`);
+    assert.deepEqual(objectsOf(a.world), objectsOf(host.world));
+    assert.ok(a.pending < 20);
+  }
+});
+
 test('途中参加者は現在の状態を受け取り、離脱者の持ち物は手を離れる', () => {
   const { host, clients: { a }, join, run } = createSession();
   run(1, { a: { actions: [act('mug', 'pickUp'), act('lamp', 'toggle')] } });
@@ -220,16 +251,17 @@ test('保存した状態から再開できる', () => {
   assert.deepEqual(restored.save(), world.save());
 });
 
-test('不正な入力と順序の飛んだ入力を受け付けない', () => {
+test('不正な入力・重複を受け付けず、欠けた後も続けられる', () => {
   const { host } = createSession({ guests: [] });
   host.connect('x', () => {});
   const input = { type: 'input', seq: 1, pose: pose(), actions: [] };
   assert.equal(host.receive('stranger', input), false);
   assert.equal(host.receive('x', { ...input, pose: { ...pose(), yaw: NaN } }), false);
-  assert.equal(host.receive('x', { ...input, seq: 5 }), false);
+  assert.equal(host.receive('x', { ...input, seq: 0 }), false);
   assert.equal(host.receive('x', { ...input, actions: Array(99).fill(act('lamp', 'toggle')) }), false);
   assert.equal(host.receive('x', input), true);
   assert.equal(host.receive('x', input), false, '同じ入力は二重に使わない');
+  assert.equal(host.receive('x', { ...input, seq: 5 }), true, '1件が欠けても以後の入力は受け付ける');
 });
 
 test('Core は Plugin がなくても動き、特定の物の処理を持たない', () => {

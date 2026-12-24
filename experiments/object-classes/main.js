@@ -18,12 +18,18 @@ const network = { stalledUntil: 0, bytes: 0 };
 function wire(deliver) {
   let last = 0;
   let open = true;
+  const queue = [];
   const send = (message) => {
     const text = JSON.stringify(message);
     network.bytes += text.length;
     const delay = Number($('#delay').value) + Math.random() * Number($('#jitter').value);
     last = Math.max(last, performance.now() + delay, network.stalledUntil);
-    setTimeout(() => open && deliver(JSON.parse(text)), last - performance.now());
+    queue.push(text);
+    // どのタイマーが先に来ても、送った順に渡す
+    setTimeout(() => {
+      const next = queue.shift();
+      if (open) deliver(JSON.parse(next));
+    }, last - performance.now());
   };
   return { send, close: () => { open = false; } };
 }
