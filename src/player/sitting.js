@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { SIT_POSE } from '../avatar/pose.js';
 import { wrapAngle } from '../util.js';
 
-const SIT_RANGE = 0.9;
+export const SIT_RANGE = 0.9; // 座る動作を始められる、座面の中心からの距離（m）
 const SIT_FRONT = 0.42; // 椅子の前で振り向く位置（座面中心からの距離）
 const SIT_DURATION = 0.9;
 const SIT_CONTACT = 0.72; // 腰が座面に触れ始める時点（SIT_DURATION に対する割合）

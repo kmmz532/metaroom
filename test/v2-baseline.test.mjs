@@ -146,3 +146,14 @@ test('baseline normal walking reaches the upper floor and returns by the stairs'
   assert.ok(Math.abs(baseline.actor.position.y) < 1e-6);
   assert.equal(baseline.spatial.getCurrentSupport()?.id, 'lab-floor');
 });
+
+test('the sit prompt is honoured from every distance it is shown at', () => {
+  const { actor, interaction } = createHeadlessBaseline();
+  for (const distance of [0.6, 0.89, 0.95, 1.2, 1.45]) {
+    actor.position.set(-2, 0, -3 + distance);
+    assert.equal(interaction.update()?.name, 'ground-seat', `${distance} m`);
+    assert.ok(interaction.run(), `${distance} m`);
+    assert.equal(interaction.isApproaching(), distance > 0.9, `${distance} m`);
+    interaction.cancelApproach();
+  }
+});

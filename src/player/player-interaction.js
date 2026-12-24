@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { InteractionReach, finitePoint, positionOf } from '../interaction/interaction-reach.js';
 import { keyLabel } from '../input/key-bindings.js';
 import { createActions } from '../interaction/actions.js';
+import { SIT_RANGE } from './sitting.js';
 import { poseBlocker } from '../world/placement.js';
 import { keyCapIcon, mouseRightIcon, renderActionChoices, renderActionPrompt } from '../ui/action-prompt.js';
 
@@ -227,7 +228,8 @@ export function createPlayerInteraction(
       action: () =>
         seats().map((seat) => ({
           target: seat,
-          margin: 0.1,
+          // 座れる距離の外からは、そこまで歩いてから座る
+          reach: SIT_RANGE,
           verb: t('metaroom.player.menu.sit'),
           name: seat.label ?? '',
           available: () => {

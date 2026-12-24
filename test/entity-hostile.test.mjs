@@ -100,3 +100,32 @@ test('1つの物の状態だけが壊れていれば、その物を保ち、ほ�
   }
   assert.ok(errors.length >= 1);
 });
+
+test('いない参加者が持ったままの保存内容を復元すると、物は手を離れ、また持てる', async () => {
+  const { Holdable } = await import('../src/plugins/objects/holdable.js');
+  const { createRoom, createScreen } = await import('./support/entity-room.mjs');
+  class Can extends EntityObject { components = [new Holdable()]; }
+  const fill = (place) => place('can', new Can(), { position: { x: 1, y: 0, z: 0 } });
+  const room = createRoom(fill), { host, screens: { a } } = room;
+  a.service.perform('can', 'pickUp');
+  room.run(20);
+  const saved = JSON.parse(JSON.stringify(host.service.save()));
+  assert.equal(saved.objects.can.following.player, 'a');
+
+  const next = createScreen(fill);
+  for (const players of [saved.players, null, { a: 5 }]) {
+    next.service.load({ ...saved, players: players ?? undefined });
+    if (!players) continue;
+    const can = next.service.get('can');
+    assert.equal(can.following, null);
+    assert.equal(can.component(Holdable).state.heldBy, null);
+    const picked = next.service.perform('can', 'pickUp');
+    next.tick();
+    assert.equal((await picked).ok, true);
+  }
+
+  // 参加中の人が持っている物は、復元しても持ったまま
+  host.service.load(saved);
+  room.run(20);
+  assert.equal(host.service.get('can').following.player, 'a');
+});

@@ -2,7 +2,7 @@
 // 通信は connect() に渡された通信路を使う。なければ1人で動く。
 import * as THREE from 'three';
 import { pointOf } from '../point.js';
-import { DEFAULT_REACH, EntityWorld, followPosition, TICK, toLocal, toWorld } from './entity-world.js';
+import { DEFAULT_REACH, EntityWorld, followPosition, isPlain, TICK, toLocal, toWorld } from './entity-world.js';
 import { EntityClient, EntityHost } from './entity-session.js';
 import { Motion } from './motion.js';
 
@@ -289,7 +289,10 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       if (session instanceof EntityClient) throw new Error('参加中の部屋の状態は、Host だけが復元できます');
       world.check(saved);
       const { players } = world.save();
-      world.load({ ...saved, players });
+      const absent = Object.keys(isPlain(saved.players) ? saved.players : {}).filter((id) => !Object.hasOwn(players, id));
+      world.load({ ...saved, players: { ...Object.fromEntries(absent.map((id) => [id, null])), ...players } });
+      // 保存した時にいて今はいない参加者は、退出したものとして扱う（持っていた物は手を離れる）
+      for (const id of absent) world.leave(id);
       world.settle();
       syncSpawned();
     }
