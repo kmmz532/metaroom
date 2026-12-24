@@ -6,6 +6,12 @@ export const DOOR_ID = 'annex-door';
 // Added and removed while the World runs, to verify saving a changing set.
 export class Marker extends EntityObject {
   static state = { note: '' };
+  static actions = { join: { accepts: id => typeof id === 'string', reach: Infinity } };
+  join(_player, id) {
+    const base = this.world.object(id);
+    if (!base) return this.refuse('object.unavailable');
+    this.attachTo(base);
+  }
 }
 
 // The door rule, independent of Three.js, DOM and plugin host.

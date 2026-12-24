@@ -213,13 +213,12 @@ try {
   // Objects added, grouped and removed while running.
   await a.evaluate(async () => {
     const { entities } = globalThis.baseline.app;
-    const add = (x, note) => entities.spawn('marker', { position: { x, y: 0, z: 2 } }).then(({ ok, object }) => {
+    const add = (x, note) => entities.spawn('marker', { position: { x, y: 0, z: 2 }, state: { note } }).then(({ ok, object }) => {
       if (!ok) throw new Error('spawn failed');
-      object.state.note = note;
       return object;
     });
     const base = await add(-3, 'base'), child = await add(-2, 'child'), extra = await add(-1, 'extra');
-    child.attachTo(base);
+    if (!(await entities.perform(child, 'join', base.id)).ok) throw new Error('join failed');
     await entities.remove(extra);
   });
   const markers = page => page.evaluate(() => {

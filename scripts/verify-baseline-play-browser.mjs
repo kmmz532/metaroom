@@ -166,12 +166,14 @@ async function interrupted(page) {
     await until(page, 'start the approach', () => globalThis.baseline.player.interaction.isApproaching() &&
       globalThis.baseline.player.group.position.z > 1.75);
   };
+  const pose = () => page.evaluate(() => ({ z: globalThis.baseline.player.group.position.z,
+    crateZ: globalThis.baseline.world.crate.mesh.position.z }));
   const stops = async (label, before) => {
     await until(page, `stop approaching ${label}`, () => !globalThis.baseline.player.interaction.isApproaching());
     await frames(page, 5);
-    const stopped = await state(page);
+    const stopped = await pose();
     await frames(page, 15);
-    const later = await state(page);
+    const later = await pose();
     assert.ok(Math.abs(later.z - stopped.z) < .02, `The avatar must not keep walking to ${label}`);
     assert.equal(later.crateZ, before, `The action must not run on ${label}`);
   };
@@ -190,7 +192,7 @@ async function interrupted(page) {
   // Removing the plugin removes every operation of the device.
   await page.evaluate(() => globalThis.baseline.app.host.unload('baseline-device'));
   await stops('a removed target', moved);
-  const start = await state(page);
+  const start = await pose();
   await page.evaluate(yaw => globalThis.baseline.player.view.setYaw(yaw), NORTH);
   await hold(page, 'KeyW', 'walk after an interrupted approach',
     z => globalThis.baseline.player.group.position.z < z - .3, start.z);

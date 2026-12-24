@@ -144,7 +144,8 @@ export function baselineDevice(world, activeRoom, onChange = () => {}) {
         onChange(door.state.open, door.state.count);
       };
       context.entities.place(DOOR_ID, door, { prompts: false, onChange: show });
-      context.entities.define('marker', Marker, { prompts: false, view: marker => {
+      context.entities.define('marker', Marker, { prompts: false,
+        canSpawn: (_player, { state }) => !state || typeof state.note === 'string', view: marker => {
         const view = new ObjectView(marker);
         view.name = marker.id;
         view.add(new THREE.Mesh(new THREE.BoxGeometry(.3, .3, .3), new THREE.MeshStandardMaterial({ color: 0xc9a34f })));
