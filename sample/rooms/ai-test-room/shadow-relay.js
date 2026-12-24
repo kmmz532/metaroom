@@ -86,9 +86,9 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     });
   };
   let phase = 'idle', elapsed = 0, samples = [], cursor = 0, held = 0;
-  const inside = p => p && Math.abs(p.y) < 0.8 &&
+  const inside = p => p && p.y >= -0.2 && p.y < 2.5 &&
     Math.abs(p.x - origin.x) < 2 && Math.abs(p.z - origin.z) < 2.2;
-  const onPad = (p, pad) => p && Math.abs(p.x - pad.position.x) < 0.48 &&
+  const onPad = (p, pad) => p && Math.abs(p.y) < 0.18 && Math.abs(p.x - pad.position.x) < 0.48 &&
     Math.abs(p.z - pad.position.z) < 0.48;
   const reset = () => {
     phase = 'idle'; elapsed = 0; samples = []; cursor = 0; held = 0; ghost.visible = false;
@@ -102,7 +102,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     reset();
     const p = localPlayer?.group?.position;
     if (!inside(p)) return;
-    samples.push({ t: 0, x: p.x, z: p.z });
+    samples.push({ t: 0, x: p.x, y: p.y, z: p.z });
     phase = 'record';
   };
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.9),
@@ -149,13 +149,13 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     if (phase === 'record') {
       elapsed = Math.min(duration, elapsed + step);
       if (elapsed - samples[samples.length - 1].t >= 0.05 || elapsed === duration) {
-        samples.push({ t: elapsed, x: p.x, z: p.z });
+        samples.push({ t: elapsed, x: p.x, y: p.y, z: p.z });
         updateRoute(samples);
         updateTicks(samples);
       }
       if (elapsed === duration) {
         phase = 'replay'; elapsed = 0; cursor = 0;
-        ghost.position.set(samples[0].x, 0.72, samples[0].z);
+        ghost.position.set(samples[0].x, 0.72 + samples[0].y, samples[0].z);
         ghost.rotation.y = 0;
         [...arms, ...legs].forEach(limb => { limb.rotation.x = 0; });
         ghost.visible = true;
@@ -172,15 +172,16 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       while (cursor + 1 < samples.length - 1 && samples[cursor + 1].t <= elapsed) cursor++;
       const a = samples[cursor], b = samples[cursor + 1];
       const k = Math.max(0, Math.min(1, (elapsed - a.t) / Math.max(0.001, b.t - a.t)));
-      ghost.position.set(a.x + (b.x - a.x) * k, 0.72, a.z + (b.z - a.z) * k);
+      ghost.position.set(a.x + (b.x - a.x) * k, 0.72 + a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
       const dx = b.x - a.x, dz = b.z - a.z;
       const speed = Math.hypot(dx, dz) / Math.max(0.001, b.t - a.t);
       if (speed > 0.08) ghost.rotation.y = Math.atan2(dx, dz);
       const swing = Math.sin(elapsed * 12) * Math.min(0.55, speed * 0.25);
       arms.forEach((limb, i) => { limb.rotation.x = i === 0 ? swing : -swing; });
       legs.forEach((limb, i) => { limb.rotation.x = i === 0 ? -swing : swing; });
-      const paired = (onPad(p, pads[0]) && onPad(ghost.position, pads[1])) ||
-        (onPad(p, pads[1]) && onPad(ghost.position, pads[0]));
+      const echoFeet = { x: ghost.position.x, y: ghost.position.y - 0.72, z: ghost.position.z };
+      const paired = (onPad(p, pads[0]) && onPad(echoFeet, pads[1])) ||
+        (onPad(p, pads[1]) && onPad(echoFeet, pads[0]));
       held = paired ? held + step : 0;
       if (held >= 1) phase = 'won';
     }
@@ -195,6 +196,6 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     showStatus(phase === 'record' ? 'RECORD ' + Math.ceil(duration - elapsed) + 's' :
       phase === 'won' ? 'SOLVED' : phase === 'replay' ? (held > 0 ? 'HOLD ' + Math.min(90, Math.floor(held * 10) * 10) + '%' : 'REPLAY') : 'READY');
     pads.forEach(pad => pad.material.emissive.setHex(phase === 'won' ? 0x36c878 :
-      onPad(p, pad) || (ghost.visible && onPad(ghost.position, pad)) ? 0x287fbb : 0));
+      onPad(p, pad) || (ghost.visible && onPad({ x: ghost.position.x, y: ghost.position.y - 0.72, z: ghost.position.z }, pad)) ? 0x287fbb : 0));
   });
 }
