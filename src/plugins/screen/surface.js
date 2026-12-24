@@ -1032,8 +1032,8 @@ export function createScreen(options = {}) {
     // 使う側が毎フレーム update を呼ぶ形にしない（忘れると静かに止まる）。
     const off = hooks.on('frame', (dt, frameCamera) => {
       if (frameCamera) currentCamera = frameCamera;
-      if (!disposed && group.visible) update(dt);
-    }, { active: () => !disposed && group.visible && effectiveFloating() });
+      if (!disposed && group.visible && root.visible) update(dt);
+    }, { active: () => !disposed && group.visible && root.visible && (effectiveFloating() || hasHtml || hasVideo) });
     if (typeof off === 'function') offs.push(off);
   }
   if (hooks?.filter) {
@@ -1041,7 +1041,7 @@ export function createScreen(options = {}) {
       hasVideo ? Math.max(rate, 30) : rate);
     if (typeof offRate === 'function') offs.push(offRate);
     const off = hooks.filter('input:primary-start', (handled, event) => {
-      if (handled || disposed || !currentCamera || !group.visible || !canClick()) return handled;
+      if (handled || disposed || !currentCamera || !group.visible || !root.visible || !canClick()) return handled;
       if (typeof document !== 'undefined' && document.pointerLockElement) pointer.set(0, 0);
       else {
         const rect = event?.target?.getBoundingClientRect?.();
