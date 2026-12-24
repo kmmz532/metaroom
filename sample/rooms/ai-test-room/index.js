@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import { installShadowRelay } from './shadow-relay.js';
 import { buildLayout } from './layout.js';
 import { GATE_SITES, sitePoint } from '../garden/gate-sites.js';
@@ -86,8 +87,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(title, 128, 48, 240);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
+    const texture = staticCanvasTexture(canvas);
     const label = new THREE.Mesh(
       new THREE.PlaneGeometry(0.58, 0.22),
       new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
