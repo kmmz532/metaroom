@@ -6,7 +6,7 @@ export { failureFrame, renderFailureFrame } from './failure-sequence.js';
 export { createHorrorInstruction } from './hud.js';
 export { createInventorySlots, registerSlotKeys } from './inventory-slots.js';
 export { createStaminaMeter } from './stamina-meter.js';
-export { createStateChannel } from './state-channel.js';
+export { SharedGame } from './shared-game.js';
 export { createHotelTouchUi } from './touch-ui.js';
 export { createHotelSound } from './sound.js';
 export { element, tabbedView, modeTable, slotGrid, resultBody, resultActions } from './views.js';

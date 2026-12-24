@@ -19,7 +19,7 @@ function party(options) {
     const screen = { run: null, shown: [] };
     const host = () => !one.service || ['host', 'local'].includes(one.service.selfId);
     screen.shared = new SharedShojiRun({
-      run: () => screen.run, world: world(() => screen.run), authority: host, together: () => true,
+      run: () => screen.run, world: world(() => screen.run), authority: host, self: () => one.service.selfId, together: () => true,
       seat: id => host() && id === one.service.selfId ? 'local' : id
     });
     place(SHARED_RUN, screen.shared, { prompts: false, onChange() {
@@ -94,7 +94,7 @@ test('the companion acts on the host, and leaving the game clears it for guests'
   assert.equal(game.shared.actAs({ id: 'ai', position: at, covered: false }, value), false);
   room.run(20);
   assert.equal(room.screens.a.game.run.next, 1);
-  assert.equal(room.screens.a.game.shown[0].by, 'ai');
+  assert.equal(room.screens.a.game.shown[0].kind, 'door');
   game.run = null;
   room.run(20);
   assert.equal(room.screens.a.game.run, null);

@@ -88,6 +88,7 @@ export function warningCueUrl(kind) {
 }
 
 // reception names the loop of room 001; recordings ({ name: url }) adds a stage's own files.
+const SOUND_HEIGHT = 1;
 export function createHotelSound(audio, { random = Math.random, reception = 'reception-groove', recordings: own = {} } = {}) {
   const music = [...MUSIC, reception];
   const loops = new Map();
@@ -123,10 +124,10 @@ export function createHotelSound(audio, { random = Math.random, reception = 'rec
   return {
     load,
     stop,
-    // With at, the other members also hear the recording from that position.
+    // With at, the other members also hear the recording from that position. Targets on the floor plan have no y.
     play(name, gain = 0.55, spatial = { gain: 1, pan: 0 }, at = null) {
       load();
-      audio.playSfx(`night-hotel/${name}`, { gain, spatial, at, share: Boolean(at) });
+      audio.playSfx(`night-hotel/${name}`, { gain, spatial, at: at && { x: at.x, y: at.y ?? SOUND_HEIGHT, z: at.z }, share: Boolean(at) });
     },
     // Call every frame inside the hotel. onDistant(name) places an occasional far-off noise.
     update(dt, situation, onDistant) {

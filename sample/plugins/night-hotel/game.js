@@ -304,6 +304,12 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
     }
     return false;
   }
+  // The part of an action that a guest can tell from the shared state. Hidden chance stays with the host.
+  function predict(id, kind, index, room = state.room) {
+    if (kind === 'wrong-door') return false;
+    if (kind === 'drawer') searched.add(room + ':' + index);
+    return act(id, kind, index, room);
+  }
   function setBedHidden(id, hidden) {
     const member = memberOf(id);
     if (!isActive(state.phase) || !member || member[1]===ELIMINATED || isClosetHidden(member[1]) || member[1] === (hidden ? 2 : false)) return false;
@@ -430,7 +436,7 @@ export function createRun(seed, leader, start = 1, attempt = 0, difficulty = 'cl
     }
   }
   const snapshot = () => ({ ...state, time: Math.round(state.time * 100) / 100, stats: [...state.stats], ...(state.failure?{failure:[...state.failure]}:{}), party: state.party.map((m) => [...m]) });
-  return { state, hurt, setDifficulty, join, remove, rename, act, setBedHidden, updateClosetPressure, tick, canAdvance, snapshot };
+  return { state, hurt, setDifficulty, join, remove, rename, act, predict, setBedHidden, updateClosetPressure, tick, canAdvance, snapshot };
 }
 
 export const validFailure=(f,min,max)=>Array.isArray(f)&&f.length===2&&Number.isInteger(f[0])&&f[0]>=min&&f[0]<=max&&['rush','echo','hush','chase','timeout','wound'].includes(f[1]);

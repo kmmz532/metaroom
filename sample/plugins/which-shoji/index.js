@@ -74,6 +74,8 @@ export default function whichShoji() {
       const atmosphere = createHorrorAtmosphere(scene, { background: new THREE.Color(0x0c0908), fog: new THREE.FogExp2(0x0c0908, .075), ambient: .22 });
       const stamina = createStamina();
       const stage = createStageActor(player);
+      // Every screen plays these from the shared run, so they are not sent to the others.
+      const playHere = (kind, gain, at) => sound.play(kind, gain, stage.hear(at));
       const spectator = createSpectatorView(player);
       const fearExpression = createFearExpression();
       const active = () => portal.room() === SHOJI_ROOM;
@@ -637,7 +639,7 @@ export default function whichShoji() {
           const door = world.doors.find(item => item.room === room && item.index === index);
           if (door && detail !== 'locked') {
             door.open = true;
-            sound.play('shoji-slide', .7, stage.hear(door.target), door.target);
+            playHere('shoji-slide', .7, door.target);
             if (detail === 'wrong') door.timeout = chapterAt(room).wrongSeconds;
             else if (detail === 'seal') door.confirmed = true;
             else world.markProgress(run.next, run.firstDoor);
@@ -667,7 +669,7 @@ export default function whichShoji() {
         }
       }
       const sharedRun = new SharedShojiRun({
-        run: () => run, world, authority, together: id => id !== 'local' || partyPeers().length > 0,
+        run: () => run, world, authority, self: () => context.entities.selfId, together: id => id !== 'local' || partyPeers().length > 0,
         seat: id => authority() && id === context.entities.selfId ? 'local' : id
       });
       context.entities.point('shoji.covered', () => occupiedShelter() ? player.group.position : null);
@@ -791,12 +793,12 @@ export default function whichShoji() {
         for (const chest of world.chests) {
           const opened = run.containerOpened(chest.room, chest.slot);
           if (opened && chest.soundOpened === false && isContainer(chest)) {
-            sound.play(`shoji-search-${chest.kind ?? 'chest'}`, .45, undefined, chest.target);
+            playHere(`shoji-search-${chest.kind ?? 'chest'}`, .45, chest.target);
           }
           chest.soundOpened = opened;
           const taken = run.searched(chest.room, chest.slot);
           if (taken && chest.soundTaken === false && (chest.contents?.visible || chest.loose?.visible)) {
-            sound.play(chest.soundItem === 'glowstick' ? 'glow-stick' : 'pickup', .55, undefined, chest.target);
+            playHere(chest.soundItem === 'glowstick' ? 'glow-stick' : 'pickup', .55, chest.target);
           }
           chest.soundTaken = taken;
           chest.soundItem = isContainer(chest) ? run.revealedItem(chest.room, chest.slot) : run.visibleSupply(chest.room, chest.slot);
@@ -843,18 +845,18 @@ export default function whichShoji() {
         }
         for (const [id, model] of remoteLanterns) if (!seenLanterns.has(id)) model.visible = false;
         world.update(dt, camera, cameraRoom, reducedMotion.matches, run, occupiedRooms, concealed, lightSources, closetTransitions);
-        for (const chest of world.chests) if (chest.pot?.justImpacted) sound.play('shoji-pot-smash', .75, undefined, chest.target);
+        for (const chest of world.chests) if (chest.pot?.justImpacted) playHere('shoji-pot-smash', .75, chest.target);
         const vibration = shojiVibration(run.encounter, cameraRoom);
         rattleClock = Math.max(0, rattleClock - step);
         if (vibration > .28 && rattleClock === 0) {
           const at = world.doors.find(door => door.room === cameraRoom)?.target ?? world.spawn(cameraRoom);
-          sound.play('shelf-rattle', .25 + .25 * vibration, undefined, at);
+          playHere('shelf-rattle', .25 + .25 * vibration, at);
           rattleClock = .85;
         }
         const e = run.encounter;
         if (run.plan[cameraRoom]?.unease && run.isDimmed(cameraRoom) && lastUnease !== cameraRoom) {
           lastUnease = cameraRoom;
-          sound.play('distant-creak-2', .35, undefined, world.spawn(cameraRoom));
+          playHere('distant-creak-2', .35, world.spawn(cameraRoom));
         }
         const phase = horrorPhase(), level = fear();
         fearExpression.set(level > 0, level, visualFearPhase());

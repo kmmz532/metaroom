@@ -1,25 +1,25 @@
-import { EntityObject } from 'metaroom';
+import { SharedGame } from '../night-hotel/api/shared-game.js';
 import { createShojiRun } from './game.js';
 import { judgeShojiAct, SHOJI_ACTS } from './act.js';
 
 export const SHARED_RUN = 'which-shoji.run';
-// The clocks inside the run are published this often; every other change is published at once.
-const CLOCK_SECONDS = .25;
-const RESULTS = 8;
-const RESULT_SECONDS = 2;
 
 const count = value => Number.isInteger(value) && value >= 0;
 const same = (run, state) => run && state && run.seed === state.seed && run.start === state.start && run.difficulty === state.difficulty;
+const marked = run => {
+  const e = run?.encounter;
+  return JSON.stringify(run && [run.seed, run.start, run.difficulty, run.next, run.complete, run.failure, run.checkpoint, run.wards, run.fallen, e && [e.room, e.kind, e.phase, e.pass]]);
+};
 
-// The run of the ryokan shared by the party. The host advances its own run, and the object publishes it.
-// A guest applies its own action to a copy at once, and the host's published run replaces the outcome.
+// The run of the ryokan shared by the party.
 //
 //   run():            the run of this screen, or null
+//   world:            the rooms of this screen
 //   authority():      whether this screen advances the run
+//   self():           the player id of this screen
 //   seat(playerId):   the id of a member inside the run. The host is 'local'
 //   together(id):     whether that member plays with others
-export class SharedShojiRun extends EntityObject {
-  static state = { progress: null, results: [] };
+export class SharedShojiRun extends SharedGame {
   static actions = {
     act: {
       reach: Infinity, when: () => false,
@@ -27,23 +27,19 @@ export class SharedShojiRun extends EntityObject {
         ['room', 'index', 'seed', 'start', 'n'].every(key => count(value[key]))
     }
   };
-  #screen; #draft = null; #published = ''; #publishedAt = 0; #waiting = [];
+  #screen; #draft = null;
   constructor(screen) {
-    super();
+    super({ authority: screen.authority, clock: .25, mark: () => marked(screen.run()), snapshot: () => screen.run()?.snapshot() ?? null });
     this.#screen = screen;
   }
 
-  // Shared rules draw from the shared seed; the host's own clock runs outside them.
-  #ruling = false;
-  create(seed, start, difficulty) {
-    return createShojiRun(seed, start, difficulty, () => this.#ruling ? this.world.random() : Math.random());
-  }
+  create(seed, start, difficulty) { return createShojiRun(seed, start, difficulty, this.random); }
   // Brings `run` to the published progress, with its clocks moved to the present. Returns the run, or null
   restore(run, progress = this.state.progress) {
     if (!progress) return null;
     const target = same(run, progress) ? run : this.create(progress.seed, progress.start, progress.difficulty);
     if (!target.applySnapshot(progress)) return null;
-    target.advance(Math.max(0, Math.min(1, this.world.time - progress.time)));
+    target.advance(this.age(progress));
     return target;
   }
 
@@ -54,53 +50,18 @@ export class SharedShojiRun extends EntityObject {
     if (!run || run.seed !== value.seed || run.start !== value.start) return this.refuse('object.unavailable');
     const id = seat(player.id);
     const actor = { id, position: player.position, covered: player.at('shoji.covered') !== null };
-    this.#ruling = true;
-    try {
-      const result = judgeShojiAct(run, world, actor, value, { cooperative: together(id), ownDoors: host });
-      if (!result) return this.refuse('object.unavailable');
-      this.#publish(run);
-      this.#record(player.id, value, result);
-    } finally {
-      this.#ruling = false;
-    }
+    const result = this.ruling(() => judgeShojiAct(run, world, actor, value, { cooperative: together(id), ownDoors: host }));
+    if (!result) return this.refuse('object.unavailable');
+    this.publish(run.snapshot());
+    this.record(player.id, value.n, { ...result, kind: value.kind, room: value.room, index: value.index });
   }
   // Host only: an action of the companion, which is not a player.
   actAs(actor, value) {
-    const run = this.#screen.run();
-    const result = judgeShojiAct(run, this.#screen.world, actor, value, { cooperative: true });
-    if (result) this.#waiting.push([actor.id, value, result]);
-    return Boolean(result);
-  }
-
-  awake() { return this.#screen.authority() && Boolean(this.#screen.run() || this.state.progress); }
-  tick() {
-    const run = this.#screen.run();
-    if (!run) { this.state.progress = null; this.#published = ''; this.#waiting = []; return; }
-    if (this.#mark(run) !== this.#published || this.#waiting.length || !run.complete && !run.failure && this.world.time - this.#publishedAt >= CLOCK_SECONDS) this.#publish(run);
-    for (const entry of this.#waiting.splice(0)) this.#record(...entry);
-  }
-  #mark(run) {
-    const { encounter: e } = run;
-    return JSON.stringify([run.seed, run.start, run.difficulty, run.next, run.complete, run.failure, run.checkpoint, run.wards, run.fallen, e && [e.room, e.kind, e.phase, e.pass]]);
-  }
-  #publish(run) {
-    this.state.progress = { ...run.snapshot(), time: this.world.time };
-    this.#published = this.#mark(run);
-    this.#publishedAt = this.world.time;
-  }
-  #record(by, { kind, room, index, n }, { detail }) {
-    const { time } = this.world;
-    this.state.results = [...this.state.results.filter(result => time - result.time < RESULT_SECONDS),
-      { by, n, kind, room, index, detail, time }].slice(-RESULTS);
-  }
-
-  // The results that this screen has not shown yet. A correction from the host does not show one again.
-  #seen = new Map();
-  newResults() {
-    return this.state.results.filter(({ by, n, time }) => {
-      if (n <= (this.#seen.get(by) ?? -1)) return false;
-      this.#seen.set(by, n);
-      return this.world.time - time < RESULT_SECONDS;
-    });
+    const { run, world, self } = this.#screen;
+    const result = judgeShojiAct(run(), world, actor, value, { cooperative: true });
+    if (!result) return false;
+    this.touch();
+    this.announce(self(), { ...result, kind: value.kind, room: value.room, index: value.index });
+    return true;
   }
 }

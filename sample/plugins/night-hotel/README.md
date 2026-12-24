@@ -21,7 +21,7 @@
 | `fear.js` | 局面ごとの恐怖の強さ（`fearLevel`）、震えと視線（`fearPose`）、表情（`createFearExpression`） |
 | `stamina.js`・`exhaustion.js` | スタミナと、息切れの動作（`playExhaustion`） |
 | `inventory-slots.js`・`stamina-meter.js` | 持ち物の枠（`createInventorySlots`）、数字キーによる選択（`registerSlotKeys`）、スタミナの表示（`createStaminaMeter`） |
-| `state-channel.js` | `createStateChannel(send)`：ホストの状態の送信と、届いた順序の検査 |
+| `shared-game.js` | `SharedGame`：ホストが進めるゲームを `context.entities` で共有する基底クラス。進行の共有と、結果の通知を受け持つ |
 | `views.js` | 端末のタブ、難易度の比較表、中間地点の一覧、結果画面の骨組み（`tabbedView`・`modeTable`・`slotGrid`・`resultBody`・`resultActions`） |
 | `room-camera.js` | `createRoomCamera()`：部屋の壁を越えない3人称カメラ |
 | `touch-ui.js`・`sound.js` | タッチ操作のボタン、効果音と環境音 |

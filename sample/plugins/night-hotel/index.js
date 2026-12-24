@@ -1,12 +1,13 @@
 import { GLOW_COLOR, GLOW_RANGE, addGlowTime, glowIntensity } from './api/glowstick.js';
 import { createHorrorAtmosphere } from './api/atmosphere.js';
 import { perceivedPhase, junctionBacktrack } from './game.js';
-import { createStamina, EXHAUSTION_ACTION, createStaminaMeter, createStateChannel, registerSlotKeys, createHostWatch, failureFrame, assistProgress, clearApproach, directAssist, shortApproach, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, ease } from './api/index.js';
+import { SHARED_RUN, SharedHotelRun } from './shared-run.js';
+import { createStamina, EXHAUSTION_ACTION, createStaminaMeter, registerSlotKeys, createHostWatch, failureFrame, assistProgress, clearApproach, directAssist, shortApproach, createStageActor, createSpectatorView, createFearExpression, fearLevel, fearPose, anxiousGaze, playExhaustion, ease } from './api/index.js';
 import { beamAim, createEquipment, mergeEquipmentPose } from './item-draw.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
 import { contains, perimeter, progressZ, routeAt, worldToLocal, localToWorld, entryLocal, exitLocal, atExitApproach } from '../../rooms/night-hotel/world-map.js';
 import * as THREE from 'three';
-import { createRun, heartsOf, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, warningTime, threatStartRoom, validSnapshot, passageIsOpen, checkpointDoorClosed, openedDrawers, firstRoom, checkpoint, checkpointsFor, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS, CHASE_MIN_SPEED, CHASE_CROUCH_SPEED } from './game.js';
+import { createRun, heartsOf, MAX_PLAYERS, othersClosetMoves, isEliminated, livingMembers, difficultyOf, searchHintDelay, warningTime, threatStartRoom, passageIsOpen, checkpointDoorClosed, openedDrawers, firstRoom, checkpoint, checkpointsFor, underBed, threatPosition, closetCode, closetIndex, closetRoom, isClosetHidden, lockpickCount, lockpickTaken, keyAccessible, sideState, sideOpen, sideKeyTaken, sideUnlocked, underDesk, inventoryOf, chestOpen, roomUnpowered, lootAccessible, stillness, threatExposes, isChasePhase, chasePosition, hasRoomBit, circuitOn, finaleCount, finaleReady, objectiveReady, FINALE_CIRCUITS, CHASE_MIN_SPEED, CHASE_CROUCH_SPEED } from './game.js';
 import { doorNumber, planRoom, ROOM_COUNT, roomPositions, isChaseRoom, isShopRoom } from '../../rooms/night-hotel/room-plan.js';
 import { createDoor, createPalette, disposeHotel, doorHandleAt } from '../../rooms/night-hotel/index.js';
 import { createHotelSound, ambientAnchor, ambientLight, threatWarningLight, threatWarningSound } from './api/sound.js';
@@ -83,11 +84,11 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
        });
       const self = () => mp.selfId() ?? 'local';
       const authority = () => !mp.selfId() || mp.isHost();
-      const send = (kind, data) => hooks.emit('multiplayer:send', `${TOPIC}:${kind}`, data);
       let run = null;
       let snapshot = null;
       let requested = false;
-      const states = createStateChannel((message) => send('state', message));
+      let acts = 0;
+      const request = (action, value) => context.entities.perform(SHARED_RUN, action, value ? { ...value, n: ++acts } : ++acts);
       let rooms = [];
       let builtSeed = null;
       let positions = [];
@@ -123,7 +124,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       let clock = 0;
       let networkClock = 0;
       const hostWatch=createHostWatch();
-      let lastSyncReply=-Infinity;
       let battery = 100;
       let flashlightOn = false;
       let selected = -1;
@@ -229,7 +229,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       function resumeCheckpoint(room, value, difficulty = difficultyOf(run?.state)) {
         if (!authority() || !run || run.state.room !== 1 || !inHotel()) return;
         const party = run.state.party.map(([id]) => id);
-        run = createRun(value, party[0], room, run.state.attempt + 1, difficulty);
+        run = createRun(value, party[0], room, run.state.attempt + 1, difficulty, shared.random);
         for (const id of party.slice(1)) run.join(id);
         publish();
       }
@@ -314,11 +314,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         context.ui.showToast(bought ? t('hotel.shop.bought', { item: t('hotel.' + bought) }) : bandage ? t('hotel.foundBandage') : t('hotel.foundCoins', { count: coins }));
         if (bought && context.ui.dialog.isDialogOpen('night-hotel-shop')) openShop();
       }
-      const validFind = (find) => Boolean(find) && (Number.isInteger(find.coins) && find.coins > 0 || find.bandage === true || ['battery','glowstick','lockpick','lighter','watch','salt','bandage'].includes(find.bought));
-      function notifyFind(id, find) {
-        if (id === self()) receiveFind(find);
-        else if (id !== companion?.id) send('find', { to: id, seed: run.state.seed, attempt: run.state.attempt, ...find });
-      }
       context.menu.add('tools', () => [{ label: t('hotel.exit'), icon: 'door-open', order: 35, visible: inHotel, run: () => leave() }]);
       // Volume and stereo position of a point in the hotel; reach is the distance at half volume.
       function playAt(name, target, gain = 0.7) {
@@ -328,10 +323,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       const knockDoorPosition = new THREE.Vector3();
       let lastKnock = -Infinity;
       const remoteKnocks = new Map();
-      function receiveKnock(data, id, relay = false) {
-        if (!data || typeof data.room !== 'string' || !Number.isFinite(data.x) || !Number.isFinite(data.z)) return;
-        const remote = simulationPeers().find(p => p.id === id);
-        if (relay && (!remote || remote.action?.room !== data.room || distance(remote.position,data)>2.2)) return;
+      function receiveKnock(data, id) {
         const candidates = data.room === HOTEL_ROOM ? rooms.flatMap(room => room ? [room.door, room.rear, ...(room.decoys ?? [room.decoy]), ...(room.sideDoors ?? [])] : []) : entrances.filter(entry=>entry.room===data.room).map(entry=>entry.gate);
         const target = candidates.filter(Boolean).map(door=>door.frame.getWorldPosition(new THREE.Vector3())).find(at=>distance(at,data)<1.1);
         if (!target) return;
@@ -339,7 +331,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (now-(remoteKnocks.get(id)??-Infinity)<200) return;
         remoteKnocks.set(id,now);
         if (portal.room()===data.room) playAt('distant-knock',target,.85);
-        if (relay) send('knock-sound',{...data,from:id});
       }
       hooks.on('player:swing-click', event => {
         if (event.button !== 0 || event.pointerType === 'touch' || context.ui.modal.isOpen() || context.menu.state.open || player.photo.state.active || travel || pending || (inHotel() && spectating())) return;
@@ -369,8 +360,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (!node) return;
         lastKnock = now;
         playAt('distant-knock', hit.point, .85);
-        const data = {room:portal.room(),x:hit.point.x,z:hit.point.z};
-        if (mp.selfId()) send(authority()?'knock-sound':'knock-request',authority()?{...data,from:self()}:data);
+        if (mp.selfId()) request('knock', {room:portal.room(),x:hit.point.x,z:hit.point.z});
       });
       function beginTravel(kind, door, target, finish) {
         const centre = door.frame.getWorldPosition(new THREE.Vector3());
@@ -836,25 +826,20 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
       }
       function publish() {
-        if (!run) {
-          states.publish(null);
-          return;
-        }
-        const s = run.snapshot();
-        apply(s);
-        states.publish(s);
+        shared.touch();
         networkClock = 0;
+        if (run) apply(run.snapshot());
       }
       function startSession() {
         hostWatch.reset();
         if (portal.isUsing() || actor.position.y !== 0 || player.sitState.active || player.movement.isProne()) return;
         requested = true;
         if (authority()) {
-          if (!run || terminal(run.state.phase)) { run = createRun(nextSeed ?? seed(), self()); nextSeed = null; }
+          if (!run || terminal(run.state.phase)) { run = createRun(nextSeed ?? seed(), self(), 1, 0, 'classic', shared.random); nextSeed = null; }
           else run.join(self());
           publish();
         } else if (mp.isConnected()) {
-          send('join', {});
+          request('join');
           context.ui.showToast(t('hotel.joining'));
         } else {
           requested = false;
@@ -878,7 +863,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (authority()) {
           run = null;
           publish();
-        } else send('leave', {});
+        } else request('leave');
         snapshot = null;
         returnLobby();
       }
@@ -888,7 +873,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         if (authority() && run) {
           const party = run.state.party.map(([id]) => id);
           const current = run.state;
-          run = createRun(current.seed, party[0], checkpoint(current.room,difficultyOf(current)), current.attempt + 1,difficultyOf(current));
+          run = createRun(current.seed, party[0], checkpoint(current.room,difficultyOf(current)), current.attempt + 1,difficultyOf(current), shared.random);
           for (const id of party.slice(1)) run.join(id);
           publish();
         }
@@ -1002,46 +987,38 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         playAt('distant-creak-2',target,.85);
         if(data.to===self()) stamina.fright();
       }
-      function hostAct(id, data) {
-        if (!run || isEliminated(run.state,id) || !data || data.kind === 'hide-bed' || data.seed !== run.state.seed || data.attempt !== run.state.attempt || !Number.isInteger(data.room) || data.room < oldest(run.state) || data.room > run.state.room) return;
-        if (data.kind==='discard-lighter') { if(run.act(id,data.kind))publish();return; }
-        if (data.room !== run.state.room && !['reopen', 'hide', 'hide-bed', 'unhide', 'drawer', 'drawer-close', 'buy', ...Object.keys(ITEM_CODES), 'chest', 'restore-power', 'side-key', 'side-open', 'side-close', 'side-pick'].includes(data.kind)) return;
+      // Decides an action from the rooms and the positions. The host uses its own run, a guest a copy of it.
+      // Returns null when nothing happens, or { results } to tell the party.
+      function judge(run, id, data, at) {
+        if (!run || isEliminated(run.state,id) || !data || data.kind === 'hide-bed' || data.seed !== run.state.seed || data.attempt !== run.state.attempt || !Number.isInteger(data.room) || data.room < oldest(run.state) || data.room > run.state.room) return null;
+        if (data.kind==='discard-lighter') { return run.act(id,data.kind)?{results:[]}:null; }
+        if (data.room !== run.state.room && !['reopen', 'hide', 'hide-bed', 'unhide', 'drawer', 'drawer-close', 'buy', ...Object.keys(ITEM_CODES), 'chest', 'restore-power', 'side-key', 'side-open', 'side-close', 'side-pick'].includes(data.kind)) return null;
         const room = rooms[data.room - 1];
-        if (data.kind === 'unhide' && run.state.party.find(([member]) => member === id)?.[1] !== data.index) return;
-        const target = targetFor(room, data.kind, data.index);
-        const remote = simulationPeers().find((p) => p.id === id);
-        const at = id === self() ? actor.position : remote?.action?.room === HOTEL_ROOM ? remote.position : null;
-        if (!target || !at || distance(at, target) > (id === self() ? 1.6 : 2.15)) return;
-        if(['key','side-key',...Object.keys(ITEM_CODES),'wrong-door','circuit'].includes(data.kind)&&!pickupReachable(room,at,target,run.state))return;
-        if(data.kind==='hide'&&(!shortApproach(at,target,id===self()? .85 : 1.15)||!closetApproachClear(room,room.closets[data.index??0],at,run.state,id===self() ? .25 : .20)))return;
+        if (data.kind === 'unhide' && run.state.party.find(([member]) => member === id)?.[1] !== data.index) return null;
+        const target = room && targetFor(room, data.kind, data.index);
+        if (!target || !at || distance(at, target) > (id === self() ? 1.6 : 2.15)) return null;
+        if(['key','side-key',...Object.keys(ITEM_CODES),'wrong-door','circuit'].includes(data.kind)&&!pickupReachable(room,at,target,run.state))return null;
+        if(data.kind==='hide'&&(!shortApproach(at,target,id===self()? .85 : 1.15)||!closetApproachClear(room,room.closets[data.index??0],at,run.state,id===self() ? .25 : .20)))return null;
         if (data.kind === 'side-close') {
           const door = room.sideDoors[data.index];
           // The transformed collider follows the actual door orientation even
           // after a quarter turn. Eliminated spectators cannot hold doors open.
           const inThreshold = pos => contains(door.collider,pos,.34);
-          if ((!isEliminated(run.state,self())&&inThreshold(actor.position)) || simulationPeers().some(p => p.action?.room === HOTEL_ROOM && !isEliminated(run.state,p.id) && inThreshold(p.position))) return;
+          if ((!isEliminated(run.state,self())&&inThreshold(actor.position)) || simulationPeers().some(p => p.action?.room === HOTEL_ROOM && !isEliminated(run.state,p.id) && inThreshold(p.position))) return null;
         }
         const outcome = run.act(id, data.kind, data.index, data.room);
-        if (!outcome) return false;
-        publish();
-        if (typeof outcome === 'object') notifyFind(id, outcome);
-        if (data.kind === 'wrong-door' && outcome === 'fright') {
-          const event = {to:id,room:data.room,index:data.index,seed:run.state.seed,attempt:run.state.attempt,door:true};
-          spiderTrap(event); send('spider-trap',event);
-          return 'fright';
-        }
-        if (data.kind === 'drawer' && difficultyOf(run.state) === 'hard') {
+        if (!outcome) return null;
+        const results = typeof outcome === 'object' ? [{ kind: 'find', ...outcome }] : [];
+        const trap = door => results.push({ kind: 'trap', to: id, room: data.room, index: data.index, door, seed: run.state.seed, attempt: run.state.attempt });
+        if (outcome === 'fright') trap(true);
+        if (data.kind === 'drawer' && authority() && difficultyOf(run.state) === 'hard') {
           const key = [run.state.seed,run.state.attempt,data.room,data.index].join(':');
           if (!sprungDrawers.has(key)) {
             sprungDrawers.add(key);
-            if (Math.random() < .07) {
-              const event = {to:id,room:data.room,index:data.index,seed:run.state.seed,attempt:run.state.attempt};
-              spiderTrap(event); send('spider-trap',event);
-              if (id === companion?.id) return 'fright';
-            }
+            if (shared.random() < .07) trap(false);
           }
         }
-        return true;
+        return { results };
       }
       function gesture(node,mode,run,prop=''){
         if(!node||player.sitState.active||player.movement.isProne())return false;
@@ -1062,7 +1039,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         const decoy=(room.decoys??[room.decoy])[index];if(!decoy||pending||!inHotel())return;
         const fail=()=>{if(distance(actor.position,decoy.target)>1.45||!pickupReachable(room,actor.position,decoy.target,snapshot))return;decoy.rattle=.55;playAt('door-locked',decoy.target,.9);const hard=difficultyOf(snapshot)==='hard'&&!isChasePhase(snapshot.phase);context.ui.showToast(t(hard?'hotel.wrongDoorHard':'hotel.wrongDoor'));if(hard){
           hurtBy={text:'hotel.hurtDoor',at:performance.now()};
-          const data={kind:'wrong-door',index,seed:snapshot.seed,attempt:snapshot.attempt,room:room.number};if(authority())hostAct(self(),data);else send('act',data);
+          request('act',{kind:'wrong-door',index,seed:snapshot.seed,attempt:snapshot.attempt,room:room.number});
         }};
         if(!gesture(doorHandleAt(decoy,actor.position),'reach',fail))fail();
       }
@@ -1088,10 +1065,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           context.ui.showToast(t('hotel.approachBlocked'));return;
         }
         const data = { kind, index, seed: snapshot.seed, attempt:snapshot.attempt, room: room.number };
-        const sendAct = () => {
-          if (authority()) hostAct(self(), data);
-          else send('act', data);
-        };
+        const sendAct = () => request('act', data);
         if(kind==='reopen'){
           const door=rooms[snapshot.start-2]?.door;
           if(door&&gesture(doorHandleAt(door,actor.position),'reach',sendAct))return;
@@ -1122,9 +1096,14 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         join: (id) => { if (!run.join(id)) return false; publish(); return true; },
         leave: (id) => { if (run?.state.party.some(([member]) => member === id)) { run.remove(id); publish(); } },
         act: (id, kind, index, room, mode) => {
-          const result = hostAct(id, { kind, index, room, seed: run.state.seed, attempt: run.state.attempt });
-          if (result === 'fright') return result;
-          const done = result === true;
+          const at = companion.actor()?.position ?? null;
+          const decided = judge(run, id, { kind, index, room, seed: run.state.seed, attempt: run.state.attempt }, at);
+          if (decided) {
+            publish();
+            for (const result of decided.results) if (result.kind === 'trap') shared.announce(self(), result);
+            if (decided.results.some(result => result.kind === 'trap')) return 'fright';
+          }
+          const done = Boolean(decided);
           if (done && mode === 'unlock') playAt('unlock', targetFor(rooms[room - 1], kind, index), 0.9);
           return done;
         },
@@ -1139,58 +1118,42 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         boxes: interactionBoxes,
         reachable: pickupReachable
       }));
-      hooks.on('multiplayer:event', (name, data, { id }) => {
-        if (!name.startsWith(`${TOPIC}:`)) return;
-        const kind = name.slice(TOPIC.length + 1);
-        if (!authority()) {
-          if (id !== mp.hostId()) return;
-          if (kind === 'knock-sound') { if (typeof data?.from === 'string' && data.from !== self()) receiveKnock(data,data.from); return; }
-          if (kind === 'state') {
-            states.accept(data, id, (s) => {
-              if (s !== null && !validSnapshot(s)) return false;
-              hostWatch.reset();
-              if (s === null) { requested = false; snapshot = null; returnLobby(); }
-              else if (requested) apply(s);
-              return true;
-            });
-          } else if(kind==='spider-trap'&&requested&&data?.seed===snapshot?.seed&&data?.attempt===snapshot?.attempt&&Number.isInteger(data.room)&&Number.isInteger(data.index)) {
-            spiderTrap(data);
-          } else if(kind==='find'&&requested&&data?.to===self()&&data.seed===snapshot?.seed&&data.attempt===snapshot?.attempt&&validFind(data)) {
-            receiveFind(data);
-          } else if(kind==='closet-pressure'&&requested&&data?.to===self()&&typeof data.forced==='boolean') {
-            closetNotice(data.forced);
-          } else if (kind==='session-ended'&&data?.to===self()) {
-            requested=false;snapshot=null;returnLobby();context.ui.showToast(t('hotel.connection'));
-          } else if (kind === 'notice' && data?.to === self()) {
-            requested = false;
-            travel = null;
-            position(origin.returnPosition, 0);
-            context.ui.showToast(t('hotel.joinUnavailable'));
-          }
+      function admit(id, at) {
+        // The companion gives its place to a person when the party is full.
+        if (run && companion && run.state.party.length >= MAX_PLAYERS && !run.state.party.some(([member]) => member === id)) run.remove(companion.id);
+        return Boolean(run && at && entrances.some(e => distance(at, e.entrance) < 2.3) && run.join(id));
+      }
+      const shared = new SharedHotelRun({
+        run: () => run, authority, self, admit, remove: id => run.remove(id),
+        judge: (own, id, data, at) => judge(own, id, data, at)
+      });
+      context.entities.place(SHARED_RUN, shared, { prompts: false, onChange() {
+        if (authority()) { if (run) apply(run.snapshot()); }
+        else receiveRun();
+        for (const result of shared.newResults()) showResult(result);
+      } });
+      // A guest shows the progress published by the host.
+      function receiveRun() {
+        hostWatch.reset();
+        const progress = shared.progress();
+        if (progress && requested) apply(progress);
+        if (!progress && snapshot) { requested = false; snapshot = null; returnLobby(); }
+      }
+      function showResult(result) {
+        const { kind, by } = result, own = by === self();
+        if (kind === 'knock') { if (!own) receiveKnock(result, by); return; }
+        if (kind === 'join-refused') {
+          if (!own || !requested) return;
+          requested = false; travel = null;
+          position(origin.returnPosition, 0);
+          context.ui.showToast(t('hotel.joinUnavailable'));
           return;
         }
-        if (typeof id !== 'string' || id.length > 64 || !mp.members().includes(id)) return;
-        if (kind === 'knock-request') { receiveKnock(data,id,true); return; }
-        if (kind === 'join') {
-          const remote = simulationPeers().find((p) => p.id === id);
-          // The companion gives its place to a person when the party is full.
-          if (run && companion && run.state.party.length >= MAX_PLAYERS && !run.state.party.some(([member]) => member === id)) run.remove(companion.id);
-          if (run && remote && entrances.some(e => remote.action?.room === e.room && distance(remote.position, e.entrance) < 2.3) && run.join(id)) publish();
-          else send('notice', { to: id });
-        } else if(kind==='sync') {
-          if(run?.state.party.some(([member])=>member===id)){
-            const now=performance.now();
-            if(now-lastSyncReply>=500){
-              lastSyncReply=now;
-              // A recovery request needs only the snapshot, not another local apply.
-              states.publish(run.snapshot());
-            }
-          }else send('session-ended',{to:id});
-        } else if (kind === 'leave' && run) {
-          run.remove(id);
-          publish();
-        } else if (kind === 'act') hostAct(id, data);
-      });
+        if (!requested) return;
+        if (kind === 'closet') { if (result.to === self()) closetNotice(result.forced); return; }
+        if (kind === 'find' && own) receiveFind(result);
+        if (kind === 'trap' && result.seed === snapshot?.seed && result.attempt === snapshot?.attempt) spiderTrap(result);
+      }
       hooks.on('multiplayer:leave', () => {
         remoteKnocks.clear();
         if (localRoom && !authority()) returnLobby();
@@ -1202,7 +1165,6 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           returnLobby();
         }
         if (!run) { requested = false; snapshot = null; returnLobby(); }
-        states.reset();
       });
       function selectSlot(index) {
         if(!inHotel()||spectating()||localHidden||hideMotion||travel||context.ui.modal.isOpen()||terminal(snapshot.phase))return;
@@ -1501,8 +1463,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           const simulationRemotes=simulationPeers();
           let changed = false;
           if(!context.ui.modal.isOpen()||mp.isConnected())for(const event of run.updateClosetPressure(dt)){
-            if(event.id===self())closetNotice(event.forced);
-            else send('closet-pressure',{to:event.id,forced:event.forced});
+            shared.announce(self(),{kind:'closet',to:event.id,forced:event.forced});
             if(event.forced)changed=true;
           }
           for (const [id, hidden] of livingMembers(run.state)) {
@@ -1561,12 +1522,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
             publish();
           }
         } else if (requested && !authority()) {
-          const recovery=hostWatch.tick(elapsed,{connected:mp.isConnected(),established:Boolean(snapshot),woke});
-          if(recovery==='sync')send('sync',{});
+          const recovery=hostWatch.tick(elapsed,{connected:mp.isConnected(),established:Boolean(snapshot)});
           if (recovery==='leave') {
-            if(mp.isConnected())send('leave',{});
+            if(mp.isConnected())request('leave');
             requested = false;
-            states.reset();
             snapshot = null;
             if (!localRoom) position(origin.returnPosition, 0);
             returnLobby();

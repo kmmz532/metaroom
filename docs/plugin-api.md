@@ -360,7 +360,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `multiplayer:leave` | 通知 | 部屋を離れたとき |
 | `multiplayer:names` | 通知 | 表示名が変わったとき |
 | `multiplayer:screen` | 通知 | `{ stream, id }`。画面共有が届いたとき |
-| `multiplayer:send` | 通知 | `name`・`data`。出来事を参加者に送る。`data` は JSON にした長さが512文字以下の値 |
+| `multiplayer:send` | 通知 | `name`・`data`。出来事を参加者に送る。`data` は JSON にした長さが、参加者は512文字、ホストは16384文字以下の値。超えると送らず、コンソールに警告を出す |
 | `multiplayer:event` | 通知 | `name`・`data`・`{ id, spatial(position) }`。参加者から出来事が届いたとき。`spatial` は位置から、聞く人に対する `{ gain, pan }` を求める |
 | `multiplayer:footstep` | 通知 | `run`・`side`・`{ gain, pan }`・床の種類。参加者が足を着いたとき。音量と左右は聞く人からの位置で求めた値 |
 | `portal:enter` | 通知 | `{ id, from, to }`。出入口を通り、部屋が変わったとき |
