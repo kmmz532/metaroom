@@ -63,6 +63,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     borderRadius: '5px', color: '#d9f7ff', background: '#102b3b',
     font: '18px sans-serif', cursor: 'pointer'
   });
+  docsClose.addEventListener('pointerdown', event => event.stopPropagation());
   docsClose.addEventListener('click', event => {
     event.stopPropagation();
     if (docsHologram) docsHologram.root.visible = false;
@@ -522,7 +523,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   area.addEventListener('keyup', refreshEditorDecorations);
   // キー入力をゲーム側へ流さない。エディター操作中の移動・ショートカット誤爆を防ぐ。
   for (const type of ['keydown', 'keyup', 'keypress']) area.addEventListener(type, event => event.stopPropagation());
-  for (const control of [execute, reset, nextExample, clearObjects, challengeButton, hintButton, shareButton, sharedButton]) {
+  for (const control of [execute, reset, nextExample, clearObjects, challengeButton, hintButton, shareButton, sharedButton, docsToggle]) {
     control.addEventListener('pointerdown', event => event.stopPropagation());
     control.addEventListener('click', event => event.stopPropagation());
   }
