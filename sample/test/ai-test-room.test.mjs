@@ -7,6 +7,7 @@ import { AI_TEST_ROOM, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from 
 import { ROOMS, roomPoint, buildLayout } from '../rooms/ai-test-room/layout.js';
 import { createCodeLabRuntime, evaluateCodeLabChallenge, getCodeLabErrorLine, getCodeLabCompletions, getCodeLabSignatureHelp, highlightCodeLabSyntax, applyCodeLabEditorKey } from '../rooms/ai-test-room/code-lab.js';
 import { createHooks } from '../../src/plugins.js';
+import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 
@@ -370,7 +371,9 @@ test('every exhibit can be operated and has its text in both languages', () => {
       'ai-companion': { isEnabled: () => true, isAuto: () => true },
       multiplayer: { isConnected: () => false }
     };
+    const screen = createScreen();
     const roomSeats = installAiTestRoom({
+      entities: screen.service,
       scene: new THREE.Scene(), t: (key) => { keys.add(key); return key; },
       hooks: { on: (name, run) => { if (name === 'frame') frames.push(run); } },
       host: { plugins: { get: (id) => plugins[id] }, registries: { register: (kind, id, entry) => { if (kind === 'interactable') { assert.ok(!exhibits.has(id), id); exhibits.set(id, entry); } else if (kind === 'ai-game') aiGames.set(id, entry); else if (kind === 'room' && id === AI_TEST_ROOM) gallery = entry; } } }
@@ -489,6 +492,7 @@ test('every exhibit can be operated and has its text in both languages', () => {
         assert.ok(name && verb, id);
         assert.ok(target.x > AI_TEST_BOUNDS.minX && target.x < AI_TEST_BOUNDS.maxX && target.z > AI_TEST_BOUNDS.minZ && target.z < AI_TEST_BOUNDS.maxZ, id);
         run();
+        screen.tick();
         for (let j = 0; j < 10; j++) for (const frame of frames) frame(0.1);
       }
     }
