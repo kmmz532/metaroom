@@ -266,3 +266,12 @@ test('grid cell lookup resolves every occupied cell to its machine', () => {
   assert.equal(getFactoryMachineAt(layout, { x: 65, z: 0 }), null);
   assert.equal(getFactoryMachineAt(null, { x: 0, z: 0 }), null);
 });
+
+
+test('machine input buffers reject unsafe integers and overflow without mutation', () => {
+  const state = createFactoryState();
+  assert.equal(addMachineInput(state, 'furnace', 'raw-ore', Number.MAX_SAFE_INTEGER + 1), false);
+  assert.equal(addMachineInput(state, 'furnace', 'raw-ore', Number.MAX_SAFE_INTEGER), true);
+  assert.equal(addMachineInput(state, 'furnace', 'raw-ore', 1), false);
+  assert.equal(state.furnace.inputs['raw-ore'], Number.MAX_SAFE_INTEGER);
+});
