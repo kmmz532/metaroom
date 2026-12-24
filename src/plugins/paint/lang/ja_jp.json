@@ -1,5 +1,6 @@
 {
   "paint.saveFailed": "絵の保存に失敗しました",
+  "paint.full": "これ以上描けません。全消去してから描いてください",
   "paint.canvas": "描画領域",
   "paint.color": "ペンの色",
   "paint.size": "ペンの太さ",

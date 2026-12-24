@@ -70,7 +70,6 @@ export function installGarden(context, group) {
     id: 'garden-paint',
     texture: garden.boardTexture,
     storageKey: 'sample:garden-board',
-    sharedKey: 'garden.board',
     openDialog: (...args) => dialog.openDialog(...args),
     onDialogClose: (fn) => dialog.onDialogClose(fn),
     showToast

@@ -34,7 +34,7 @@ export class PenStroke extends EntityObject {
 
 export class SpatialPen extends EntityObject {
   // tip: ペン先の位置。current: 描いている線の番号
-  static state = { heldBy: null, tip: null, color: null, width: 0, erasing: false, drawing: false, current: null };
+  static state = { heldBy: null, tip: null, color: 0, width: 0, erasing: false, drawing: false, current: null };
   static actions = {
     pickUp: {},
     putBack: { reach: Infinity },
@@ -46,11 +46,10 @@ export class SpatialPen extends EntityObject {
   };
 
   // strokes: このペンで描く線（PenStroke）。rest: 置き場所。bounds: 描ける範囲
-  constructor({ strokes, rest, bounds, color = 0 }) {
+  constructor({ strokes, rest, bounds }) {
     super();
-    Object.assign(this, { strokes, rest, bounds, initialColor: color });
+    Object.assign(this, { strokes, rest, bounds });
   }
-  get color() { return this.state.color ?? this.initialColor; }
 
   pickUp(player) {
     if (this.state.heldBy) return this.refuse('object.held');
@@ -118,7 +117,7 @@ export class SpatialPen extends EntityObject {
     let stroke = this.strokes[this.state.current];
     if (stroke?.points.length && distance(point, stroke.points.at(-1)) < MIN_STEP) return;
     if (!stroke || stroke.points.length >= MAX_POINTS) {
-      stroke = this.#begin(this.color, this.state.width);
+      stroke = this.#begin(this.state.color, this.state.width);
       this.state.current = this.strokes.indexOf(stroke);
     }
     stroke.add(point);

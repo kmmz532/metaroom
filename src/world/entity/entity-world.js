@@ -90,7 +90,7 @@ export class EntityWorld {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  add(id, object, { position = {}, yaw = 0 } = {}) {
+  add(id, object, { position = {}, yaw = 0, state = {} } = {}) {
     if (!validId(id) || this.#records.has(id)) throw new Error(`物の id が不正か、重複しています: ${id}`);
     const parts = [object, ...object.components];
     const actions = new Map();
@@ -101,7 +101,7 @@ export class EntityWorld {
           throw new Error(`${id}: 操作 ${name} のメソッドが ${part.constructor.name} にありません`);
         actions.set(name, { part, spec });
       }
-    const initial = parts.map((part) => copy(immutableData(initialStateOf(part))));
+    const initial = parts.map((part) => copy(immutableData({ ...initialStateOf(part), ...(part === object && state) })));
     const { x = 0, y = 0, z = 0 } = position;
     object.attach(this, id);
     for (const part of object.components) part.attach(object);

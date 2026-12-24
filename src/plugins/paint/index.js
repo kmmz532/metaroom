@@ -1,28 +1,41 @@
-// 絵を描くプラグイン。options は createPaint と同じ（paint.js の先頭に一覧がある）。
-// 複数の物に使う場合は、options.id でプラグインの id を変える。
-// options.sharedKey を指定すると、描いた絵を参加者と共有する（PNG の data URL、maxBytes まで）
+// 絵を描くプラグイン。物に貼った canvas のテクスチャを、参加者全員で描く。
+// 複数の物に使う場合は、options.id でプラグインの id を変える。id は全員で同じ値にする。
+//   texture: 物に貼る CanvasTexture / storageKey: localStorage のキー（省略すると保存しない）
+//   title: ダイアログの見出し。文字列か、文字列を返す関数（省略すると paint.title）/ dialogId: ダイアログの種類（既定は paint）
+//   background: 消しゴムと全消去の色
+//   openDialog(id, title, body) / onDialogClose(fn) / showToast(text)
+import { PaintBoard, validOperations } from './board.js';
+import { createPainter } from './painter.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
-import { createPaint } from './paint.js';
 
 export const lang = { ja_jp, en_us };
-export { createPaint };
+export { PaintBoard };
 
-export const isPngDataUrl = (value, maxBytes = 524288) =>
-  typeof value === 'string' && value.length <= maxBytes && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+function restore(storageKey) {
+  try {
+    const operations = JSON.parse(localStorage.getItem(storageKey));
+    return validOperations(operations) ? { operations } : undefined;
+  } catch { return undefined; }
+}
 
-export default function paint({ id = 'paint', sharedKey, maxBytes, ...options }) {
+export default function paint({ id = 'paint', storageKey, showToast, ...options }) {
   return {
     id,
     setup(context) {
-      const api = createPaint({ t: context.t, ...options });
-      if (sharedKey)
-        context.shared.value(sharedKey, {
-          get: api.read,
-          validate: (value) => isPngDataUrl(value, maxBytes),
-          onChange: (value, source) => { if (source === 'remote') api.apply(value); }
-        });
-      return api;
+      const { t, entities } = context;
+      const board = new PaintBoard();
+      const operations = () => board.state.operations;
+      async function perform(name, value) {
+        const { ok } = await entities.perform(board, name, value);
+        if (!ok || !storageKey) return;
+        try { localStorage.setItem(storageKey, JSON.stringify(operations())); }
+        catch { showToast?.(t('paint.saveFailed')); }
+      }
+      const painter = createPainter({ t, operations, perform, ...options });
+      entities.place(id, board, { state: storageKey && restore(storageKey), onChange: painter.redraw });
+      painter.redraw();
+      return { open: painter.open };
     }
   };
 }

@@ -146,13 +146,14 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
 
   return {
     // 物を置く。取り除く関数を返す
+    //   state: 最初の状態の上書き（保存した内容の復元など）。参加中の部屋では、届いた状態が優先する
     //   view: ObjectView。parent: 見た目を入れる three.js の親（省略時は scene）
     //   label: 案内に出す名前。prompts: false か、案内を出すかを返す関数
     //   onChange(object): 状態か位置が変わったときに呼ばれる。自分の操作、ほかの参加者の操作、途中参加で
     //     届いた状態を区別しない。見た目のない物で、状態に画面を合わせるために使う
-    place(id, object, { position, yaw, view = null, parent = scene, label = '', prompts = true, onChange = null } = {}) {
+    place(id, object, { position, yaw, state, view = null, parent = scene, label = '', prompts = true, onChange = null } = {}) {
       syncRole();
-      world.add(id, object, { position, yaw });
+      world.add(id, object, { position, yaw, state });
       placed.set(id, { object, view, motion: new Motion(object.position), label, prompts, dirty: true,
         onChange, seen: onChange && JSON.stringify(world.dataFor(id)) });
       if (view) {

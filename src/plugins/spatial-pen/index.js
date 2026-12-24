@@ -22,8 +22,8 @@ export default function spatialPen({ group, room, bounds, spawn = { x: bounds.mi
 
       const strokes = Array.from({ length: MAX_STROKES }, () => new PenStroke());
       strokes.forEach((stroke, i) => entities.place(`${key}.stroke-${i}`, stroke, { view: new StrokeView(stroke), parent: group, prompts: false }));
-      const rules = new SpatialPen({ strokes, rest: { x: rest.x, y: rest.y, z: rest.z }, bounds, color: initialColor });
-      entities.place(key, rules, { position: rest, prompts: false });
+      const rules = new SpatialPen({ strokes, rest: { x: rest.x, y: rest.y, z: rest.z }, bounds });
+      entities.place(key, rules, { position: rest, state: { color: initialColor }, prompts: false });
       const held = () => rules.state.heldBy === entities.selfId;
       // 自分の手元で決まる、握る位置とペン先（世界座標）。規則はこの点を使って線を描く
       const points = { grip: new THREE.Vector3(), tip: new THREE.Vector3() };
@@ -114,7 +114,7 @@ export default function spatialPen({ group, room, bounds, spawn = { x: bounds.mi
         label: label(), visible: () => held() && active(),
         run: () => { void entities.perform(rules, ...run()); }
       }));
-      option(() => '色：' + ['赤', '水色', '黄', '白'][rules.color], () => ['setColor', (rules.color + 1) % COLORS.length]);
+      option(() => '色：' + ['赤', '水色', '黄', '白'][rules.state.color], () => ['setColor', (rules.state.color + 1) % COLORS.length]);
       option(() => '太さ：' + ['細', '中', '太'][rules.state.width], () => ['setWidth', (rules.state.width + 1) % WIDTHS.length]);
       option(() => (rules.state.erasing ? 'ペンに戻す' : '消しゴム'), () => ['setErasing', !rules.state.erasing]);
       option(() => '元に戻す', () => ['undo']);
@@ -126,7 +126,7 @@ export default function spatialPen({ group, room, bounds, spawn = { x: bounds.mi
       // 置いてあるペンか、ほかの参加者が持つペン
       function showShared(dt) {
         const { tip } = rules.state;
-        model.setColor(COLORS[rules.color]);
+        model.setColor(COLORS[rules.state.color]);
         if (!tip) {
           pen.position.copy(rest);
           pen.quaternion.copy(restRotation);
@@ -186,7 +186,7 @@ export default function spatialPen({ group, room, bounds, spawn = { x: bounds.mi
         group.localToWorld(points.tip.copy(tip));
         posed = true;
         const { erasing } = rules.state;
-        const ink = erasing ? 0xaaaaaa : COLORS[rules.color];
+        const ink = erasing ? 0xaaaaaa : COLORS[rules.state.color];
         model.setColor(ink);
         cursor.position.copy(tip);
         cursor.material.color.setHex(ink);

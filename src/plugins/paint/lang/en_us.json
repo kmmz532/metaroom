@@ -1,5 +1,6 @@
 {
   "paint.saveFailed": "Failed to save the drawing",
+  "paint.full": "The board is full. Clear it to keep drawing",
   "paint.canvas": "Drawing area",
   "paint.color": "Pen color",
   "paint.size": "Pen size",
