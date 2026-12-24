@@ -166,6 +166,7 @@ export class EntityClient {
     const engaged = actions.length || holding || (this.#sinceAction < ENGAGED_TICKS && world.awake);
     if (!engaged) {
       if (world.awake && world.tick - this.#confirmed.tick < MAX_SILENCE) world.step();
+      else world.elapse(1);
       return [];
     }
     // 応答が途絶えたら、先に動かすのを止める

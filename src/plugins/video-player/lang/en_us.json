@@ -32,7 +32,7 @@
   "video-player.navigate": "Go",
   "video-player.collapseChrome": "Collapse toolbar",
   "video-player.expandChrome": "Show toolbar",
-  "video-player.busy": "Another participant is operating the display, or synchronization failed",
+  "video-player.changed": "The display has switched to another video",
   "video-player.pause": "Pause",
   "video-player.resume": "Play",
   "video-player.position": "Position (seconds)",

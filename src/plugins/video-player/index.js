@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { createScreenBrowser } from '../monitor/browser.js';
 import { mediaSource } from './media-source.js';
-import { createSharedVideo, playbackState, positionAt, sharedSource } from './shared-video.js';
+import { playbackState, positionAt, sharedSource, SharedVideo } from './shared-video.js';
 import { createFollower, nativeControls, niconicoControls, youtubeControls } from './media-controls.js';
 import { isShown } from '../../util.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
@@ -30,16 +30,15 @@ export default function videoPlayer() {
       const sources = new Map();
       const sharedVideos = new Map();
       const followers = new Map();
-      const multiplayer = () => context.plugin('multiplayer', { optional: true });
       const monitor = () => context.plugin('monitor', { optional: true });
-      const sharedState = id => sharedVideos.get(id)?.read() ?? null;
+      const sharedState = id => sharedVideos.get(id)?.state.playback ?? null;
       function enableSharedVideo(id) {
         if (sharedVideos.has(id)) return;
-        sharedVideos.set(id, createSharedVideo({
-          key: 'video-player.' + id + '.state',
-          define: context.shared.define,
-          multiplayer,
-          changed: value => {
+        const video = new SharedVideo();
+        sharedVideos.set(id, video);
+        context.entities.place('video-player.' + id, video, {
+          onChange: () => {
+            const value = video.state.playback;
             if (!value) {
               stopLocal(id);
               sources.delete(id);
@@ -48,15 +47,9 @@ export default function videoPlayer() {
               else followers.get(id)?.sync();
             }
           }
-        }));
+        });
       }
-      async function edit(id, update) {
-        const shared = sharedVideos.get(id);
-        if (!shared) return false;
-        const ok = await shared.edit(update);
-        if (!ok) showToast?.(t('video-player.busy'));
-        return ok;
-      }
+      const change = async (id, name, value) => (await context.entities.perform(sharedVideos.get(id), name, value)).ok;
       let operating = null;
       function exitOperation() {
         if (!operating) return;
@@ -91,7 +84,7 @@ export default function videoPlayer() {
 
       async function requestStop(id) {
         if (sharedVideos.has(id)) {
-          if (!(await edit(id, () => null))) return false;
+          if (!(await change(id, 'stop'))) return false;
         }
         stopLocal(id);
         sources.delete(id);
@@ -106,7 +99,7 @@ export default function videoPlayer() {
         if (!sharedVideos.has(id)) return mount(id, text, false);
         const url = sharedSource(text);
         if (!url) return false;
-        const ok = await edit(id, () => playbackState(url));
+        const ok = await change(id, 'play', playbackState(url));
         if (ok) monitor()?.unshareUrl?.(id);
         return ok;
       }
@@ -205,20 +198,20 @@ export default function videoPlayer() {
           if (busy) return;
           busy = true;
           refresh();
-          try { await edit(id, state => state?.url === initial.url ? update(state) : undefined); }
+          try { await change(id, 'control', update(sharedState(id) ?? initial)); }
           finally { busy = false; refresh(); }
         };
         const toggle = button('video-player.pause', () => command(state => {
           const duration = followers.get(id)?.duration();
           const at = positionAt(state, Date.now(), Number.isFinite(duration) && duration > 0 ? duration : Infinity);
           const ended = Number.isFinite(duration) && duration > 0 && at >= duration;
-          return playbackState(state.url, ended ? 0 : at, ended ? false : !state.paused);
+          return playbackState(initial.url, ended ? 0 : at, ended ? false : !state.paused);
         }));
         const seek = button('video-player.seek', () => {
           const target = position.valueAsNumber;
           if (Number.isFinite(target) && target >= 0) {
             positionEdited = false;
-            void command(state => playbackState(state.url, target, state.paused));
+            void command(state => playbackState(initial.url, target, state.paused));
           }
         });
         const retry = button('video-player.retryLocal', () => followers.get(id)?.retry());
@@ -235,12 +228,9 @@ export default function videoPlayer() {
           const at = active ? positionAt(state, Date.now(), Number.isFinite(duration) && duration > 0 ? duration : Infinity) : 0;
           const ended = Number.isFinite(duration) && duration > 0 && at >= duration;
           toggle.textContent = t(state?.paused || ended ? 'video-player.resume' : 'video-player.pause');
-          const mp = multiplayer();
-          const owner = mp?.locks.owner('video-player.' + id + '.state');
-          const locked = !!owner && owner !== mp.selfId();
-          toggle.disabled = seek.disabled = !active || busy || locked;
+          toggle.disabled = seek.disabled = !active || busy;
           retry.disabled = !active;
-          status.textContent = !active ? t('video-player.idle') : locked ? t('video-player.busy') : t('video-player.active');
+          status.textContent = t(active ? 'video-player.active' : 'video-player.idle');
           if (!positionEdited && document.activeElement !== position) position.value = at.toFixed(1);
           if (Number.isFinite(duration) && duration > 0) position.max = String(duration);
         }
@@ -527,8 +517,8 @@ export default function videoPlayer() {
         const now = Date.now();
         if (operating && (!operating.wrapper.isConnected || !isShown(screens.get(operating.id)?.mesh))) exitOperation();
         for (const id of playing) if (!isShown(screens.get(id)?.mesh)) { stopLocal(id); sources.delete(id); }
-        for (const [id, shared] of sharedVideos) {
-          const state = shared.read();
+        for (const id of sharedVideos.keys()) {
+          const state = sharedState(id);
           if (state && !playing.has(id) && isShown(screens.get(id)?.mesh)) mount(id, state.url, true);
         }
         if (now - lastSync >= 3000) {
@@ -542,7 +532,6 @@ export default function videoPlayer() {
         exitOperation();
         document.removeEventListener('fullscreenchange', fullscreenChanged);
         for (const id of [...playing]) stopLocal(id);
-        for (const shared of sharedVideos.values()) shared.dispose();
         sharedVideos.clear();
         sources.clear();
       });

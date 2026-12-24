@@ -32,7 +32,7 @@
   "video-player.navigate": "移動",
   "video-player.collapseChrome": "ツールバーを折り畳む",
   "video-player.expandChrome": "ツールバーを表示",
-  "video-player.busy": "他の参加者が操作中、または同期できませんでした",
+  "video-player.changed": "別の動画に切り替わったため、操作できませんでした",
   "video-player.pause": "一時停止",
   "video-player.resume": "再生",
   "video-player.position": "再生位置（秒）",

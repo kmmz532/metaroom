@@ -180,10 +180,13 @@ export class EntityWorld {
     if (!player || !entry) return refused('object.unavailable');
     const { part, spec } = entry;
     if (spec.accepts ? spec.accepts(value) !== true : value !== null) return refused('object.unavailable');
-    const at = this.#data.get(id).position;
-    const from = player.position;
-    if (!from || Math.hypot(from.x - at.x, from.y - at.y, from.z - at.z) > (spec.reach ?? DEFAULT_REACH) + REACH_MARGIN)
-      return refused('object.too-far');
+    const reach = spec.reach ?? DEFAULT_REACH;
+    if (reach !== Infinity) {
+      const at = this.#data.get(id).position;
+      const from = player.position;
+      if (!from || Math.hypot(from.x - at.x, from.y - at.y, from.z - at.z) > reach + REACH_MARGIN)
+        return refused('object.too-far');
+    }
     try {
       const result = this.#run(() => part[name](player, value));
       return result instanceof Refusal ? refused(result.reason) : { ok: true };

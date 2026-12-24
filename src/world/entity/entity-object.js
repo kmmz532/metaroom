@@ -3,7 +3,7 @@
 //   static state   : 最初の状態。共有・保存される。JSON にできる値だけを入れる。継承した分と合わせる
 //   static actions : プレイヤーが実行できるメソッド。{ メソッド名: { label?, reach?, accepts?, when? } }
 //     label  : 案内に出す動詞（言語ファイルのキーか文字列）。(part) => 文字列 でもよい
-//     reach  : 案内を出す距離（m）。省略時は 1.6
+//     reach  : 操作できる距離（m）。省略時は 1.6。場所を問わない操作は Infinity
 //     accepts: (value) => boolean。値を受け取る操作に必須
 //     when   : (part, player) => boolean。案内を出す条件。実行の可否はメソッド内で判定する
 //

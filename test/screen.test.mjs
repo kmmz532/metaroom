@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import * as THREE from 'three';
 import { createPluginHost } from '../src/plugins.js';
+import { createEntityService } from '../src/world/entity/entity-service.js';
+import { TICK } from '../src/world/entity/entity-world.js';
 import screen, { projectQuad } from '../src/plugins/screen/index.js';
 import { isHtmlOcclusionBlocker, collectHtmlOcclusionBlockers } from '../src/plugins/screen/surface.js';
 
@@ -29,29 +31,39 @@ afterEach(() => Object.assign(globalThis, saved));
 
 const setup = () => {
   const camera = new THREE.PerspectiveCamera();
-  const host = createPluginHost({ render: { camera } });
+  const services = { render: { camera } };
+  const host = createPluginHost(services);
+  const scene = new THREE.Group();
+  services.entities = createEntityService({ hooks: host.hooks, registries: host.registries, scene, player: () => null });
   host.use(screen({ sharedUrls: true }));
   const object = new THREE.Group();
   const apply = host.registries.of('object-trait').get('screen').apply;
   apply({ id: 'tv', value: { width: 2, height: 1 }, object });
-  return { host, api: host.plugins.get('screen'), shared: host.shared.get('screen.tv.url') };
+  return {
+    host, api: host.plugins.get('screen'), entities: services.entities, tick: () => host.hooks.emit('simulation:tick', TICK),
+    shared: () => services.entities.get('screen.tv').state.url
+  };
 };
 
 test('画面を閉じると、共有する URL も消える', () => {
-  const { api, shared } = setup();
+  const { api, shared, tick } = setup();
   api.showUrl('tv', 'https://example.com/a');
-  assert.equal(shared.read(), 'https://example.com/a');
+  tick();
+  assert.equal(shared(), 'https://example.com/a');
   api.clear('tv');
-  assert.equal(shared.read(), null);
+  tick();
+  assert.equal(shared(), null);
 });
 
 test('ほかの参加者が開いた URL を映し、閉じたら閉じる', () => {
-  const { host, api, shared } = setup();
+  const { host, api, entities, tick } = setup();
   const events = [];
   host.hooks.on('screen:url', (e) => events.push(e.url));
-  shared.apply('https://example.com/a');
+  entities.perform('screen.tv', 'show', 'https://example.com/a');
+  tick();
   assert.ok(api.get('tv').element);
-  shared.apply(null);
+  entities.perform('screen.tv', 'show', null);
+  tick();
   assert.equal(api.get('tv').element, null);
   assert.deepEqual(events, ['https://example.com/a', null]);
 });

@@ -63,7 +63,16 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       if (entry) entry.dirty = true;
     }
     if (world.changed.size) invalidate();
+    const ids = [...world.changed];
     world.changed.clear();
+    for (const id of ids) notifyChange(placed.get(id));
+  }
+  function notifyChange(entry) {
+    if (!entry?.onChange) return;
+    const text = JSON.stringify(world.dataFor(entry.object.id));
+    if (text === entry.seen) return;
+    entry.seen = text;
+    try { entry.onChange(entry.object); } catch (error) { console.error(error); }
   }
   hooks.on('simulation:tick', (dt) => {
     if (!placed.size) return;
@@ -133,10 +142,13 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     // 物を置く。取り除く関数を返す
     //   view: ObjectView。parent: 見た目を入れる three.js の親（省略時は scene）
     //   label: 案内に出す名前。prompts: false か、案内を出すかを返す関数
-    place(id, object, { position, yaw, view = null, parent = scene, label = '', prompts = true } = {}) {
+    //   onChange(object): 状態か位置が変わったときに呼ばれる。自分の操作、ほかの参加者の操作、途中参加で
+    //     届いた状態を区別しない。見た目のない物で、状態に画面を合わせるために使う
+    place(id, object, { position, yaw, view = null, parent = scene, label = '', prompts = true, onChange = null } = {}) {
       syncRole();
       world.add(id, object, { position, yaw });
-      placed.set(id, { object, view, motion: new Motion(object.position), label, prompts, dirty: true });
+      placed.set(id, { object, view, motion: new Motion(object.position), label, prompts, dirty: true,
+        onChange, seen: onChange && JSON.stringify(world.dataFor(id)) });
       if (view) {
         parent.add(view);
         view.position.copy(object.position);

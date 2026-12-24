@@ -10,11 +10,12 @@
 //
 // options
 //   camera: 射影に使うカメラ（既定は context.render.camera）/ container: ページの要素を置く場所（既定は document.body）
-//   sharedUrls: true にすると、showUrl で開いた URL と、clear で閉じたことを参加者と共有する（キーは screen.<物の id>.url）
+//   sharedUrls: true にすると、showUrl で開いた URL と、閉じたことを参加者と共有する（物の id は screen.<物の id>）
 // 要素を貼れる表示面は surface.js の createScreen（text/button/row/column/
 // video/html 等をレイアウトして1枚に貼る）。ホログラムはその派生。
 // フック: 通知 screen:url（{ id, url }）ほかの参加者が URL を共有したとき。閉じたときは url が null
 import * as THREE from 'three';
+import { EntityObject } from '../../world/entity/entity-object.js';
 import { createVisibilityCapture } from './visibility.js';
 import { maskClipPath, contourClipPath } from './clip-path.js';
 import { createScreen } from './surface.js';
@@ -307,35 +308,57 @@ function screenMesh(object, value) {
   return mesh;
 }
 
+// 画面が映すページの URL
+class SharedPage extends EntityObject {
+  static state = { url: null };
+  static actions = {
+    show: { accepts: (url) => url === null || (typeof url === 'string' && url.length <= 2048 && safeUrl(url) === url), reach: Infinity }
+  };
+  show(_player, url) { this.state.url = url; }
+}
+
 export default function screen(options = {}) {
   return {
     id: 'screen',
     setup(context) {
-      const api = createScreens({ camera: context.render.camera, hooks: context.hooks, ...options });
+      const screens = createScreens({ camera: context.render.camera, hooks: context.hooks, ...options });
+      const pages = new Map(); // 画面の id → SharedPage
+      const currentUrl = (id) => screens.get(id)?.url ?? null;
+      // 画面の内容を替えたら、URL の変化を共有する
+      const sharing = (change) => (id, ...args) => {
+        const before = currentUrl(id);
+        const result = change(id, ...args);
+        const url = currentUrl(id);
+        if (pages.has(id) && url !== before) void context.entities.perform(pages.get(id), 'show', url);
+        return result;
+      };
+      const api = { ...screens };
+      for (const name of ['showUrl', 'showVideo', 'showElement', 'clear']) api[name] = sharing(screens[name]);
       // 要素を貼れる表示面（空中・物体表面どちらでも）。ホログラムはこの派生。
       api.createSurface = (surfaceOptions = {}) => createScreen({
         hooks: context.hooks, camera: context.render.camera ?? null, ...surfaceOptions
       });
-      const currentUrl = (id) => api.get(id)?.url ?? null;
       context.register('object-trait', 'screen', {
         apply({ id, value, object }) {
           const mesh = screenMesh(object, value);
           const off = api.add(id, { mesh, size: [value.width, value.height] });
           if (!options.sharedUrls) return off;
           // 開いた URL と、閉じたことを参加者と共有する
-          const shared = context.shared.value(`screen.${id}.url`, {
-            get: () => currentUrl(id),
-            validate: (v) => v === null || safeUrl(v) === v,
-            // 自分が開いた画面はすでに表示されているので、開閉するのは届いた値のときだけ
-            onChange: (url, source) => {
-              if (source !== 'remote') return;
-              if (url) api.showUrl(id, url);
-              else api.clear(id);
+          const page = new SharedPage();
+          const remove = context.entities.place(`screen.${id}`, page, {
+            onChange: () => {
+              const { url } = page.state;
+              // 自分が開いた画面は、すでに表示されている
+              if (url === currentUrl(id)) return;
+              if (url) screens.showUrl(id, url);
+              else screens.clear(id);
               context.hooks.emit('screen:url', { id, url });
             }
           });
+          pages.set(id, page);
           return () => {
-            shared.dispose();
+            pages.delete(id);
+            remove();
             off();
           };
         }

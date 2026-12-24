@@ -1,3 +1,4 @@
+import { EntityObject } from '../../world/entity/entity-object.js';
 import { mediaSource } from './media-source.js';
 
 const MAX_POSITION = 864000;
@@ -25,48 +26,20 @@ export function playbackState(url, position = 0, paused = false, at = Date.now()
   return { url, position: Math.min(MAX_POSITION, Math.max(0, position)), paused, at };
 }
 
-function equal(a, b) {
-  return a === b || (!!a && !!b && a.url === b.url && a.position === b.position && a.paused === b.paused && a.at === b.at);
-}
-
-// The room timeline is independent of the local player (visibility, buffering, autoplay).
-// Each edit is a single locked transaction, not an event emitted by a follower.
-export function createSharedVideo({ key, define, multiplayer, changed }) {
-  let state = null;
-  let pending = false;
-  let disposed = false;
-  function apply(value) {
-    if (equal(state, value)) return;
-    state = value;
-    changed(value);
+// 部屋の再生位置。各自のプレーヤーの状態（表示・読み込み・自動再生の可否）には影響されない。
+// 基準時刻 at は、操作した人の画面が決めて渡す
+export class SharedVideo extends EntityObject {
+  static state = { playback: null };
+  static actions = {
+    play: { accepts: value => value !== null && validPlayback(value), reach: Infinity },
+    control: { accepts: value => value !== null && validPlayback(value), reach: Infinity },
+    stop: { when: () => false, reach: Infinity }
+  };
+  play(_player, playback) { this.state.playback = playback; }
+  // 再生位置と一時停止の変更。別の動画に切り替わった後なら、何も変えない
+  control(_player, playback) {
+    if (this.state.playback?.url !== playback.url) return this.refuse('video-player.changed');
+    this.state.playback = playback;
   }
-  const off = define(key, { read: () => state, apply, validate: validPlayback, equal, lock: true });
-  async function edit(update) {
-    if (pending || disposed) return false;
-    pending = true;
-    const mp = multiplayer();
-    const connected = mp?.isConnected();
-    let acquired = false;
-    try {
-      if (connected) {
-        acquired = await mp.locks.acquire(key);
-        if (!acquired || disposed || !mp.isConnected()) return false;
-      }
-      const previous = state;
-      const next = update(state);
-      if (next === undefined || !validPlayback(next)) return false;
-      apply(next);
-      if (connected && !(await mp.flush(key))) {
-        // StateSync normally restores the host's value on rejection. On timeout
-        // restore only if the optimistic value is still present.
-        if (state === next) apply(previous);
-        return false;
-      }
-      return true;
-    } finally {
-      if (acquired) mp.locks.release(key);
-      pending = false;
-    }
-  }
-  return { read: () => state, edit, dispose() { disposed = true; off(); } };
+  stop() { this.state.playback = null; }
 }

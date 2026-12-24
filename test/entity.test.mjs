@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
-import { createHooks, createPluginHost, createRegistries } from '../src/plugins.js';
+import { createPluginHost } from '../src/plugins.js';
+import { createRoom as connect, createScreen } from './support/entity-room.mjs';
 import { Component, EntityObject } from '../src/world/entity/entity-object.js';
 import { createEntityService } from '../src/world/entity/entity-service.js';
 import { EntityWorld, TICK } from '../src/world/entity/entity-world.js';
@@ -55,65 +56,7 @@ function room(place, screen) {
   place('mug', new Mug(), { position: { x: 1, y: 0, z: 0 } });
 }
 
-// 1つの画面。本体と同じサービスを、描画なしで動かす
-function screen({ fill = room } = {}) {
-  const hooks = createHooks(), registries = createRegistries(hooks), group = new THREE.Group(), notices = [];
-  const service = createEntityService({ hooks, registries, scene: new THREE.Group(), player: () => ({ group }), notify: (text) => notices.push(text) });
-  const one = {
-    service, group, notices, registries, hooks, objects: () => service.save().objects,
-    state: (id) => service.get(id).state, frame: (dt = 1 / 60) => hooks.emit('frame', dt),
-    tick: () => hooks.emit('simulation:tick', TICK)
-  };
-  fill(service.place, one);
-  return one;
-}
-
-// 遅れのある通信でつないだ部屋。delay は片道の刻み数、jitter はそれに足す揺れ。順序は保つ
-function createRoom({ guests = ['a'], delay = 3, jitter = 0 } = {}) {
-  let now = 0, noise = 1, stalledUntil = 0;
-  const wires = [], stats = { messages: 0, bytes: 0 }, members = new Set();
-  const wire = (deliver) => {
-    const queue = [];
-    let last = 0;
-    wires.push(() => { while (queue[0]?.at <= now) deliver(queue.shift().message); });
-    return (message) => {
-      noise = (noise * 48271) % 2147483647;
-      last = Math.max(last, Math.max(now, stalledUntil) + delay + (noise % (jitter + 1)));
-      const text = JSON.stringify(message);
-      queue.push({ at: last, message: JSON.parse(text) });
-      stats.messages++;
-      stats.bytes += text.length;
-    };
-  };
-  const host = screen(), screens = { host }, toGuest = {};
-  const hostEnd = host.service.connect({
-    isConnected: () => true, isHost: () => true, selfId: () => 'host', hostId: () => 'host',
-    members: () => [...members], send: (to, message) => toGuest[to]?.(message)
-  });
-  const join = (id) => {
-    const guest = screen();
-    members.add(id);
-    const toHost = wire((message) => members.has(id) && hostEnd.receive(id, message));
-    const end = guest.service.connect({
-      isConnected: () => members.has(id), isHost: () => false, selfId: () => id, hostId: () => 'host',
-      members: () => ['host'], send: (_to, message) => toHost(message)
-    });
-    toGuest[id] = wire((message) => members.has(id) && end.receive('host', message));
-    screens[id] = guest;
-    return guest;
-  };
-  for (const id of guests) join(id);
-  const run = (ticks) => {
-    for (let i = 0; i < ticks; i++) {
-      now++;
-      for (const deliver of wires) deliver();
-      for (const one of Object.values(screens)) one.tick();
-    }
-  };
-  run(30);
-  return { host, screens, join, run, stats, leave: (id) => members.delete(id), stop: (ticks) => { stalledUntil = now + ticks; } };
-}
-
+const createRoom = (options) => connect(room, options);
 const player = (world, id = 'p') => world.join(id, { position: { x: 0, y: 0, z: 0 }, yaw: 0, points: { rightHand: { x: 0, y: 1, z: 0.5 } } });
 const quietWorld = (errors = []) => new EntityWorld({ onError: (error) => errors.push(error) });
 
@@ -181,7 +124,7 @@ test('1人のときも案内から操作でき、View は変化したときだ�
   let updates = 0;
   class LampView extends ObjectView { update() { updates++; this.lit = this.object.state.on; } }
   const lamp = new Lamp(), view = new LampView(lamp);
-  const one = screen({ fill: (place) => place('lamp', lamp, { view, label: 'ランプ' }) });
+  const one = createScreen((place) => place('lamp', lamp, { view, label: 'ランプ' }));
   one.tick();
   one.frame();
   assert.equal(view.lit, true);
@@ -306,6 +249,32 @@ test('後から置いた物にも、届いている状態を当てる', () => {
   assert.equal(a.state('extra').on, false);
 });
 
+test('場所を問わない操作は離れていても実行でき、onChange は内容が変わったときだけ呼ぶ', () => {
+  class Board extends EntityObject {
+    static state = { text: '' };
+    static actions = { write: { accepts: (v) => typeof v === 'string', reach: Infinity } };
+    write(_player, text) { this.state.text = text; }
+  }
+  const { host, screens: { a }, run, join } = connect((place, one) => {
+    one.seen = [];
+    place('board', new Board(), { position: { x: 500, y: 0, z: 0 }, onChange: (board) => one.seen.push(board.state.text) });
+  });
+  a.service.perform('board', 'write', 'x');
+  run(40);
+  host.service.perform('board', 'write', 'x');
+  run(40);
+  const late = join('late');
+  run(40);
+  for (const one of [host, a, late]) assert.deepEqual(one.seen, ['x']);
+});
+
+test('誰も操作していない間も、全員の world.time が進む', () => {
+  const { host, screens: { a }, run } = createRoom();
+  run(300);
+  const [here, there] = [host, a].map((one) => one.service.save().tick);
+  assert.ok(Math.abs(here - there) <= 5, `${here} ${there}`);
+});
+
 test('誰も操作せず物も動いていない間は、何も送らない', () => {
   const { screens: { a }, run, stats } = createRoom();
   stats.messages = 0;
@@ -328,7 +297,7 @@ test('通信量と計算時間を測る', (t) => {
 });
 
 test('保存した状態から再開できる', () => {
-  const one = screen(), other = screen();
+  const one = createScreen(room), other = createScreen(room);
   one.service.perform('ball', 'pickUp');
   one.tick();
   one.service.perform('ball', 'throw');

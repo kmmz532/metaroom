@@ -1,98 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { StateSync } from '@metaroom/p2p/state-sync.js';
-import { SharedLocks } from '@metaroom/p2p/shared-locks.js';
-import { createSharedVideo, playbackState, positionAt, sharedSource, validPlayback } from '../src/plugins/video-player/shared-video.js';
+import { createRoom } from './support/entity-room.mjs';
+import { playbackState, positionAt, sharedSource, SharedVideo, validPlayback } from '../src/plugins/video-player/shared-video.js';
 import { navigateScreenUrl } from '../src/plugins/monitor/browser.js';
 import { mediaSource } from '../src/plugins/video-player/media-source.js';
 import { createFollower, niconicoControls, youtubeControls } from '../src/plugins/video-player/media-controls.js';
 
-const key = 'video-player.garden-stage.state';
 const youtube = sharedSource('https://youtu.be/abcdefghijk');
 const nico = sharedSource('https://www.nicovideo.jp/watch/sm9');
 const native = sharedSource('https://example.com/video.mp4');
 
-function room() {
-  const peers = new Map();
-  const later = (from, to, message) => queueMicrotask(() => {
-    const peer = peers.get(to);
-    if (!peer) return;
-    const connection = { peer: from, send: message => later(to, from, message) };
-    if (!peer.locks.receive(connection, structuredClone(message))) peer.sync.receive(structuredClone(message), from, connection);
-  });
-  function join(id, isHost = false) {
-    const broadcast = message => {
-      for (const other of peers.keys()) if (other !== id && (isHost || other === 'host')) later(id, other, message);
-    };
-    const locks = new SharedLocks({ broadcast, sendHost: message => later(id, 'host', message), isHost: () => isHost, self: () => id });
-    const sync = new StateSync({
-      broadcast, send: (c, m) => c.send(m), isHost: () => isHost, isConnected: () => peers.size > 1,
-      authorize: (key, sender) => locks.owner(key) === sender
-    });
-    const received = [];
-    const video = createSharedVideo({
-      key, define: (key, spec) => { sync.register(key, spec); return () => sync.fields.delete(key); },
-      multiplayer: () => ({ locks, isConnected: () => peers.size > 1, flush: async key => { sync.tick(); return sync.settled(key); } }),
-      changed: value => received.push(value)
-    });
-    const peer = { locks, sync, video, received };
-    peers.set(id, peer);
-    if (!isHost) {
-      const host = peers.get('host');
-      const connection = { peer: id, send: message => later('host', id, message) };
-      host.sync.initial(connection);
-      host.locks.initial(connection);
-      host.sync.snapshot();
-      sync.snapshot();
-    }
-    return peer;
-  }
-  return { join, drop: id => { peers.delete(id); peers.get('host').locks.drop(id); } };
-}
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-test('late join restores a single current source, position and play/pause snapshot for every provider', async () => {
+const room = (options) => createRoom((place) => place('video', new SharedVideo()), options);
+const playback = (one) => one.state('video').playback;
+
+test('途中参加者も、すべての配信元で現在の動画・位置・一時停止を受け取る', () => {
   for (const url of [youtube, nico, native]) {
-    const network = room();
-    const host = network.join('host', true);
-    // host is alone and the video was started before the guest connects
-    await host.video.edit(() => playbackState(url, 14, false, 1000));
-    const guest = network.join('guest');
-    await settle();
-    assert.deepEqual(guest.video.read(), host.video.read());
-    assert.equal(positionAt(guest.video.read(), 5000), 18);
-    // Changing to a different URL and pausing is one atomic snapshot.
-    await host.video.edit(() => playbackState(native, 41, true, 5000));
-    const late = network.join('late');
-    await settle();
-    assert.deepEqual(guest.video.read(), late.video.read());
-    assert.equal(positionAt(late.video.read(), 60000), 41);
-    await host.video.edit(() => null);
-    await settle();
-    assert.equal(late.video.read(), null);
+    const { host, screens: { a }, join, run } = room();
+    host.service.perform('video', 'play', playbackState(url, 14, false, 1000));
+    run(20);
+    assert.equal(positionAt(playback(a), 5000), 18);
+    host.service.perform('video', 'play', playbackState(native, 41, true, 5000));
+    run(20);
+    const late = join('late');
+    run(20);
+    for (const one of [a, late]) assert.deepEqual({ ...playback(one) }, playbackState(native, 41, true, 5000));
+    host.service.perform('video', 'stop');
+    run(20);
+    assert.equal(playback(late), null);
   }
 });
 
-test('host and guests honor the same lock; rejected requests cannot replace the shared source', async () => {
-  const network = room();
-  const host = network.join('host', true);
-  const guest = network.join('guest');
-  const observer = network.join('observer');
-  await settle();
-  assert.equal(await guest.locks.acquire(key), true);
-  assert.equal(await host.video.edit(() => playbackState(youtube)), false);
-  assert.equal(await observer.video.edit(() => playbackState(nico)), false);
-  assert.equal(await guest.video.edit(() => playbackState(native, 52, true)), true);
-  await settle();
-  assert.deepEqual(observer.video.read(), guest.video.read());
-  assert.deepEqual(host.video.read(), guest.video.read());
-  assert.equal(host.locks.owner(key), null);
-  assert.equal(await observer.locks.acquire(key), true);
-  network.drop('observer');
-  assert.equal(host.locks.owner(key), null);
-  assert.equal(await host.video.edit(() => playbackState(nico)), true);
-  await settle();
-  assert.equal(guest.video.read().url, nico);
+test('同時に操作しても全員が同じ動画になり、切り替わった後の動画への操作は断る', () => {
+  const { host, screens: { a, b }, run } = room({ guests: ['a', 'b'] });
+  a.service.perform('video', 'play', playbackState(youtube, 0, false, 1000));
+  b.service.perform('video', 'play', playbackState(nico, 0, false, 1000));
+  run(20);
+  for (const one of [host, a, b]) assert.equal(playback(one).url, nico);
+  host.service.perform('video', 'play', playbackState(native, 0, false, 2000));
+  a.service.perform('video', 'control', playbackState(nico, 30, true, 2000));
+  run(20);
+  for (const one of [host, a, b]) assert.deepEqual({ ...playback(one) }, playbackState(native, 0, false, 2000));
+  assert.deepEqual(a.notices, ['video-player.changed']);
 });
 
 test('signed URLs, noncanonical URLs and invalid playback fields are rejected', () => {

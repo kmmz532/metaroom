@@ -1,5 +1,6 @@
 // モニターのプラグイン（設定と URL の扱い）。画面の表示は移行中のため、利用する側にある
 import { mergeConfig } from '../../config.js';
+import { EntityObject } from '../../world/entity/entity-object.js';
 import defaults from './config.json' with { type: 'json' };
 
 export { defaults };
@@ -13,6 +14,25 @@ export { createScreenBrowser } from './browser.js';
 import { createScreenBrowser } from './browser.js';
 import { mediaSource } from '../video-player/media-source.js';
 
+// 共有できる URL だけを返す。署名付きの URL などを配らないため、動画サイト以外では検索文字列とハッシュを断る
+function sharedUrl(value) {
+  if (typeof value !== 'string' || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    const source = mediaSource(value);
+    if (source && source.kind !== 'video') return source.url;
+    return !url.search && !url.hash ? url.href : null;
+  } catch { return null; }
+}
+
+// 参加者へ共有した URL。null なら共有していない
+export class SharedPage extends EntityObject {
+  static state = { url: null };
+  static actions = { share: { accepts: url => url === null || sharedUrl(url) === url, reach: Infinity } };
+  share(_player, url) { this.state.url = url; }
+}
+
 export default function monitor(options = {}) {
   return {
     id: 'monitor',
@@ -20,7 +40,7 @@ export default function monitor(options = {}) {
     setup(context) {
       const screens = context.plugin('screen');
       const owned = new Map();
-      const sharedStates = new Map();
+      const pages = new Map(); // 画面の id → { page, shown, remove }
       const captures = new Map();
       const pendingCaptures = new Map();
       let disposed = false;
@@ -49,14 +69,13 @@ export default function monitor(options = {}) {
         const player = context.plugin('video-player', { optional: true });
         const browser = createScreenBrowser(url, {
           t: overrides.t ?? options.t ?? context.t,
-          onShare: sharedStates.has(id) ? async (url) => {
+          onShare: pages.has(id) ? async (url) => {
             const source = mediaSource(url);
             if (source && source.kind !== 'video' && player) return player.requestPlay(id, url);
             const safe = sharedUrl(url);
-            if (safe) sharedStates.get(id).set(safe);
-            return !!safe;
+            return !!safe && share(id, safe);
           } : null,
-          onUnshare: sharedStates.has(id) ? () => sharedStates.get(id).set(null) : null,
+          onUnshare: pages.has(id) ? () => share(id, null) : null,
           onCapture: navigator.mediaDevices?.getDisplayMedia ? () => shareScreen(id) : null,
           onPlay: overrides.onPlay ?? (player ? url => player.requestPlay(id, url) : undefined),
           mediaSource: overrides.mediaSource ?? options.mediaSource ?? mediaSource
@@ -67,28 +86,27 @@ export default function monitor(options = {}) {
         owned.set(id, browser.root);
         return true;
       }
-      function sharedUrl(value) {
-        if (typeof value !== 'string' || value.length > 2048) return null;
-        try {
-          const url = new URL(value);
-          if (url.protocol !== 'https:' || url.username || url.password) return null;
-          const source = mediaSource(value);
-          if (source && source.kind !== 'video') return source.url;
-          return !url.search && !url.hash ? url.href : null;
-        } catch { return null; }
+      // 自分が共有した画面は、すでに表示されている。shown に控えて、開き直さない
+      async function share(id, url) {
+        const entry = pages.get(id);
+        if (!entry) return false;
+        entry.shown = url;
+        return (await context.entities.perform(entry.page, 'share', url)).ok;
       }
       function enableSharedUrl(id) {
-        if (sharedStates.has(id)) return;
-        sharedStates.set(id, context.shared.value('monitor.' + id + '.url', {
-          initial: null,
-          validate: value => value === null || sharedUrl(value) === value,
-          // 自分が開いた画面はすでに表示されているので、開き直すのは届いた値のときだけ
-          onChange: (value, source) => {
-            if (source !== 'remote') return;
-            if (value) open(id, value);
+        if (pages.has(id)) return;
+        const page = new SharedPage();
+        const entry = { page, shown: null };
+        entry.remove = context.entities.place('monitor.' + id, page, {
+          onChange: () => {
+            const { url } = page.state;
+            if (url === entry.shown) return;
+            entry.shown = url;
+            if (url) open(id, url);
             else close(id);
           }
-        }));
+        });
+        pages.set(id, entry);
       }
       async function shareScreen(id) {
         if (!screens.get(id) || !navigator.mediaDevices?.getDisplayMedia) return false;
@@ -145,10 +163,10 @@ export default function monitor(options = {}) {
         pendingCaptures.clear();
         for (const id of new Set([...owned.keys(), ...captures.keys(), ...remoteDisplays.keys()])) close(id);
         remoteStreams.clear();
-        for (const state of sharedStates.values()) state.dispose();
-        sharedStates.clear();
+        for (const { remove } of pages.values()) remove();
+        pages.clear();
       });
-      return { open, close, enableSharedUrl, unshareUrl: id => { sharedStates.get(id)?.set(null); }, shareScreen, showRemote, remoteScreens: () => [...remoteStreams.keys()] };
+      return { open, close, enableSharedUrl, unshareUrl: id => { void share(id, null); }, shareScreen, showRemote, remoteScreens: () => [...remoteStreams.keys()] };
     }
   };
 }
