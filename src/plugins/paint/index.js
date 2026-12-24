@@ -33,7 +33,8 @@ export default function paint({ id = 'paint', storageKey, showToast, ...options 
         catch { showToast?.(t('paint.saveFailed')); }
       }
       const painter = createPainter({ t, operations, perform, ...options });
-      entities.place(id, board, { state: storageKey && restore(storageKey), onChange: painter.redraw });
+      // PaintBoard は内部状態だけを持つため、E キーのワールド操作として公開しない。
+      entities.place(id, board, { state: storageKey && restore(storageKey), onChange: painter.redraw, prompts: false });
       painter.redraw();
       return { open: painter.open };
     }
