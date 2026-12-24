@@ -488,7 +488,10 @@ test('every exhibit can be operated and has its text in both languages', () => {
     localPlayer.group.position.set(AI_TEST_ORIGIN.x, 0, AI_TEST_ORIGIN.z);
     for (const [id, { action }] of exhibits) {
       for (let i = 0; i < 3; i++) {
-        const { target, name, verb, run } = action();
+        const offered = action();
+        // The rewind is offered only while an echo is replaying.
+        if (offered === null && id === 'ai-test-shadow-relay-rewind') break;
+        const { target, name, verb, run } = offered;
         assert.ok(name && verb, id);
         assert.ok(target.x > AI_TEST_BOUNDS.minX && target.x < AI_TEST_BOUNDS.maxX && target.z > AI_TEST_BOUNDS.minZ && target.z < AI_TEST_BOUNDS.maxZ, id);
         run();
