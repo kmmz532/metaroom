@@ -625,8 +625,8 @@ namespace MetaRoom
                     eyesLookingStraight = EyeRotation(leftStraight, rightStraight),
                     // The eye bones sit 15 cm behind the irises, so a few degrees already move them
                     // to the edge of the eye. Larger angles hide them behind the lids.
-                    eyesLookingUp = Offset(-2, 0), eyesLookingDown = Offset(2, 0),
-                    eyesLookingLeft = Offset(0, -4), eyesLookingRight = Offset(0, 4),
+                    eyesLookingUp = Offset(-1, 0), eyesLookingDown = Offset(1, 0),
+                    eyesLookingLeft = Offset(0, -2), eyesLookingRight = Offset(0, 2),
                     // Slightly towards Calm and Confident: fewer jumps, longer looks.
                     eyeMovement = new VRCAvatarDescriptor.CustomEyeLookSettings.EyeMovements
                     {
