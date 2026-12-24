@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 export const BUNDLE_FILES = [
   'metaroom.min.js',
+  'metaroom-core.min.js',
   'metaroom.min.css',
   'metaroom-default-avatars.min.js'
 ];

@@ -102,8 +102,9 @@ script版では、プラグインをURLで指定できる。
 ```js
 const app = Metaroom.createMetaroom({ plugins: ['./my-plugin.js'] });
 await app.pluginsReady; // 完了（プラグインidの配列）。失敗は理由付きでreject
-// script版には既定プラグインの組（debug・emotes・gamepad・command・
-// chat-markdown・chat・multiplayer。multiplayerはcreatePlayer直後）が入る。
+// 全部入り版 metaroom.min.js には既定プラグインの組（debug・emotes・
+// gamepad・command・chat-markdown・chat・multiplayer。multiplayerは
+// createPlayer直後）が入る。軽い版 metaroom-core.min.js には入らない。
 // 除外は plugins: { load: [...], exclude: ['chat'] }、設定は
 // plugins: { options: { multiplayer: { idPrefix: 'my-room-' } } }、
 // 全部切るのは plugins: { defaults: false }。詳しくは script-tag.md

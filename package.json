@@ -27,12 +27,12 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "sample": "vite --config sample/vite.config.js",
-    "sample:build": "vite build --config sample/vite.config.js && vite build experiments/v2-baseline --base=./ --outDir ../../dist-sample/test --emptyOutDir && vite build --config vite.bundle.config.js --outDir dist-sample && vite build --config vite.default-avatars.config.js --outDir dist-sample && node scripts/copy-versioned-bundle.mjs dist-sample",
+    "sample:build": "vite build --config sample/vite.config.js && vite build experiments/v2-baseline --base=./ --outDir ../../dist-sample/test --emptyOutDir && vite build --config vite.bundle.config.js --outDir dist-sample && vite build --config vite.bundle-core.config.js --outDir dist-sample && vite build --config vite.default-avatars.config.js --outDir dist-sample && node scripts/copy-versioned-bundle.mjs dist-sample",
     "sample:assets": "node sample/fetch-garden-assets.mjs",
     "portal:views": "node scripts/portal-views.mjs",
     "presample:build": "npm run sample:assets",
     "portal:visibility": "vite experiments/portal-visibility",
-    "bundle:build": "vite build --config vite.bundle.config.js && vite build --config vite.default-avatars.config.js && node scripts/copy-versioned-bundle.mjs dist-bundle"
+    "bundle:build": "vite build --config vite.bundle.config.js && vite build --config vite.bundle-core.config.js && vite build --config vite.default-avatars.config.js && node scripts/copy-versioned-bundle.mjs dist-bundle"
   },
   "peerDependencies": {
     "@metaroom/avatar": "*",

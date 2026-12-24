@@ -90,6 +90,28 @@ export function normalizePluginsOption(plugins = []) {
   };
 }
 
+// 軽い版（metaroom-core.min.js）向けの plugins 指定の整形。
+// 既定プラグインの組を持たないので、defaults: true や options は
+// 全部入り版（metaroom.min.js）への案内付きで理由付きエラーにする。
+// defaults: false は「既定なし」の明示としてそのまま通す（全部入り版から
+// 軽い版へ差し替えても書き換えが要らない）。load・exclude は共通。
+export function normalizeCorePluginsOption(plugins = []) {
+  const { load, exclude, options } = normalizePluginsOption(plugins);
+  if (plugins && typeof plugins === 'object' && !Array.isArray(plugins)) {
+    if ('defaults' in plugins && plugins.defaults !== false)
+      throw new Error(
+        'createMetaroom: plugins.defaults は全部入り版（metaroom.min.js）だけの指定です' +
+          '（軽い版 metaroom-core.min.js は既定プラグインを持ちません）'
+      );
+    if (options && Object.keys(options).length)
+      throw new Error(
+        'createMetaroom: plugins.options は全部入り版（metaroom.min.js）だけの指定です' +
+          '（軽い版 metaroom-core.min.js は既定プラグインを持ちません）'
+      );
+  }
+  return { load, exclude };
+}
+
 function pluginFromModule(module, options, url) {
   const candidate = module?.default ?? module?.plugin ?? module?.createPlugin;
   if (candidate == null)

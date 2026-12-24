@@ -46,6 +46,8 @@ Metaroomが目指す方向や将来の設計案は [v2設計資料](docs/v2/READ
 </script>
 ```
 
+`metaroom.min.js` は既定プラグイン（chat・multiplayer 等）入りの全部入り版で、既定プラグインなしの軽い版は `metaroom-core.min.js`（[docs/script-tag.md](docs/script-tag.md)）。
+
 デフォルトアバターは本体に含まれない。VRMのURLを直接指定するか、任意の別タグ `metaroom-default-avatars.min.js` を追加で読み込む（[docs/script-tag.md](docs/script-tag.md) の「アバター」）。
 
 ```sh

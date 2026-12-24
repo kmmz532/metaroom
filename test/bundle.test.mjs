@@ -121,3 +121,44 @@ test('versioned bundle URLs copy js/css/default-avatars to latest and version di
     assert.equal(readFs(join(dir, file), 'utf8'), file);
   assert.throws(() => copyVersionedBundle(dir, '../evil'), /invalid version/);
 });
+
+test('core bundle is the light build without default plugins', async () => {
+  const entry = read('src/bundle-core.js');
+  assert.match(entry, /export \* from '\.\/index\.js'/);
+  assert.match(entry, /export \* as THREE from 'three'/);
+  assert.match(entry, /DEFAULT_PLUGIN_IDS = Object\.freeze\(\[\]\)/);
+  // 既定プラグインの組は含めない（全部入り版との唯一の違い）
+  assert.doesNotMatch(entry, /default-plugins\.js/);
+  assert.doesNotMatch(entry, /plugins\/(chat|multiplayer|debug|emotes|gamepad|command)\//);
+  const config = read('vite.bundle-core.config.js');
+  assert.match(config, /name: 'Metaroom'/);
+  assert.match(config, /metaroom-core\.min\.js/);
+  assert.match(config, /cssFileName: 'metaroom\.min'/);
+  const pkg = JSON.parse(read('package.json'));
+  assert.match(pkg.scripts['bundle:build'], /vite\.bundle-core\.config\.js/);
+  assert.match(pkg.scripts['sample:build'], /vite\.bundle-core\.config\.js --outDir dist-sample/);
+  const { BUNDLE_FILES } = await import('../scripts/copy-versioned-bundle.mjs');
+  assert.ok(BUNDLE_FILES.includes('metaroom-core.min.js'));
+  const docs = read('docs/script-tag.md');
+  assert.match(docs, /https:\/\/kmmz\.jp\/metaroom\/metaroom-core\.min\.js/);
+  assert.match(docs, /latest\/metaroom-core\.min\.js/);
+});
+
+test('core bundle plugins option rejects default-plugin settings with a reason', async () => {
+  const { normalizeCorePluginsOption } = await import('../src/plugin-url.js');
+  assert.deepEqual(normalizeCorePluginsOption(['./a.js']), { load: ['./a.js'], exclude: [] });
+  assert.deepEqual(normalizeCorePluginsOption({ exclude: ['chat'] }), {
+    load: [],
+    exclude: ['chat']
+  });
+  // 全部入り版から差し替えるだけなら書き換え不要
+  assert.deepEqual(normalizeCorePluginsOption({ defaults: false }), { load: [], exclude: [] });
+  assert.throws(
+    () => normalizeCorePluginsOption({ defaults: true }),
+    /metaroom-core\.min\.js は既定プラグインを持ちません/
+  );
+  assert.throws(
+    () => normalizeCorePluginsOption({ options: { multiplayer: {} } }),
+    /plugins\.options は全部入り版/
+  );
+});

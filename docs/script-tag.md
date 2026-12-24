@@ -1,4 +1,4 @@
-# script タグ版（metaroom.min.js / metaroom.min.css / 任意のデフォルトアバター）
+# script タグ版（metaroom.min.js / metaroom-core.min.js / metaroom.min.css / 任意のデフォルトアバター）
 
 ビルド環境なしで使える版。JS は依存（three など）込みで1ファイルに固めてあり、
 見た目（標準HUDの topbar・ダイアログ・設定画面など）は別ファイルの CSS で配信する。
@@ -19,6 +19,19 @@
 
 既定で半球光＋平行光が入るので、何も置かなくても暗くならない
 （`createMetaroom({ lighting: false })` で切り、`app.lights` で調整できる）。
+
+JSは2種類ある。公開API・CSS（`metaroom.min.css` 共通）は同じで、
+違いは既定プラグインの組（下の「既定プラグイン」）を含むかどうかだけ。
+
+| ファイル | 中身 |
+|---|---|
+| `metaroom.min.js` | 全部入り。既定プラグイン（debug・chat・multiplayer 等）が入る |
+| `metaroom-core.min.js` | 軽い版。既定プラグインなし。必要なものはURL指定や `host.use` で自分で足す |
+
+軽い版では `plugins: { defaults: true }` や `plugins.options` を書くと
+理由付きエラーになる（`defaults: false` はそのまま通るので、全部入り版から
+差し替えるだけなら書き換えは要らない）。`Metaroom.DEFAULT_PLUGIN_IDS` と
+`app.defaultPlugins` は空の一覧になる。
 
 - グローバル `Metaroom` に、通常の入口 `src/index.js` の公開API
   （`createMetaroom`、`createPlayer`、プラグインホストなど）が入る
@@ -57,7 +70,7 @@
 
 ## 既定プラグイン
 
-script版では、部屋としてすぐ使えるよう次のプラグインが既定で入る
+全部入り版（`metaroom.min.js`）では、部屋としてすぐ使えるよう次のプラグインが既定で入る
 （`Metaroom.DEFAULT_PLUGIN_IDS`、入った一覧は `app.defaultPlugins`）。
 Core自体はプラグイン0個でも動く土台のままで、npm版・sampleには入らない。
 
@@ -252,6 +265,8 @@ HTMLに `btn-view` 要素を書く必要はない（既にあればそれを使�
 - `https://kmmz.jp/metaroom/metaroom.min.js` … ルート。常に最新
 - `https://kmmz.jp/metaroom/latest/metaroom.min.js` … 最新であることを明示
 - `https://kmmz.jp/metaroom/0.0.1/metaroom.min.js` … 版番号で固定
+- 軽い版も同じ並び（`metaroom-core.min.js` / `latest/metaroom-core.min.js` /
+  `0.0.1/metaroom-core.min.js`）
   （番号は `package.json` の `version`。現在の版は `Metaroom.VERSION` で確認できる）
 
 版を固定したい場合は、JS・CSS・別タグすべて同じ版番号フォルダから読む。
@@ -273,7 +288,7 @@ HTMLに `btn-view` 要素を書く必要はない（既にあればそれを使�
    tag は後から動かさない。直しが要る場合は次の版番号を上げる。
 4. tag を push すると GitHub Actions（`.github/workflows/release.yml`）が
    tag と `package.json` / `src/version.js` の版番号が揃っているか確かめ、
-   配布物（JS・CSS・デフォルトアバター別タグ）を GitHub Release に公開する。
+   配布物（JS 2種・CSS・デフォルトアバター別タグ）を GitHub Release に公開する。
    版番号フォルダへの配信は通常のデプロイ（main への push）で行われる。
 
 版情報は実行時にも見える。`Metaroom.VERSION`（版番号）、
@@ -365,16 +380,19 @@ HTML に要素を書く必要はない。自分のモデルは topbar の「モ�
 ## ビルド
 
 ```sh
-npm run bundle:build   # dist-bundle/metaroom.min.js + metaroom.min.css
-                       # + metaroom-default-avatars.min.js + avatars/*.vrm
+npm run bundle:build   # dist-bundle/metaroom.min.js + metaroom-core.min.js
+                       # + metaroom.min.css + metaroom-default-avatars.min.js
+                       # + avatars/*.vrm
 ```
 
-入口は `src/bundle.js`（見た目は `src/bundle.css`）、設定は
-`vite.bundle.config.js`（IIFE、minify済み）。デフォルトアバターの別タグは
+入口は `src/bundle.js`（全部入り）と `src/bundle-core.js`（軽い版。
+見た目はどちらも `src/bundle.css`）、設定は `vite.bundle.config.js` と
+`vite.bundle-core.config.js`（IIFE、minify済み）。デフォルトアバターの別タグは
 入口 `src/bundle-default-avatars.js`、設定 `vite.default-avatars.config.js` で、
 デフォルトVRM（`sample/avatars/*.vrm`）を同じ出力先の `avatars/` へコピーする。
 `npm run sample:build` でも同じものを `dist-sample/` に出し、サンプルと
-同じ場所（https://kmmz.jp/metaroom/metaroom.min.js と
+同じ場所（https://kmmz.jp/metaroom/metaroom.min.js 、
+https://kmmz.jp/metaroom/metaroom-core.min.js と
 https://kmmz.jp/metaroom/metaroom.min.css、
 https://kmmz.jp/metaroom/metaroom-default-avatars.min.js、
 https://kmmz.jp/metaroom/avatars/pixel.vrm など）で配信される。
