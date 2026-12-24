@@ -48,7 +48,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     font: '14px/1.6 sans-serif', pointerEvents: 'auto'
   });
   const docsTitle = document.createElement('h3');
-  docsTitle.textContent = 'CODE LAB DOCS';
+  docsTitle.textContent = 'APIガイド';
   Object.assign(docsTitle.style, { margin: '0 0 8px', color: '#9bcaff', fontSize: '18px' });
   docs.append(docsTitle);
   const addDoc = (heading, body) => {
@@ -179,7 +179,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   }
   const workspace = document.createElement('div');
   Object.assign(workspace.style, { display: 'flex', flex: '1 1 0', minHeight: '0', flexDirection: 'column', gap: '8px' });
-  Object.assign(docs.style, { display: 'none', flex: '1 1 0', minHeight: '0', width: '100%', overflowY: 'auto', padding: '12px 16px', font: '14px/1.6 sans-serif' });
+  Object.assign(docs.style, { display: 'none', flex: '1 1 0', minHeight: '0', width: '100%', overflowY: 'auto', height: '0', padding: '12px 16px', font: '14px/1.6 sans-serif' });
   const showTab = (tab) => {
     const isDocs = tab === 'docs';
     workspace.style.display = isDocs ? 'none' : 'flex';
@@ -460,9 +460,6 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   reset.style.fontWeight = 'normal';
   reset.hidden = true;
   reset.title = '現在のコードを最初のコード例に置き換えます';
-  const shortcut = document.createElement('span');
-  shortcut.textContent = 'Ctrl + Enter で実行';
-  Object.assign(shortcut.style, { color: '#9bbac7', fontSize: '11px', whiteSpace: 'nowrap' });
   const output = document.createElement('pre');
   output.textContent = '実行結果はここに表示されます';
   Object.assign(output.style, {
@@ -529,32 +526,6 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     status('置いた物を消しました');
     invalidate();
   });
-  // スマホで記号を打つのが大変なので、よく使う行をカーソル位置へ挿入できる。
-  const snippets = document.createElement('div');
-  Object.assign(snippets.style, { display: 'flex', gap: '6px', flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden', flex: '0 0 auto', maxWidth: '100%', paddingBottom: '3px', touchAction: 'pan-x' });
-  for (const [label, text] of [
-    ['歩く', 'await avatar.walk(1);\n'],
-    ['回る', 'await avatar.turn(90);\n'],
-    ['箱', "const box = objects.box({ x: 0, y: 0.5, z: -2 });\n"],
-    ['球', "objects.sphere({ x: 0, y: 0.5, z: -2 });\n"],
-    ['待つ', 'await wait(0.5);\n'],
-    ['本体API', "const portal = metaroom.plugins.get('portal');\nconsole.log(await portal.room());\n"]
-  ]) {
-    const chip = makeButton(label, 'rgba(23, 107, 99, 0.35)');
-    chip.style.flex = '0 0 auto';
-    chip.style.padding = '5px 10px';
-    chip.style.fontSize = '12px';
-    chip.addEventListener('pointerdown', event => event.stopPropagation());
-    chip.addEventListener('click', (event) => {
-      event.stopPropagation();
-      const at = area.selectionStart ?? area.value.length;
-      area.setRangeText(text, at, area.selectionEnd ?? at, 'end');
-      syncDraft();
-      refreshEditorDecorations();
-      area.focus();
-    });
-    snippets.append(chip);
-  }
   workspace.append(toolbar, codeSurface, signatureHelp, completionList, statusLine, output);
   editor.append(header, tabs, workspace, docs);
   showTab('editor');
