@@ -18,9 +18,9 @@ export function normalizeWorldSnapshot(input) {
   if (Object.keys(rest).length || !validId(worldId) || !positiveVersion(definitionVersion) ||
       !plain(entities) || !plain(entities.objects)) return refused('invalid-snapshot');
   // その場にいた参加者は保存しない
-  const { tick, random, counts, objects } = entities;
-  if (!Number.isSafeInteger(tick) || !Number.isInteger(random) || !plain(counts)) return refused('invalid-snapshot');
-  return { ok: true, snapshot: { schemaVersion, worldId, definitionVersion, entities: { tick, random, counts, objects } } };
+  const { tick, random, counts, objects, secrets } = entities;
+  if (!Number.isSafeInteger(tick) || !Number.isInteger(random) || !plain(counts) || (secrets !== undefined && !plain(secrets))) return refused('invalid-snapshot');
+  return { ok: true, snapshot: { schemaVersion, worldId, definitionVersion, entities: { tick, random, counts, objects, ...(secrets && { secrets }) } } };
 }
 
 export const createWorldSnapshot = ({ worldId, definitionVersion = 1, entities }) =>

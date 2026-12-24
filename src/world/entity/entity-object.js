@@ -1,6 +1,8 @@
 // 物（EntityObject）と部品（Component）の基底クラス。描画・入力・通信に依存しない。
 //
 //   static state   : 最初の状態。共有・保存される。JSON にできる値だけを入れる。継承した分と合わせる
+//   static secret  : Host だけが持つ状態の最初の値。ほかの参加者へ送らない。操作・tick・playerLeft・reveal の中でだけ
+//                    this.secret で読める。触れた操作は Host の結果を待つ（それ以外の操作は先に動かす）
 //   static actions : プレイヤーが実行できるメソッド。{ メソッド名: { label?, reach?, accepts?, when? } }
 //     label  : 案内に出す動詞（言語ファイルのキーか文字列）。(part) => 文字列 でもよい
 //     reach  : 操作の実行距離（m）。省略時は 1.6。距離制限なしは Infinity（案内の表示可否は entities.place の prompts で別に指定）
@@ -11,6 +13,7 @@
 //   tick(dt)          : 1刻みごとの処理
 //   awake()           : tick が必要な間だけ true を返す。省略すると常に tick を呼ぶ
 //   playerLeft(player): 参加者が離れたとき
+//   reveal(player)    : その参加者だけに見せる内容を返す。本人の画面で this.revealed になる。この物の state と secret だけから決める
 //
 // 状態・位置・速度を変えられるのは、これらのメソッドの中だけ。
 // 物を増やす・減らすのも同じで、this.world.spawn(種類, …)・remove(物)・clone(物, …) を使う。
@@ -21,6 +24,7 @@ const inherited = (type, key) => {
   return Object.assign({}, ...chain);
 };
 export const initialStateOf = (part) => structuredClone(inherited(part.constructor, 'state'));
+export const initialSecretOf = (part) => structuredClone(inherited(part.constructor, 'secret'));
 export const actionsOf = (part) => inherited(part.constructor, 'actions');
 
 // 操作を断るときの戻り値。reason は言語ファイルのキーか、表示する文
@@ -33,6 +37,8 @@ export class Component {
   get object() { return this.#object; }
   get world() { return this.#object?.world; }
   get state() { return this.world.dataOf(this).state; }
+  get secret() { return this.world.secretOf(this); }
+  get revealed() { return this.world.revealedOf(this); }
   refuse(reason) { return new Refusal(reason); }
   // 物に取り付ける。EntityWorld が呼ぶ
   attach(object) {
@@ -54,6 +60,9 @@ export class EntityObject {
     return this.#world;
   }
   get state() { return this.#home.dataOf(this).state; }
+  get secret() { return this.#home.secretOf(this); }
+  // reveal() が自分に見せた内容。届くまでは null
+  get revealed() { return this.#home.revealedOf(this); }
 
   // 世界座標。ほかの物に付いている間も同じ
   get position() { return this.#home.dataOf(this).position; }

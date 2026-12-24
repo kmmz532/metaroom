@@ -21,8 +21,8 @@ export function createScreen(fill = () => {}) {
 // fill(place, screen) は、画面ごとに同じ物を置く
 export function createRoom(fill, { guests = ['a'], delay = 3, jitter = 0 } = {}) {
   let now = 0, noise = 1, stalledUntil = 0;
-  const wires = [], stats = { messages: 0, bytes: 0 }, members = new Set();
-  const wire = (deliver) => {
+  const wires = [], stats = { messages: 0, bytes: 0 }, sent = {}, members = new Set();
+  const wire = (deliver, to) => {
     const queue = [];
     let last = 0;
     wires.push(() => { while (queue[0]?.at <= now) deliver(queue.shift().message); });
@@ -33,6 +33,7 @@ export function createRoom(fill, { guests = ['a'], delay = 3, jitter = 0 } = {})
       queue.push({ at: last, message: JSON.parse(text) });
       stats.messages++;
       stats.bytes += text.length;
+      (sent[to] ??= []).push(text);
     };
   };
   const host = createScreen(fill), screens = { host }, toGuest = {};
@@ -43,12 +44,12 @@ export function createRoom(fill, { guests = ['a'], delay = 3, jitter = 0 } = {})
   const join = (id) => {
     const guest = createScreen(fill);
     members.add(id);
-    const toHost = wire((message) => members.has(id) && hostEnd.receive(id, message));
+    const toHost = wire((message) => members.has(id) && hostEnd.receive(id, message), 'host');
     const end = guest.service.connect({
       isConnected: () => members.has(id), isHost: () => false, selfId: () => id, hostId: () => 'host',
       members: () => ['host'], send: (_to, message) => toHost(message)
     });
-    toGuest[id] = wire((message) => members.has(id) && end.receive('host', message));
+    toGuest[id] = wire((message) => members.has(id) && end.receive('host', message), id);
     screens[id] = guest;
     return guest;
   };
@@ -61,5 +62,6 @@ export function createRoom(fill, { guests = ['a'], delay = 3, jitter = 0 } = {})
     }
   };
   run(30);
-  return { host, screens, join, run, stats, leave: (id) => members.delete(id), stop: (ticks) => { stalledUntil = now + ticks; } };
+  // sent: 宛先ごとの、送った内容の文字列
+  return { host, screens, join, run, stats, sent, leave: (id) => members.delete(id), stop: (ticks) => { stalledUntil = now + ticks; } };
 }

@@ -48,6 +48,8 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       : transport.isHost() ? `host ${transport.selfId()}` : `guest ${transport.selfId()} ${transport.hostId()}`;
     if (next === role) return;
     role = next;
+    session?.dispose?.();
+    world.setAuthority(!next.startsWith('guest'));
     for (const { id } of world.players) world.leave(id);
     selfId = next === 'solo' ? LOCAL : transport.selfId();
     session = next.startsWith('guest')
@@ -93,14 +95,16 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
   }
   const attempt = (run) => { try { return run(); } catch (error) { console.error(error); } };
   // 付いている物は、親が動いたときも変化とみなす
-  const stateText = (object) => JSON.stringify([world.dataFor(object.id), object.parent && [object.position, object.yaw]]);
+  const stateText = (object) => JSON.stringify([world.dataFor(object.id), world.revealedAt(object.id), object.parent && [object.position, object.yaw]]);
 
   function step() {
     const pose = currentPose() ?? { position: { x: 0, y: 0, z: 0 }, yaw: 0, points: {} };
     const requests = queue.splice(0, 8);
     const results = session.step({ pose, actions: requests.map(({ action }) => action) });
     requests.forEach(({ resolve }, i) => {
-      const { ok, reason, id } = results[i];
+      const { ok, reason, id, later } = results[i];
+      // Host だけが判定できる操作は、結果が届いてから返す
+      if (later) { later.then(resolve); return; }
       // Client の拒否は、Host の確定した結果で知らせる
       if (!ok && (!(session instanceof EntityClient) || !session.ready)) refused(reason);
       resolve({ ok, ...(reason && { reason }), ...(id && { object: world.object(id) }) });

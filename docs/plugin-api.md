@@ -838,7 +838,7 @@ const lamp = new Lamp();
 context.entities.place('lamp', lamp, { position, view: new LampView(lamp), label: 'ランプ' });
 ```
 
-- `static state` は最初の状態とする。JSONにできる値だけを入れる。共有・保存されるのは `state` と位置・向き・速度だけである。全員に届くため、秘密の値を入れない。
+- `static state` は最初の状態とする。JSONにできる値だけを入れる。共有・保存されるのは `state` と位置・向き・速度だけである。全員に届くため、秘密の値は[`static secret`](#参加者に見せない状態)に入れる。
 - `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞）、`reach`（操作を実行できる距離、既定 1.6 m。`Infinity` は距離制限なし。操作案内の表示可否とは独立）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
 - 操作を断る場合は `return this.refuse('理由')` とする。理由は操作した参加者へ通知される。
 - 時間で変化する物は `tick(dt)` に書く。静止中に処理を止めるため、必要な間だけ `true` を返す `awake()` を併せて書く。
@@ -890,6 +890,41 @@ class Dispenser extends EntityObject {
 ### 物のまとまり
 
 規則の中で `物.attachTo(別の物)` とすると、別の物に付いて一緒に動く。`attachTo(null)` で外す。付け外しで見た目の位置は変わらない。付いている先は `parent`、付いている物は `children` で取得する。`position` と `yaw` は、付いている間も世界座標とする。付いている先を取り除くと、付いていた物はその場に残る。
+
+### 参加者に見せない状態
+
+山札や手札のように全員へ見せない値は `static secret` に入れる。Hostだけが持ち、ほかの参加者へ送らない。`reveal(player)` は、その参加者だけに見せる内容を返す。
+
+```js
+class CardTable extends EntityObject {
+  static state = { counts: {} };             // 全員に見える
+  static secret = { deck: [], hands: {} };   // Hostだけが持つ
+  static actions = { draw: { label: '引く' } };
+
+  reveal(player) { return { hand: this.secret.hands[player.id] ?? [] }; }
+
+  draw(player) {
+    const card = this.secret.deck.pop();
+    if (card === undefined) return this.refuse('山札がありません');
+    const hand = (this.secret.hands[player.id] ??= []);
+    hand.push(card);
+    this.state.counts[player.id] = hand.length;
+  }
+}
+
+class CardTableView extends ObjectView {
+  update() { this.showHand(this.object.revealed?.hand ?? []); }
+}
+```
+
+- `secret` は、操作・`tick`・`playerLeft`・`reveal` の中だけで読める。`when`・`awake`・見た目からは読めない。全員へ見せる場合は `state` へ移す。
+- 自分に見せられた内容は `revealed` で読む。届くまでは `null` とする。画面ごとに異なるため、規則の中では使用できない。
+- `reveal` は、その物（部品の場合は付いている物を含む）の `state` と `secret` だけから決める。状態が変わった場合に呼び直す。
+- `secret` を使用する操作は、参加者の画面では先に反映せず、Hostの結果を待つ。`perform()` もHostの結果を返す。判定は自動で行う。
+- 抽選には `this.world.secretRandom()` を使用する。`this.world.random()` は種を全員で共有するため、結果を予想できる。
+- Hostの `save()` は `secret` を含む。保存内容を参加者へ渡さない。
+- Hostが退出すると `secret` は失われる。`secret` を使用する物は、最初の `state` に戻る。
+- Host本人には秘匿できない。物の位置と存在、配布するコードに書いた値も秘匿できない。
 
 ## command プラグイン
 

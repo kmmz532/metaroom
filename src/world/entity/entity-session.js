@@ -18,6 +18,7 @@ const finite = (v) => v && ['x', 'y', 'z'].every((axis) => Number.isFinite(v[axi
 const validPose = (pose) => finite(pose?.position) && Number.isFinite(pose.yaw) &&
   pose.points && typeof pose.points === 'object' && Object.keys(pose.points).length <= 16 &&
   Object.values(pose.points).every(finite);
+const MAX_REFUSED = 256;
 const validAction = (action) => action && (typeof action.spawn === 'string' || typeof action.remove === 'string' ||
   (typeof action.id === 'string' && typeof action.name === 'string'));
 
@@ -31,7 +32,9 @@ export class EntityHost {
   // send(to, message)
   constructor(world, { id, send = () => {} }) {
     Object.assign(this, { world, id, send });
+    world.setAuthority(true);
     world.join(id);
+    for (const object of world.objects) world.changed.add(object.id);
   }
 
   // members: 今いる参加者の id。離れた参加者を片付ける
@@ -47,7 +50,7 @@ export class EntityHost {
   // from は通信路が確かめた送信元。番号の飛びは許し、1件を断っても以後の入力は受け付ける
   receive(from, message) {
     if (message?.type === 'join') {
-      this.#peers.set(from, { queue: [], received: 0, ack: 0, waited: 0, full: true, refused: [] });
+      this.#peers.set(from, { queue: [], received: 0, ack: 0, waited: 0, full: true, refused: [], revealed: new Map() });
       this.world.join(from);
       this.#dirty = true;
       return true;
@@ -55,9 +58,14 @@ export class EntityHost {
     const peer = this.#peers.get(from);
     if (!peer || message?.type !== 'input' || !Number.isSafeInteger(message.seq) || message.seq <= peer.received ||
       !validPose(message.pose) || !Array.isArray(message.actions) || message.actions.length > MAX_ACTIONS ||
-      !message.actions.every(validAction) || peer.queue.length >= MAX_QUEUE)
+      !message.actions.every(validAction))
       return false;
     peer.received = message.seq;
+    if (peer.queue.length >= MAX_QUEUE) {
+      if (peer.refused.length < MAX_REFUSED)
+        message.actions.forEach((_action, index) => { peer.refused.push({ seq: message.seq, index, reason: 'object.unavailable' }); });
+      return false;
+    }
     peer.queue.push(message);
     return true;
   }
@@ -73,6 +81,7 @@ export class EntityHost {
       return [];
     }
     const inputs = [{ player: this.id, pose, actions }];
+    const origins = new Map(); // 参加者の操作 → { seq, index }
     for (const [id, peer] of this.#peers) {
       if (!peer.queue.length) { peer.waited = 0; continue; }
       if (peer.waited < BUFFER && peer.queue.length <= BUFFER) { peer.waited++; continue; }
@@ -80,13 +89,16 @@ export class EntityHost {
       // たまりすぎたら2つずつ使い、遅れを取り戻す
       for (const input of peer.queue.splice(0, peer.queue.length > BUFFER * 3 ? 2 : 1)) {
         inputs.push({ player: id, pose: input.pose, actions: input.actions });
+        input.actions.forEach((action, index) => { origins.set(action, { seq: input.seq, index }); });
         peer.ack = input.seq;
       }
     }
     const results = this.world.step(inputs);
     this.world.settle();
+    for (const id of [...this.world.changed]) this.world.setRevealed(id, this.world.object(id) ? this.world.revealFor(id, this.id) : null);
     for (const id of this.world.changed) this.#touched.add(id);
-    for (const { ok, player, reason } of results) if (!ok) this.#peers.get(player)?.refused.push(reason);
+    for (const { ok, player, action, reason } of results)
+      if (!ok) this.#peers.get(player)?.refused.push({ ...origins.get(action), reason });
     this.#dirty = true;
     this.#sinceSent++;
     if (this.#sinceSent >= PUBLISH_EVERY || !this.world.awake) this.#publish();
@@ -100,6 +112,7 @@ export class EntityHost {
     if (!this.#peers.size) return;
     const changed = {};
     const all = {};
+    const revealed = new Map([...this.#peers].map(([id]) => [id, {}]));
     const full = [...this.#peers.values()].some((peer) => peer.full);
     for (const { id } of world.objects) {
       if (!full && !this.#touched.has(id) && this.#sent.has(id)) continue;
@@ -108,15 +121,25 @@ export class EntityHost {
       all[id] = data;
       if (this.#sent.get(id) !== text) changed[id] = data;
       this.#sent.set(id, text);
+      for (const [to, peer] of this.#peers) {
+        const shown = world.revealFor(id, to), shownText = JSON.stringify(shown);
+        if (!shown || peer.revealed.get(id) === shownText) continue;
+        peer.revealed.set(id, shownText);
+        revealed.get(to)[id] = shown;
+      }
     }
     const removed = [...this.#sent.keys()].filter((id) => !world.object(id));
-    for (const id of removed) this.#sent.delete(id);
+    for (const id of removed) {
+      this.#sent.delete(id);
+      for (const peer of this.#peers.values()) peer.revealed.delete(id);
+    }
     this.#touched.clear();
     const players = world.players.map((player) => player.id);
     for (const [id, peer] of this.#peers) {
       this.send(id, {
         type: 'state', tick: world.tick, random: world.seed, ack: peer.ack,
-        counts: world.counts, objects: peer.full ? all : changed, removed, players, refused: peer.refused
+        counts: world.counts, objects: peer.full ? all : changed, removed, players, refused: peer.refused,
+        revealed: revealed.get(id)
       });
       peer.full = false;
       peer.refused = [];
@@ -129,12 +152,18 @@ export class EntityClient {
   #pending = []; // Host がまだ使っていない自分の入力
   #fresh = false;
   #seq = 0;
+  #deferred = []; // Host の結果を待つ操作 [{ seq, index, resolve }]
   #sinceAction = Infinity;
   #sinceJoin = JOIN_RETRY;
 
   // send(message)。onCorrected({ 物の id: 位置の差 }): 先に動かした結果 − 計算し直した結果
   constructor(world, { id, send, onRefused = () => {}, onCorrected = () => {} }) {
     Object.assign(this, { world, id, send, onRefused, onCorrected });
+    world.setAuthority(false);
+  }
+  // 部屋を離れるとき。結果の届かない操作を終わらせる
+  dispose() {
+    for (const { resolve } of this.#deferred.splice(0)) resolve({ ok: false, reason: 'object.unavailable' });
   }
   get ready() { return this.#confirmed !== null; }
   get pending() { return this.#pending.length; }
@@ -143,17 +172,25 @@ export class EntityClient {
     if (message?.type !== 'state' || !Number.isSafeInteger(message.tick) || !Number.isInteger(message.random) ||
       !message.objects || typeof message.objects !== 'object' || !message.counts || typeof message.counts !== 'object' ||
       !Array.isArray(message.removed) || !Array.isArray(message.players) ||
-      !message.players.every((id) => typeof id === 'string') || !Array.isArray(message.refused))
+      !message.players.every((id) => typeof id === 'string') ||
+      !message.revealed || typeof message.revealed !== 'object' || !Array.isArray(message.refused))
       return false;
     const objects = { ...this.#confirmed?.objects, ...message.objects };
-    for (const id of message.removed) delete objects[id];
+    const revealed = { ...this.#confirmed?.revealed, ...message.revealed };
+    for (const id of message.removed) { delete objects[id]; delete revealed[id]; }
     this.#confirmed = {
-      tick: message.tick, random: message.random, counts: message.counts, objects,
+      tick: message.tick, random: message.random, counts: message.counts, objects, revealed,
       players: Object.fromEntries(message.players.map((id) => [id, null]))
     };
     this.#pending = this.#pending.filter((input) => input.seq > message.ack);
     this.#fresh = true;
-    for (const reason of message.refused) this.onRefused(String(reason));
+    for (const refusal of message.refused) this.onRefused(String(refusal?.reason));
+    this.#deferred = this.#deferred.filter(({ seq, index, resolve }) => {
+      const refusal = message.refused.find((one) => one?.seq === seq && one.index === index);
+      if (!refusal && seq > message.ack) return true;
+      resolve(refusal ? { ok: false, reason: String(refusal.reason) } : { ok: true });
+      return false;
+    });
     return true;
   }
   // 物を後から置いたとき。届いている状態を当てる
@@ -181,7 +218,9 @@ export class EntityClient {
     const input = { type: 'input', seq: ++this.#seq, pose, actions };
     this.#pending.push(input);
     this.send(input);
-    return world.step([{ player: this.id, pose, actions }]);
+    return world.step([{ player: this.id, pose, actions }]).map((result, index) => !result.deferred ? result : {
+      ...result, later: new Promise((resolve) => { this.#deferred.push({ seq: input.seq, index, resolve }); })
+    });
   }
 
   #reconcile() {
@@ -189,6 +228,7 @@ export class EntityClient {
     const before = new Map(world.objects.map(({ id, position }) => [id, { ...position }]));
     const lead = Math.max(0, Math.min(MAX_LEAD, world.tick - this.#confirmed.tick));
     world.load(this.#confirmed);
+    world.loadRevealed(this.#confirmed.revealed);
     if (this.#pending.length)
       for (const { pose, actions } of this.#pending) world.step([{ player: this.id, pose, actions }]);
     else for (let i = 0; i < lead && world.awake; i++) world.step();

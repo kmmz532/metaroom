@@ -1,7 +1,7 @@
 // 物の状態を持ち、ルールを1刻みずつ進める。
 // 全データを save / load できるため、確定した状態へ戻して計算し直せる（entity-session.js）。
 import { immutableData, validId } from '../world-data.js';
-import { actionsOf, EntityObject, initialStateOf, Refusal } from './entity-object.js';
+import { actionsOf, EntityObject, initialSecretOf, initialStateOf, Refusal } from './entity-object.js';
 
 export const TICK = 1 / 30;
 export const DEFAULT_REACH = 1.6;
@@ -25,6 +25,10 @@ function readonly(value) {
     }));
   return views.get(value);
 }
+
+// Host でない画面の規則が secret に触れたことを表す。変更を取り消し、Host の結果を待つ
+const AWAIT_HOST = new Error('この処理は Host だけが実行できます');
+const secureRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 
 // following の offset を含めた位置
 export function followPosition(point, yaw, { right = 0, up = 0, forward = 0 }) {
@@ -65,8 +69,18 @@ function fits(data, own) {
       Object.keys(own.initial[i]).every((key) => Object.hasOwn(state, key)));
 }
 
+const secretFits = (secrets, own) => Array.isArray(secrets) && secrets.length === own.length &&
+  secrets.every((secret, i) => secret && typeof secret === 'object' && Object.keys(own[i]).every((key) => Object.hasOwn(secret, key)));
+
 export class EntityWorld {
-  #records = new Map(); // id → { object, parts, actions, initial, type, failed }。type は spawn で増やした物だけにある
+  #records = new Map(); // id → { object, parts, actions, initial, initialSecret, secrets, type, failed }。type は spawn で増やした物だけにある
+  #authority = true; // Host か。false の間は secret を持たない
+  #secretsBefore = new Map(); // ルールの実行中に secret へ触れた記録 → 実行前の値
+  #needsHost = false;
+  #revealing = false;
+  #revealed = new Map(); // id → 自分に見せられた内容（部品ごと）
+  #waitingSecrets = new Map();
+  #secretRandom;
   #types = new Map(); // 種類 → { create, canSpawn, canRemove }
   #counts = new Map(); // 増やした参加者の id（ルールなら ''）→ 増やした数。全員で同じ id になるよう共有する
   #parked = new Map(); // 取り除いた物。計算し直しで戻ったとき、同じ個体を使う
@@ -83,8 +97,9 @@ export class EntityWorld {
   #journal = null; // ルールの実行中だけ、触れた物の実行前のデータ
   #onError;
 
-  constructor({ seed = 1, onError = (error) => console.error(error) } = {}) {
+  constructor({ seed = 1, onError = (error) => console.error(error), secretRandom = secureRandom } = {}) {
     this.#random = seed >>> 0;
+    this.#secretRandom = secretRandom;
     this.#onError = onError;
     this.changed = new Set(); // データが変わったか、増減した物の id。読んだ側が消す
     this.revision = 0; // 物が増減するたびに増える
@@ -122,6 +137,71 @@ export class EntityWorld {
   }
 
   // 決まった id の物を置く。取り除くのは unplace
+  // secret に使う乱数。種を共有しないため、ほかの参加者は結果を予想できない
+  secretRandom() {
+    if (!this.#journal) throw new Error('world.secretRandom() はルールの中でだけ使えます');
+    this.#requireHost();
+    return this.#secretRandom();
+  }
+  #requireHost() {
+    if (this.#authority) return;
+    this.#needsHost = true;
+    throw AWAIT_HOST;
+  }
+  secretOf(part) {
+    if (!this.#journal && !this.#revealing) throw new Error('secret はルールと reveal() の中でだけ読めます');
+    this.#requireHost();
+    const { id, index } = this.#slots.get(part), record = this.#records.get(id);
+    if (this.#revealing) return readonly(record.secrets[index]);
+    if (!this.#secretsBefore.has(record)) this.#secretsBefore.set(record, copy(record.secrets));
+    return record.secrets[index];
+  }
+  revealedOf(part) {
+    if (this.#journal || this.#revealing) throw new Error('revealed は画面ごとに違うため、ルールの中では使えません');
+    const { id, index } = this.#slots.get(part);
+    return readonly(this.#revealed.get(id)?.[index] ?? null);
+  }
+  // Host が、この参加者に見せる内容を部品ごとに求める。reveal のない物は null
+  revealFor(id, playerId) {
+    const { parts } = this.#records.get(id), player = this.#players.get(playerId);
+    if (!player || !parts.some((part) => part.reveal)) return null;
+    this.#revealing = true;
+    try {
+      return parts.map((part) => copy(immutableData(copy(part.reveal?.(player) ?? null))));
+    } catch (error) {
+      this.#onError(error);
+      return parts.map(() => null);
+    } finally {
+      this.#revealing = false;
+    }
+  }
+  setRevealed(id, value) {
+    if (JSON.stringify(this.#revealed.get(id)) === JSON.stringify(value ?? undefined)) return;
+    if (value) this.#revealed.set(id, value); else this.#revealed.delete(id);
+    this.changed.add(id);
+  }
+  loadRevealed(all) {
+    for (const id of [...this.#revealed.keys()]) if (!Object.hasOwn(all, id)) this.setRevealed(id, null);
+    for (const [id, value] of Object.entries(all)) this.setRevealed(id, value);
+  }
+  revealedAt(id) { return this.#revealed.get(id) ?? null; }
+  // Host になるか、Host の部屋の参加者になる。参加者だった画面は secret を知らないため、
+  // Host に戻ると、secret を使う物を最初の状態からやり直す
+  setAuthority(authority) {
+    if (authority === this.#authority) return;
+    this.#authority = authority;
+    this.#revealed.clear();
+    if (!authority) this.#waitingSecrets.clear();
+    for (const [id, record] of this.#records) {
+      record.secrets = authority ? copy(record.initialSecret) : null;
+      if (authority && record.initialSecret.some((secret) => Object.keys(secret).length)) {
+        this.#data.get(id).states = copy(record.initial);
+        this.#loaded.delete(id);
+      }
+      this.changed.add(id);
+    }
+  }
+
   add(id, object, options) { return this.#insert(id, object, options); }
   unplace(id) {
     if (!this.#records.has(id)) return false;
@@ -136,12 +216,13 @@ export class EntityWorld {
     const entry = { create, canSpawn, canRemove };
     this.#types.set(type, entry);
     for (const [id, data] of [...this.#waiting])
-      if (data.type === type) { this.#waiting.delete(id); this.#adopt(id, data); this.#apply(id, data); }
+      if (data.type === type) { this.#waiting.delete(id); this.#adopt(id, data); this.#apply(id, data); this.#applySecrets(id); }
     return () => {
       if (this.#types.get(type) !== entry) return;
       for (const [id, record] of [...this.#records])
         if (record.type === type) {
           this.#waiting.set(id, this.dataFor(id));
+          if (record.secrets) this.#waitingSecrets.set(id, copy(record.secrets));
           this.#detach(id);
         }
       this.#types.delete(type);
@@ -190,6 +271,11 @@ export class EntityWorld {
       const { children } = source;
       const made = this.spawn(this.#records.get(source.id)?.type, { position: source.position, yaw: source.yaw });
       this.writableDataOf(made).states = copy(this.#data.get(source.id).states);
+      const record = this.#records.get(source.id);
+      if (record.initialSecret.some((secret) => Object.keys(secret).length)) {
+        this.#requireHost();
+        this.#records.get(made.id).secrets = copy(record.secrets);
+      }
       if (parent) made.attachTo(parent);
       for (const child of children) copyOf(child, made);
       return made;
@@ -216,8 +302,9 @@ export class EntityWorld {
         actions.set(name, { part, spec });
       }
     const initial = parts.map((part) => copy(immutableData({ ...initialStateOf(part), ...(part === object && state) })));
+    const initialSecret = parts.map((part) => copy(immutableData(initialSecretOf(part))));
     const { x = 0, y = 0, z = 0 } = position;
-    this.#attach(id, { object, parts, actions, initial, type, failed: false }, {
+    this.#attach(id, { object, parts, actions, initial, initialSecret, secrets: this.#authority ? copy(initialSecret) : null, type, failed: false }, {
       ...(type !== undefined && { type }),
       position: { x, y, z }, yaw, velocity: { x: 0, y: 0, z: 0 }, following: null, states: copy(initial)
     });
@@ -329,21 +416,31 @@ export class EntityWorld {
     const journal = this.#journal = new Map();
     this.#actor = actor;
     this.#undo = [];
+    this.#secretsBefore = new Map();
+    this.#needsHost = false;
     Math.random = () => { throw new Error('ルールでは Math.random() の代わりに world.random() を使ってください'); };
     try {
       const result = rule();
+      if (this.#needsHost) throw AWAIT_HOST;
+      for (const { secrets } of this.#secretsBefore.keys()) immutableData(secrets);
       for (const id of journal.keys()) {
         if (!this.#data.has(id)) continue;
         immutableData(this.#data.get(id));
         this.#loaded.delete(id);
         this.changed.add(id);
       }
+      // state へ同じ値を入れたとき、後の secret の変更が state に現れないよう切り離す
+      for (const record of this.#secretsBefore.keys()) {
+        record.secrets = copy(record.secrets);
+        if (record.object.id) this.changed.add(record.object.id);
+      }
       return result;
     } catch (error) {
       for (const undo of this.#undo.reverse()) undo();
       for (const [id, data] of journal) if (this.#data.has(id)) this.#data.set(id, data);
+      for (const [record, secrets] of this.#secretsBefore) record.secrets = secrets;
       this.#random = seed;
-      throw error;
+      throw this.#needsHost ? AWAIT_HOST : error;
     } finally {
       Math.random = random;
       this.#journal = null;
@@ -377,6 +474,7 @@ export class EntityWorld {
     try {
       return perform();
     } catch (error) {
+      if (error === AWAIT_HOST) return { ok: false, deferred: true };
       this.#onError(error);
       return { ok: false, reason: 'object.failed' };
     }
@@ -440,6 +538,7 @@ export class EntityWorld {
     try {
       this.#run(rule);
     } catch (error) {
+      if (error === AWAIT_HOST) return;
       const record = this.#records.get(id);
       if (!record.failed) this.#onError(error);
       record.failed = true;
@@ -490,9 +589,13 @@ export class EntityWorld {
   get seed() { return this.#random; }
   get counts() { return Object.fromEntries(this.#counts); }
 
-  // 全データ。保存・途中参加・計算し直しで同じ形を使う
+  // 全データ。保存・計算し直しで同じ形を使う。Host の保存には secret も含む
   save() {
+    const secrets = this.#authority ? Object.fromEntries([...this.#waitingSecrets,
+      ...[...this.#records].filter(([, { initialSecret }]) => initialSecret.some((secret) => Object.keys(secret).length))
+        .map(([id, record]) => [id, record.secrets])]) : {};
     return copy({
+      ...(Object.keys(secrets).length && { secrets }),
       tick: this.#tick, random: this.#random, counts: this.counts,
       objects: Object.fromEntries([...this.#data, ...this.#waiting]),
       players: Object.fromEntries([...this.#players].map(([id, player]) => [id, player.pose]))
@@ -500,21 +603,31 @@ export class EntityWorld {
   }
   // 増やした物はデータに合わせて増減する。置いていない物のデータは無視し、
   // 形の合わないデータは読まずに今の状態を保つ
-  load({ tick, random, counts = {}, objects, players }) {
+  load({ tick, random, counts = {}, objects, secrets = {}, players }) {
     this.#tick = tick;
     this.#random = random;
     this.#counts = new Map(Object.entries(counts));
     this.#waiting.clear();
+    this.#waitingSecrets = new Map(this.#authority ? Object.entries(copy(secrets)) : []);
     for (const [id, { type }] of [...this.#records])
       if (type !== undefined && !Object.hasOwn(objects, id)) this.#detach(id, { release: false });
     for (const [id, data] of Object.entries(objects)) this.#adopt(id, data);
     for (const id of this.#records.keys()) if (Object.hasOwn(objects, id)) this.#apply(id, objects[id]);
+    if (this.#authority) for (const id of this.#records.keys()) if (Object.hasOwn(objects, id)) this.#applySecrets(id);
+    for (const id of this.#waitingSecrets.keys()) if (!this.#waiting.has(id)) this.#waitingSecrets.delete(id);
     this.#players = new Map(Object.entries(players).map(([id, pose]) => [id, new Player(id, pose && copy(pose))]));
   }
   #adopt(id, data) {
     if (typeof data?.type !== 'string' || this.#records.has(id)) return;
     if (!this.#types.has(data.type)) { this.#waiting.set(id, copy(data)); return; }
     try { this.#create(id, data.type); } catch (error) { this.#onError(error); }
+  }
+  #applySecrets(id) {
+    const record = this.#records.get(id), secrets = this.#waitingSecrets.get(id);
+    this.#waitingSecrets.delete(id);
+    if (!record || !this.#authority) return;
+    record.secrets = secrets && secretFits(secrets, record.initialSecret) ? secrets : copy(record.initialSecret);
+    this.changed.add(id);
   }
   #apply(id, data) {
     const record = this.#records.get(id);
@@ -530,10 +643,10 @@ export class EntityWorld {
   }
 
   // 保存した内容を、何も変えずに確かめる。使えなければ理由付きのエラーにする
-  check({ tick, random, counts = {}, objects } = {}) {
+  check({ tick, random, counts = {}, objects, secrets = {} } = {}) {
     const fail = (reason) => { throw new Error(`保存した内容を復元できません: ${reason}`); };
     const plain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-    if (!Number.isSafeInteger(tick) || !Number.isInteger(random) || !plain(objects) || !plain(counts) ||
+    if (!Number.isSafeInteger(tick) || !Number.isInteger(random) || !plain(objects) || !plain(counts) || !plain(secrets) ||
       !Object.values(counts).every(Number.isSafeInteger)) fail('形式が不正です');
     for (const [id, data] of Object.entries(objects)) {
       let own = this.#records.get(id);
@@ -542,9 +655,10 @@ export class EntityWorld {
         const type = this.#types.get(data.type);
         if (!type) { if (typeof data.type !== 'string') fail(id); continue; }
         const object = type.create();
-        own = { type: data.type, initial: [object, ...object.components].map(initialStateOf) };
+        own = { type: data.type, initial: [object, ...object.components].map(initialStateOf), initialSecret: [object, ...object.components].map(initialSecretOf) };
       }
       if (!validId(id) || !fits(data, own)) fail(id);
+      if (Object.hasOwn(secrets, id) && !secretFits(secrets[id], own.initialSecret)) fail(`${id} の secret`);
       let depth = 0;
       for (let at = data.parent; at !== undefined; at = objects[at]?.parent)
         if (++depth > MAX_DEPTH) fail(`${id} の付いている先`);
