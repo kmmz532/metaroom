@@ -40,7 +40,7 @@
 | V2-11 / 待機 | MVP受入・配布レビュー（対応環境、性能、互換、失敗、権限、データ、文書）。 | A1–A11の証拠、実機・実通信・制作者試験、基準値を確定。未確認を明示、重大問題を解決するまで完了にしない。 |
 | V2-12 / 実施中 | Schedulerに汎用の `scheduleAt(time)` / `scheduleIn(delay)` を追加し、app/Plugin contextへ公開。Plugin unload時の予約取消も接続。まばたきはその最初の利用例。RemoteとLocalのAvatar PresentationはTransform/Morph/Material変化を共通判定し、活動中だけそれぞれLeaseを保持する。Remoteのまばたき時はAvatar LODを一度強制更新する。Remote Playbackは壁時計ベースで進め、通常の手動dt経路は維持。Animation Loopの停止・再開は実装済み。 | [Rendering](rendering.md)、V2-02。残るframe/Player/Plugin consumer移行、停止・再開・Plugin unload・XR・撮影・Context復帰の回帰試験。app.dispose()でScheduler予約・Leaseを一括解放する。一般Scene ObjectのOcclusion Cullingは未実装で別途評価。部分更新も別Prototypeとして効果を測定。 |
 
-**次の具体作業**: V2-13の残り、V2-01とV2-07の実機確認（操作・バックグラウンド復帰）、A9の再試験、V2-05の移行費用・置換範囲。機能追加より検証を優先する。
+**次の具体作業**: V2-13の残り、V2-01とV2-07の実機確認（操作・バックグラウンド復帰）、V2-05の移行費用・置換範囲。機能追加より検証を優先する。
 
 描画設定は「映像」→「オンデマンドレンダリング」で切り替える。既定はオン（アイドル時に描画Loopを停止）。オフにするとアイドル時も連続描画する。ユーザーが指定した最大フレームレート、ブラウザーのバックグラウンド制限、端末スリープは上書きしない。シミュレーション時計・ネットワーク処理の継続可否とは独立させる。
 

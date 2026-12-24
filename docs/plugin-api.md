@@ -227,6 +227,31 @@ createPlayer は、今いる部屋の範囲にプレイヤーとカメラを収�
 | `movable` | `{ radius, gripHeight, gripWidth, lift, top?, size? }` | 持ち運べる。`top`（上面の高さ）を指定すると上に乗れる。`size` は当たり判定の `[幅, 奥行き]`。`movable`（Map）に入り、object-move プラグインの `objects` に渡す |
 | `collider` | `true` か `{ top, box }` | 通れない。物の外形（箱・円・凸多角形）を `colliders` に入れる。`top: true` で上に乗れる。`box: [minX, maxX, minZ, maxZ]` を指定すると、見た目の大きさではなく物のローカル座標のその範囲を使う |
 
+座れる物を置く例を示す。`createObjects` は座席と当たり判定を配列にまとめるだけで、プレイヤーには接続しない。`objects.seats` は `createPlayer` の `seats` に、`objects.colliders` は部屋の `colliders()` かフック `player:colliders` に渡す。渡さない場合、座る案内は表示されず、物を通り抜ける。
+
+```js
+import * as THREE from 'three';
+import { createMetaroom, createObjects, createPlayer } from 'metaroom';
+
+const app = createMetaroom();
+app.addFloor();
+const objects = createObjects(app.host, { parent: app.scene });
+createPlayer(app, { seats: () => objects.seats });
+app.hooks.filter('player:colliders', (list) => [...list, ...objects.colliders]);
+
+app.host.registries.register('object-type', 'bench', {
+  create() {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.45, 0.45), new THREE.MeshLambertMaterial({ color: 0x8b5a2b }));
+    bench.position.y = 0.225;
+    return new THREE.Group().add(bench);
+  }
+});
+app.host.registries.register('object', 'bench', {
+  type: 'bench', position: [2, -2], rotation: 90, label: 'ベンチ', seat: { height: 0.45 }, collider: true
+});
+app.start();
+```
+
 物を置いたときと片付けたときに、フック `object:place`（`{ id, instance, def, object }`）と `object:remove`（`{ id, instance }`）を通知する。`objects.instance(id)` は配置個体の `WorldObject` を返す。`instance.active` は配置済み・未破棄を表し、`instance.bind(resource)` でCollider・操作対象などを同じ個体に関連付けられる。`WorldObject.of(resource)` で参照を取得できる。これはローカル実行時の識別であり保存/通信データではない。
 
 `interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, group?, key?, interactionBounds?, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance?, occlusion?, worldObject? }`）を返し、なければ `null` を返す。複数の操作を出す場合は配列を返す。`group` が同じ操作は1つの物の操作として一覧で案内する（`key` は `group` の中での名前）。`target` は位置、または `position`・`getWorldPosition()` を持つオブジェクト、`interactionBounds` は任意のワールド座標の Collider 形式（1個・配列・それらを返す関数）で、指定時は最も近い操作面を距離・向き・接近に使う。上下範囲がない形状には target の高さを使う。操作候補と実行時に、プレイヤーの身体から操作点まで論理Colliderによる遮蔽を確認する。`interactionBounds` のない点がCollider内部にある場合は終端の内部区間を許容する。管理済みObjectでは対象とColliderの `WorldObject` が一致する場合に限り、未管理同士では従来の許容を残す。座標・関数アンカーでは `worldObject` で対象個体を明示できる。破棄済み個体と解除済みの登録への自動接近は取り消す。意図的な非物理操作では `occlusion: false` を指定できる。これは距離・利用条件・Authorityの認可を無効にしない。`margin` は従来の補正値（通常は形状と重複させない）、`reach` は届く距離（省略すると既定の距離）とする。`approach` を `false` にすると自動接近しない。`approachRange` は自動接近を始める最大距離（既定 2.5 m）、`approachTarget` は実際に近づく立ち位置（位置または `(playerPosition, action) => position`）、`approachStopDistance` はその位置から止まる距離（既定 0.2 m）とする。指定がなければ `target` の届く距離まで近づく。自動接近はプレイヤーの通常移動と当たり判定を使い、手動入力・操作不能・一定時間進めない場合は中止する。直線方向の接近なので、壁や家具で経路が塞がれた場合は経路探索で迂回せず中止する。`stage` は判定の順番を表す。
@@ -519,6 +544,17 @@ host.use(multiplayer({ idPrefix: 'my-room-' }));
 ```
 
 上部バーに「マルチ」のボタンが付く。置き先を変える場合は `toolbar` に要素を、付けない場合は `null` を指定する。
+
+パネルの「ルーム作成」でルームを作成し、表示された招待コードかリンクを参加者に渡す。参加者はリンクを開くか、コードを入力して「参加」を選択する。接続相手の検出にはPeerJSのサーバーを使用するため、インターネット接続を必要とする。共有するアバターがない参加者は、青いカプセルで表示する。
+
+ほかのプラグインからは `context.plugin('multiplayer')`、アプリからは `app.host.plugins.get('multiplayer')` で次の関数を使用できる。
+
+| 名前 | 内容 |
+|---|---|
+| `isConnected()` / `isHost()` | ルームに接続しているか / 自分がホストか |
+| `selfId()` / `hostId()` | 自分 / ホストの参加者ID |
+| `members()` / `memberLabel(id)` | 参加者IDの一覧 / 参加者の表示名 |
+| `openPanel()` / `leave()` | パネルを開く / ルームから退出する |
 
 通信プロトコル12は ±32 m の短いフレームと ±2048 m の拡張フレーム（1 mm 精度、6 byte増）を使い分ける。受信範囲の既定は ±32 m のまま。広いワールドは `bounds: {x:2048,yMin:-32,yMax:32,z:2048}` のように明示する。旧プロトコル11の参加者とは互換性がないため、同一セッション内では全員を更新する。
 
@@ -850,6 +886,7 @@ context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(
 - 規則の中では `Math.random()` と現在時刻を使用せず、`this.world.random()` と `this.world.time`（秒）を使用する。Three.jsとDOMにも依存しない。規則の中で例外が発生すると、変更は取り消される。
 - 継承した `state` と `actions` は親の分と合わさる。複数の種類の物に付ける動作は[部品](#部品を付ける)にする。
 - 音などの一時的な表示は、状態に回数を持たせ、`update()` で変化を検出して出す。
+- ほかの物は `this.world` から取得する。`this.world.object(id)` は指定した物、`this.world.objects` は全部の物の配列、`this.world.components(Holdable)` は指定した[部品](#部品を付ける)の配列を返す。例：鉢の数は `this.world.objects.filter((object) => object instanceof Pot).length`。
 
 | 名前 | 内容 |
 |---|---|
@@ -860,11 +897,34 @@ context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(
 | `define(種類, class, { view, label, prompts, onChange, onRemove, canSpawn, canRemove })` | 途中で増減する物の種類を登録する。`class` の代わりに物を作る関数も指定できる。`view(物)` は `ObjectView` を返す関数とする。`onChange(物)` は増えた場合にも呼ぶ。取り消す関数を返す |
 | `spawn(種類, { position, yaw, state })` | 物を全員の画面に増やす。`{ ok, reason, object }` を返す |
 | `remove(物または id)` | `spawn` で増やした物を全員の画面から取り除く。`{ ok, reason }` を返す |
-| `save()` / `load(data)` | 全部の物の状態の保存と復元。増やした物と付いている先を含む。復元できない内容の場合は、何も変更せずエラーとする。参加中の部屋ではHostだけが復元できる |
+| `save()` / `load(data)` | 全部の物の状態の保存と復元。増やした物と付いている先を含む。復元できない内容の場合は、何も変更せずエラーとする。参加中の部屋ではHostだけが復元できる。保存時にいて復元時にいない参加者が持っていた物は、手を離れる |
 
 1回の操作で渡す値は、JSONにして約4000文字までとする。大きな内容は操作を分ける（例：`paint` の長い線）。変化の多い内容は、変わる部分だけを送れるよう物を分ける（例：`spatial-pen` は線ごとに1つの物とする）。
 
 ルームへの参加・退出の際、参加者が持っている物は手を離れる。物は、全員の画面で同じ `id` と同じ `class` で置く。
+
+### 保存と復元
+
+ルームから退出した参加者の画面には、Hostから届いた状態が残る。参加者として接続した画面では、自分の保存内容を上書きしないよう、再読み込みまで保存しない。
+
+```js
+const KEY = 'my-world-save';
+const multiplayer = context.plugin('multiplayer');
+let guest = false;
+
+// 物を place・define した後に実行する
+const saved = localStorage.getItem(KEY);
+if (saved) {
+  try { context.entities.load(JSON.parse(saved)); } catch (error) { console.error(error); }
+}
+
+function save() {
+  guest ||= multiplayer.isConnected() && !multiplayer.isHost();
+  if (!guest) localStorage.setItem(KEY, JSON.stringify(context.entities.save()));
+}
+const timer = setInterval(save, 1000);
+context.onDispose(() => clearInterval(timer));
+```
 
 ### 部品を付ける
 
@@ -879,7 +939,7 @@ class WateringCan extends EntityObject {
 }
 ```
 
-部品の `state` と `actions` は、付けた物のものとして共有・案内される。物から部品を参照する場合は `this.component(Holdable)`、部品から物を参照する場合は `this.object` とする。
+部品の `state` と `actions` は、付けた物のものとして共有・案内される。物から部品を参照する場合は `this.component(Holdable)`、部品から物を参照する場合は `this.object` とする。部品の状態は `物.component(Holdable).state` で読む。`物.state` には含まれない。
 
 | 付属の部品 | 内容 |
 |---|---|
