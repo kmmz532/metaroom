@@ -503,10 +503,20 @@ export function createAvatarExchange({
     if (m.type === 'avatar-offer') {
       if (!members.has(m.id)) return;
       if (m.hash !== null && (!/^[a-f0-9]{64}$/.test(m.hash) || !['public', 'private'].includes(m.mode))) return;
-      m.custom = avatar.readAppearanceValue?.(m.custom) ?? null;
-      if (session.isHost) broadcast(m, c.peer);
       // 標準アバターは、ハッシュの代わりに id で区別する
       const model = typeof m.model === 'string' && avatar.defaultAvatars?.has(m.model) ? m.model : null;
+      // 確かめた項目だけを読み、中継する
+      m = {
+        type: m.type,
+        id: m.id,
+        hash: m.hash,
+        mode: m.hash === null ? 'local' : m.mode,
+        source: typeof m.source === 'string' && m.source.length <= 12000 ? m.source : null,
+        model: typeof m.model === 'string' && m.model.length <= 256 ? m.model : null,
+        custom: avatar.readAppearanceValue?.(m.custom) ?? null,
+        heightScale: clampAvatarHeightScale(m.heightScale, 1)
+      };
+      if (session.isHost) broadcast(m, c.peer);
       const hash = model ? `model:${model}` : m.hash;
       // 共有していない相手の知らせ（hash: null）は、記録がない状態と同じに扱う
       const known = offers.get(m.id);
@@ -527,8 +537,8 @@ export function createAvatarExchange({
           model,
           custom: model ? m.custom : null,
           mode: m.mode,
-          source: typeof m.source === 'string' && m.source.length <= 12000 ? m.source : null,
-          heightScale: clampAvatarHeightScale(m.heightScale, 1)
+          source: m.source,
+          heightScale: m.heightScale
         });
         requestAvatar(m.id);
       }

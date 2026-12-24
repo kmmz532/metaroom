@@ -59,7 +59,7 @@ Local proofは先に完成させるが、MVPをLocalだけで打ち切るかど�
 | A7 | Canvasテクスチャ復帰（可視優先・予算内再アップロード）のNodeテスト。Context Lossからの文字・入力の復帰はHeadless Chromeで確認 | 実機でのバックグラウンド復帰・画面ロック |
 | A8 | Manifest適合検査・登録時拒否・diagnostics。setup失敗時・停止時の登録解除はNodeテストで確認（`test/plugins.test.mjs`、`test/plugin-group.test.mjs`） | 標準Plugin各種のGPU・UI資源の解放 |
 | A9 | 2026-12-24の制作者試験（[baseline.md](baseline.md#制作者試験a9)）。npm版は別Worldを完成、script版は一部未達。見つかった障害を修正 | 修正後の再試験 |
-| A10 | WorldAction検証・拒否code・サイズ上限、非メンバー拒否。共有する物への不正な操作・状態・親子関係と大量の入力は、規則と画面を止めないことをNodeテストで確認（`test/entity-hostile.test.mjs`） | アバター転送とAsset取得失敗の網羅 |
+| A10 | WorldAction検証・拒否code・サイズ上限、非メンバー拒否。共有する物への不正な操作・状態・親子関係と大量の入力は、規則と画面を止めないことをNodeテストで確認（`test/entity-hostile.test.mjs`）。壊れたアバター・不正な案内・標準アバターの取得失敗でも仮の姿のまま続くことも確認（`test/avatar-exchange-hostile.test.mjs`） | 部屋の素材・音声の取得失敗、実ブラウザーでの確認 |
 | A11 | Host離脱通知、遷移失敗時の現状維持 | 通知の入力方式非依存、オフライン・旧Build |
 
 2026-12-24に基準Worldを現在のmainで再実行し、Nodeテスト20件合格と計測を[baseline.md](baseline.md)に記録した。次は機能追加より、A2・A6・A7の実機確認とA9の再試験を優先する。
