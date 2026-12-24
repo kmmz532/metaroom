@@ -6,13 +6,13 @@
 
 | 領域 | 現行でできること（ソース） | 部分実装・未実装のv2課題 |
 | --- | --- | --- |
-| 実行・World | `src/app.js`、`src/world/{objects,areas}.js`：Scene/Room/Object。移行後の `world-object.js` は個体識別・寿命、`world-runtime.js` はThree.js・DOM非依存の初期論理Runtime | 既存World全体のID・座標・状態・寿命の統一契約とLocal/Remote実行境界は未完成 |
+| 実行・World | `src/app.js`、`src/world/{objects,areas}.js`：Scene/Room/Object。移行後の `world-object.js` は個体識別・寿命、`entity/` はThree.js・DOM非依存の論理状態と規則の実行 | 既存World全体のID・座標・状態・寿命の統一契約とLocal/Remote実行境界は未完成 |
 | Plugin | `src/plugins.js`：登録、Hook/Filter/Guard/Wrap、依存順、setup、Unload・取り消し、診断（`host.diagnostics()`）。contextは担当API（ui/render/input/player）へ整理済み。`src/plugin-group.js`：PluginGroup Manifest検証、依存解決、共有Plugin参照数、導入失敗時Rollback、Group単位のUninstall | 名前とpayload、実行Scope、Provider契約、資源追跡・例外隔離・非信頼コードの扱いが部分的。PluginGroupは解決済みのローカルPlugin実体を管理する段階で、配布元・署名・Version選択・更新UIは未実装 |
 | 空間・移動 | `src/player/{character,movement,spatial,sitting}.js` と移行後の `src/physics/{collision,collider-query}.js`：歩行・衝突・階段・着席・Surface Query・線分問い合わせ、人とAIで共有するCharacter | 共通の論理Collider/Transform正本、異なる形状・床・到達性の適合試験、物理方式の比較実測 |
 | 操作 | `src/interaction/{actions,geometry,interaction-reach}.js` と `src/player/player-interaction.js`：代表点・明示Shape・距離・自動接近、各種操作登録。移行後は基本遮蔽を候補・接近・実行で確認 | 全対象共通の操作面、形状の所有関係、経路・寿命・Authority再検証は未完成。Shapeは一部対象に導入済み |
 | 遷移 | `src/plugins/portal/`（`destinationRef`でDestination解決、失敗時は留まって理由通知）、`sample/navigation.js`（場所メニュー/再スポーン）、sample-worldのゲート到着登録 | 準備/確定/取消の共通化は場所メニュー側のみ。直接World間Handoff/Federationは別課題 |
-| 状態・同期 | 共有する物の標準は `context.entities`（`src/world/entity/`、[プラグインAPI](../plugin-api.md#共有する物)）。全機能を移行済み。`context.shared` と共有のロックは削除済み。ゲーム（night-hotel、which-shoji）はホストが進行を計算し、`SharedGame`（`EntityObject` の派生）で進行と操作を共有する。V2-05 `WorldRuntime` は型登録からの動的Object生成・破棄、個体State/Version、確定Event、ObjectGroupの親子階層・Transform・Reparent/Ungroup/Cloneを実装 | Group編集APIのWorldAction/Authority共有、Delete、他の個別State移行、送信元/権限/通信競合・再接続の統一契約は未完成 |
-| 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot、`world-snapshot.js` schema v2。ObjectGroup階層・Object配置と動的Objectを含むWorldRuntime Snapshotを実装 | 基準WorldのIndexedDB Save/Export/ImportはHeadless Chromeで合格。schema v2のGroup編集を含む保存経路の専用Chrome/実機検証はこれから |
+| 状態・同期 | 共有する物の標準は `context.entities`（`src/world/entity/`、[プラグインAPI](../plugin-api.md#共有する物)）。全機能を移行済み。`context.shared` と共有のロックは削除済み。ゲーム（night-hotel、which-shoji）はホストが進行を計算し、`SharedGame`（`EntityObject` の派生）で進行と操作を共有する。途中での追加・削除・複製と、物のまとまりに対応する。`WorldRuntime` は廃止した | 参加者に非公開とする状態、再接続時の扱いは未完成 |
+| 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot、`world-snapshot.js` schema v3（`entities.save()` の内容） | 基準WorldのIndexedDB Save/Export/ImportはHeadless Chromeで合格。増減する物とまとまりを含む保存はNodeテストのみ。実機は未検証 |
 | P2P | `@metaroom/p2p` とmultiplayer Plugin：接続・参加者・アバター・共有する物の通信路 | 単一Hostでのv2 WorldAction適合、状態の復元、Host終了方針、通信劣化時の比較実測が必要。Remote Runtime、Sub-Hostは未実装 |
 | Avatar | `src/avatar/`：複数形式ロード、Pose/表情、デフォルトAvatar、個別共有 | Format Providerと論理Avatar/Colliderの境界、入力上限・Placeholder・共通異常処理の整理。全形式の完全互換は未確立 |
 | UI・入力 | `src/ui/`、`src/input/`、ゲームPlugin：共通メニュー・Prompt・画面・タッチ/キーボード等 | UI Host/Provider、所有者、置換/解除、Focus/タッチキャンセル、World/Platform境界の統一は未完成 |

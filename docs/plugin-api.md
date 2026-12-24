@@ -853,11 +853,43 @@ context.entities.place('lamp', lamp, { position, view: new LampView(lamp), label
 | `perform(物または id, 操作名, 値)` | 操作を実行する。自分の画面での結果 `{ ok, reason }` を返す。ほかの参加者と競合した場合は、後から確定した状態へ戻る |
 | `point(名前, read)` | 自分の体の点を追加する。`read()` は世界座標か、使用しない間は `null` を返す。規則では `follow(player.point(名前))` で物を追従させ、`player.at(名前)` で位置を読む。`rightHand` は標準で使用できる。操作している本人の画面とHost以外では、`player.at()` は `null` になる |
 | `get(id)` / `selfId` | 置いた物 / 自分の参加者ID |
-| `save()` / `load(data)` | 全部の物の状態の保存と復元。参加中の部屋ではHostだけが復元できる |
+| `define(種類, class, { view, label, prompts, onChange, onRemove, canSpawn, canRemove })` | 途中で増減する物の種類を登録する。`class` の代わりに物を作る関数も指定できる。`view(物)` は `ObjectView` を返す関数とする。`onChange(物)` は増えた場合にも呼ぶ。取り消す関数を返す |
+| `spawn(種類, { position, yaw, state })` | 物を全員の画面に増やす。`{ ok, reason, object }` を返す |
+| `remove(物または id)` | `spawn` で増やした物を全員の画面から取り除く。`{ ok, reason }` を返す |
+| `save()` / `load(data)` | 全部の物の状態の保存と復元。増やした物と付いている先を含む。復元できない内容の場合は、何も変更せずエラーとする。参加中の部屋ではHostだけが復元できる |
 
 1回の操作で渡す値は、JSONにして約4000文字までとする。大きな内容は操作を分ける（例：`paint` の長い線）。変化の多い内容は、変わる部分だけを送れるよう物を分ける（例：`spatial-pen` は線ごとに1つの物とする）。
 
 ルームへの参加・退出の際、参加者が持っている物は手を離れる。物は、全員の画面で同じ `id` と同じ `class` で置く。
+
+### 物の追加・削除
+
+数が決まっている物は `place` で置く。途中で増減する物は、全員の画面で種類を `define` し、`spawn` で増やす。
+
+```js
+context.entities.define('box', Box, { view: (box) => new BoxView(box), label: '箱' });
+
+const { ok, object } = await context.entities.spawn('box', { position });
+await context.entities.remove(object);
+```
+
+規則の中では `this.world` を使用する。結果を待つ必要はない。
+
+```js
+class Dispenser extends EntityObject {
+  static actions = { push: { label: '箱を出す' } };
+  push() { this.world.spawn('box', { position: this.position }); }
+}
+```
+
+- `id` は自動で決まり、全員で一致する。
+- `state` を指定した `spawn()` は、`canSpawn(player, { position, yaw, state })` で内容を検証する種類だけが受け付ける。`canRemove(物, player)` で、取り除ける条件を指定する。省略した場合は全員が実行できる。規則の中からの追加・削除には適用しない。
+- 規則の中では `this.world.remove(物)` で取り除き、`this.world.clone(物, { position, yaw })` で複製する。複製には付いている物と状態を含む。状態に書いた物の `id` は書き換えない。
+- `place` で置いた物は、`remove` の対象としない。
+
+### 物のまとまり
+
+規則の中で `物.attachTo(別の物)` とすると、別の物に付いて一緒に動く。`attachTo(null)` で外す。付け外しで見た目の位置は変わらない。付いている先は `parent`、付いている物は `children` で取得する。`position` と `yaw` は、付いている間も世界座標とする。付いている先を取り除くと、付いていた物はその場に残る。
 
 ## command プラグイン
 

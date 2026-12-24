@@ -2,19 +2,9 @@
 
 2026-12-22: VRM→VRChat の MaterialValueBinding を追加監査。UniVRM の `_ST_S` / `_ST_T` を統合し、Unity のテクスチャプロパティ `.scale.x/y`・`.offset.x/y` に変換。マテリアルカーブの型も派生Renderer型ではなく `typeof(Renderer)` に修正し、回帰チェックを追加。CI（lint / core / sample）は成功。Unity Editor のコンパイル・SDK Builder・Build & Test は未実施で、実アバターの見た目/再生は未検証。
 
-2026-12-21: V2-08のHost離脱処理を実装（Muse）。endpointに close を追加し未応答要求を host-left で確定、以後の要求を拒否。基準World P2Pでは切断・Host変更を検出してトースト通知。Nodeテストで確認、実機離脱は未検証。
-
 2026-12-21: ai-test-roomテストを剪定（Muse）。展示総当たりの反復を6回×30フレームから3回×10フレームへ減らし（このファイル単体 約92秒→約6秒）、ソース文字列grep・階段段数の固定値・テーブル寸法の固定値といった実装固定型の検証を削除。挙動検証（到達可能性、入口開放、購入フロー、言語キー）は維持。
 
-2026-12-21: V2-08をmultiplayer経由に接続（Muse）。基準World `?share=p2p` でmultiplayerプラグインを載せ、endpoint送受信を multiplayer:send/event に接続。役割は接続後に確定しGuestは途中参加する。模擬hookのNodeテストで収束確認、実機2台P2Pは未検証。
-
 2026-12-21: 基準WorldをPages配信の `/test/` 以下に同梱（Muse）。スマホ実機で確認できるよう `sample:build` で v2-baseline を `--base=./` で dist-sample/test へビルド（workflow変更はGitHub App権限外のため）。配信後の実機確認は未実施。
-
-2026-12-21: V2-08を基準Worldへ接続（Muse）。`?share=host` / `?share=guest` の2タブ共有（BroadcastChannel、`experiments/v2-baseline/sharing.js`）を追加し、扉操作をHost権限経由に切替可能にした。Guestは保存Snapshotを読まず途中参加し、保存UIも出さない。Nodeテストで途中参加・両側収束を確認。実ブラウザ2タブと実P2Pは未検証。
-
-2026-12-21: V2-08のendpoint層を追加（Muse）。multiplayer形メッセージ（world:join/snapshot/request/response/event）へ写す `src/world/world-sharing-endpoint.js` を実装し、loopback模擬通信で途中参加・Guest操作・競合拒否・非member拒否をNodeテスト11件で確認。設計契約を replication-and-presentation.md §8 に追記。現行Sampleへの接続、実P2P、Host離脱通知は未実装・未検証。
-
-2026-12-21: V2-08の単一Host共有層を実装（Muse）。`src/world/world-sharing.js` にtransport非依存のHost（member判定、requestIdによる重複排除、連番Event配信、途中参加用Snapshot）とReplica（Snapshot復元、連番適用、gap検出）を追加し、基準Worldの扉でNodeテスト9件合格。実P2P・実2 Client・離脱再接続は未検証。
 
 2026-12-21: 段ボール運搬の追従バグを修正（Muse）。持った段ボールの見た目が配送パッドに残る問題（追従が毎フレームでなく接続時にしか動かなかった）、購入ボタンの見た目追加、運搬中の設置プロンプト優先を直し、回帰テストを追加。
 

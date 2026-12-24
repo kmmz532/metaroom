@@ -53,8 +53,8 @@ Local proofは先に完成させるが、MVPをLocalだけで打ち切るかど�
 | A1 | 基準World階段・座席のNode検証、カジノVIPソファ到達シミュレーション | 実ブラウザでの上下階移動と座席選択。カジノ椅子は利用者確認待ち |
 | A2 | V2-03直接操作優先・遮蔽のNode検証 | 実ブラウザでの操作候補表示 |
 | A3 | Destination契約と基準World Portal/メニュー・Sampleメニュー接続、Nodeテスト | Sample実ブラウザでの遷移と連打・失敗時挙動 |
-| A4 | WorldRuntimeと基準扉・Sample共有装置、表示なし検証、表示破棄・再構築と操作登録の失効テスト | 既存Stateの置換範囲・移行費用 |
-| A5 | Snapshot保存/Export/Importと競合拒否（V2-06完了）。複数タブの古い版による上書き拒否・破損データの保持はChrome CIで確認 | Storage書込失敗、schema v2（ObjectGroup）の実ブラウザ保存 |
+| A4 | `context.entities` と基準扉・Sample共有装置、表示なし検証、表示破棄・再構築と操作登録の失効テスト | 既存Stateの置換範囲・移行費用 |
+| A5 | Snapshot保存/Export/Importと競合拒否（V2-06完了）。複数タブの古い版による上書き拒否・破損データの保持はChrome CIで確認 | Storage書込失敗、増減する物を含む実ブラウザ保存 |
 | A6 | 実機2台で扉同期確認、途中参加・離脱・再参加のNode検証 | Sample共有装置の実2Client確認 |
 | A7 | Canvasテクスチャ復帰（可視優先・予算内再アップロード）のNodeテスト | バックグラウンド復帰・Context Lossの実ブラウザ確認 |
 | A8 | Manifest適合検査・登録時拒否・diagnostics。setup失敗時・停止時の登録解除はNodeテストで確認（`test/plugins.test.mjs`、`test/plugin-group.test.mjs`） | 標準Plugin各種のGPU・UI資源の解放 |

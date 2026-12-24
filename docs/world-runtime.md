@@ -6,60 +6,32 @@
 
 現在の構成は [architecture.md](architecture.md)、オブジェクト分類と抽象化の判断基準は [object-model.md](object-model.md)、状態の所有者・空間境界・Git 履歴に基づく改善点は [design-review-and-history.md](design-review-and-history.md) を参照する。
 
-## 現在使える公開入口（WorldRuntime）
+## 現在使える公開入口（metaroom/world）
 
-論理World層はThree.js・DOMに依存せず、Nodeでも使える。公開入口は `metaroom/world`（内部ファイルパスを直接importしない）。リポジトリ外のプロジェクトからは、現時点ではこのリポジトリをcloneして `npm link` / workspace参照で使う（npm公開は未定）。
+論理World層はThree.jsとDOMに依存せず、Nodeでも使用できる。公開入口は `metaroom/world` とし、内部のファイルパスを直接importしない。リポジトリ外のプロジェクトからは、このリポジトリをcloneして `npm link` またはworkspace参照で使用する（npm公開は未定）。
 
 ```js
-import { WorldRuntime } from 'metaroom/world';
+import { EntityObject, EntityWorld } from 'metaroom/world';
 
-const runtime = new WorldRuntime('my-world'); // 第2引数 { definitionVersion } は省略可
-runtime.registerObject({
-  id: 'counter', typeId: 'counter',
-  initialState: { count: 0 },
-  validate: state => Number.isInteger(state.count) && state.count >= 0 && state.count <= 10,
-  actions: {
-    increment: {
-      validate: payload => payload === null,
-      apply: state => state.count >= 10 ? state : { count: state.count + 1 }
-    }
+class Counter extends EntityObject {
+  static state = { count: 0 };
+  static actions = { increment: {} };
+  increment() {
+    if (this.state.count >= 10) return this.refuse('上限です');
+    this.state.count++;
   }
-});
-const result = runtime.applyAction({
-  worldId: runtime.id, objectId: 'counter', actionType: 'increment',
-  expectedVersion: runtime.read('counter').version, payload: null
-});
-// result: { ok: true, changed: true, event } / 上限no-opは { ok: true, changed: false }
-// 拒否は { ok: false, code }。code例: version-conflict, unknown-object,
-// unknown-world-action, invalid-payload, invalid-state, world-mismatch
-runtime.subscribe(event => { /* 確定Eventだけが届く */ });
-// Reusable type definitions allow dynamic instances with independent IDs.
-runtime.registerObjectType({
-  typeId: 'counter',
-  validate: state => Number.isInteger(state.count) && state.count >= 0,
-  actions: {
-    increment: {
-      validate: payload => payload === null,
-      apply: state => ({ count: state.count + 1 })
-    }
-  }
-});
-const counter = runtime.createObject({
-  id: 'counter-2', typeId: 'counter', initialState: { count: 0 }
-});
-runtime.removeObject(counter.id); // emits object-removed and disposes the runtime identity
+}
 
-const snapshot = runtime.createSnapshot();
+// 画面なしで規則を実行する（テスト等）
+const world = new EntityWorld();
+const counter = world.add('counter', new Counter());
+world.join('player', { position: { x: 0, y: 0, z: 0 }, yaw: 0, points: {} });
+world.perform('player', { id: 'counter', name: 'increment' }); // { ok: true } または { ok: false, reason }
 ```
 
-- `registerObjectType({ typeId, validate, actions })`: 型ごとのState検証とWorldActionを登録する。
-- `createObject({ id, typeId, initialState })`: 登録済みの型から個体を生成し、`object-created` Eventを通知する。
-- `removeObject(id)`: 個体を破棄してレジストリから除去し、`object-removed` Eventを通知する。
-- Snapshot schema v2はObjectGroup階層とObject配置も保存する。Snapshot復元は初期化時のみ許可する。登録済みTypeから不足個体を再生成し、Snapshotに存在しない個体を破棄する。型未登録・State不正を含む場合は一切変更しない。既存の `registerObject` は個体単位のルール定義として維持する。
-- `validate(state)` はbooleanを返す。例外方式ではない。
-- action handlerは `{ validate(payload), apply(state, payload) }`。payload検証はhandler、State検証はRuntimeが担う。
-- 上限到達など「変えない」場合は同じStateを返すとno-op（`changed: false`、version不変）。拒否したい場合はpayload検証で落とすか、そもそも操作候補を出さない。
-- 共有（Host権限）は同じ入口から `createWorldHost` / `createWorldReplica` / `createWorldSharingEndpoint` を使う。
+- アプリとプラグインでは `EntityWorld` を直接使用せず、`context.entities` に置く。共有、案内、表示、保存を含む契約は[プラグインAPI](plugin-api.md#共有する物)に記載する。
+- 拒否の `reason` は `refuse()` に渡した値か、`object.unavailable`（対象・操作・値が不正）、`object.too-far`、`object.failed`（規則の例外）、`object.too-many`（追加の上限）とする。
+- 保存する文字列への変換は `src/world/world-snapshot.js`、IndexedDBへの保存は `src/platform/world-snapshot-store.js` が担当する。
 
 ## 目的
 

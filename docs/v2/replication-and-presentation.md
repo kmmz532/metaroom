@@ -161,15 +161,15 @@ JavaScriptの `Math.random()` のように実装間で系列が保証されな�
 
 「誰が状態を確定するか」と「どのデータ表現で送るか」は別の設計事項である。Seedを共有すること自体は、送信者にAuthorityを与えない。
 
-### 単一Host共有の契約（V2-08、実装中）
+### 単一Host共有の契約（V2-08）
 
-論理状態の共有は、transport非依存の共有層（`src/world/world-sharing.js`）と、multiplayerの `multiplayer:send` / `multiplayer:event` 形のメッセージへ写すendpoint（`src/world/world-sharing-endpoint.js`）で扱う。基準World（2タブ/P2P）に接続済み。実機スマホ2台でドア開閉同期を確認済み（2026-12-21、[task.md](task.md) V2-08）。
+論理状態の共有は `src/world/entity/entity-session.js` が扱う。到達と順序が保証された通信路を前提とし、multiplayerの `entityTransport` を通信路とする。
 
-- メッセージは `world:join` / `world:snapshot` / `world:request` / `world:response` / `world:event` の5種。宛先指定は `to`、送信元はtransportが付けるIDを正とし、本文中の自己申告を信用しない。
-- HostだけがWorldActionを確定し、確定ごとに連番を振ってEventを配信する。GuestはSnapshotで途中参加し、連番順にEventを適用する。
-- 要求は `requestId` で重複排除する。再送は同じ応答の再生となり、二重適用しない。応答が届かない場合の再試行は同じ `requestId` を使う。
-- 連番の欠落を検出したらGuestは黙って進めず、Snapshotを再要求する。既に状態を適用済みのReplicaは初期化専用の復元を使えないため、呼び出し側がReplicaを作り直してSnapshotを適用する（`onResyncNeeded`）。
-- Host離脱時は自動移譲しない。Sessionを終了として通知し、保存済みSnapshotから再開できる状態を保つ（MVP方針）。endpointは `close('host-left')` で未応答要求を確定させ、以後の要求を拒否する。基準WorldのP2P接続では切断・Host変更を検出してSession終了を通知する。実機での離脱確認は未検証。
+- メッセージは `join`、`input`（Guestの姿勢と操作）、`state`（Hostの確定状態）の3種とする。送信元はTransportが付けるIDを正とし、本文中の自己申告を信用しない。
+- Hostだけが状態を確定する。Guestは同じ規則を先に実行し、確定状態が届くと未確定の入力を当て直す。
+- `state` は変化した物と取り除いた物だけを含む。途中参加者には全件を送る。
+- `input` は連番で重複を排除する。拒否の理由は操作した参加者へ返す。
+- Host離脱時は自動移譲しない。各参加者は手元の状態のまま1人で継続する。
 
 ## 9. 計測項目
 

@@ -80,6 +80,8 @@ Surface/Collisionのchecksumは一致。Actionのchecksumは8571から7154へ変
 
 ## V2-05 — 論理StateとWorldActionのLocal proof
 
+当時の記録。`WorldRuntime` は2026-12-24に廃止し、扉は `context.entities` へ移行した。以後のdoorActionは、規則の実行・差分の検出・表示の反映を含む1刻みの時間を計測する。
+
 基準扉で `WorldRuntime` と型固有の `device-state.js` を導入し、表示側の `open` 変数を削除した。Pluginのboard/switch/door操作はWorldActionを発行し、既存SharedStatesのboolean更新も同じWorldActionへ接続する。論理StateとVersion、検証、確定EventはThree.js/DOMなしでテストできる。表示を破棄し、表示がない状態でWorldActionを実行して再構築すると、扉の可視性とColliderの有無が論理Stateに一致する。基準箱の移動や既存ゲームの個別Stateは未移行。
 
 前後の直接toggleを同じNode環境で比較した（1万操作×7回、2回Warmup、前後を交互に計測。描画フレーム・GPU・ネットワークなし）。中央値は旧 `setOpen(!isOpen())` が0.029μs、新しいWorldAction + 検証 + Event + 同じ表示反映が0.736μs（両者のchecksum 5000）。両者の契約は異なるため、純粋な高速化比較ではない。実行コストは増えたが、局所的なWorldActionの測定のみであり実機の負荷は未評価。再現用の `v2:baseline` にdoorActionの計測（旧名称doorCommand）を追加した。
