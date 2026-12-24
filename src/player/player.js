@@ -47,6 +47,7 @@ import { registerPlayerSettings } from './player-settings.js';
 import { createInputModes } from './input-modes.js';
 import { createRoomWarmup } from '../world/area-warmup.js';
 import { createRooms } from '../world/areas.js';
+import { createRoomCameraCutaway } from '../world/camera-cutaway.js';
 import { createHeldAim } from './held-aim.js';
 import { avatarPartPosition, VIEW, createViewCamera } from './view-camera.js';
 
@@ -165,6 +166,7 @@ export function createPlayer(
     current: () => portal()?.room(),
     next: () => portal()?.current()?.to ?? portal()?.room()
   });
+  const roomCameraCutaway = createRoomCameraCutaway();
   // アバターの復元・初期化中は、別部屋の先行準備を重ねない。
   // createPlayer の初期化後に update() が呼ばれるため、遅延参照で読み込み状態を確認できる。
   let avatar = null;
@@ -949,7 +951,15 @@ export function createPlayer(
     updateFirstPersonPose(dt);
     const renderCamera = hooks.applyFilters('render:camera', camera);
     rooms.updateVisibility();
-    app.renderDistance?.useRoom(rooms.current());
+    const currentRoom = rooms.current();
+    roomCameraCutaway.update(
+      currentRoom,
+      renderCamera,
+      group.position,
+      avatar.height,
+      view.state.mode === VIEW.THIRD && !photo.state.active && !renderer.xr?.isPresenting
+    );
+    app.renderDistance?.useRoom(currentRoom);
     hooks.emit('player:render', renderCamera);
     updateBrows();
     roomWarmup.update(dt);
@@ -1021,6 +1031,7 @@ export function createPlayer(
         try { fn(); } catch (error) { failures.push(error); }
       };
       attempt(stopPresentationActivity);
+      attempt(() => roomCameraCutaway.reset());
       attempt(() => photo.dispose?.());
       attempt(() => faceTracking.dispose?.());
       attempt(() => disposePlayerMenu?.());
