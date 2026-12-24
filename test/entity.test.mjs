@@ -140,6 +140,23 @@ test('1人のときも案内から操作でき、View は変化したときだ�
   assert.equal(view.lit, false);
 });
 
+test('prompts false は Infinity の操作案内だけを隠し、内部操作の実行は妨げない', async () => {
+  class InternalBoard extends EntityObject {
+    static state = { value: '' };
+    static actions = { write: { accepts: (value) => typeof value === 'string', reach: Infinity } };
+    write(_player, value) { this.state.value = value; }
+  }
+  const one = createScreen((place) => {
+    place('internal', new InternalBoard(), { prompts: false });
+  });
+  one.tick();
+  assert.deepEqual(one.registries.of('interactable').get('entities').action(), []);
+  const result = one.service.perform('internal', 'write', 'kept');
+  one.tick();
+  assert.deepEqual(await result, { ok: true });
+  assert.equal(one.service.get('internal').state.value, 'kept');
+});
+
 test('プラグインを外すと、置いた物も消える', () => {
   const services = {};
   const host = createPluginHost(services);
