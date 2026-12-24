@@ -73,6 +73,7 @@
   "metaroom.face.lookForward": "Look straight at the camera",
   "metaroom.face.startFailed": "Could not start the webcam. Check the camera permission and your connection",
   "metaroom.sit.occupied": "Someone else is sitting in this chair",
+  "metaroom.photo.button": "Photo",
   "metaroom.photo.shutter": "Take photo",
   "metaroom.photo.exit": "Exit",
   "metaroom.photo.down": "Down",

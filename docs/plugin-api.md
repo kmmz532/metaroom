@@ -103,7 +103,8 @@ script版では、プラグインをURLで指定できる。
 const app = Metaroom.createMetaroom({ plugins: ['./my-plugin.js'] });
 await app.pluginsReady; // 完了（プラグインidの配列）。失敗は理由付きでreject
 // 全部入り版 metaroom.min.js には既定プラグインの組（debug・emotes・
-// gamepad・command・chat-markdown・chat・multiplayer。multiplayerは
+// gamepad・command・chat-markdown・chat・settings・photo・multiplayer。
+// photoとmultiplayerは
 // createPlayer直後）が入る。軽い版 metaroom-core.min.js には入らない。
 // 除外は plugins: { load: [...], exclude: ['chat'] }、設定は
 // plugins: { options: { multiplayer: { idPrefix: 'my-room-' } } }、
@@ -608,6 +609,14 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 - 再生すると、動きを `params.motion`（文字列）として参加者へ送る。
 
 エモートの定義に `joints(t)` を持たせると、ほかのプラグインのエモートも関節ごとの回転で指定できる。`{ 関節の名前: THREE.Quaternion }` を返す。`fingers(t)` では指の曲げ方を `{ leftIndex: [付け根の曲げ, 先の曲げ, 開き] }`（度）の形で指定できる。`offset(t)` では体のずれを `[左, 上, 前]`（股関節の高さに対する割合）で指定できる。関節の名前と回転の軸は `src/avatar/joint-pose.js` に記載する。
+
+## settings プラグイン
+
+`settings` は設定画面への入口（topbar右端の歯車ボタン `btn-settings`）を出す。設定画面そのものと節の登録（`context.settings.addSection`）はCoreの土台で、このプラグインを外すとボタンだけが消える（メニュー等ほかの入口からは開ける）。オプションは `buttonId`（既定 `btn-settings`。`null` でボタンを作らない）と `label`。既に同じidのボタンがあればそれを使う。戻り値の API は `open()` と `button`。全部入り版では既定で入り、`plugins: { exclude: ['settings'] }` で外せる。
+
+## photo プラグイン
+
+`photo` は写真モードへの入口（右下のボタン列の「写真」ボタン `btn-photo`）を出す。写真モードそのものはplayer-control側にあり、このプラグインを外すとボタンだけが消える（キーやメニューからは切り替えられる）。`createPlayer` の後に登録する。オプションは `buttonId`（既定 `btn-photo`。`null` でボタンを作らない）と `label`。既に同じidのボタンがあればそれを使う。戻り値の API は `toggle()`・`button`・`state`。全部入り版では `createPlayer` の直後に既定で入り、`plugins: { exclude: ['photo'] }` で外せる。
 
 ## debug プラグイン
 

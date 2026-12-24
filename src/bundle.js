@@ -39,6 +39,8 @@ import command from './plugins/command/index.js';
 import chatMarkdown from './plugins/chat-markdown/index.js';
 import chat, { lang as chatLang } from './plugins/chat/index.js';
 import multiplayer, { lang as multiplayerLang } from './plugins/multiplayer/index.js';
+import settings from './plugins/settings/index.js';
+import photo from './plugins/photo/index.js';
 
 export * from './index.js';
 export * as THREE from 'three';
@@ -61,6 +63,8 @@ function defaultDefinitions() {
       lang: chatLang,
       create: (options, app) => chat({ toolbar: app.frame.toolbar, ...options })
     },
+    { id: 'settings', create: (options) => settings(options) },
+    { id: 'photo', afterPlayer: true, create: (options) => photo(options) },
     {
       id: 'multiplayer',
       lang: multiplayerLang,

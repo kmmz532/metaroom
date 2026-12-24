@@ -73,6 +73,7 @@
   "metaroom.face.lookForward": "正面を向いてください",
   "metaroom.face.startFailed": "Webカメラを開始できませんでした。カメラの許可と通信環境を確認してください",
   "metaroom.sit.occupied": "この椅子にはほかの参加者が座っています",
+  "metaroom.photo.button": "写真",
   "metaroom.photo.shutter": "撮影",
   "metaroom.photo.exit": "終了",
   "metaroom.photo.down": "下へ",

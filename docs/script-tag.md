@@ -82,9 +82,11 @@ Core自体はプラグイン0個でも動く土台のままで、npm版・sample
 | `command` | チャットの `/` コマンド | `createMetaroom` |
 | `chat-markdown` | チャットのMarkdown表示 | `createMetaroom` |
 | `chat` | チャット画面・吹き出し（topbarにボタン） | `createMetaroom` |
+| `settings` | 設定画面への入口（topbar右端の歯車ボタン） | `createMetaroom` |
+| `photo` | 写真モードへの入口（右下の「写真」ボタン） | `createPlayer` の直後 |
 | `multiplayer` | ルーム作成・参加、参加者表示、共有状態・ロック（topbarにボタン） | `createPlayer` の直後 |
 
-`multiplayer` はプレイヤーが要るので `createPlayer`（または
+`photo` と `multiplayer` はプレイヤーが要るので `createPlayer`（または
 `playerControlPlugin`）の直後に入る。入るまでは
 `app.pendingDefaultPlugins` に出る。共有状態（`context.shared.value`）は
 この既定の `multiplayer` が参加者へ同期するので、URLプラグイン側で

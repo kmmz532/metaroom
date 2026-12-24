@@ -34,6 +34,8 @@ import avatars from 'virtual:metaroom-avatars';
 import audio from 'metaroom/plugins/audio';
 import { lang as paintLang } from 'metaroom/plugins/paint';
 import debug from 'metaroom/plugins/debug';
+import settingsPlugin from 'metaroom/plugins/settings';
+import photoPlugin from 'metaroom/plugins/photo';
 import portal from 'metaroom/plugins/portal';
 import playerControl from 'metaroom/plugins/player-control';
 import shaderStyles from 'metaroom/plugins/shaders';
@@ -71,7 +73,6 @@ const app = createMetaroom({
 if (new URLSearchParams(location.search).has('debug')) globalThis.metaroomSample = app;
 
 const { t, frame, host, hooks, dialog, showToast } = app;
-const settings = app.settings;
 let autoPortal = loadPref('sample:auto-portal', true, (value) => typeof value === 'boolean');
 host.settings.add({
   id: 'portal',
@@ -91,12 +92,11 @@ host.use(pwaUpdate());
 const { log: debugLog, enabled: debugging } = host.plugins.get('debug');
 host.use(help({frame}));
 frame.toolbar.append(document.getElementById('toolbar-items').content.cloneNode(true));
-frame.addButton({ area: 'toolbarEnd', id: 'btn-settings', icon: 'gear', label: t('sample.menu.settings') });
+host.use(settingsPlugin({ label: t('sample.menu.settings') }));
 frame.addButton({ area: 'toolbarEnd', id: 'btn-help', label: t('sample.bar.help'), onClick: () => frame.toggleHelp() });
 frame.addButton({ area: 'action', id: 'btn-action', className: 'hidden' });
 frame.addButton({ area: 'action', id: 'btn-sit-sub', className: 'hidden' });
 frame.addButton({ area: 'view', id: 'btn-action-menu', label: t('sample.menu.title'), shortcut: 'menu' });
-frame.addButton({ area: 'view', id: 'btn-photo', label: t('sample.bar.photo'), shortcut: 'photo' });
 frame.addButton({ area: 'view', id: 'btn-view' });
 for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
 for (const element of document.querySelectorAll('[data-t-placeholder]'))
@@ -147,6 +147,7 @@ host.use(playerControl(app, {
   photo: { filePrefix: 'metaroom-sample' }
 }));
 const me = host.plugins.get('player-control');
+host.use(photoPlugin({ label: t('sample.bar.photo') }));
 const { avatar, movement, sitState } = me;
 const player = me.group;
 host.registries.register('debug-pick', 'avatar', () => avatar.root);
@@ -278,7 +279,6 @@ for (const [id, key] of Object.entries(SAMPLE_KEYS))
   host.registries.register('keybind', id, { key, label: t(`sample.keys.${id}`), group: t('sample.settings.other') });
 
 // ---- 設定（画質・キー設定は createMetaroom、表示・アバターは createPlayer、サウンドは audio プラグインが加える） ----
-document.getElementById('btn-settings').addEventListener('click', () => settings.open());
 // ---- アクションメニュー（R） ----
 // 部屋のパネルやチャットを開いている間は開かない
 hooks.guard('menu:open', () => !roomDialog.open && !chatUi.overlay.isOpen());
