@@ -336,7 +336,7 @@ export function createMultiplayer({
   }
   // 参加者の設定より、近くの物の操作を優先する
   host.registries.register('interactable', 'multiplayer-member', {
-    stage: 'fallback',
+    stage: 'last',
     action: () =>
       [...remotes]
         .filter(([id, r]) => members.has(id) && (r.shown !== false || hiddenMembers.has(id)))

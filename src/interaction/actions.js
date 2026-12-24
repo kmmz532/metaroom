@@ -12,6 +12,7 @@
 //   省略: 直接届く操作を自動接近より優先し、同じ区分では距離・視線で選ぶ
 //   first: 手の届く距離にあれば、ほかの操作より優先する。離れているときは、省略した場合と同じく自動接近の候補とする
 //   fallback: 同じ直接操作/自動接近の区分に通常操作がなければ選ぶ
+//   last: 自動接近を含めて、ほかに選べる操作がなければ選ぶ
 //   override: reach の距離にいれば、近くのほかの物より優先する
 //
 // options
@@ -64,11 +65,11 @@ export function createActionFinder({ registries, distanceTo, reach = 1, approach
     if (!best) {
       let bestRank = Infinity;
       let nearest = Number.POSITIVE_INFINITY;
-      // Direct ordinary → direct fallback → approach ordinary → approach fallback.
+      // Direct ordinary → direct fallback → approach ordinary → approach fallback → last.
       // Facing only ranks candidates in the same group; it cannot promote a distant action.
       for (const candidate of list) {
         const { entry, action, distance, direct } = candidate;
-        const rank = (direct ? 0 : 2) + (entry.stage === 'fallback' ? 1 : 0);
+        const rank = entry.stage === 'last' ? 4 : (direct ? 0 : 2) + (entry.stage === 'fallback' ? 1 : 0);
         if (rank > bestRank) continue;
         const score = facing ? distance + ((1 - facing(action.target, action)) / 2) * FACING_PENALTY : distance;
         if (rank < bestRank || score < nearest) {

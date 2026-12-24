@@ -45,25 +45,54 @@ JSは2種類ある。公開API・CSS（`metaroom.min.css` 共通）は同じで�
   アイコン（Font Awesome）とフォントの読み込みも含まれる
 - 例: [examples/script-tag](../examples/script-tag/README.md)
 
-## ブロック1個の部屋（最小のHTML）
+## 最小のワールド
 
-そのまま1ファイルに保存すれば動く最小形。当たり判定付きのブロックが
-1個置いてあり、歩いて近づいたりジャンプして乗ったりできる。
+次の2つのファイルを同じフォルダーに保存し、`index.html` をダブルクリックで開く。サーバーは不要である。
 
 ```html
+<!-- index.html -->
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css">
 <div id="canvas-container"></div>
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
+<script src="cafe.js"></script>
 <script>
-  const app = Metaroom.createMetaroom({ title: 'my room' });
-  app.addBox({ position: [0, 0.5, -3], color: 0x39d5ff });
+  const app = Metaroom.createMetaroom({ title: 'my room', plugins: [pluginCafe()] });
   Metaroom.createPlayer(app);
   app.start();
 </script>
 ```
+
+```js
+// cafe.js
+function pluginCafe() {
+  return {
+    id: 'cafe',
+    setup(context) {
+      context.addFloor({ size: [8, 8], color: 0x9a7350 });
+      context.addBox({ position: [0, 0.5, -3], color: 0x39d5ff }); // 当たり判定付き
+    }
+  };
+}
+```
+
+参加者全員で共有する物を置いた例は [examples/script-tag](../examples/script-tag/README.md) にある。
+
+### プラグインの書き方（推奨）
+
+- 関数名は `pluginCafe` のように `plugin` で始める。普通の `<script>` では、すべてのファイルが名前を共有するためである。
+- `class` と定数は関数の中に書く。
+- ファイル名は自由とする。
+- 後から登録する場合は `app.host.use(pluginCafe())` とする。
+
+### ファイルから直接開く場合の制限
+
+- URLで指定したプラグイン（`plugins: ['./cafe.js']`）は読み込めない。普通の `<script src>` で読み込む。
+- 自分のフォルダーにある画像・モデル・音声は、ブラウザーが読み込みを拒否する場合がある。`https:` の素材は、配信側が許可していれば使用できる。
+
+制限を避けるには、ページを https か localhost で配信する。
 
 配信ファイルは最大4時間キャッシュされる。直したはずなのに古い動きのときは、
 ページのURLではなく JS と CSS の両方のURLに同じ `?v=2` のような値を付けて
@@ -128,14 +157,15 @@ const app = Metaroom.createMetaroom({
 
 ## プラグインをURLで読み込む
 
-プラグインはURLで指定できる。`createMetaroom` の `plugins` に並べるか、
-後から `app.loadPlugin(url, options)` で足す。
+公開されているプラグインは、URLで指定する。`plugins` には、URLとプラグインそのものを混ぜて書ける。
+ページは https か localhost で配信する。
 
 ```html
 <script>
   const app = Metaroom.createMetaroom({
     title: 'my room',
     plugins: [
+      pluginCafe(),
       './my-plugin.js', // 相対URLはこのページ基準
       { url: 'https://example.com/other-plugin.js', options: { /* 設定 */ } }
     ]
@@ -148,7 +178,7 @@ const app = Metaroom.createMetaroom({
 </script>
 ```
 
-- `plugins` は書いた順に読み込むので、`requires` のあるプラグインは
+- `plugins` は書いた順に登録するので、`requires` のあるプラグインは
   依存先を先に書く。読み込みは非同期で `app.start()` を待たせない。
   完了を待つ場合は `await app.pluginsReady`（プラグインidの配列）。
   待たない場合も、失敗はコンソールに理由付きで出る。
@@ -204,8 +234,23 @@ script版の配布物の版（`Metaroom.VERSION`、現在 `0.0.1`）とは別の
   （`Access-Control-Allow-Origin`）が要る。取得に失敗した場合は
   URL・CORS・ネットワークの確認を促す理由付きエラーになる。
 
-例は [examples/script-tag](../examples/script-tag/README.md)
-（同梱の `plugin.js` を読み込む）。
+## 部屋・出入口・持てる物
+
+npm版で `metaroom/plugins/…` から読み込む部品のうち、次のものは `Metaroom` に入っている。使い方はnpm版と同じである。
+
+| 名前 | 内容 |
+|---|---|
+| `Metaroom.portalPlugin` | [部屋間の出入口](plugin-api.md#部屋間の移動portal) |
+| `Metaroom.Holdable` / `Metaroom.Rolling` | [持てる物・転がる物の部品](plugin-api.md#部品を付ける) |
+| `Metaroom.EntityObject` / `Metaroom.ObjectView` | [共有する物](plugin-api.md#共有する物) |
+
+出入口は `createPlayer` の後に登録する。`plugins` に書いた場合は、自動でその順番になる。
+
+```js
+const app = Metaroom.createMetaroom({
+  plugins: [pluginCafe(), Metaroom.portalPlugin({ portals: [/* 出入口 */] })]
+});
+```
 
 ## スクリーン／ホログラム
 
@@ -243,7 +288,7 @@ app.addBox({ position: [0, 0.5, -3], color: 0x39d5ff });          // 箱（上�
 app.addBox({ size: [2, 1, 1], position: [3, 0.5, -3], color: '#ff8800' });
 app.addSphere({ radius: 0.5, position: [-2, 0.5, -3] });          // 球
 app.addCylinder({ radius: 0.4, height: 1.2, position: [0, 0.6, -6] }); // 柱
-app.addFloor({ size: [10, 10], color: 0x334155 });                // 床の板（判定なし）
+app.addFloor({ size: [10, 10], color: 0x334155 });                // 床の板。[幅, 奥行き]（判定なし）
 const block = app.addBox({ collider: false });                    // 判定なしもできる
 block.dispose();                                                  // 消す
 ```

@@ -97,7 +97,7 @@ Vite のプラグイン `metaroomPlugins({ dir, configDir, exclude })` は、`pl
 
 ### URLから読み込む（script版）
 
-script版では、プラグインをURLで指定できる。
+公開されているプラグインは、URLで指定できる。`plugins` には、`pluginCafe()` のようなプラグインそのものも混ぜて書ける。
 
 ```js
 const app = Metaroom.createMetaroom({ plugins: ['./my-plugin.js'] });
@@ -115,7 +115,7 @@ const { id, api } = await app.loadPlugin('https://example.com/other.js', { /* op
 プラグイン側はESモジュールで、default export にプラグインか、それを返す関数を置く。
 読み込んだコードはページと同じ権限で動く（サンドボックスではない）ため、
 信頼できるURLだけを指定する。読み込めるのは https（開発時は localhost の http も可）
-だけで、別オリジンにはCORS許可が要る。詳しくは [script-tag.md](script-tag.md)。
+だけで、別オリジンにはCORS許可が要る。ファイルから直接開いたページ（`file://`）では、普通の `<script src>` で読み込む。詳しくは [script-tag.md](script-tag.md)。
 ホストを直接使う場合は `createPluginUrlLoader(host)` で同じ読み込み道具を作れる。
 
 - 設定の名前は、パスのフォルダー名（`plugins/<名前>/index.js`）とする。各モジュールの `default` を `config[名前]` のオプションで呼び、プラグインを作る。
@@ -236,6 +236,8 @@ createPlayer は、今いる部屋の範囲にプレイヤーとカメラを収�
 | 省略 | 届く距離の中で最も近いものを選ぶ。同じ距離なら先に登録したもの |
 | `override` | `reach` の距離にいれば、近くのほかの物より優先する |
 | `first` | ほかの操作より先に判定する |
+| `fallback` | 届く距離（または自動接近の範囲）に、ほかの操作がなければ選ぶ |
+| `last` | 自動接近を含めて、ほかに選べる操作がなければ選ぶ |
 
 操作の選択は `createActions` が行う（後述）。
 
@@ -513,8 +515,10 @@ host.use(codeLab({ x, z, group, examples, challenges, evaluateChallenge }));
 `multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有を扱い、`context.entities` に置いた物を参加者間で共有する。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・部屋・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していない部屋にいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。`hostCharacter(id, read)` は、ホストが動かす、参加者ではない人物（AIの仲間など）を登録する。`read()` はホストで今の `{ position, heading, pose, action }` を返し、いない間は `null` を返す。状態は参加者と同じ形式と検査で送り、ほかの参加者は戻り値の `received()` で最後に届いた状態を得る。人数・一覧・アバターの共有には含めない。全員が同じ `id` で登録する。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
 
 ```js
-host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.toolbar') }));
+host.use(multiplayer({ idPrefix: 'my-room-' }));
 ```
+
+上部バーに「マルチ」のボタンが付く。置き先を変える場合は `toolbar` に要素を、付けない場合は `null` を指定する。
 
 通信プロトコル12は ±32 m の短いフレームと ±2048 m の拡張フレーム（1 mm 精度、6 byte増）を使い分ける。受信範囲の既定は ±32 m のまま。広いワールドは `bounds: {x:2048,yMin:-32,yMax:32,z:2048}` のように明示する。旧プロトコル11の参加者とは互換性がないため、同一セッション内では全員を更新する。
 
@@ -744,7 +748,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 | `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない。`{ sit: fn }` のようにオブジェクトを渡すと、同じ ID の操作を差し替える（`null` で登録しない） |
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
 | `input` | `false` のとき、キー・Esc・右クリック・タッチのボタン（`btn-touch-jump`・`btn-touch-sit`・`btn-touch-prone`・`btn-touch-crouch`）・照準を扱わない。`{ crosshair: false, touchButtons: { id: 要素の ID } }` で変えられる（要素の ID に `null` を渡すとそのボタンを扱わない）。`viewButton`（既定 `btn-view`）は、押すと視点を切り替え、今の視点を表示するボタン。要素が無ければ右下のボタン列（frame の `view` 領域）へ自動で足され、既にあればそれを使う。`null` で出さない。`photoButton`（既定 `btn-photo`）の要素は、押すと写真モードを切り替える。2本指のピンチでズームし、クリックで腕を振る |
-| `interaction` | `false` のとき、近くの操作を扱わない。既定では、登録先 `interactable` から届く距離（`reach`。既定 1.5 m。座っている間は `seatedReach`）の操作を選んで `button`（既定 `btn-action`）に案内し、操作 `interact` で実行する。`approachRange`（既定 2.5 m）以内なら、届かない操作も案内し、実行するとアバターが対象へ自動接近してから操作する。移動入力を行うと接近を中止する。座っている間は `seatedOk` の操作だけを選び、`standButton`（既定 `btn-sit-sub`）に「立つ」を出す。`seats` の椅子に座る操作も登録する（`seats: false` で登録しない） |
+| `interaction` | `false` のとき、近くの操作を扱わない。既定では、登録先 `interactable` から届く距離（`reach`。既定 1.5 m。座っている間は `seatedReach`）の操作を選んで `button`（要素の `id`。既定 `btn-action`）に案内する。要素がなければ作成し、`null` を指定すると案内を出さない。案内のボタン・右クリック・操作 `interact` で実行する。`interact` にキーを割り当てる場合は `context.register('keybind', 'interact', { key: 'KeyE', label: '操作' })` とする。`approachRange`（既定 2.5 m）以内なら、届かない操作も案内し、実行するとアバターが対象へ自動接近してから操作する。移動入力を行うと接近を中止する。座っている間は `seatedOk` の操作だけを選び、`standButton`（既定 `btn-sit-sub`）に「立つ」を出す。`seats` の椅子に座る操作も登録する（`seats: false` で登録しない） |
 | `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」を含む）とする。「アバター」では、標準アバター（`avatar.defaultModels` に指定したモデル `{ id, name, url, height }` の配列。`name` は省略できる）、レガシーアバター（箱を組み合わせたもの）、ファイルの読み込みと、パーツの表示を選ぶ。プラグインはグループ `avatar`・`tools` に項目を加えられる |
 | `avatar`・`movement`・`sitting`・`view`・`look`・`keyboard`・`photo`・`faceTracking` | 各部品のオプションの上書き |
 | `view` | 上記に加え、`hideAvatar()`（アバターを隠す間は `true`）・`override(dt)`（`true` を返すとカメラを置かない）・`showArms()`（`false` の間は1人称の腕を重ねない） |
@@ -758,7 +762,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 
 | 関数 | 内容 |
 |---|---|
-| `update(dt)` | 移動・ポーズ・カメラ・描画を行い、`true` を返す。 `app.start((dt) => player.update(dt))` で使用する |
+| `update(dt)` | 移動・ポーズ・カメラ・描画を行い、`true` を返す。既定では自動で呼ばれるため、呼び出しは不要。自分で呼ぶ場合は `autoUpdate: false` を指定する |
 | `dispose()` | 入力・写真モード・顔追跡・近接操作・メニュー/設定登録・予約・Presentation Lease・Avatar資源を解放し、進行中のAvatar準備を終了させてPlayerのScene Groupを外す。アプリ終了時は `app.dispose()` から呼ばれる |
 | `updateFirstPersonPose(dt)` | 1人称で腕を振るときの腕の向きを、カメラを置いた後に決める |
 | `updateBrows()` | 透け眉の表示を更新する |
@@ -824,7 +828,7 @@ import { EntityObject, ObjectView } from 'metaroom';
 
 class Lamp extends EntityObject {
   static state = { on: true };
-  static actions = { toggle: { label: '点灯切替' } };
+  static actions = { toggle: { label: '切り替える' } };
   toggle() { this.state.on = !this.state.on; }
 }
 
@@ -835,21 +839,21 @@ class LampView extends ObjectView {
 
 // setup(context) の中
 const lamp = new Lamp();
-context.entities.place('lamp', lamp, { position, view: new LampView(lamp), label: 'ランプ' });
+context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(lamp), label: 'ランプ' });
 ```
 
 - `static state` は最初の状態とする。JSONにできる値だけを入れる。共有・保存されるのは `state` と位置・向き・速度だけである。全員に届くため、秘密の値は[`static secret`](#参加者に見せない状態)に入れる。
-- `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞）、`reach`（操作を実行できる距離、既定 1.6 m。`Infinity` は距離制限なし。操作案内の表示可否とは独立）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
+- `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞。`place` の `label` と並べて「切り替える ランプ」と表示する）、`reach`（操作を実行できる距離、既定 1.6 m。`Infinity` は距離制限なし。操作案内の表示可否とは独立）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
 - 操作を断る場合は `return this.refuse('理由')` とする。理由は操作した参加者へ通知される。
 - 時間で変化する物は `tick(dt)` に書く。静止中に処理を止めるため、必要な間だけ `true` を返す `awake()` を併せて書く。
 - 状態と位置を変更できるのは、操作・`tick`・`playerLeft(player)` の中だけである。外から変更するとエラーになる。
 - 規則の中では `Math.random()` と現在時刻を使用せず、`this.world.random()` と `this.world.time`（秒）を使用する。Three.jsとDOMにも依存しない。規則の中で例外が発生すると、変更は取り消される。
-- 継承した `state` と `actions` は親の分と合わさる。複数の種類の物に付ける動作は `Component` を継承して書き、物の `components` に並べる。付属の部品に `metaroom/plugins/objects/holdable.js`（持つ・置く・投げる）と `metaroom/plugins/objects/rolling.js`（転がる）がある。
+- 継承した `state` と `actions` は親の分と合わさる。複数の種類の物に付ける動作は[部品](#部品を付ける)にする。
 - 音などの一時的な表示は、状態に回数を持たせ、`update()` で変化を検出して出す。
 
 | 名前 | 内容 |
 |---|---|
-| `place(id, 物, { position, yaw, state, view, parent, label, prompts, onChange })` | 物を置く。`position` は世界座標とする。`state` は最初の状態の上書き（保存した内容の復元等）とする。参加中の部屋では、届いた状態を優先する。`onChange(物)` は状態か位置が変わった場合に呼ぶ。見た目のない物（共有するURL等）で、画面を状態に合わせるために使用する。`id` は全員で同じ値とする。`prompts: false` で操作の案内を出さない。取り除く関数を返し、プラグインを外すと自動で取り除く |
+| `place(id, 物, { position, yaw, state, view, parent, label, prompts, onChange })` | 物を置く。`position` は世界座標とし、`[x, y, z]`・`{ x, y, z }`・`THREE.Vector3` のいずれかで指定する（省略すると原点）。`state` は最初の状態の上書き（保存した内容の復元等）とする。参加中の部屋では、届いた状態を優先する。`onChange(物)` は状態か位置が変わった場合に呼ぶ。見た目のない物（共有するURL等）で、画面を状態に合わせるために使用する。`id` は全員で同じ値とする。`prompts: false` で操作の案内を出さない。取り除く関数を返し、プラグインを外すと自動で取り除く |
 | `perform(物または id, 操作名, 値)` | 操作を実行する。自分の画面での結果 `{ ok, reason }` を返す。ほかの参加者と競合した場合は、後から確定した状態へ戻る |
 | `point(名前, read)` | 自分の体の点を追加する。`read()` は世界座標か、使用しない間は `null` を返す。規則では `follow(player.point(名前))` で物を追従させ、`player.at(名前)` で位置を読む。`rightHand` は標準で使用できる。操作している本人の画面とHost以外では、`player.at()` は `null` になる |
 | `get(id)` / `selfId` | 置いた物 / 自分の参加者ID |
@@ -862,6 +866,46 @@ context.entities.place('lamp', lamp, { position, view: new LampView(lamp), label
 
 ルームへの参加・退出の際、参加者が持っている物は手を離れる。物は、全員の画面で同じ `id` と同じ `class` で置く。
 
+### 部品を付ける
+
+複数の種類の物に付ける動作は、`Component` を継承した部品にする。物の `components` に、作成した部品を並べる。`static` は付けない。
+
+```js
+import { EntityObject } from 'metaroom';
+import { Holdable } from 'metaroom/plugins/objects/holdable.js';
+
+class WateringCan extends EntityObject {
+  components = [new Holdable()];
+}
+```
+
+部品の `state` と `actions` は、付けた物のものとして共有・案内される。物から部品を参照する場合は `this.component(Holdable)`、部品から物を参照する場合は `this.object` とする。
+
+| 付属の部品 | 内容 |
+|---|---|
+| `metaroom/plugins/objects/holdable.js` の `Holdable({ throwSpeed, throwLift, offset })` | 持つ・置く・投げる。持っている参加者は `state.heldBy` |
+| `metaroom/plugins/objects/rolling.js` の `Rolling({ radius, bounce, friction, colliders, bounds })` | 落下し、弾んで転がる |
+
+### 規則のテスト
+
+規則は、画面なしでNodeから実行できる。
+
+```js
+import { EntityWorld } from 'metaroom/world';
+
+const world = new EntityWorld();
+const faucet = world.add('faucet', new Faucet());
+world.join('p', { position: { x: 0, y: 0, z: 0 }, yaw: 0, points: {} });
+world.perform('p', { id: 'faucet', name: 'toggle' }); // { ok: true } または { ok: false, reason }
+
+for (let i = 0; i < 30; i++) world.step(); // 1回で1/30秒進む。30回で1秒
+
+world.define('pot', Pot, { canSpawn, canRemove }); // context.entities.define と同じ指定
+const { id } = world.perform('p', { spawn: 'pot', position: { x: 1, y: 0, z: 0 } });
+world.object(id); // 増やした物
+world.perform('p', { remove: id });
+```
+
 ### 物の追加・削除
 
 数が決まっている物は `place` で置く。途中で増減する物は、全員の画面で種類を `define` し、`spawn` で増やす。
@@ -873,7 +917,7 @@ const { ok, object } = await context.entities.spawn('box', { position });
 await context.entities.remove(object);
 ```
 
-規則の中では `this.world` を使用する。結果を待つ必要はない。
+規則の中では `this.world` を使用する。結果を待つ必要はなく、`this.world.spawn()` は増やした物をそのまま返す。
 
 ```js
 class Dispenser extends EntityObject {
@@ -981,7 +1025,43 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 
 ### 部屋間の移動（portal）
 
-`portal` は `room` 登録先に登録した部屋を出入口で接続する。現在地は `portal.room()` / `portal.setRoom(id)`、出入口の接続先は `rooms: [部屋, 部屋]`。出入口は歩いて通過する形式と、`teleport: true` で即時移動する形式を選べる。`prepare` / `finish` でドアの開閉などの演出を差し込める。到着地点は `destination(from)` で直接返すか、`destinationRef(from)` でDestination（`{ worldId, roomId, spawnId }`）を指し、`destinations`（`createDestinationRegistry()`）の登録側に位置・向きを決めさせる。解決できない場合や演出が例外を出した場合はその場に留まり、利用者へ通知して `portal:failed` で理由を渡す。APIの実装は `src/plugins/portal/index.js`。
+登録した部屋を出入口で接続する。`createPlayer` の後に登録する。
+
+```js
+import portal from 'metaroom/plugins/portal'; // script版では Metaroom.portalPlugin
+
+// setup(context) の中。2つの部屋を x = 4 の壁の開口部でつなぐ
+context.register('room', 'cafe', { bounds: { minX: -4, maxX: 4, minZ: -3, maxZ: 3 } });
+context.register('room', 'storage', { bounds: { minX: 4, maxX: 9, minZ: -3, maxZ: 3 } });
+
+// createPlayer の後
+host.use(portal({
+  portals: [{
+    id: 'storage-door',
+    rooms: ['cafe', 'storage'],
+    anchor: [4, 1, 0],
+    reach: 1.3,
+    verb: '通る',
+    name: '倉庫の入口',
+    destination: (from) => ({ x: from === 'cafe' ? 5 : 3, z: 0 })
+  }]
+}));
+```
+
+| 出入口の項目 | 内容 |
+|---|---|
+| `id` / `rooms` | 一意の名前 / つなぐ2つの部屋の `id` |
+| `anchor` | 近づく位置。`[x, y, z]`・`{ x, z }`・three.jsのオブジェクト |
+| `destination(from)` | 通り抜けた先の `{ x, z }`。`from` は出発した部屋 |
+| `destinationRef(from)` | `destination` の代わりに、Destination（`{ worldId, roomId, spawnId }`）を返す。`portal` の `destinations`（`createDestinationRegistry()`）の登録側が位置と向きを決める |
+| `reach` / `approachRange` | 使用できる距離（既定 0.62 m）/ 案内する距離（既定 2.5 m） |
+| `verb` / `name` | 案内の文言 |
+| `auto` | `true` で、`reach` に入ると操作なしで通る |
+| `teleport` / `facing(from)` | `true` で、歩かずに移動する / 移動した後の向き |
+| `prepare(dt, info)` / `finish(dt, info)` | 通る前と後の演出。終了時に `true` を返す |
+| `canUse()` / `waypoint(from, position, destination)` | 使用できる条件 / 途中で向かう位置 |
+
+最初の部屋は `room` で指定する（省略すると最初に登録した部屋）。登録後の追加は `host.plugins.get('portal').add(出入口)`、現在地は `room()` / `setRoom(id)` とする。到着地点が決まらない場合や演出が例外を出した場合はその場に留まり、利用者へ通知して `portal:failed` で理由を渡す。
 
 ### 物体表面の画面（screen / monitor）
 

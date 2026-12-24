@@ -8,11 +8,10 @@ Metaroomが目指す方向や将来の設計案は [v2設計資料](docs/v2/READ
 
 ## 制作者の入口
 
-装置を1つ作るところから始める場合:
+- ビルドなしで始める場合: [examples/script-tag](examples/script-tag/README.md) — HTMLをダブルクリックで開ける例
+- npm版で始める場合: [examples/minimal-world](examples/minimal-world/README.md) — コピーして `npm install` で起動できる雛形
 
-1. [examples/minimal-world](examples/minimal-world/README.md) — 公開入口 `metaroom/world` だけを使う最小例（コピーして開始）
-2. [World Runtime](docs/world-runtime.md) の「現在使える公開入口」 — 最小実行例・拒否の理由
-3. [プラグインAPI](docs/plugin-api.md) — Plugin Host・Hook・Registry
+物・部屋・出入口の作り方は [プラグインAPI](docs/plugin-api.md)、画面なしの実行と拒否の理由は [World Runtime](docs/world-runtime.md) の「現在使える公開入口」に記載する。
 
 ## 主な機能
 
@@ -42,6 +41,7 @@ Metaroomが目指す方向や将来の設計案は [v2設計資料](docs/v2/READ
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
+  Metaroom.createPlayer(app);
   app.start();
 </script>
 ```

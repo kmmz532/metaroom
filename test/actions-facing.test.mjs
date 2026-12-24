@@ -76,3 +76,15 @@ test('ordinary direct actions retain priority over direct fallback actions', () 
   });
   assert.equal(finder.find(), direct);
 });
+
+test('last is chosen only when nothing else is reachable or approachable', () => {
+  const last = { target: { x: 0, z: 0.2 }, verb: 'last', run() {} };
+  const object = { target: { x: 0, z: -2 }, verb: 'object', run() {} };
+  const entries = new Map([['last', { stage: 'last', action: () => last }], ['object', { action: () => object }]]);
+  const finder = createActionFinder({
+    registries: registered(entries), reach: 1.2, approachRange: 2.5, distanceTo: (target) => Math.hypot(target.x, target.z)
+  });
+  assert.equal(finder.find(), object);
+  object.target.z = -9;
+  assert.equal(finder.find(), last);
+});

@@ -1,53 +1,10 @@
 # script タグで使う例
 
-ビルドなしで、HTMLファイル1枚から metaroom を使う例。同梱の `plugin.js` を相対URLで読むため、`index.html` は https か localhost で配信して開く（`file://` ではプラグインが読めない）。
+`index.html` をダブルクリックで開くと、小さなカフェが表示される。ビルドとサーバーは不要である。
 
-```html
-<link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css">
-<script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
-<script>
-  const app = Metaroom.createMetaroom({ title: 'my room' });
-  const player = Metaroom.createPlayer(app);
-  app.start();
-</script>
-```
+- `index.html`：ページの本体。metaroomと `cafe.js` を読み込み、アバターを指定する。
+- `cafe.js`：カフェのプラグイン。部屋、壁、テーブルと、参加者全員で共有するランプを置く。
 
-配信した `index.html` をブラウザで開くと、回る箱・ホログラムと標準HUD（topbarなど）が見える。チャット・マルチプレイ等の既定プラグインも入る（[docs/script-tag.md](../../docs/script-tag.md) の「既定プラグイン」）。
-既定の明るさが入るのでライトは足さなくてよい。詳しくは
-[docs/script-tag.md](../../docs/script-tag.md)。
-見た目は `metaroom.min.css` を `<link>` で読み込む。`Metaroom` には通常の入口
-（`createMetaroom` など）に加えて `THREE`、`createScreen`、`createHologram` が入っている。
+ランプに近づいて操作すると、点灯と消灯が切り替わる。上部の「マルチ」から部屋を作成すると、招待コードで参加した人にも同じ状態が表示される。
 
-アバターも使える。VRMのURLを直接指定する:
-
-```html
-<script>
-  const app = Metaroom.createMetaroom({ title: 'my room' });
-  const player = Metaroom.createPlayer(app, {
-    avatar: { defaultModels: [
-      { id: 'mine', name: 'Mine', height: 1.545,
-        url: 'https://example.com/my-avatar.vrm' }
-    ] }
-  });
-  app.start();
-</script>
-```
-
-デフォルトアバターは本体に付属しない。使いたい場合だけ別タグ
-`metaroom-default-avatars.min.js` を追加で読み込み、
-`MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS` を渡す。
-
-スマホ用スティックとタッチボタン、毎フレームの更新は `createPlayer(app)` の既定で自動（HTMLに同じidの要素を書いておけばそれが使われる。要らなければ `touchControls: false` / `autoUpdate: false`）。
-
-プラグインはURLで指定できる。`index.html` は同梱の `plugin.js`（topbarに
-helloボタンを足す例）を読み込んでいる:
-
-```js
-const app = Metaroom.createMetaroom({ title: 'my room', plugins: ['./plugin.js'] });
-await app.pluginsReady; // 読み込み完了（失敗は理由付きでreject）
-// 後から足す場合: await app.loadPlugin('https://example.com/my-plugin.js', { /* options */ });
-```
-
-プラグイン側はESモジュールで、default export にプラグイン
-（`{ id, setup }`）か、それを返す関数を置く。詳しくは
-[docs/script-tag.md](../../docs/script-tag.md)。
+書き方と、ファイルから直接開く場合の制限は [docs/script-tag.md](../../docs/script-tag.md) に記載する。

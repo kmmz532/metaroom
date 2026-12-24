@@ -9,6 +9,12 @@ on:
       - 'experiments/v2-baseline/**'
       - 'scripts/verify-world-snapshot-browser.mjs'
       - 'scripts/verify-baseline-play-browser.mjs'
+      - 'scripts/verify-script-tag-browser.mjs'
+      - 'examples/script-tag/**'
+      - 'src/bundle*.js'
+      - 'src/plugin-url.js'
+      - 'src/default-plugins.js'
+      - 'src/plugins/multiplayer/**'
       - 'src/player/**'
       - 'src/interaction/**'
       - 'src/input/**'
@@ -26,6 +32,12 @@ on:
       - 'experiments/v2-baseline/**'
       - 'scripts/verify-world-snapshot-browser.mjs'
       - 'scripts/verify-baseline-play-browser.mjs'
+      - 'scripts/verify-script-tag-browser.mjs'
+      - 'examples/script-tag/**'
+      - 'src/bundle*.js'
+      - 'src/plugin-url.js'
+      - 'src/default-plugins.js'
+      - 'src/plugins/multiplayer/**'
       - 'src/player/**'
       - 'src/interaction/**'
       - 'src/input/**'
@@ -43,7 +55,7 @@ permissions:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -64,3 +76,8 @@ jobs:
         run: |
           export METAROOM_PLAYWRIGHT_MODULE="$RUNNER_TEMP/metaroom-browser/node_modules/playwright/index.mjs"
           node scripts/verify-baseline-play-browser.mjs
+      - name: Verify the script-tag example opened from a file
+        run: |
+          export METAROOM_PLAYWRIGHT_MODULE="$RUNNER_TEMP/metaroom-browser/node_modules/playwright/index.mjs"
+          npm run bundle:build
+          node scripts/verify-script-tag-browser.mjs

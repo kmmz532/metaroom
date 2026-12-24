@@ -8,7 +8,7 @@
 
 ## 現在使える公開入口（metaroom/world）
 
-論理World層はThree.jsとDOMに依存せず、Nodeでも使用できる。公開入口は `metaroom/world` とし、内部のファイルパスを直接importしない。リポジトリ外のプロジェクトからは、このリポジトリをcloneして `npm link` またはworkspace参照で使用する（npm公開は未定）。
+論理World層はThree.jsとDOMに依存せず、Nodeでも使用できる。公開入口は `metaroom/world` とし、内部のファイルパスを直接importしない。リポジトリ外のプロジェクトを始める場合は、[雛形](../examples/minimal-world/README.md)をコピーする。
 
 ```js
 import { EntityObject, EntityWorld } from 'metaroom/world';

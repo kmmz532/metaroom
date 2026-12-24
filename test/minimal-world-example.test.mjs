@@ -49,3 +49,11 @@ test('minimal plugin example places its device through the public context only',
   host.unload('example.counter');
   assert.equal(world.object('example.counter'), undefined);
 });
+
+test('the README installs the same companion versions as this repository', () => {
+  const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const readme = read('../examples/minimal-world/README.md');
+  const own = JSON.parse(read('../package.json')).devDependencies;
+  for (const name of ['@metaroom/avatar', '@metaroom/p2p']) assert.ok(readme.includes(` ${own[name]}`), name);
+  for (const name of ['three', '@pixiv/three-vrm', 'peerjs', 'vite']) assert.ok(readme.includes(` ${name}@${own[name]}`), name);
+});
