@@ -163,3 +163,31 @@ test('core bundle plugins option rejects default-plugin settings with a reason',
     /plugins\.options は全部入り版/
   );
 });
+
+test('built bundle css is checked for default-plugin styles after overwrite', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { checkBundleCss } = await import('../scripts/check-bundle-css.mjs');
+  const pkg = JSON.parse(read('package.json'));
+  // 全部入り→軽い版の順で同じ metaroom.min.css を上書きするので、
+  // ビルドの最後に中身を確かめる
+  assert.match(pkg.scripts['bundle:build'], /check-bundle-css\.mjs dist-bundle$/);
+  assert.match(pkg.scripts['sample:build'], /check-bundle-css\.mjs dist-sample$/);
+
+  const dir = mkdtempSync(join(tmpdir(), 'metaroom-css-'));
+  const withChat = '.chat-overlay{position:fixed}.chat-overlay-form{display:none}';
+  writeFileSync(join(dir, 'metaroom.min.css'), withChat);
+  mkdirSync(join(dir, 'latest'));
+  writeFileSync(join(dir, 'latest', 'metaroom.min.css'), withChat);
+  assert.equal(checkBundleCss(dir, pkg.version), withChat.length);
+
+  // chat分が上書きで消えたら理由付きで失敗する
+  writeFileSync(join(dir, 'metaroom.min.css'), '.side-dialog{display:block}');
+  writeFileSync(join(dir, 'latest', 'metaroom.min.css'), '.side-dialog{display:block}');
+  assert.throws(() => checkBundleCss(dir, pkg.version), /chat-overlay/);
+
+  // latest/ の写しだけ古い場合も失敗する
+  writeFileSync(join(dir, 'metaroom.min.css'), withChat);
+  assert.throws(() => checkBundleCss(dir, pkg.version), /食い違います/);
+});

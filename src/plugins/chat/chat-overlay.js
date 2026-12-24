@@ -9,7 +9,9 @@ export function createChatOverlay({ config, t, onSend, renderMessage = (parent, 
   root.setAttribute('aria-label', t('chat.label'));
   const log = el('ol', 'chat-overlay-log');
   log.setAttribute('aria-live', 'polite');
-  const form = el('form', 'chat-overlay-form');
+  // 閉じている間は hidden 属性でも隠す。CSS（metaroom.min.css）が
+  // 古いキャッシュや未読込でも、素の入力欄が左上に出ないようにする
+  const form = el('form', 'chat-overlay-form', { hidden: true });
   const input = el('input', 'chat-overlay-input', {
     type: 'text',
     maxLength: config.maxLength,
@@ -48,6 +50,7 @@ export function createChatOverlay({ config, t, onSend, renderMessage = (parent, 
     isOpen = true;
     document.exitPointerLock?.();
     root.classList.add('is-open');
+    form.hidden = false;
     input.value = '';
     updateHint();
     // 開くキーの文字が入力欄に入らないよう、次のフレームで移る
@@ -59,6 +62,7 @@ export function createChatOverlay({ config, t, onSend, renderMessage = (parent, 
     if (!isOpen) return;
     isOpen = false;
     root.classList.remove('is-open');
+    form.hidden = true;
     input.blur();
     log.scrollTop = log.scrollHeight;
   };
