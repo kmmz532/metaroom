@@ -61,7 +61,7 @@ const ELEMENT_KEYS = {
 const STYLE_KEYS = ['fill', 'stroke', 'color', 'fontScale', 'radius'];
 const OPTION_KEYS = ['group', 'position', 'rotationY', 'width', 'height', 'hooks',
   'camera', 'reach', 'canClick', 'accent', 'sides', 'opacity', 'background',
-  'floating', 'glow', 'pedestal', 'onElement'];
+  'floating', 'glow', 'pedestal', 'includeTransparentOccluders', 'onElement'];
 
 function rejectUnknownKeys(object, allowed, what) {
   for (const key of Object.keys(object))
@@ -439,6 +439,7 @@ export function createScreen(options = {}) {
     floating = false,
     glow: showGlow = false,
     pedestal = false,
+    includeTransparentOccluders = false,
     onElement = null
   } = options;
   if (!group?.add) throw new Error('screen: group is required');
@@ -759,7 +760,7 @@ export function createScreen(options = {}) {
       if (!object.isMesh || !object.visible) return;
       for (let node = object; node; node = node.parent) if (node === root) return;
       const materials = Array.isArray(object.material) ? object.material : [object.material];
-      if (materials.length && materials.every((material) => material?.transparent && (material.opacity ?? 1) < 0.95)) return;
+      if (!includeTransparentOccluders && materials.length && materials.every((material) => material?.transparent && (material.opacity ?? 1) < 0.95)) return;
       blockers.push(object);
     });
     currentCamera.updateMatrixWorld?.();
