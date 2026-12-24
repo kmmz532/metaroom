@@ -94,7 +94,7 @@ WorldActionは要求、Eventは確定後の出来事、Stateは現在の論理�
 
 `src/world/world-runtime.js` の `WorldRuntime` が、World ID、Object ID / Type ID、個体ごとのVersionと不変のStateを所有する。Three.js・DOM・Plugin Host・Transportには依存しない。各型のルールは登録時にState validatorとWorldAction handlerを渡す。基準Worldの扉については `experiments/v2-baseline/device-state.js` が型固有のルールを定義し、Coreに扉固有の条件を追加しない。
 
-- `registerObject({ id, typeId, initialState, validate, actions })`：初期Stateを検証して独立した個体を登録。ルール定義と保存・通信対象のデータを分ける。
+- `registerObject({ id, typeId, initialState, validate, actions })`：初期Stateを検証して固定個体を登録。`registerObjectType` / `createObject` / `removeObject` で再利用型から動的個体を生成・破棄する。
 - `read(id)`：凍結された `{ id, typeId, version, state }` を返す。直接変更はできない。
 - `applyAction({ worldId, objectId, actionType, expectedVersion, payload })`：`actionType` はWorldActionの種類を表し、対象、Version、payload、変更後Stateを検証する。成功時にStateとVersionを確定してEventを通知する。拒否は言語非依存のcodeを返し、State/Versionを変更しない。同じStateを返す明示的なno-opはVersionを進めない。
 - `subscribe(listener)`：確定後のEvent（下記のJSON契約）を購読する。解除関数を返す。通知の失敗では確定済みStateを戻さず、失敗数を実行結果に含める。WorldAction中の再入実行は拒否する。
@@ -115,15 +115,15 @@ Local proofの公開契約を以下に固定する。DTOはJSONデータであ�
 - 拒否は `{ ok: false, code }`、no-opは `{ ok: true, changed: false, object }`、確定変更は `{ ok: true, changed: true, object, event, notificationErrors }`。no-op・拒否ではEventを発行しない。通知失敗数はローカル実行結果であり、確定Eventの一部ではない。
 - V2-08ではこの論理契約を維持し、Protocol上の要求ID、接続から確認した送信元、Authority世代、配信順序等を別の通信エンベロープとして検証する。要求DTOへの自己申告の追加で権限を与えない。EventはWorldActionとして再実行しない。通信形式・Version・再送の規則はV2-08で実証する。
 
-基準扉はPluginの個別値やMeshのvisibleを正本とせず、World Runtimeの値から表示・Colliderを再構築する。既存SharedStatesのboolean入口もWorldActionに接続した。ただしこれはローカルの入口であり、送信元・権限・共有順序・重複防止を実装するV2-08の代わりではない。Runtimeの動的オブジェクト破棄、既存Plugin全体への移行は未実装。現時点のデータ上限はローカル試作の値であり、通信相手の認証・権限検証の代わりではない。
+基準扉はPluginの個別値やMeshのvisibleを正本とせず、World Runtimeの値から表示・Colliderを再構築する。既存SharedStatesのboolean入口もWorldActionに接続した。ただしこれはローカルの入口であり、送信元・権限・共有順序・重複防止を実装するV2-08の代わりではない。動的Objectの生成・破棄・Snapshot復元は実装済み。既存Plugin全体のState移行は未実装。現時点のデータ上限はローカル試作の値であり、通信相手の認証・権限検証の代わりではない。
 
 ### V2-06のSnapshot（初期実装）
 
-- `WorldRuntime.createSnapshot()` は不変の論理データを返す。形式は `{ schemaVersion, worldId, definitionVersion, objects: [{ id, typeId, version, state }] }`。形式版、World定義版、各Objectの更新版は独立して扱う。
-- `restoreSnapshot(snapshot)` は固定Object集合を登録した初期化段階（最初のWorldAction・Event購読より前）に限り成功できる。全ObjectのID・Type・Stateを検証し、全件成功時にのみ置換する。復元自体は実行中のEventを発行しない。購読側は復元済みStateから構築する。
+- `WorldRuntime.createSnapshot()` は不変の論理データを返す。schema v2は `{ schemaVersion, worldId, definitionVersion, objects, groups, placements }`。ObjectのState/Version、ObjectGroupの親子階層・ローカルTransform、Object配置を保存する。schema v1はGroupなし・ルート配置として読み込む。
+- `restoreSnapshot(snapshot)` は初期化段階（最初のWorldAction・Event購読より前）に限り成功できる。固定Objectの存在、動的Object Type、全State、Group参照・循環・Transformを検証し、全件成功時にのみ置換する。復元自体は実行中のEventを発行しない。購読側は復元済みStateから構築する。
 - `world-snapshot.js` はJSONの変換・検証・上限を担当する。未知の版、破損、重複IDを拒否する。定義版が異なる場合の自動移行は行わない。
 - `platform/world-snapshot-store.js` はIndexedDBへの保存と取得を担当する。保存版はObjectのVersionとは別で、同一トランザクションで比較し、古い保存版による上書きを拒否する。Runtimeは保存先を知らない。
-- 基準WorldのSave/Export/Importで検証する。Importは別Runtimeで検証してから、明示的確認後に保存・再起動する。壊れた保存は自動初期化・上書きしない。動的Object集合、形式移行、Authority世代を含む復元は今後の課題。
+- 基準WorldのSave/Export/Importで検証する。Importは別Runtimeで検証してから、明示的確認後に保存・再起動する。壊れた保存は自動初期化・上書きしない。Authority世代、保存Storeとschema v2の実ブラウザ統合検証は今後の課題。
 
 ## Transport と Authority
 
