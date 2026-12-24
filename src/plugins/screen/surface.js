@@ -826,8 +826,12 @@ export function createScreen(options = {}) {
     const entries = htmlEntries;
     if (!entries.length) return;
     const key = [currentCamera?.matrixWorld?.elements?.join(','),
+      currentCamera?.projectionMatrix?.elements?.join(','),
       root.matrixWorld.elements.join(','), globalThis.innerWidth,
-      globalThis.innerHeight, group.visible, root.visible,
+      globalThis.innerHeight, globalThis.visualViewport?.width,
+      globalThis.visualViewport?.height, globalThis.visualViewport?.offsetLeft,
+      globalThis.visualViewport?.offsetTop, globalThis.visualViewport?.scale,
+      group.visible, root.visible,
       entries.map(({ rect }) => [rect.x, rect.y, rect.width, rect.height].join(':')).join('|')
     ].join(';');
     const changed = key !== htmlProjectionKey;
