@@ -146,7 +146,7 @@ Groupのデータ候補はGroup ID、Parent ID、子の順序、ローカルTran
 
 ### Clone / Delete
 
-Delete Group（子孫も削除）とUngroupは別操作。複製時はGroupと子孫Objectに新IDを割り当てる。内部参照（接続先、Seat、Controller等）は複製内の対象へ再マッピングし、外部参照は参照種別ごとに扱いを決める。
+Delete Group（子孫も削除）とUngroupは別操作。複製時はGroupと子孫Objectに新IDを割り当てる。動的ObjectのCloneは実装済み。Group/Object IDは呼び出し側が割り当て、型ごとの `cloneState(state, { groupIds, objectIds })` で内部参照を再マッピングする。未定義の参照は自動推測しない。固定登録Objectの複製、外部参照の扱いは未対応。
 
 Groupは通常Entityではない。独立したゲーム状態、権限、ライフサイクルを持つ必要が生じた場合にEntity化を検討する。
 

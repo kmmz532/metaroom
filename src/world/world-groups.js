@@ -1,4 +1,4 @@
-import { validId } from './world-data.js';
+import { immutableData, validId } from './world-data.js';
 
 const MAX_GROUPS = 4096;
 const identity = Object.freeze({
@@ -8,6 +8,7 @@ const fail = code => ({ ok: false, code });
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 
 export function normalizeGroupTransform(input = {}) {
+  input = immutableData(input);
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid group transform');
   const keys = Object.keys(input);
   if (keys.some(key => !['position', 'yaw', 'scale'].includes(key))) throw new Error('Invalid group transform');
@@ -60,6 +61,7 @@ export class WorldGroupRegistry {
     const group = this.#groups.get(id);
     if (!group) throw new Error('Unknown group');
     if (visiting.has(id)) throw new Error('Group cycle');
+    if (visiting.size >= 128) throw new Error('Group hierarchy exceeds depth limit');
     visiting.add(id);
     const parent = group.parentId === null ? identity : this.#groupWorld(group.parentId, visiting);
     visiting.delete(id);
@@ -82,6 +84,9 @@ export class WorldGroupRegistry {
     if (!validId(id) || this.#groups.has(id) || this.#placements.has(id) || this.#groups.size >= MAX_GROUPS)
       throw new Error('Invalid, duplicate, or excessive group ID');
     if (parentId !== null && !this.#groups.has(parentId)) throw new Error('Unknown parent group');
+    let depth = 0;
+    for (let current = parentId; current !== null; current = this.#groups.get(current)?.parentId ?? null)
+      if (++depth >= 128) throw new Error('Group hierarchy exceeds depth limit');
     const record = groupRecord(id, parentId, normalizeGroupTransform(transform));
     this.#groups.set(id, record);
     return record;
@@ -183,6 +188,10 @@ export class WorldGroupRegistry {
       .map(([objectId]) => objectId);
     const groupEntries = [...descendants].map(oldId => [oldId, groupIds[oldId]]);
     const objectEntries = memberObjects.map(oldId => [oldId, objectIds[oldId]]);
+    try {
+      groupIds = immutableData(groupIds);
+      objectIds = immutableData(objectIds);
+    } catch { return fail('invalid-clone-ids'); }
     const plainMap = value => value && typeof value === 'object' && !Array.isArray(value) &&
       (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
     if (!plainMap(groupIds) || !plainMap(objectIds) ||
@@ -243,7 +252,7 @@ export class WorldGroupRegistry {
         let current = group.parentId;
         const visited = new Set([group.id]);
         while (current !== null) {
-          if (visited.has(current)) return fail('invalid-snapshot');
+          if (visited.size >= 128 || visited.has(current)) return fail('invalid-snapshot');
           visited.add(current);
           current = groupMap.get(current)?.parentId ?? null;
         }

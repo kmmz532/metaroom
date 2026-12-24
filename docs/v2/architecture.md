@@ -115,7 +115,7 @@ Local proofの公開契約を以下に固定する。DTOはJSONデータであ�
 - 拒否は `{ ok: false, code }`、no-opは `{ ok: true, changed: false, object }`、確定変更は `{ ok: true, changed: true, object, event, notificationErrors }`。no-op・拒否ではEventを発行しない。通知失敗数はローカル実行結果であり、確定Eventの一部ではない。
 - V2-08ではこの論理契約を維持し、Protocol上の要求ID、接続から確認した送信元、Authority世代、配信順序等を別の通信エンベロープとして検証する。要求DTOへの自己申告の追加で権限を与えない。EventはWorldActionとして再実行しない。通信形式・Version・再送の規則はV2-08で実証する。
 
-基準扉はPluginの個別値やMeshのvisibleを正本とせず、World Runtimeの値から表示・Colliderを再構築する。既存SharedStatesのboolean入口もWorldActionに接続した。ただしこれはローカルの入口であり、送信元・権限・共有順序・重複防止を実装するV2-08の代わりではない。動的Objectの生成・破棄・Snapshot復元は実装済み。既存Plugin全体のState移行は未実装。現時点のデータ上限はローカル試作の値であり、通信相手の認証・権限検証の代わりではない。
+基準扉はPluginの個別値やMeshのvisibleを正本とせず、World Runtimeの値から表示・Colliderを再構築する。既存SharedStatesのboolean入口もWorldActionに接続した。ただしこれはローカルの入口であり、送信元・権限・共有順序・重複防止を実装するV2-08の代わりではない。動的Objectの生成・破棄・Snapshot復元、ObjectGroupの階層・Transform・Reparent・Ungroup・Cloneは実装済み。既存Plugin全体のState移行は未実装。現時点のデータ上限はローカル試作の値であり、通信相手の認証・権限検証の代わりではない。
 
 ### V2-06のSnapshot（初期実装）
 
