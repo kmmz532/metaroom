@@ -182,12 +182,12 @@ export function buildLayout({ x, z, box, material }) {
     for (const column of [0, 1, 2]) {
       const edgeX = [-5.88, 17.88, 29.88][column];
       // Room B's plaque sits on the solid wall beside the west-wing doorway.
-      const centerZ = -ROOM_SIZE * row + 3.6;
-      box(edgeX, 2.62, centerZ, 0.06, 0.42, 0.72, plaque);
+      const centerZ = -ROOM_SIZE * row + (column === 1 && row < 2 ? -3.6 : 3.6);
+      box(edgeX, 2.62, centerZ, 0.06, 0.42, 0.92, plaque);
       const faceX = edgeX + (column === 0 ? 0.035 : -0.035);
-      for (let bit = 0; bit < 3; bit++) {
+      for (let bit = 0; bit < 4; bit++) {
         const filled = ((row + column * 4) & (1 << bit)) !== 0;
-        box(faceX, 2.62, centerZ + (bit - 1) * 0.19,
+        box(faceX, 2.62, centerZ + (bit - 1.5) * 0.19,
           0.012, filled ? 0.25 : 0.08, 0.10, glyph);
       }
     }
