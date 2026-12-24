@@ -246,6 +246,8 @@ export function createResonanceNodes(THREE, options = {}) {
   }
 
   function restartEcho(active = -1) {
+    // Editing or restarting a phrase must not leave the previous notes sounding.
+    if (wasEchoing || active < 0) stopVoices();
     phraseStep = 0;
     echoTimer = 0;
     replayRequested = false;
