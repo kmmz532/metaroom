@@ -152,6 +152,8 @@
   "sample.shoji.herb": "薬草",
   "sample.shoji.herbFound": "体力を回復する薬草を見つけた。",
   "sample.shoji.warded": "御守が災いを防いだ。",
+  "sample.shoji.waitingHost": "ホストがゲームを開始するのを待っています。",
+  "sample.shoji.hostLeft": "ホストがゲームを終了しました。",
   "sample.shoji.keyCarried": "鍵",
   "sample.shoji.crouch": "梁の下はしゃがむ",
   "sample.shoji.result.wards": "御守で防いだ回数",

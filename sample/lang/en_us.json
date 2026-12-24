@@ -152,6 +152,8 @@
   "sample.shoji.herb": "Recovery herb",
   "sample.shoji.herbFound": "Found a herb that restores stamina.",
   "sample.shoji.warded": "The amulet protected you.",
+  "sample.shoji.waitingHost": "Waiting for the host to start the game.",
+  "sample.shoji.hostLeft": "The host has ended the game.",
   "sample.shoji.keyCarried": "Key",
   "sample.shoji.crouch": "Crouch under the beam",
   "sample.shoji.result.wards": "Amulet protections",

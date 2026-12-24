@@ -81,8 +81,8 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     const base = e.kind === 'echo' ? 2 : 1;
     return hard ? Math.max(base, e.room >= 80 ? 3 : e.room >= 40 ? 2 : 1) : base;
   }
-  function tick(dt, { room, hidden = false, speed = 0, progress = 0, cooperative = false, rear = room } = {}) {
-    if (failure || complete || !Number.isFinite(dt) || dt <= 0) return;
+  // Only what passes with time. Nothing is decided here.
+  function advanceClocks(dt) {
     elapsed += dt; cooldown = Math.max(0, cooldown - dt);
     for (const [id, remaining] of lanterns) {
       if (stowedLanterns.has(id)) continue;
@@ -94,6 +94,10 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     for (const [index, remaining] of dimmed) {
       if (remaining <= dt) dimmed.delete(index); else dimmed.set(index, remaining - dt);
     }
+  }
+  function tick(dt, { room, hidden = false, speed = 0, progress = 0, cooperative = false, rear = room } = {}) {
+    if (failure || complete || !Number.isFinite(dt) || dt <= 0) return;
+    advanceClocks(dt);
     if (encounter?.kind === 'chase' && room > encounter.room && next > encounter.room) {
       const continuous = room === encounter.room + 1 && plan[room]?.threat === 'chase';
       finishEncounter();
@@ -215,6 +219,13 @@ export function createShojiRun(seed, start = 0, difficulty = 'classic', random =
     get charm() { return inventory.includes('charm'); }, get wards() { return wards; },
     sequenceStep(room) { return room === next ? step : 0; },
     isSelected, visit, tick, canOpen,
+    // Moves the clocks of a received run forward, up to the next decision of its host.
+    advance(dt) {
+      if (failure || complete || !(dt > 0)) return;
+      advanceClocks(dt);
+      if (encounter) encounter = { ...encounter, time: Math.min(encounter.duration, encounter.time + dt) };
+    },
+    get fallen() { return eliminated.size; },
     canInteractRoom,
     isDimmed(room) { return dimmed.has(room); },
     isBlackout(room) { return blackouts.has(room); },

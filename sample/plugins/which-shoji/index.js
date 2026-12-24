@@ -1,14 +1,15 @@
 import { GLOW_COLOR, GLOW_RANGE, glowIntensity } from '../night-hotel/api/glowstick.js';
 import * as THREE from 'three';
-import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, EXHAUSTION_ACTION, createStaminaMeter, createInventorySlots, registerSlotKeys, createStateChannel, createHotelSound, createHotelTouchUi, createStageActor, createRoomCamera, createSpectatorView, createFearExpression, fearLevel, fearPose, fearAction, playExhaustion, HORROR_DIFFICULTIES } from '../night-hotel/api/index.js';
+import { clearApproach, shortApproach, createCheckpointStore, failureFrame, renderFailureFrame, createHorrorInstruction, createStamina, EXHAUSTION_ACTION, createStaminaMeter, createInventorySlots, registerSlotKeys, createHotelSound, createHotelTouchUi, createStageActor, createRoomCamera, createSpectatorView, createFearExpression, fearLevel, fearPose, fearAction, playExhaustion } from '../night-hotel/api/index.js';
 import { createHorrorAtmosphere } from '../night-hotel/api/atmosphere.js';
 import { shojiLighting, shojiVibration } from '../../rooms/which-shoji/lighting.js';
 import { closetMotionFrame, fabricMotionFrame, fabricPose } from './shelter-motion.js';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { reducedMotion } from 'metaroom/reduced-motion.js';
-import { createShojiRun, shojiCheckpoints, LANTERN_SECONDS } from './game.js';
+import { shojiCheckpoints, LANTERN_SECONDS } from './game.js';
 import { createShojiCompanion, shojiHorrorPhase, shojiFearPhase } from './companion-game.js';
 import { updateShojiParty } from './party.js';
+import { SHARED_RUN, SharedShojiRun } from './shared-run.js';
 import { ledgerView, shojiResultView } from './views.js';
 import { createDoorCamera, keepCameraOutsideFurniture, updateCutaway } from '../../rooms/night-hotel/cutaway.js';
 import { playReach } from '../night-hotel/animation.js';
@@ -54,11 +55,7 @@ export default function whichShoji() {
       const authority = () => !disconnectedGuest && (!mp.selfId() || mp.isHost());
       const inventoryId = () => authority() ? 'local' : mp.selfId() ?? lastGuestId;
       let lastGuestId = 'local';
-      const send = (kind, data) => hooks.emit('multiplayer:send', `which-shoji:${kind}`, data);
-      const states = createStateChannel(message => send('state', message));
-      const publish = () => states.publish(run.snapshot());
-      let syncClock = 0, silence = 0;
-      let disconnectedGuest = false;
+      let guest = false, disconnectedGuest = false;
       const sound = createHotelSound(context.plugin('audio'), {
         reception: 'ryokan-reception',
         recordings: { 'loop-ryokan-reception': new URL('./assets/loop-ryokan-reception.mp3', import.meta.url).href,
@@ -112,23 +109,19 @@ export default function whichShoji() {
         if (kind === 'use' && run.inventoryFor(inventoryId())[index] === 'lantern' && occupiedShelter()) {
           showToast(t('sample.shoji.lanternSheltered')); return;
         }
-        if (!requestAction(kind, currentRoom(), index)) apply(index);
+        if (apply(index)) act(kind, currentRoom(), index);
       };
+      // Whether the item has any use now. The player is told the reason otherwise.
       const useItem = itemAction('use', index => {
-        const item = run.inventoryFor('local')[index];
-        if (run.useItem(index, amount => stamina.recover(amount), 'local', currentRoom())) {
-          sound.play('pickup', .5);
-          if (item === 'talisman') showToast(t('sample.shoji.talismanUsed'));
-          if (item === 'lantern') showToast(t('sample.shoji.lanternUsed'));
-        } else if (item === 'talisman') {
-          const reason = run.talismanUnavailableReason(currentRoom());
-          showToast(t('sample.shoji.talisman.' + (reason ?? 'unavailable')));
-        }
-        else if (item === 'lantern') showToast(t('sample.shoji.lanternActive'));
+        const item = run.inventoryFor(inventoryId())[index];
+        if (item === 'herb') return stamina.value < 100;
+        const reason = item === 'talisman' && run.talismanUnavailableReason(currentRoom());
+        if (reason) showToast(t('sample.shoji.talisman.' + reason));
+        return !reason;
       });
       const slots = createInventorySlots({
         container: progressItems, emptyLabel: t('hotel.emptySlot'), onUse: useItem,
-        onDiscard: itemAction('discard', index => run.discardItem(index))
+        onDiscard: itemAction('discard', () => true)
       });
       registerSlotKeys({ hooks, app: context, enabled: () => active() && Boolean(run) && !localFailure(), press: useItem });
       const effects = document.createElement('div'); effects.className = 'night-hotel-status';
@@ -148,7 +141,7 @@ export default function whichShoji() {
       function startRun(value, start = 0, mode = difficulty) {
         difficulty = mode; stamina.reset(); lastWards = 0;
         coveredShelter = hiding = pending = null;
-        run = createShojiRun(value, start, difficulty); lastSaved = -1; previousPosition = null; lastCue = ''; failureClock = 0; resultShown = false;
+        run = sharedRun.create(value, start, difficulty); lastSaved = -1; previousPosition = null; lastCue = ''; failureClock = 0; resultShown = false;
         curtain.hidden = true;
         remoteMotion.clear(); lastUnease = -1; rattleClock = shakeClock = 0;
         world.reset(run.plan, start);
@@ -159,9 +152,8 @@ export default function whichShoji() {
         if (authority()) startRun(seed());
         else {
           run = null; coveredShelter = hiding = pending = null;
-          states.reset(); silence = 0;
           world.reset();
-          send('join', {});
+          if (!sharedRun.state.progress) showToast(t('sample.shoji.waitingHost'));
         }
       }
       function visitFirstRoom() {
@@ -221,7 +213,7 @@ export default function whichShoji() {
           select: editable ? mode => {
             if (!active() || currentRoom() !== 0 || run?.next !== 0 || run.mistakes !== 0) return;
             // Same plan in both modes; the terminal's mesh remains valid.
-            difficulty = mode; run = createShojiRun(run.seed, 0, mode); stamina.reset(); lastSaved = -1; lastWards = 0;
+            difficulty = mode; run = sharedRun.create(run.seed, 0, mode); stamina.reset(); lastSaved = -1; lastWards = 0;
             openLedger('mode', 'panel');
           } : null
         });
@@ -369,7 +361,7 @@ export default function whichShoji() {
         () => Boolean(run?.ready));
       hooks.on('portal:enter', ({ id }) => {
         if (id === 'which-shoji-entrance') enterReception();
-        if (id === 'which-shoji-exit' && run?.finish()) { sound.stop(); sound.play('success', .6); openResult(); }
+        if (id === 'which-shoji-exit') act('finish').then(({ ok }) => { if (ok) { receiveRun(); sound.stop(); sound.play('success', .6); openResult(); } });
         if (id === 'which-shoji-back') run = null;
       });
       hooks.filter('floor:surface', (surface, { x, y, z }) => active() ? world.surface(x, y, z) : surface);
@@ -399,9 +391,7 @@ export default function whichShoji() {
           const lamp = world.lamps.find(l => l.room === room && reachable(l.target));
           if (!lamp) return null;
           return { target: lamp.target, name: t('sample.shoji.lamp'), verb: t('sample.shoji.restore'), reach: 1.25, run: () => reachFor(lamp.indicator, 'reach', () => {
-            if (active() && run && currentRoom() === room && world.lamps.includes(lamp) && reachable(lamp.target) && !requestAction('lamp', room) && run.restoreLight(room)) {
-              playSound('key'); showToast(t('sample.shoji.restored'));
-            }
+            if (active() && run && currentRoom() === room && world.lamps.includes(lamp) && reachable(lamp.target)) act('lamp', room);
           }) };
         }
       });
@@ -412,9 +402,7 @@ export default function whichShoji() {
           const charm = world.charms.find(c => c.room === room && reachable(c.target, 1.25, false));
           if (!charm) return null;
           return { target: charm.target, name: t('sample.shoji.charm'), verb: t('sample.shoji.take'), reach: 1.25, run: () => reachFor(charm.object, 'pickup', () => {
-            if (active() && run && currentRoom() === room && world.charms.includes(charm) && reachable(charm.target, 1.25, false) && !requestAction('charm', room) && run.collectCharm(room)) {
-              playSound('key'); showToast(t('sample.shoji.charmTaken'));
-            }
+            if (active() && run && currentRoom() === room && world.charms.includes(charm) && reachable(charm.target, 1.25, false)) act('charm', room);
           }) };
         }
       });
@@ -433,11 +421,11 @@ export default function whichShoji() {
                 if (!run || localFailure() || currentRoom() !== room || !world.chests.includes(chest) ||
                     run.potBroken(room, chest.slot) || !reachable(chest.target, 1.25, false)) return;
                 const params = potParams(chest);
-                if (!requestAction('break', room, chest.slot) && !run.breakPot(room, chest.slot)) return;
-                if (!reducedMotion.matches) {
+                act('break', room, chest.slot).then(({ ok }) => {
+                  if (!ok || !run || !active() || reducedMotion.matches) return;
                   player.playEmote('shoji-pot-throw', potThrowAction(params), params);
                   pending = { time: POT_READY, act: () => {}, run };
-                }
+                });
               };
               player.sitting.reset(); player.movement.resetPosture();
               if (Math.hypot(player.group.position.x - chest.target.x, player.group.position.z - chest.target.z) > .25 &&
@@ -451,15 +439,7 @@ export default function whichShoji() {
           const name = item ? item === 'key' ? 'keyCarried' : item : chest.kind ?? 'chest';
           return { target: chest.target, name: t(name === 'glowstick' ? 'hotel.glowstick' : 'sample.shoji.' + name), verb: t(pickup ? 'sample.shoji.take' : chest.kind === 'stand' ? 'sample.shoji.liftCover' : 'sample.shoji.openContainer'), reach: 1.25, run: () => reachFor(searchNode(chest, action), pickup ? 'pickup' : 'reach', () => {
             if (!active() || !run || currentRoom() !== room || !world.chests.includes(chest) || !reachable(chest.target, 1.25, false) || searchInteraction(run, chest) !== action) return;
-            if (requestAction(action, room, chest.slot)) return;
-            if (action === 'openContainer') {
-              const result = run.openContainer(room, chest.slot);
-              if (result === 'empty') pending = { run, time: reducedMotion.matches ? 0 : .8, act: () => showToast(t('sample.shoji.empty')) };
-              return;
-            }
-            const result = run.search(room, chest.slot, 'local', isContainer(chest));
-            if (result === 'full') { showToast(t('sample.shoji.full')); return; }
-            if (result) { showToast(t('sample.shoji.' + ({ charm: 'charmTaken', herb: 'herbFound', talisman: 'talismanFound', lantern: 'lanternFound', glowstick: 'glowstickFound', key: 'keyFound' }[result] ?? 'empty'))); }
+            act(action, room, chest.slot);
           }) };
         }
       });
@@ -515,20 +495,7 @@ export default function whichShoji() {
             run: () => reachFor(nearHandle(door), 'reach', () => {
               if (!active() || !run || door.open || currentRoom() !== door.room ||
                   !world.doors.includes(door) || !canReachDoor(player.group.position, door)) return;
-              if (requestAction('door', door.room, door.index)) return;
-              const result = run.select(door.room, door.index, 'local', partyPeers().length > 0);
-              if (!result) return;
-              if (result === 'locked') { showToast(t('sample.shoji.locked')); return; }
-              door.open = true;
-              sound.play('shoji-slide', .7, stage.hear(door.target), door.target);
-              if (result === 'wrong') {
-                door.timeout = chapterAt(door.room).wrongSeconds;
-                if (run.penalty === 'fright') stamina.fright();
-                playSound('empty'); showToast(t('sample.shoji.penalty.' + run.penalty));
-              } else if (result === 'seal') {
-                door.confirmed = true; playSound('key');
-                showToast(t('sample.shoji.seal', { count: kanjiNumber(run.sequenceStep(room)), total: kanjiNumber(run.plan[room].order.length) }));
-              } else world.markProgress(run.next, run.firstDoor);
+              act('door', door.room, door.index);
             })
           };
         }
@@ -562,7 +529,8 @@ export default function whichShoji() {
         reachable: (position, target, reach) => shortApproach(position, target, reach) && clearApproach(position, target, world.colliders()),
         // A wall-mounted clue can be seen even though a body cannot walk to it.
         visible: (position, target, range) => shortApproach(position, target, range) && clearApproach(position, target, world.colliders(), 0),
-        act: (id, kind, room, index, actor) => hostAct(id, { kind, room, index, seed: run.seed, start: run.start }, actor)
+        act: (id, kind, room, index, actor) => Boolean(run) && sharedRun.actAs(
+          { id, position: actor.position, covered: actor.action?.shojiCovered === true }, request(kind, room, index))
       }));
       const localFailure = () => run?.failureFor(inventoryId()) ?? run?.failure;
       hooks.on('multiplayer:remotes', list => { remotes = list; });
@@ -651,117 +619,89 @@ export default function whichShoji() {
         if (mode === 2 && !watched && !photo && !ledger.active()) roomCamera.update(camera.position, head, { ...world.roomBounds(currentRoom(), at), maxY: 2.55 }, cameraDt);
         else roomCamera.reset();
       }, { active });
-      function requestAction(kind, room, index = 0) {
-        if (authority()) return false;
-        if (run && !localFailure()) send('act', { kind, room, index, seed: run.seed, start: run.start });
-        return true;
-      }
+      let acts = 0;
+      const request = (kind, room, index = 0) => ({ kind, room, index, seed: run.seed, start: run.start, n: ++acts });
+      const act = (kind, room = 0, index = 0) => run && !localFailure()
+        ? context.entities.perform(SHARED_RUN, 'act', request(kind, room, index)) : Promise.resolve({ ok: false });
       function toggleLantern() {
         if (!active() || !run || localFailure() || run.complete || occupiedShelter() || hiding || pending || context.ui.modal.isOpen()) return;
-        if (requestAction('lantern', currentRoom())) return;
-        if (run.toggleLantern('local')) { playSound('switch', .35); publish(); }
+        act('lantern', currentRoom());
       }
       // The shared configurable command dispatches here only outside Night Hotel.
       hooks.on('hotel:light-command', toggleLantern);
-      function hostAct(id, data, actor = null) {
-        if (!run || run.failure || run.failureFor(id) || !data || data.seed !== run.seed || data.start !== run.start || !Number.isInteger(data.room) || !Number.isInteger(data.index)) return;
-        const remote = actor ?? remotes.find(p => p.id === id && p.action?.room === SHOJI_ROOM);
-        if (!remote?.position) return;
-        const { kind, room, index } = data;
-        if (!['discard', 'use', 'door', 'search', 'openContainer', 'break', 'charm', 'lamp', 'lantern'].includes(kind) || index < 0) return;
-        if (world.roomAt(remote.position) !== room) return;
-        if (kind === 'lantern') {
-          if (remote.action?.shojiCovered && world.coveredShelterAt(room, remote.position)) return false;
-          const changed = run.toggleLantern(id);
-          if (changed && mp.selfId()) publish();
-          return changed;
-        }
-        if (kind === 'discard' || kind === 'use') {
-          const item = run.inventoryFor(id)[index];
-          if (kind === 'use' && item === 'lantern' && remote.action?.shojiCovered &&
-              world.coveredShelterAt(room, remote.position)) return false;
-          const changed = kind === 'discard' ? run.discardItem(index, id) : run.useItem(index, () => true, id, room);
-          if (changed) {
-            if (kind === 'use') send(item === 'herb' ? 'recover' : item === 'lantern' ? 'lantern' : 'repel', { to: id, seed: run.seed, start: run.start });
-            publish();
-          }
-          return changed;
-        }
-        if (!run.canInteractRoom(room)) return;
-        if (kind === 'door' && room !== run.next) return;
-        const targets = { door: world.doors, search: world.chests, openContainer: world.chests, break: world.chests, charm: world.charms, lamp: world.lamps };
-        const target = targets[kind]?.find(o => o.room === room && (kind === 'door' ? o.index === index : (['search', 'openContainer', 'break'].includes(kind)) ? o.slot === index : true));
-        if (!target || !shortApproach(remote.position, target.target, 1.65) ||
-            kind === 'door' && !clearApproach(remote.position, target.target, world.colliders())) return;
-        let changed;
+      // Doors move for everyone; what was found or used is told only to the one who acted.
+      const FOUND = { full: 'full', charm: 'charmTaken', herb: 'herbFound', talisman: 'talismanFound', lantern: 'lanternFound', glowstick: 'glowstickFound', key: 'keyFound', empty: 'empty' };
+      function showResult({ by, kind, room, index, detail }) {
+        const own = by === context.entities.selfId, say = (key, values) => showToast(t('sample.shoji.' + key, values));
         if (kind === 'door') {
-          if (target.open) return;
-          const result = run.select(room, index, id, true);
-          if (!result || result === 'locked') return;
-          changed = true;
-          target.open = true;
-          sound.play('shoji-slide', .7, stage.hear(target.target), target.target);
-          if (result === 'wrong') target.timeout = chapterAt(room).wrongSeconds;
-          else if (result === 'seal') target.confirmed = true;
-          else world.markProgress(run.next, run.firstDoor);
-        } else if (kind === 'break' || kind === 'openContainer' || kind === 'search') {
-          if (searchInteraction(run, target) !== kind) return false;
-          if (kind === 'break') changed = run.breakPot(room, index, id);
-          else if (kind === 'openContainer') changed = Boolean(run.openContainer(room, index, id));
-          else {
-            const result = run.search(room, index, id, isContainer(target));
-            changed = Boolean(result && result !== 'full');
-            if (result === 'glowstick' && mp.members().includes(id)) send('glowstick', { to: id, seed: run.seed, start: run.start });
+          const door = world.doors.find(item => item.room === room && item.index === index);
+          if (door && detail !== 'locked') {
+            door.open = true;
+            sound.play('shoji-slide', .7, stage.hear(door.target), door.target);
+            if (detail === 'wrong') door.timeout = chapterAt(room).wrongSeconds;
+            else if (detail === 'seal') door.confirmed = true;
+            else world.markProgress(run.next, run.firstDoor);
+          }
+          if (!own) return;
+          if (detail === 'locked') say('locked');
+          if (detail === 'wrong') {
+            if (run.penalty === 'fright') stamina.fright();
+            playSound('empty'); say('penalty.' + run.penalty);
+          }
+          if (detail === 'seal') {
+            playSound('key');
+            say('seal', { count: kanjiNumber(run.sequenceStep(room)), total: kanjiNumber(run.plan[room].order.length) });
           }
         }
-        else if (kind === 'charm') changed = run.collectCharm(room, id);
-        else if (kind === 'lamp') changed = run.restoreLight(room);
-        if (changed && mp.selfId()) publish();
-        return changed;
+        if (!own || localFailure()) return;
+        if (kind === 'lantern') playSound('switch', .35);
+        if (kind === 'lamp') { playSound('key'); say('restored'); }
+        if (kind === 'charm') { playSound('key'); say('charmTaken'); }
+        if (kind === 'search' && FOUND[detail]) say(FOUND[detail]);
+        if (kind === 'openContainer' && detail === 'empty') pending = { run, time: reducedMotion.matches ? 0 : .8, act: () => say('empty') };
+        if (kind === 'use') {
+          playSound('pickup', .5);
+          if (detail === 'herb') stamina.recover(40);
+          if (detail === 'talisman') say('talismanUsed');
+          if (detail === 'lantern') say('lanternUsed');
+        }
       }
-      hooks.on('multiplayer:event', (name, data, { id }) => {
+      const sharedRun = new SharedShojiRun({
+        run: () => run, world, authority, together: id => id !== 'local' || partyPeers().length > 0,
+        seat: id => authority() && id === context.entities.selfId ? 'local' : id
+      });
+      context.entities.point('shoji.covered', () => occupiedShelter() ? player.group.position : null);
+      context.entities.place(SHARED_RUN, sharedRun, { prompts: false, onChange() {
         if (!active()) return;
-        if (disconnectedGuest && mp.selfId() && id === mp.hostId()) disconnectedGuest = false;
-        if (authority()) {
-          if (name === 'which-shoji:act' && mp.members().includes(id)) hostAct(id, data);
-          if (name === 'which-shoji:join' && mp.members().includes(id) && run) publish();
+        if (!authority()) receiveRun();
+        if (run) for (const result of sharedRun.newResults()) showResult(result);
+      } });
+      // A guest shows the run published by the host.
+      function receiveRun() {
+        if (!mp.selfId() || mp.isHost()) return;
+        disconnectedGuest = false;
+        const state = sharedRun.state.progress;
+        if (!state) {
+          if (run) { leaveNow(); showToast(t('sample.shoji.hostLeft')); }
           return;
         }
-        if (id === mp.hostId() && name === 'which-shoji:glowstick' && data?.to === mp.selfId() && run && data.seed === run.seed && data.start === run.start) {
-          if (!localFailure()) showToast(t('sample.shoji.glowstickFound')); return;
-        }
-        if (id === mp.hostId() && name === 'which-shoji:lantern' && data?.to === mp.selfId() && run && data.seed === run.seed && data.start === run.start) {
-          if (!localFailure()) { playSound('key'); showToast(t('sample.shoji.lanternUsed')); } return;
-        }
-        if (id === mp.hostId() && name === 'which-shoji:repel' && data?.to === mp.selfId() && run && data.seed === run.seed && data.start === run.start) {
-          if (!localFailure()) { playSound('key'); showToast(t('sample.shoji.talismanUsed')); } return;
-        }
-        if (id === mp.hostId() && name === 'which-shoji:recover' && data?.to === mp.selfId() && run && data.seed === run.seed && data.start === run.start) {
-          if (!localFailure()) { stamina.recover(40); playSound('pickup'); } return;
-        }
-        if (id === mp.hostId() && name === 'which-shoji:state' && states.accept(data, id, receiveState)) silence = 0;
-      });
-      function receiveState(state) {
-        if (!state || !Number.isInteger(state.seed) || !Number.isInteger(state.start) || !HORROR_DIFFICULTIES.includes(state.difficulty)) return false;
-        if (!run || run.seed !== state.seed || run.start !== state.start || run.difficulty !== state.difficulty) {
-          const candidate = createShojiRun(state.seed, state.start, state.difficulty);
-          if (!candidate.applySnapshot(state)) return false;
-          startRun(state.seed, state.start, state.difficulty);
-          placePlayer(Math.min(ROOM_COUNT - 1, state.next));
-        }
         const wasDead = Boolean(localFailure());
-        if (!run.applySnapshot(state)) return false;
-        if (wasDead && !localFailure()) {
+        const received = sharedRun.restore(run, state);
+        if (!received) return;
+        if (received !== run) {
+          startRun(state.seed, state.start, state.difficulty);
+          sharedRun.restore(run, state);
+          placePlayer(Math.min(ROOM_COUNT - 1, state.next));
+        } else if (wasDead && !localFailure()) {
           placePlayer(Math.min(ROOM_COUNT - 1, run.checkpoint));
           stamina.reset(); failureClock = 0; resultShown = false;
           if (context.ui.dialog.isDialogOpen('which-shoji-result')) context.ui.dialog.closeDialog();
         }
         world.markProgress(run.next, run.firstDoor);
-        return true;
       }
       hooks.on('multiplayer:leave', () => {
-        if (active() && run && states.host() && !mp.isHost()) disconnectedGuest = true;
-        remotes = []; remoteMotion.clear(); states.reset(); silence = 0;
+        if (active() && run && guest) disconnectedGuest = true;
+        remotes = []; remoteMotion.clear();
       });
       const needsFrame = () => Boolean(
         outer()?.moving() || active() && (
@@ -773,10 +713,10 @@ export default function whichShoji() {
         outer()?.update(dt); world.entrance()?.update(dt); updateReach(dt);
         if (!active()) { disconnectedGuest = false; aiId = null; remoteMotion.clear(); atmosphere.leave(); }
         else atmosphere.enter();
-        if (mp.selfId() && !mp.isHost()) lastGuestId = mp.selfId();
-        if (active() && !authority() && mp.selfId()) {
-          silence += Math.min(.25, Math.max(0, dt));
-          if (silence >= 2) { silence = 0; send('join', {}); }
+        guest = Boolean(mp.selfId()) && !mp.isHost();
+        if (guest) {
+          lastGuestId = mp.selfId(); run?.advance(dt);
+          if (active() && Boolean(run) !== Boolean(sharedRun.state.progress)) receiveRun();
         }
         const playing = active() && Boolean(run);
         fearExpression.setBreathing(playing && player.emote.id === EXHAUSTION_ACTION);
@@ -824,10 +764,6 @@ export default function whichShoji() {
           }
         }
         if (lastWards !== run.wards) { lastWards = run.wards; playSound('key'); showToast(t('sample.shoji.warded')); }
-        if (authority() && mp.selfId()) {
-          syncClock += step;
-          if (syncClock >= .25) { syncClock = 0; publish(); }
-        }
         const cameraRoom = spectating() ? Math.max(0, world.roomAt(spectatorTarget().position)) : room;
         const { ambient } = shojiLighting(run, cameraRoom, reducedMotion.matches);
         atmosphere.setAmbient(ambient);
