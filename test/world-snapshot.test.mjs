@@ -203,3 +203,66 @@ test('dynamic object lifecycle events are committed and observers cannot re-ente
   assert.equal(object.disposed, true);
   assert.deepEqual(events, ['object-created', 'object-removed']);
 });
+
+
+test('ObjectGroup hierarchy composes transforms and reparents without moving objects', () => {
+  const runtime = counterWorld('group-world');
+  runtime.createGroup({ id: 'building', transform: { position: { x: 10, y: 0, z: 0 }, yaw: Math.PI / 2, scale: 2 } });
+  runtime.createGroup({ id: 'floor', parentId: 'building', transform: { position: { x: 0, y: 0, z: 3 } } });
+  runtime.setObjectTransform('counter-a', { position: { x: 1, y: 0, z: 0 } });
+  const before = runtime.objectWorldTransform('counter-a');
+  assert.ok(Math.abs(before.position.x - 10) < 1e-9);
+  assert.ok(Math.abs(before.position.z - 2) < 1e-9);
+  runtime.reparentObject('counter-a', 'floor', { mode: 'keep-world' });
+  assert.deepEqual(runtime.objectWorldTransform('counter-a'), before);
+  runtime.setGroupTransform('building', { position: { x: 20, y: 0, z: 0 }, yaw: Math.PI / 2, scale: 2 });
+  assert.ok(Math.abs(runtime.objectWorldTransform('counter-a').position.x - 20) < 1e-9);
+  assert.ok(Math.abs(runtime.objectWorldTransform('counter-a').position.z - 2) < 1e-9);
+});
+
+test('ObjectGroup rejects cycles and supports keep-local reparent and ungroup', () => {
+  const runtime = counterWorld('group-cycle');
+  runtime.createGroup({ id: 'a' });
+  runtime.createGroup({ id: 'b', parentId: 'a', transform: { position: { x: 2, y: 0, z: 0 } } });
+  assert.equal(runtime.reparentGroup('a', 'b').code, 'group-cycle');
+  runtime.createGroup({ id: 'other', transform: { position: { x: 8, y: 0, z: 0 } } });
+  runtime.reparentGroup('b', 'other', { mode: 'keep-local' });
+  assert.equal(runtime.group('b').transform.position.x, 2);
+  runtime.reparentObject('counter-b', 'b', { mode: 'keep-local' });
+  const result = runtime.ungroup('b');
+  assert.equal(result.ok, true);
+  assert.equal(runtime.group('b'), undefined);
+  assert.equal(runtime.objectWorldTransform('counter-b').position.x, 10);
+});
+
+test('ObjectGroup hierarchy round-trips through snapshots and validates atomically', () => {
+  const original = counterWorld('group-snapshot');
+  original.createGroup({ id: 'root', transform: { position: { x: 4, y: 1, z: -2 }, yaw: 0.4, scale: 1.5 } });
+  original.createGroup({ id: 'nested', parentId: 'root', transform: { position: { x: 2, y: 0, z: 0 } } });
+  original.reparentObject('counter-a', 'nested', { mode: 'keep-local' });
+  const snapshot = original.createSnapshot();
+  assert.equal(snapshot.schemaVersion, 2);
+  const decoded = decodeWorldSnapshot(encodeWorldSnapshot(snapshot).text);
+  assert.deepEqual(decoded.snapshot, snapshot);
+  const restored = counterWorld('group-snapshot');
+  assert.equal(restored.restoreSnapshot(decoded.snapshot).ok, true);
+  assert.deepEqual(restored.createSnapshot(), snapshot);
+  const before = restored.createSnapshot();
+  const invalid = { ...snapshot, groups: [...snapshot.groups, { id: 'cycle', parentId: 'cycle', transform: {} }] };
+  assert.equal(restored.restoreSnapshot(invalid).code, 'invalid-snapshot');
+  assert.deepEqual(restored.createSnapshot(), before);
+});
+
+test('legacy schema v1 snapshots migrate to an identity ObjectGroup hierarchy', () => {
+  const runtime = counterWorld('legacy-group');
+  const current = runtime.createSnapshot();
+  const legacy = {
+    schemaVersion: 1, worldId: current.worldId, definitionVersion: current.definitionVersion,
+    objects: current.objects
+  };
+  const decoded = decodeWorldSnapshot(JSON.stringify(legacy));
+  assert.equal(decoded.ok, true);
+  assert.equal(decoded.snapshot.schemaVersion, 2);
+  assert.deepEqual(decoded.snapshot.groups, []);
+  assert.equal(decoded.snapshot.placements.length, current.objects.length);
+});

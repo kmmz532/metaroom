@@ -1,6 +1,7 @@
 import { WorldObject } from './world-object.js';
 import { immutableData, validId } from './world-data.js';
 import { normalizeWorldSnapshot, WORLD_SNAPSHOT_SCHEMA_VERSION } from './world-snapshot.js';
+import { WorldGroupRegistry } from './world-groups.js';
 
 const refused = code => ({ ok: false, code });
 const WORLD_ACTION_FIELDS = Object.freeze(['worldId', 'objectId', 'actionType', 'expectedVersion', 'payload']);
@@ -23,6 +24,7 @@ export class WorldRuntime {
   #restoreClosed = false;
   #records = new Map();
   #types = new Map();
+  #groups = new WorldGroupRegistry();
   #listeners = new Set();
   #executing = false;
 
@@ -82,6 +84,7 @@ export class WorldRuntime {
     const state = this.#validateInitialState(validate, initialState);
     const record = this.#record(id, typeId, state, validate, normalizeHandlers(actions));
     this.#records.set(id, record);
+    this.#groups.setObjectTransform(id, {});
     return record.instance;
   }
 
@@ -94,6 +97,7 @@ export class WorldRuntime {
     const state = this.#validateInitialState(definition.validate, initialState);
     const record = this.#record(id, typeId, state, definition.validate, definition.handlers, true);
     this.#records.set(id, record);
+    this.#groups.setObjectTransform(id, {});
     this.#notify(Object.freeze({ worldId: this.id, eventType: 'object-created', object: record.current }));
     return record.instance;
   }
@@ -105,6 +109,7 @@ export class WorldRuntime {
     this.#restoreClosed = true;
     record.instance.dispose();
     this.#records.delete(id);
+    this.#groups.removeObject(id);
     const event = Object.freeze({
       worldId: this.id, eventType: 'object-removed',
       object: Object.freeze({ id: record.current.id, typeId: record.current.typeId, version: record.current.version })
@@ -128,9 +133,11 @@ export class WorldRuntime {
   createSnapshot() {
     const objects = [...this.#records.values()].filter(record => record.instance.active)
       .map(record => record.current).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    const hierarchy = this.#groups.snapshot(objects.map(object => object.id));
     return Object.freeze({
       schemaVersion: WORLD_SNAPSHOT_SCHEMA_VERSION, worldId: this.id,
-      definitionVersion: this.definitionVersion, objects: Object.freeze(objects)
+      definitionVersion: this.definitionVersion, objects: Object.freeze(objects),
+      groups: hierarchy.groups, placements: hierarchy.placements
     });
   }
 
@@ -145,6 +152,10 @@ export class WorldRuntime {
       const { snapshot } = result;
       if (snapshot.worldId !== this.id) return refused('world-mismatch');
       if (snapshot.definitionVersion !== this.definitionVersion) return refused('definition-version-mismatch');
+      const hierarchy = this.#groups.validateSnapshot(
+        snapshot.groups, snapshot.placements, snapshot.objects.map(object => object.id)
+      );
+      if (!hierarchy.ok) return hierarchy;
       const changes = [];
       const retainedIds = new Set();
       for (const object of snapshot.objects) {
@@ -182,9 +193,83 @@ export class WorldRuntime {
           change.id, change.current.typeId, change.current.state, change.validate, change.handlers, true
         ));
       }
+      this.#groups.restore(hierarchy);
       this.#restoreClosed = true;
       return { ok: true };
     } finally { this.#executing = false; }
+  }
+
+  createGroup(options) {
+    if (this.#executing) return refused('world-action-in-progress');
+    this.#restoreClosed = true;
+    try {
+      const group = this.#groups.createGroup(options);
+      const notificationErrors = this.#notify(Object.freeze({ worldId: this.id, eventType: 'group-created', group }));
+      return { ok: true, group, notificationErrors };
+    } catch { return refused('invalid-group'); }
+  }
+
+  group(id) { return this.#groups.group(id); }
+  groups() { return this.#groups.groups(); }
+  groupWorldTransform(id) { return this.#groups.groupWorldTransform(id); }
+  objectWorldTransform(id) {
+    if (!this.#records.has(id)) return undefined;
+    return this.#groups.objectWorldTransform(id);
+  }
+
+  setGroupTransform(id, transform) {
+    if (this.#executing) return refused('world-action-in-progress');
+    this.#restoreClosed = true;
+    try {
+      const result = this.#groups.setGroupTransform(id, transform);
+      if (!result.ok) return result;
+      const notificationErrors = this.#notify(Object.freeze({ worldId: this.id, eventType: 'group-transformed', group: result.group }));
+      return { ...result, notificationErrors };
+    } catch { return refused('invalid-transform'); }
+  }
+
+  setObjectTransform(id, transform) {
+    if (this.#executing) return refused('world-action-in-progress');
+    if (!this.#records.has(id)) return refused('unknown-object');
+    this.#restoreClosed = true;
+    try {
+      const result = this.#groups.setObjectTransform(id, transform);
+      const notificationErrors = this.#notify(Object.freeze({
+        worldId: this.id, eventType: 'object-transformed',
+        objectId: id, transform: result.placement.transform
+      }));
+      return { ...result, notificationErrors };
+    } catch { return refused('invalid-transform'); }
+  }
+
+  reparentGroup(id, parentId, options) {
+    if (this.#executing) return refused('world-action-in-progress');
+    this.#restoreClosed = true;
+    const result = this.#groups.reparentGroup(id, parentId, options);
+    if (!result.ok) return result;
+    const notificationErrors = this.#notify(Object.freeze({ worldId: this.id, eventType: 'group-reparented', group: result.group }));
+    return { ...result, notificationErrors };
+  }
+
+  reparentObject(id, parentGroupId, options) {
+    if (this.#executing) return refused('world-action-in-progress');
+    if (!this.#records.has(id)) return refused('unknown-object');
+    this.#restoreClosed = true;
+    const result = this.#groups.reparentObject(id, parentGroupId, options);
+    if (!result.ok) return result;
+    const notificationErrors = this.#notify(Object.freeze({
+      worldId: this.id, eventType: 'object-reparented', objectId: id, placement: result.placement
+    }));
+    return { ...result, notificationErrors };
+  }
+
+  ungroup(id) {
+    if (this.#executing) return refused('world-action-in-progress');
+    this.#restoreClosed = true;
+    const result = this.#groups.ungroup(id);
+    if (!result.ok) return result;
+    const notificationErrors = this.#notify(Object.freeze({ worldId: this.id, eventType: 'group-ungrouped', ...result }));
+    return { ...result, notificationErrors };
   }
 
   applyAction(worldAction) {

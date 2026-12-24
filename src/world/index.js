@@ -6,3 +6,4 @@ export { createWorldSharingEndpoint, WORLD_SHARING_MESSAGES } from './world-shar
 export { createDestinationRegistry, createTransition, destinationKey } from './destination.js';
 export { checkPlacement, poseBlocker, auditColliderHeights } from './placement.js';
 export { attach, createAttachment } from './attachment.js';
+export { WorldGroupRegistry, normalizeGroupTransform } from './world-groups.js';

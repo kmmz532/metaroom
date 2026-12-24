@@ -1,6 +1,6 @@
 import { immutableData, validId } from './world-data.js';
 
-export const WORLD_SNAPSHOT_SCHEMA_VERSION = 1;
+export const WORLD_SNAPSHOT_SCHEMA_VERSION = 2;
 export const MAX_SNAPSHOT_TEXT_LENGTH = 4_000_000;
 const MAX_OBJECTS = 4096;
 const positiveVersion = value => Number.isSafeInteger(value) && value > 0;
@@ -15,8 +15,11 @@ export function normalizeWorldSnapshot(input) {
   catch { return refused('invalid-snapshot'); }
   if (!snapshot || typeof snapshot !== 'object') return refused('invalid-snapshot');
   if (!positiveVersion(snapshot.schemaVersion)) return refused('invalid-snapshot');
-  if (snapshot.schemaVersion !== WORLD_SNAPSHOT_SCHEMA_VERSION) return refused('unsupported-snapshot-version');
-  if (!exactKeys(snapshot, ['schemaVersion', 'worldId', 'definitionVersion', 'objects']) ||
+  if (snapshot.schemaVersion > WORLD_SNAPSHOT_SCHEMA_VERSION) return refused('unsupported-snapshot-version');
+  const legacy = snapshot.schemaVersion === 1;
+  if (!exactKeys(snapshot, legacy
+    ? ['schemaVersion', 'worldId', 'definitionVersion', 'objects']
+    : ['schemaVersion', 'worldId', 'definitionVersion', 'objects', 'groups', 'placements']) ||
       !validId(snapshot.worldId) || !positiveVersion(snapshot.definitionVersion) ||
       !Array.isArray(snapshot.objects) || snapshot.objects.length > MAX_OBJECTS) return refused('invalid-snapshot');
   const ids = new Set();
@@ -25,6 +28,15 @@ export function normalizeWorldSnapshot(input) {
         !validId(object.typeId) || !Number.isSafeInteger(object.version) || object.version < 0 ||
         ids.has(object.id)) return refused('invalid-snapshot');
     ids.add(object.id);
+  }
+  if (legacy) {
+    const identity = { position: { x: 0, y: 0, z: 0 }, yaw: 0, scale: 1 };
+    snapshot = {
+      ...snapshot, schemaVersion: WORLD_SNAPSHOT_SCHEMA_VERSION, groups: [],
+      placements: snapshot.objects.map(object => ({
+        objectId: object.id, parentGroupId: null, transform: identity
+      }))
+    };
   }
   return { ok: true, snapshot };
 }
