@@ -256,6 +256,38 @@ test('recipe status explains every missing ingredient without consuming anything
 });
 
 
+test('recipes reject unsafe ingredient and output amounts', () => {
+  const definitions = {
+    items: [{ id: 'ore' }, { id: 'ingot' }],
+    recipes: [{ id: 'unsafe', inputs: [{ item: 'ore', amount: Number.MAX_SAFE_INTEGER + 1 }],
+      outputs: [{ item: 'ingot', amount: 1 }], duration: 1 }],
+    machines: [{ id: 'furnace', accepts: ['unsafe'] }]
+  };
+  const state = createFactoryState(definitions);
+  assert.equal(getMachineRecipeStatus(state, 'furnace', 'unsafe'), null);
+  assert.equal(startMachineRecipe(state, 'furnace', 'unsafe'), false);
+
+  definitions.recipes[0].inputs[0].amount = 1;
+  definitions.recipes[0].outputs[0].amount = Number.MAX_SAFE_INTEGER + 1;
+  const outputState = createFactoryState(definitions);
+  assert.equal(getMachineRecipeStatus(outputState, 'furnace', 'unsafe'), null);
+  assert.equal(startMachineRecipe(outputState, 'furnace', 'unsafe'), false);
+});
+
+test('collecting outputs is atomic when inventory would exceed safe integer range', () => {
+  const state = createFactoryState({
+    items: [{ id: 'ingot' }, { id: 'plate' }],
+    recipes: [{ id: 'make-parts', inputs: [{ item: 'ingot', amount: 1 }],
+      outputs: [{ item: 'plate', amount: 2 }], duration: 1 }],
+    machines: [{ id: 'assembler', accepts: ['make-parts'] }]
+  });
+  state.machines.assembler.outputs.plate = 2;
+  state.inventory.plate = Number.MAX_SAFE_INTEGER - 1;
+  assert.equal(collectMachineOutputs(state, 'assembler'), false);
+  assert.equal(state.inventory.plate, Number.MAX_SAFE_INTEGER - 1);
+  assert.equal(state.machines.assembler.outputs.plate, 2);
+});
+
 test('grid cell lookup resolves every occupied cell to its machine', () => {
   const layout = createFactoryLayout();
   const machine = placeFactoryMachine(layout, 'assembler', 'assembler', { x: 3, z: 2 }, { width: 2, depth: 2 });
