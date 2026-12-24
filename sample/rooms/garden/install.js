@@ -15,7 +15,7 @@ import { createGarden } from './index.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES, surfaceAt } from './layout.js';
 import { FOUNTAIN, PEN_TRAY_Y, PLAY, STAGE, rackHeight } from './features.js';
 import { createFountainSound } from './fountain-sound.js';
-import { APPLE_COUNT, APPLE_EAT_ACTION_ID, APPLE_PICKUP_ACTION_ID, APPLE_RETURN_ACTION_ID, APPLE_HOLD_ACTION_ID, createAppleBasket, createAppleBasketInventory, createAppleEatingAction, createApplePickupAction, createAppleHoldingAction, setHeldAppleVisible, createAppleBasketAiGame } from './apple-basket.js';
+import { APPLE_EAT_ACTION_ID, APPLE_PICKUP_ACTION_ID, APPLE_RETURN_ACTION_ID, APPLE_HOLD_ACTION_ID, AppleBasket, createAppleBasket, createAppleEatingAction, createApplePickupAction, createAppleHoldingAction, setHeldAppleVisible, createAppleBasketAiGame } from './apple-basket.js';
 import { drawGardenMap } from './map.js';
 
 export const GARDEN_ROOM = 'garden';
@@ -165,11 +165,17 @@ export function installGarden(context, group) {
 
     // Share one basket count across the room. The basket sits on an existing mirror-lounge table.
     const basket = createAppleBasket(group, at(15.5, -2.35, 0.4));
-    const appleInventory = createAppleBasketInventory(basket);
-    context.shared.value('garden.apple-basket', {
-      get: () => basket.remaining,
-      validate: value => Number.isInteger(value) && value >= 0 && value <= APPLE_COUNT,
-      onChange: value => basket.setRemaining(value)
+    const { entities } = context;
+    const apples = new AppleBasket();
+    const holding = () => apples.heldBy(entities.selfId);
+    let held = false;
+    entities.place('garden.apple-basket', apples, {
+      position: basket.root.position, prompts: false,
+      onChange: () => {
+        basket.setRemaining(apples.state.remaining);
+        if (held && !holding()) setHeldAppleVisible(player, false);
+        held = holding();
+      }
     });
     context.register('avatar-action', APPLE_EAT_ACTION_ID, () => createAppleEatingAction());
     context.register('avatar-action', APPLE_PICKUP_ACTION_ID, () => createApplePickupAction(null, basket.root.position));
@@ -177,48 +183,55 @@ export function installGarden(context, group) {
     context.register('avatar-action', APPLE_HOLD_ACTION_ID, () => createAppleHoldingAction());
     const appleSnack = createAppleBasketAiGame({
       ai: () => plugin('ai-companion'),
-      basket,
+      basket: {
+        get remaining() { return apples.state.remaining; },
+        feedCompanion: () => entities.perform(apples, 'feedCompanion')
+      },
+      position: basket.root.position,
       room: () => plugin('portal')?.room(),
       world: () => ({ boxes: () => player.rooms.colliders(), bounds: player.rooms.bounds() })
     });
     context.register('ai-game', 'garden-apple-snack', appleSnack);
     let eating = false;
     let picking = false;
+    let taking = false;
     let returning = false;
     let eatingTime = 0;
     hooks.on('player:update', dt => {
       if (!eating && !picking && !returning) return;
       eatingTime += Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
-      if (picking && eatingTime >= 0.55 && !appleInventory.holding) appleInventory.pickup();
+      if (picking && !taking && eatingTime >= 0.55) {
+        taking = true;
+        entities.perform(apples, 'take');
+      }
       if (picking && eatingTime >= 1.05) {
         picking = false;
-        // Pickup already removed exactly one fruit from the basket.
-        player.playEmote(APPLE_HOLD_ACTION_ID, createAppleHoldingAction(player), {});
+        // Someone else may have taken the last apple first.
+        if (!holding()) setHeldAppleVisible(player, false);
+        else player.playEmote(APPLE_HOLD_ACTION_ID, createAppleHoldingAction(player), {});
       }
       if (returning && eatingTime >= 1.05) {
         returning = false;
-        appleInventory.returnToBasket();
-        setHeldAppleVisible(player, false);
+        entities.perform(apples, 'putBack');
       }
-      if (eating && eatingTime >= 2.25) { eating = false; appleInventory.eat(); setHeldAppleVisible(player, false); }
+      if (eating && eatingTime >= 2.25) { eating = false; entities.perform(apples, 'eat'); }
     }, { active: () => eating || picking || returning });
     context.register('interactable', 'garden-apple-basket', {
       action: () => {
         if (!inGarden() || plugin('portal')?.room() !== GARDEN_ROOM || eating || picking || returning) return null;
-        if (basket.remaining === 0 && !appleInventory.holding) {
+        const { remaining } = apples.state;
+        if (remaining === 0 && !holding()) {
           return {
             target: basket.root.position,
             name: t('sample.garden.appleBasket'),
             verb: t('sample.garden.refillApples'),
             reach: 1.6,
-            run: () => {
-              if (eating || picking || returning || basket.remaining !== 0 || appleInventory.holding) return;
-              basket.setRemaining(APPLE_COUNT);
-              showToast?.(t('sample.garden.applesRefilled'));
+            run: async () => {
+              if ((await entities.perform(apples, 'refill')).ok) showToast?.(t('sample.garden.applesRefilled'));
             }
           };
         }
-        if (appleInventory.holding) {
+        if (holding()) {
           return [
             {
               target: basket.root.position,
@@ -226,7 +239,7 @@ export function installGarden(context, group) {
               verb: t('sample.garden.returnApple'),
               reach: 1.6,
               run: () => {
-                if (!appleInventory.holding || returning || eating || picking) return;
+                if (!holding() || returning || eating || picking) return;
                 returning = true;
                 eatingTime = 0;
                 player.playEmote(APPLE_RETURN_ACTION_ID, createApplePickupAction(player, basket.root.position, true), {});
@@ -238,7 +251,7 @@ export function installGarden(context, group) {
               verb: t('sample.garden.eatApple'),
               reach: 1.6,
               run: () => {
-                if (!appleInventory.holding || returning || eating || picking) return;
+                if (!holding() || returning || eating || picking) return;
                 eating = true;
                 eatingTime = 0;
                 player.playEmote(APPLE_EAT_ACTION_ID, createAppleEatingAction(player), {});
@@ -246,15 +259,15 @@ export function installGarden(context, group) {
             }
           ];
         }
-        if (basket.remaining < 1) return null;
         return {
           target: basket.root.position,
           name: t('sample.garden.appleBasket'),
           verb: t('sample.garden.pickupApple'),
           reach: 1.6,
           run: () => {
-            if (appleInventory.holding || eating || picking || returning || basket.remaining < 1) return;
+            if (holding() || eating || picking || returning) return;
             picking = true;
+            taking = false;
             eatingTime = 0;
             player.playEmote(APPLE_PICKUP_ACTION_ID, createApplePickupAction(player, basket.root.position), {});
           }

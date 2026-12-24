@@ -1,3 +1,4 @@
+import { EntityObject } from 'metaroom';
 import * as THREE from 'three';
 
 export const APPLE_COUNT = 3;
@@ -6,29 +7,40 @@ export const APPLE_PICKUP_ACTION_ID = 'garden-pickup-apple';
 export const APPLE_RETURN_ACTION_ID = 'garden-return-apple';
 export const APPLE_HOLD_ACTION_ID = 'garden-hold-apple';
 
-export function createAppleBasketInventory(basket) {
-  let held = false;
-  return {
-    pickup() {
-      if (held || basket.remaining < 1) return false;
-      basket.setRemaining(basket.remaining - 1);
-      held = true;
-      return true;
-    },
-    eat() {
-      if (!held) return false;
-      held = false;
-      // Pickup already removed this fruit from the basket. Eating only clears the held item.
-      return true;
-    },
-    returnToBasket() {
-      if (!held) return false;
-      held = false;
-      basket.setRemaining(basket.remaining + 1);
-      return true;
-    },
-    get holding() { return held; }
+// Rules shared by everyone in the room: how many apples are left and who holds one.
+export class AppleBasket extends EntityObject {
+  static state = { remaining: APPLE_COUNT, holders: [] };
+  static actions = {
+    take: { reach: 1.6 },
+    putBack: { reach: 1.6 },
+    refill: { reach: 1.6 },
+    // A held apple can be eaten anywhere, and the companion eats away from its player.
+    eat: { reach: Infinity },
+    feedCompanion: { reach: Infinity }
   };
+
+  heldBy(id) { return this.state.holders.includes(id); }
+  take(player) {
+    if (this.heldBy(player.id) || this.state.remaining < 1) return this.refuse('object.unavailable');
+    this.state.remaining--;
+    this.state.holders.push(player.id);
+  }
+  putBack(player) {
+    if (this.#release(player)) this.state.remaining++;
+  }
+  eat(player) { this.#release(player); }
+  refill() {
+    if (this.state.remaining === 0) this.state.remaining = APPLE_COUNT;
+  }
+  feedCompanion() {
+    if (this.state.remaining > 0) this.state.remaining--;
+  }
+  playerLeft(player) { this.putBack(player); }
+  #release({ id }) {
+    const index = this.state.holders.indexOf(id);
+    if (index >= 0) this.state.holders.splice(index, 1);
+    return index >= 0;
+  }
 }
 
 export function clampAppleCount(value) {
@@ -639,7 +651,8 @@ export function createAppleEatingAction(player = null) {
 // eats one apple, then returns to its normal garden behavior for a while.
 export function createAppleBasketAiGame({
   ai,
-  basket,
+  basket, // { remaining, feedCompanion() }
+  position,
   room,
   world,
   now = () => performance.now(),
@@ -652,7 +665,7 @@ export function createAppleBasketAiGame({
   let elapsed = 0;
   let consumed = false;
   let cooldownUntil = 0;
-  const target = { x: basket.root.position.x, z: basket.root.position.z };
+  const target = { x: position.x, z: position.z };
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const rest = () => {
     state = 'cooldown';
@@ -688,7 +701,7 @@ export function createAppleBasketAiGame({
       if (state === 'eating') {
         elapsed += Math.max(0, Number.isFinite(dt) ? dt : 0);
         if (!consumed && elapsed >= 0.62) {
-          basket.setRemaining(basket.remaining - 1);
+          basket.feedCompanion();
           consumed = true;
         }
         const finished = elapsed >= duration;

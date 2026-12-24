@@ -5,7 +5,7 @@ import {
   APPLE_COUNT,
   clampAppleCount,
   createAppleBasket,
-  createAppleBasketInventory,
+  AppleBasket,
   createAppleEatingAction,
   createApplePickupAction,
   createAppleHoldingAction,
@@ -13,6 +13,7 @@ import {
   resolveAppleFaceLandmark,
   resolveAppleHandLandmark
 } from '../rooms/garden/apple-basket.js';
+import { createRoom } from '../../test/support/entity-room.mjs';
 
 test('the basket starts with three apples and hides one each time it is consumed', () => {
   const parent = new THREE.Group();
@@ -34,25 +35,27 @@ test('the basket starts with three apples and hides one each time it is consumed
   assert.equal(parent.children.length, 0);
 });
 
-test('picking up removes one basket apple, eating does not remove a second', () => {
-  const parent = new THREE.Group();
-  const basket = createAppleBasket(parent);
-  const inventory = createAppleBasketInventory(basket);
-
-  assert.equal(inventory.pickup(), true);
-  assert.equal(basket.remaining, 2);
-  assert.equal(inventory.holding, true);
-  assert.equal(inventory.eat(), true);
-  assert.equal(basket.remaining, 2, 'eating a held apple must not change basket inventory');
-  assert.equal(inventory.holding, false);
-  assert.equal(inventory.eat(), false, 'an empty hand cannot consume another apple');
-
-  assert.equal(inventory.pickup(), true);
-  assert.equal(basket.remaining, 1);
-  assert.equal(inventory.returnToBasket(), true);
-  assert.equal(basket.remaining, 2);
-  assert.equal(inventory.returnToBasket(), false, 'the same apple cannot be returned twice');
-  basket.dispose();
+test('taking the last apple at the same time gives it to one person, and nobody loses count', () => {
+  const { host, screens: { a, b }, run, leave } = createRoom((place) => place('apples', new AppleBasket()), { guests: ['a', 'b'] });
+  const all = (remaining, holders) => {
+    run(30);
+    for (const one of [host, b]) assert.deepEqual({ ...one.state('apples') }, { remaining, holders });
+  };
+  host.service.perform('apples', 'feedCompanion');
+  host.service.perform('apples', 'feedCompanion');
+  all(1, []);
+  a.service.perform('apples', 'take');
+  b.service.perform('apples', 'take');
+  all(0, ['a']);
+  assert.deepEqual(b.notices, ['object.unavailable']);
+  host.service.perform('apples', 'refill');
+  b.service.perform('apples', 'take');
+  all(2, ['a', 'b']);
+  b.service.perform('apples', 'eat');
+  b.service.perform('apples', 'eat');
+  all(2, ['a']);
+  leave('a');
+  all(3, []);
 });
 
 test('apple count is kept within the three-item range', () => {
@@ -255,7 +258,8 @@ test('MetAI walks to the basket, eats one apple and observes a cooldown', () => 
   let time = 0;
   const game = createAppleBasketAiGame({
     ai: () => companion,
-    basket,
+    basket: { get remaining() { return basket.remaining; }, feedCompanion: () => basket.setRemaining(basket.remaining - 1) },
+    position: basket.root.position,
     room: () => room,
     world: () => ({ boxes: () => [], bounds: { minX: -30, maxX: 30, minZ: -60, maxZ: 10 } }),
     now: () => time
