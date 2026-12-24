@@ -1,0 +1,35 @@
+// 1つの物の表示位置。刻みの間を補間し、確定結果との差は一瞬で飛ばさず、短い時間で吸収する。
+const SETTLE = 0.1; // 差が約1/3になるまでの秒数
+const SNAP = 2; // これ以上離れたら、すぐ移す
+const AXES = ['x', 'y', 'z'];
+
+export class Motion {
+  constructor(position) {
+    this.previous = { ...position };
+    this.current = { ...position };
+    this.offset = { x: 0, y: 0, z: 0 };
+  }
+  stepped(position) {
+    this.previous = this.current;
+    this.current = { ...position };
+  }
+  // difference: 先に動かした結果 − 確定後に計算し直した結果
+  corrected(difference) {
+    for (const k of AXES) {
+      this.previous[k] -= difference[k];
+      this.current[k] -= difference[k];
+      this.offset[k] += difference[k];
+    }
+    if (Math.hypot(...AXES.map((k) => this.offset[k])) > SNAP) this.offset = { x: 0, y: 0, z: 0 };
+  }
+  // alpha: 前の刻みから次の刻みまでの進み具合（0〜1）
+  sample(alpha, dt) {
+    const keep = Math.exp(-dt / SETTLE);
+    const shown = {};
+    for (const k of AXES) {
+      this.offset[k] *= keep;
+      shown[k] = this.previous[k] + (this.current[k] - this.previous[k]) * alpha + this.offset[k];
+    }
+    return shown;
+  }
+}

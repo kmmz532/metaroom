@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>class形式の物とルール共有の試作</title>
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #111827; color: #e5e7eb; }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 12px; }
+      h1 { margin: 0 0 8px; font-size: 16px; }
+      h2 { margin: 0; font-size: 14px; }
+      .bar { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; font-size: 13px; }
+      .bar input { vertical-align: middle; }
+      .screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; margin: 12px 0; }
+      .screen { padding: 10px; border: 1px solid #475569; border-radius: 10px; background: #0f172a; }
+      canvas { display: block; width: 100%; height: 44vh; margin: 8px 0; border-radius: 6px; }
+      .actions { display: flex; flex-wrap: wrap; gap: 6px; min-height: 72px; align-content: flex-start; }
+      .quiz, .notice { min-height: 20px; margin: 4px 0; font-size: 13px; color: #cbd5e1; }
+      button { padding: 7px 11px; border: 1px solid #64748b; border-radius: 7px; color: inherit; background: #334155; cursor: pointer; }
+      button:hover { background: #475569; }
+      #stats { font: 13px/1.7 ui-monospace, monospace; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>class形式の物とルール共有の試作</h1>
+    <div class="bar">
+      <label>片道の遅れ <input id="delay" type="range" min="0" max="400" step="10" value="150" /> <output id="delay-value"></output></label>
+      <label>揺れ <input id="jitter" type="range" min="0" max="200" step="10" value="30" /> <output id="jitter-value"></output></label>
+      <button id="stall" type="button">通信を0.5秒止める</button>
+      <button id="rejoin" type="button">Guestを入れ直す</button>
+    </div>
+    <div class="screens" id="screens"></div>
+    <div id="stats"></div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
