@@ -30,8 +30,37 @@ export function poseBlocker(position, colliders, { radius = 0.35, height = 1.7 }
 
 export function checkPlacement(requirements, colliders, options = {}) {
   const issues = [];
+  const issue = (targetId, kind, message) =>
+    issues.push({ targetId: targetId ?? null, kind, severity: 'error', message });
+  const { radius = 0.35, height = 1.7 } = options ?? {};
+  if (!Number.isFinite(radius) || radius <= 0 || !Number.isFinite(height) || height <= 0) {
+    issue(null, 'invalid-options', 'placement radius and height must be finite positive numbers');
+    return issues;
+  }
+  if (!Array.isArray(requirements)) {
+    issue(null, 'invalid-requirements', 'placement requirements must be an array');
+    return issues;
+  }
+  const validColliders = Array.isArray(colliders) ? colliders : [];
   for (const requirement of requirements) {
+    if (!requirement || typeof requirement !== 'object' || Array.isArray(requirement)) {
+      issue(null, 'invalid-requirement', 'placement requirement must be an object');
+      continue;
+    }
     const { targetId, kind, approachPoses = [], waiver } = requirement;
+    if (typeof targetId !== 'string' || !targetId.trim() || !['spawn', 'seat', 'interactable'].includes(kind)) {
+      issue(targetId, 'invalid-requirement', 'placement requirement needs a targetId and supported kind');
+      continue;
+    }
+    if (!Array.isArray(approachPoses)) {
+      issue(targetId, 'invalid-approach-poses', `${targetId}: approachPoses must be an array`);
+      continue;
+    }
+    if (waiver !== undefined && waiver !== null &&
+        (typeof waiver !== 'object' || typeof waiver.reason !== 'string' || !waiver.reason.trim())) {
+      issue(targetId, 'waiver-without-reason', `${targetId}: waiver requires a non-empty reason`);
+      continue;
+    }
     if (waiver !== undefined && !waiver?.reason) {
       issues.push({ targetId, kind: 'waiver-without-reason', severity: 'error',
         message: `${targetId}: waiver requires a reason` });
@@ -40,7 +69,7 @@ export function checkPlacement(requirements, colliders, options = {}) {
     if (waiver) continue;
     if (kind === 'spawn') {
       const [pose] = approachPoses;
-      const blocker = finitePose(pose) && poseBlocker(pose.position, colliders, options);
+      const blocker = finitePose(pose) && poseBlocker(pose.position, validColliders, { radius, height });
       if (!finitePose(pose) || blocker) {
         issues.push({ targetId, kind: 'spawn-blocked', severity: 'error',
           message: `${targetId}: spawn blocked by ${blocker?.id ?? 'missing pose'}` });
@@ -48,10 +77,10 @@ export function checkPlacement(requirements, colliders, options = {}) {
       continue;
     }
     const free = approachPoses.filter(pose =>
-      finitePose(pose) && !poseBlocker(pose.position, colliders, options));
+      finitePose(pose) && !poseBlocker(pose.position, validColliders, { radius, height }));
     if (free.length === 0) {
       const blocker = finitePose(approachPoses[0])
-        ? poseBlocker(approachPoses[0].position, colliders, options)
+        ? poseBlocker(approachPoses[0].position, validColliders, { radius, height })
         : null;
       issues.push({ targetId, kind: 'no-approach', severity: 'error',
         message: `${targetId}: no approach position (blocked by ${blocker?.id ?? 'none declared'})` });
