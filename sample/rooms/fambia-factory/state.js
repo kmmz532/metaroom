@@ -52,10 +52,12 @@ export function getMachineRecipeStatus(state, machineId, recipeId, { fromInvento
       !recipe.inputs?.length || !recipe.outputs?.length) return null;
   const required = new Map();
   for (const input of recipe.inputs) {
-    if (!Number.isInteger(input.amount) || input.amount <= 0 || !(input.item in state.inventory)) return null;
-    required.set(input.item, (required.get(input.item) ?? 0) + input.amount);
+    if (!Number.isSafeInteger(input.amount) || input.amount <= 0 || !(input.item in state.inventory)) return null;
+    const total = (required.get(input.item) ?? 0) + input.amount;
+    if (!Number.isSafeInteger(total)) return null;
+    required.set(input.item, total);
   }
-  if (recipe.outputs.some(output => !Number.isInteger(output.amount) || output.amount <= 0 ||
+  if (recipe.outputs.some(output => !Number.isSafeInteger(output.amount) || output.amount <= 0 ||
       !(output.item in state.inventory))) return null;
   const missingInputs = [];
   for (const [item, amount] of required) {
@@ -95,10 +97,12 @@ export function startMachineRecipe(state, machineId, recipeId, { fromInventory =
       !Number.isFinite(recipe.duration) || recipe.duration <= 0 || !recipe.inputs?.length || !recipe.outputs?.length) return false;
   const required = new Map();
   for (const input of recipe.inputs) {
-    if (!Number.isInteger(input.amount) || input.amount <= 0 || !(input.item in state.inventory)) return false;
-    required.set(input.item, (required.get(input.item) ?? 0) + input.amount);
+    if (!Number.isSafeInteger(input.amount) || input.amount <= 0 || !(input.item in state.inventory)) return false;
+    const total = (required.get(input.item) ?? 0) + input.amount;
+    if (!Number.isSafeInteger(total)) return false;
+    required.set(input.item, total);
   }
-  if (recipe.outputs.some(output => !Number.isInteger(output.amount) || output.amount <= 0 ||
+  if (recipe.outputs.some(output => !Number.isSafeInteger(output.amount) || output.amount <= 0 ||
       !(output.item in state.inventory))) return false;
   // Validate every ingredient before consuming any of them.
   for (const [item, amount] of required) {
@@ -117,9 +121,11 @@ export function collectMachineOutputs(state, machineId) {
   const machine = state.machines[machineId];
   if (!machine) return false;
   const entries = Object.entries(machine.outputs).filter(([, amount]) => amount > 0);
-  if (!entries.length) return false;
+  if (!entries.length || entries.some(([item, amount]) =>
+    !Number.isSafeInteger(amount) || !Number.isSafeInteger(state.inventory[item]) ||
+    !Number.isSafeInteger(state.inventory[item] + amount))) return false;
   for (const [item, amount] of entries) {
-    state.inventory[item] = (state.inventory[item] ?? 0) + amount;
+    state.inventory[item] += amount;
     machine.outputs[item] = 0;
   }
   return true;
