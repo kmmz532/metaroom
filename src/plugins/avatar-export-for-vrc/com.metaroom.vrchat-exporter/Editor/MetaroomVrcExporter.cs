@@ -72,7 +72,7 @@ namespace MetaRoom
         {
             var input = EditorUtility.OpenFilePanel("Select Metaroom VRChat generation data", "", "json");
             if (string.IsNullOrEmpty(input)) return;
-            try { Generate(input); }
+            try { ShowGenerated(Generate(input)); }
             catch (Exception error)
             {
                 Debug.LogException(error);
@@ -104,8 +104,7 @@ namespace MetaRoom
             }
             try
             {
-                if (!Generate(pcInput, true, false)) return;
-                Generate(questInput, true, true);
+                ShowGenerated(Generate(pcInput), Generate(questInput));
             }
             catch (Exception error)
             {
@@ -128,7 +127,7 @@ namespace MetaRoom
             int index = Array.IndexOf(args, "-metaroomInput");
             if (index < 0 || index + 1 >= args.Length)
                 throw new ArgumentException("Missing -metaroomInput");
-            Generate(args[index + 1], false);
+            Generate(args[index + 1]);
         }
 
         [MenuItem("MetaRoom/Upload Selected Avatar (Current Platform)")]
@@ -140,6 +139,12 @@ namespace MetaRoom
             {
                 EditorUtility.DisplayDialog("Metaroom VRChat Upload",
                     "Select the generated avatar root or one of its children first.", "OK");
+                return;
+            }
+            if (EditorUtility.IsPersistent(descriptor))
+            {
+                EditorUtility.DisplayDialog("Metaroom VRChat Upload",
+                    "Drag the avatar prefab from the Project window into a scene, then select it there.", "OK");
                 return;
             }
 
@@ -355,10 +360,21 @@ namespace MetaRoom
             return EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo();
         }
 
-        private static bool Generate(string inputPath, bool openSdkUi = true, bool showCompletionDialog = true)
+        private static void ShowGenerated(params string[] paths)
         {
-            if (openSdkUi && !SaveScenesBeforeExport()) return false;
+            var prefabs = paths.Select(path => AssetDatabase.LoadAssetAtPath<GameObject>(path)).ToArray();
+            EditorUtility.FocusProjectWindow();
+            Selection.objects = prefabs;
+            EditorGUIUtility.PingObject(prefabs[0]);
+            EditorUtility.DisplayDialog("Metaroom VRChat Export",
+                "Avatar prefab saved to Assets:\n" + string.Join("\n", paths) + "\n\n" +
+                "Next: drag the prefab from the Project window into a scene, then select it and use " +
+                "MetaRoom → Upload Selected Avatar (Current Platform).", "OK");
+        }
 
+        // Returns the path of the generated prefab. Open scenes are left as they are.
+        private static string Generate(string inputPath)
+        {
             var data = JsonUtility.FromJson<Input>(File.ReadAllText(inputPath));
             if (data == null || (data.version != 1 && data.version != 2) || data.parameters == null || data.layers == null ||
                 (data.version == 2 && (data.colors == null || data.materials == null)))
@@ -367,21 +383,14 @@ namespace MetaRoom
             using (var glb = new GlbBinaryParser(Convert.FromBase64String(data.vrm), "").Parse())
             using (var importer = new VRMImporterContext(new VRMData(glb)))
             {
-                // Open the scene first: a Single-mode scene destroys whatever was loaded before it.
-                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, openSdkUi ? NewSceneMode.Additive : NewSceneMode.Single);
-                // A new scene has no baked ambient light, which leaves everything out of direct light black.
-                var activeScene = SceneManager.GetActiveScene();
-                SceneManager.SetActiveScene(scene);
-                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-                RenderSettings.ambientLight = new Color(0.7f, 0.7f, 0.7f);
-                SceneManager.SetActiveScene(activeScene);
                 var loaded = importer.Load();
                 var root = loaded.Root;
-                SceneManager.MoveGameObjectToScene(root, scene);
-                bool sceneClosed = false;
+                // Work outside the open scenes.
+                var scene = EditorSceneManager.NewPreviewScene();
                 string rootName = SafeAssetName(data.name);
                 try
                 {
+                    SceneManager.MoveGameObjectToScene(root, scene);
                     root.name = rootName;
                     const string baseFolder = "Assets/Metaroom/Avatars";
                     EnsureAssetFolder(baseFolder);
@@ -413,51 +422,20 @@ namespace MetaRoom
                         if (component == loaded || component.GetType().Namespace == "VRM")
                             UnityEngine.Object.DestroyImmediate(component);
 
-                    var prefab = PrefabUtility.SaveAsPrefabAsset(root, folder + "/" + rootName + ".prefab");
+                    string prefabPath = folder + "/" + rootName + ".prefab";
+                    var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
                     if (!prefab) throw new IOException("Could not save the generated avatar prefab.");
-                    UnityEngine.Object.DestroyImmediate(root);
-
-                    var sceneAvatar = PrefabUtility.InstantiatePrefab(prefab, scene) as GameObject;
-                    if (!sceneAvatar) throw new IOException("Could not place the generated avatar in its scene.");
-                    string scenePath = folder + "/" + rootName + ".unity";
-                    if (!EditorSceneManager.SaveScene(scene, scenePath))
-                        throw new IOException("Could not save the generated avatar scene.");
-
                     AssetDatabase.SaveAssets();
                     AssetDatabase.Refresh();
-                    EditorSceneManager.CloseScene(scene, true);
-                    sceneClosed = true;
-
-                    if (openSdkUi)
-                    {
-                        var generatedScene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
-                        SceneManager.SetActiveScene(generatedScene);
-                        Selection.activeGameObject = generatedScene.GetRootGameObjects().FirstOrDefault(item => item.name == rootName);
-                        EditorUtility.FocusProjectWindow();
-                        EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<GameObject>(folder + "/" + rootName + ".prefab"));
-
-                        bool builderOpened = EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
-                        Debug.Log("Metaroom generated the VRChat avatar at " + folder +
-                            (builderOpened ? " and opened the VRChat SDK Control Panel." :
-                            ". Open VRChat SDK Control Panel from the VRChat SDK menu to upload."));
-                        if (showCompletionDialog)
-                            EditorUtility.DisplayDialog("Metaroom VRChat Export",
-                                "Avatar generated in " + folder + ".\nThe scene is open and the avatar is selected.\n\n" +
-                                "Next: sign in to VRChat in the SDK Control Panel, then use MetaRoom → Upload Selected Avatar (Current Platform).",
-                                "OK");
-                    }
-                    else
-                    {
-                        Debug.Log("Metaroom generated the VRChat avatar at " + folder + " (batch mode).");
-                    }
+                    Debug.Log("Metaroom generated the VRChat avatar at " + prefabPath + ".");
+                    return prefabPath;
                 }
                 finally
                 {
-                    if (!sceneClosed && scene.IsValid() && scene.isLoaded)
-                        EditorSceneManager.CloseScene(scene, true);
+                    if (root) UnityEngine.Object.DestroyImmediate(root);
+                    EditorSceneManager.ClosePreviewScene(scene);
                 }
             }
-            return true;
         }
 
         private static VRCAvatarDescriptor SetupAvatar(GameObject root, Input data, string folder)

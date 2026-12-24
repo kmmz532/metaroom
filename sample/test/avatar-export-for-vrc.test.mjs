@@ -430,8 +430,6 @@ test('VRChat Quest export emits a static performance audit artifact', async () =
 
 test('VRChat exporter keeps the loaded avatar and its material names', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
-  // A Single-mode scene opened after loading destroys the avatar.
-  assert.ok(source.indexOf('EditorSceneManager.NewScene(') < source.indexOf('importer.Load()'));
   // CreateAsset renames objects to the file name; zone materials are found by name.
   assert.match(source, /asset is Material \? "\.mat" : "\.asset"/);
 });
@@ -504,11 +502,11 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
   assert.ok(installer.includes('Assets') && installer.includes('Editor') && installer.includes('MetaroomVrcExporter.cs'));
   assert.ok(installer.includes('MetaroomExporter') && installer.includes('Editor'));
   assert.ok(source.includes('Assets/Metaroom/Avatars'));
-  assert.ok(source.includes('if (openSdkUi && !SaveScenesBeforeExport()) return false;'));
   assert.ok(source.includes('SaveCurrentModifiedScenesIfUserWantsTo'));
-  assert.ok(source.includes('openSdkUi ? NewSceneMode.Additive : NewSceneMode.Single'));
-  assert.ok(source.includes('EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive)'));
-  assert.ok(source.includes('Selection.activeGameObject = generatedScene.GetRootGameObjects()'));
+  // The avatar goes to Assets only; placing it in a scene is up to the user.
+  assert.ok(source.includes('EditorSceneManager.NewPreviewScene()'));
+  assert.doesNotMatch(source, /EditorSceneManager\.(NewScene|OpenScene)\(/);
+  assert.ok(source.includes('Selection.objects = prefabs'));
   assert.ok(source.includes('EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel")'));
   assert.ok(source.includes('MetaRoom/Generate VRChat Avatar'));
   assert.ok(source.includes('MetaRoom/Generate PC + Quest Avatars'));
@@ -614,5 +612,4 @@ test('VRChat zone shader paints received shadows with the shade colour', async (
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   // An attenuated light colour would leave shadows black.
   assert.match(source, /half shadow = data\.atten;\s+data\.atten = 1\.0;\s+gi = UnityGlobalIllumination/);
-  assert.match(source, /RenderSettings\.ambientMode = UnityEngine\.Rendering\.AmbientMode\.Flat/);
 });

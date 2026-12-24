@@ -7,9 +7,9 @@ Unity側のUPMパッケージは `com.metaroom.vrchat-exporter/`（Exporter本�
 1. Metaroom の「アバター → VRChat向けに書き出す」を開き、出力する版（PC・Quest・両方）と、含める衣装・髪型（着ているものだけ・選んだものを追加・すべて）を選んで保存する。画面に、設定に応じた性能ランクの見込みを表示する。両方を保存した場合は、同じリンクIDが付く。
 2. ZIPを展開し、付属の `Install-MetaroomVccTemplate.bat` をダブルクリックする。既存のVCC Avatarテンプレートを元に、Metaroom ExporterとUniVRM 0.128.1の依存関係を組み込んだユーザーテンプレートを作成する。
 3. VRChat Creator Companionを再起動し、新規プロジェクト作成時に **Metaroom Avatar Project** を選ぶ。VCCがVRChat Avatars SDKを、UnityのプロジェクトマニフェストがUniVRMを導入する。同じプロジェクトを以後のアバターにも使い回せる。Unity 2022.3.22f1を使用する。UniVRMの取得にはGit for Windows（git.exeがPATHに登録済み）が必要。
-4. Unity の **MetaRoom → Generate VRChat Avatar** を選び、ZIP内の `.metaroom-vrc.json` を指定する。アバターのPrefabとSceneが `Assets/Metaroom/Avatars/<アバター名>/` に生成され、未保存のSceneがあれば先に保存を促し、既存のSceneを閉じずに生成Sceneを追加で開いてアバターを選択し、VRChat SDK Control Panelも開く。
-5. **MetaRoom → Generate PC + Quest Avatars** を選び、PC版JSONを1回指定する。隣にあるQuest版JSONも自動検出され、両方のPrefabとSceneを生成する。生成フォルダ内の `AvatarLink.json` と `Assets/Metaroom/AvatarLinks/` が共通Blueprint IDを管理する。
-6. VRChat SDK Control Panelでログインし、アバターを選択して **MetaRoom → Upload Selected Avatar (Current Platform)** を実行する。初回のみ正方形のサムネイル画像を選択する。VRChat SDK公開APIでBuild & Uploadし、初回に予約したBlueprint IDをプロジェクト内に保存する。アップロードは明示確認後に開始する。
+4. Unity の **MetaRoom → Generate VRChat Avatar** を選び、ZIP内の `.metaroom-vrc.json` を指定する。アバターのPrefabが `Assets/Metaroom/Avatars/<アバター名>/` に生成され、Projectウィンドウで選択される。開いているSceneは変更しない。Prefabを使用するSceneへドラッグして配置する。
+5. **MetaRoom → Generate PC + Quest Avatars** を選び、PC版JSONを1回指定する。隣にあるQuest版JSONも自動検出され、両方のPrefabを生成する。生成フォルダ内の `AvatarLink.json` と `Assets/Metaroom/AvatarLinks/` が共通Blueprint IDを管理する。
+6. VRChat SDK Control Panelでログインし、Sceneに配置したアバターを選択して **MetaRoom → Upload Selected Avatar (Current Platform)** を実行する。初回のみ正方形のサムネイル画像を選択する。VRChat SDK公開APIでBuild & Uploadし、初回に予約したBlueprint IDをプロジェクト内に保存する。アップロードは明示確認後に開始する。
 7. PC版はWindows、Quest版はAndroidにUnityのBuild Targetを切り替え、同じアップロードコマンドを実行する。Quest版は同じBlueprint IDへアップロードされる。Android Build Supportが必要。
 
 既存のVCC Avatarプロジェクトを使う場合は、Unityを閉じてからコマンドプロンプトで次を実行する（またはPowerShellスクリプトを直接実行する）。プロジェクトのmanifestへUniVRM 0.128.1の依存関係を追加し、ExporterをAssets/Editorへ自動配置する。完了後にUnityを再起動する。
