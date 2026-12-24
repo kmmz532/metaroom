@@ -3,17 +3,19 @@
 ビルド環境なしで使える版。JS は依存（three など）込みで1ファイルに固めてあり、
 見た目（標準HUDの topbar・ダイアログ・設定画面など）は別ファイルの CSS で配信する。
 
-最小の形（歩けるプレイヤー付き）。`createPlayer` に `autoUpdate: true` を
-渡すと毎フレームの更新が自動で登録され、描画ループも始まる
-（`app.start()` は後から呼んでもよい）。
-付けない場合は `app.start((dt) => player.update(dt))` と自分で渡す。
+最小の形（歩けるプレイヤー付き）。`createPlayer` は既定で、スマホ用
+スティックとタッチボタン（`touchControls`）を作り、毎フレームの更新を
+自動で登録して描画ループも始める（`autoUpdate`。`app.start()` は後から
+呼んでもよい）。要らなければ `touchControls: false` / `autoUpdate: false`
+で切れる。自分で `app.start((dt) => player.update(dt))` と渡す場合は
+`autoUpdate: false` にすること（付けたままだと二重更新になる）。
 
 ```html
 <link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css">
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
-  const player = Metaroom.createPlayer(app, { touchControls: true, autoUpdate: true });
+  const player = Metaroom.createPlayer(app);
   app.start();
 </script>
 ```
@@ -64,7 +66,7 @@ JSは2種類ある。公開API・CSS（`metaroom.min.css` 共通）は同じで�
   block.position.set(0, 0.5, -3);
   app.scene.add(block);
   app.hooks.filter('player:colliders', (list) => [...list, Metaroom.colliderFromObject(block)]);
-  Metaroom.createPlayer(app, { touchControls: true, autoUpdate: true });
+  Metaroom.createPlayer(app);
   app.start();
 </script>
 ```
@@ -320,7 +322,6 @@ VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` �
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
   const player = Metaroom.createPlayer(app, {
-    autoUpdate: true,
     avatar: { defaultModels: [
       { id: 'mine', name: 'Mine', height: 1.545,
         url: 'https://example.com/my-avatar.vrm' }
@@ -338,7 +339,6 @@ VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` �
 <script src="https://kmmz.jp/metaroom/metaroom-default-avatars.min.js"></script>
 <script>
   const player = Metaroom.createPlayer(app, {
-    autoUpdate: true,
     avatar: { defaultModels: MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS }
   });
 </script>
@@ -364,8 +364,9 @@ VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` �
 
 ## スマホ用スティックとタッチボタン
 
-`createPlayer(app, { touchControls: true })` で、スティックとタッチボタン
-（座る／立つ・横になる・しゃがむ・ジャンプ）の要素が無ければ自動で作られる。
+スティックとタッチボタン（座る／立つ・横になる・しゃがむ・ジャンプ）は
+`createPlayer` が既定で、要素が無ければ自動で作る（`touchControls: false`
+で作らない）。
 見た目は `metaroom.min.css` に含まれていて、タッチで操作しているときだけ
 表示される。自分でHTMLに書きたい場合は、次の要素を `<body>` の中
 （初期化の `<script>` より前）に書く（既にある要素はそのまま使われる）。

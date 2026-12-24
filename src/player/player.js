@@ -3,8 +3,9 @@
 // createViewCamera・createLookInput・createTouchUi・createKeyboardInput・createJoystick・createPhotoMode・
 // createFaceTracking）を組み合わせる。部品ごとのオプションは、同じ名前のオプションで上書きできる。
 //
-//   const player = createPlayer(app, { world, seats, bounds, ceiling, autoUpdate: true });
-//   app.start(); // autoUpdate なしなら app.start((dt) => player.update(dt))
+//   const player = createPlayer(app, { world, seats, bounds, ceiling });
+//   app.start(); // 毎フレームの更新（autoUpdate）とタッチ操作要素（touchControls）は既定でオン。
+//   // 自分で app.start((dt) => player.update(dt)) と渡す場合は autoUpdate: false にする（二重更新になる）
 //
 // 操作は command・keybind のレジストリに登録する（commands: false で登録しない）。
 // 設定画面には「表示」「アバター」の項目を加える（settings: false で加えない）。
@@ -103,11 +104,13 @@ export function createPlayer(
     // 操作の案内・実行・自動接近（false で行わない）。{ button, standButton, reach, seatedReach, approachRange, seats }
     interaction: interactionOptions = {},
     joystick: joystickOption,
-    // スマホ用スティックとタッチボタンの要素が無ければ作る（HTMLに書く代わり）
-    touchControls = false,
-    // true で毎フレームの更新を app に登録し、描画ループも始める
-    // （app.start() は後から呼んでもよい。途中で例外が出ても真っ暗にならない）
-    autoUpdate = false,
+    // スマホ用スティックとタッチボタンの要素が無ければ作る（HTMLに書く代わり）。
+    // 既定オン。HTMLに同じidの要素があればそれを使い、要らなければ false
+    touchControls = true,
+    // 毎フレームの更新を app に登録し、描画ループも始める（既定オン）。
+    // app.start() は後から呼んでもよい（途中で例外が出ても真っ暗にならない）。
+    // 自分で app.start((dt) => player.update(dt)) と渡す場合は false にする（二重更新になる）
+    autoUpdate = true,
     // 視点回転の感度の倍率（0.2〜3、既定 1）。ユーザーが設定画面で変えた保存値があればそちら優先。
     // look: { sensitivity } でも同じ（両方書いたら lookSensitivity を使う）
     lookSensitivity,

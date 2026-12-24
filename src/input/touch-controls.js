@@ -1,6 +1,6 @@
 // スマホ用スティックとタッチボタンの要素を作る。
 // HTML に同じ id の要素が既にあればそれを使い、無いものだけ作って body に足す。
-// createPlayer({ touchControls: true }) で使われる。見た目は metaroom.min.css
+// createPlayer の touchControls（既定オン、false で作らない）で使われる。見た目は metaroom.min.css
 // （src/ui/style.css）にあり、タッチ操作のときだけ表示される。
 const BUTTONS = [
   ['btn-touch-sit', 'metaroom.player.touch.sit', {}],

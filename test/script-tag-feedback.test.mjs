@@ -98,3 +98,12 @@ test('topY colliders double as supports, without duplicates', () => {
   assert.deepEqual(withColliderSupports([], [pedestal, wall]), [pedestal]);
   assert.deepEqual(withColliderSupports([pedestal], [pedestal]), [pedestal]);
 });
+
+test('createPlayer defaults touchControls and autoUpdate on', () => {
+  const player = readFileSync(new URL('../src/player/player.js', import.meta.url), 'utf8');
+  assert.match(player, /touchControls = true,/);
+  assert.match(player, /autoUpdate = true,/);
+  // sample は自分で update を渡さない（autoUpdate と二重更新になる）
+  const main = readFileSync(new URL('../sample/main.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(main, /app\.start\(\(dt\) => me\.update\(dt\)\)/);
+});

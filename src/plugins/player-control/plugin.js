@@ -6,7 +6,7 @@
 //
 // 使い方（optionsは createPlayer と同じ）:
 //   import playerControl from 'metaroom/plugins/player-control';
-//   host.use(playerControl(app, { autoUpdate: true }));
+//   host.use(playerControl(app)); // タッチ操作と毎フレーム更新は既定オン
 //   const me = host.plugins.get('player-control');
 //
 // script版など、プラグインとして登録しない場合は従来どおり

@@ -348,5 +348,5 @@ hooks.guard('input:keydown', (e) => {
 // 近くの操作は、登録先 interactable から createPlayer が選び、案内のボタン（btn-action）に出す
 
 // ---- 毎フレーム ----
-// 移動・ポーズ・カメラ・描画は createPlayer の update が行う
-app.start((dt) => me.update(dt));
+// 移動・ポーズ・カメラ・描画は createPlayer の update が行う（autoUpdate 既定オンで登録済み）
+app.start();

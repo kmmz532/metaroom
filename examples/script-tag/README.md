@@ -7,7 +7,7 @@
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
-  const player = Metaroom.createPlayer(app, { touchControls: true, autoUpdate: true });
+  const player = Metaroom.createPlayer(app);
   app.start();
 </script>
 ```
@@ -24,7 +24,6 @@
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
   const player = Metaroom.createPlayer(app, {
-    autoUpdate: true,
     avatar: { defaultModels: [
       { id: 'mine', name: 'Mine', height: 1.545,
         url: 'https://example.com/my-avatar.vrm' }
@@ -38,7 +37,7 @@
 `metaroom-default-avatars.min.js` を追加で読み込み、
 `MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS` を渡す。
 
-スマホ用スティックとタッチボタンは `createPlayer(app, { touchControls: true, autoUpdate: true })` で自動で作られる（HTMLに同じidの要素を書いておけばそれが使われる）。
+スマホ用スティックとタッチボタン、毎フレームの更新は `createPlayer(app)` の既定で自動（HTMLに同じidの要素を書いておけばそれが使われる。要らなければ `touchControls: false` / `autoUpdate: false`）。
 
 プラグインはURLで指定できる。`index.html` は同梱の `plugin.js`（topbarに
 helloボタンを足す例）を読み込んでいる:

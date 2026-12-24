@@ -487,11 +487,11 @@ context.hooks.filter('object:material', (material, { def }) =>
 
 ## player-control プラグイン
 
-`player-control` は自分のアバター・移動・視点・座るを操作する標準プラグイン（`metaroom/plugins/player-control`、script版では `Metaroom.playerControlPlugin`）。名前が `player` だけだと再生機と誤解されるため `player-control` とする。optionsは `createPlayer` と同じで、登録すると `context.player` として提供され、`host.plugins.get('player-control')` がそのAPIになる。外すと `context.player` は取り下げられ、移動・視点も止まる。すでに提供されている状態で登録すると理由付きエラーになる（`createPlayer` 直接呼び出しとの併用不可）。script版などプラグインとして登録しない場合は、従来どおり `createPlayer(app, options)` を直接呼んでも同じ実体になる（`createPlayer` は script版の既存APIとして残す）。
+`player-control` は自分のアバター・移動・視点・座るを操作する標準プラグイン（`metaroom/plugins/player-control`、script版では `Metaroom.playerControlPlugin`）。名前が `player` だけだと再生機と誤解されるため `player-control` とする。optionsは `createPlayer` と同じ（タッチ操作要素 `touchControls` と毎フレーム更新 `autoUpdate` は既定オン。要らなければ `false`。自分で `app.start((dt) => player.update(dt))` と渡す場合は `autoUpdate: false` にしないと二重更新になる）で、登録すると `context.player` として提供され、`host.plugins.get('player-control')` がそのAPIになる。外すと `context.player` は取り下げられ、移動・視点も止まる。すでに提供されている状態で登録すると理由付きエラーになる（`createPlayer` 直接呼び出しとの併用不可）。script版などプラグインとして登録しない場合は、従来どおり `createPlayer(app, options)` を直接呼んでも同じ実体になる（`createPlayer` は script版の既存APIとして残す）。
 
 ```js
 import playerControl from 'metaroom/plugins/player-control';
-host.use(playerControl(app, { autoUpdate: true }));
+host.use(playerControl(app));
 const me = host.plugins.get('player-control');
 ```
 

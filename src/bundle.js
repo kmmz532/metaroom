@@ -9,7 +9,7 @@
 //   <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 //   <script>
 //     const app = Metaroom.createMetaroom({ title: 'my room' });
-//     const player = Metaroom.createPlayer(app, { touchControls: true, autoUpdate: true });
+//     const player = Metaroom.createPlayer(app); // タッチ操作と毎フレーム更新は既定オン
 //     app.start();
 //   </script>
 //

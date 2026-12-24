@@ -27,9 +27,8 @@
   const hologram = Metaroom.createHologram({ group: app.scene, hooks: app.hooks, position: [1.8, 1.6, -3] });
   hologram.setContent({ elements: [{ type: 'text', text: 'hello', size: 'title', align: 'center' }] });
   // アバター付きプレイヤー。VRMのURLを直接指定する
+  // スティック・タッチボタンと毎フレームの更新は既定オン（touchControls / autoUpdate）
   const player = Metaroom.createPlayer(app, {
-    touchControls: true, // スティックとタッチボタンを自動で作る
-    autoUpdate: true, // 毎フレームの更新も自動（start に渡さなくてよい）
     avatar: { defaultModels: [
       { id: 'mine', name: 'Mine', height: 1.545,
         url: 'https://kmmz.jp/metaroom/avatars/pixel.vrm' }
