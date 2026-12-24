@@ -438,15 +438,39 @@ namespace MetaRoom
             }
         }
 
+        // Between the irises, on the surface of the face. The eye bones themselves are inside the head.
+        private static Vector3 ViewPosition(GameObject root, Transform head, params Transform[] eyes)
+        {
+            var bounds = new Bounds();
+            var found = false;
+            foreach (var renderer in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var mesh = renderer.sharedMesh;
+                var bones = eyes.Where(eye => eye).Select(eye => Array.IndexOf(renderer.bones, eye)).Where(index => index >= 0).ToArray();
+                if (!mesh || bones.Length == 0) continue;
+                var weights = mesh.boneWeights;
+                var vertices = mesh.vertices;
+                var bindposes = mesh.bindposes;
+                for (var i = 0; i < weights.Length; i++)
+                {
+                    var bone = weights[i].boneIndex0;
+                    if (weights[i].weight0 < 0.5f || !bones.Contains(bone)) continue;
+                    var point = root.transform.InverseTransformPoint(
+                        renderer.bones[bone].TransformPoint(bindposes[bone].MultiplyPoint3x4(vertices[i])));
+                    if (found) bounds.Encapsulate(point);
+                    else bounds = new Bounds(point, Vector3.zero);
+                    found = true;
+                }
+            }
+            return found ? new Vector3(bounds.center.x, bounds.center.y, bounds.max.z)
+                : root.transform.InverseTransformPoint(head.position);
+        }
+
         private static VRCAvatarDescriptor SetupAvatar(GameObject root, Input data, string folder)
         {
             var animator = root.GetComponent<Animator>();
             if (!animator || !animator.isHuman) throw new InvalidDataException("Expected a Humanoid VRM 0.x avatar.");
             var descriptor = root.AddComponent<VRCAvatarDescriptor>();
-            var firstPerson = root.GetComponent<VRMFirstPerson>();
-            var head = animator.GetBoneTransform(HumanBodyBones.Head);
-            descriptor.ViewPosition = root.transform.InverseTransformPoint(firstPerson && firstPerson.FirstPersonBone
-                ? firstPerson.FirstPersonBone.TransformPoint(firstPerson.FirstPersonOffset) : head.position);
             // Face functions may live on different meshes. Never assume the
             // first eyelid mesh also contains the mouth or every eye channel.
             var eyelidRenderers = FindBlendShapeRenderers(root, "blink", "blink_l", "blink_r");
@@ -454,6 +478,7 @@ namespace MetaRoom
             var mouthRenderer = FindBlendShapeRenderers(root, "a").FirstOrDefault();
             var leftEye = animator.GetBoneTransform(HumanBodyBones.LeftEye);
             var rightEye = animator.GetBoneTransform(HumanBodyBones.RightEye);
+            descriptor.ViewPosition = ViewPosition(root, animator.GetBoneTransform(HumanBodyBones.Head), leftEye, rightEye);
             if (leftEye && rightEye)
             {
                 descriptor.enableEyeLook = true;
@@ -480,8 +505,15 @@ namespace MetaRoom
                 {
                     leftEye = leftEye, rightEye = rightEye,
                     eyesLookingStraight = EyeRotation(leftStraight, rightStraight),
-                    eyesLookingUp = Offset(-12, 0), eyesLookingDown = Offset(12, 0),
-                    eyesLookingLeft = Offset(0, -15), eyesLookingRight = Offset(0, 15),
+                    // The eye bones sit 15 cm behind the irises, so a few degrees already move them
+                    // to the edge of the eye. Larger angles hide them behind the lids.
+                    eyesLookingUp = Offset(-2, 0), eyesLookingDown = Offset(2, 0),
+                    eyesLookingLeft = Offset(0, -4), eyesLookingRight = Offset(0, 4),
+                    // Slightly towards Calm and Confident: fewer jumps, longer looks.
+                    eyeMovement = new VRCAvatarDescriptor.CustomEyeLookSettings.EyeMovements
+                    {
+                        excitement = 0.25f, confidence = 0.75f
+                    },
                     eyeGazeMode = VRCAvatarDescriptor.CustomEyeLookSettings.EyeGazeMode.BoneRotation,
                     eyelidType = useNativeEyelids ? VRCAvatarDescriptor.EyelidType.FaceTracking :
                         (blinkIndex >= 0 ? VRCAvatarDescriptor.EyelidType.Blendshapes : VRCAvatarDescriptor.EyelidType.None),
