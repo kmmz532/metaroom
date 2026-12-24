@@ -260,6 +260,25 @@ const app = Metaroom.createMetaroom({
 });
 ```
 
+椅子は `createPlayer` の `seats` に一覧を渡す。`X` キーか「座る」の案内で座る。
+
+```js
+const chairs = [{ id: 'chair', x: 2, wz: -1, seatY: 0.45, faceYaw: 0 }]; // 位置・座面の高さ・座った人が向く方向
+Metaroom.createPlayer(app, { seats: () => chairs /* , … */ });
+```
+
+## 既定の操作
+
+| 操作 | PC | タッチ |
+|---|---|---|
+| 移動・視点 | `W` `A` `S` `D`・ドラッグ | スティック・ドラッグ |
+| 案内されている操作を実行する | 右クリック、または案内を押す | 案内を押す |
+| 複数の操作から選ぶ | `Q` | 一覧の行を押す |
+| 座る・立つ／ジャンプ | `X`／`Space` | 右下のボタン |
+| メニュー／チャット | `R`／`T` | 右下の「メニュー」／上部バーの「チャット」 |
+
+キーは設定画面で変更できる。すべての一覧は、上部バーの「操作」で表示する。
+
 ## スクリーン／ホログラム
 
 どちらも第1引数はオプションオブジェクト1つだけ（`app` は渡さない）。
@@ -296,7 +315,7 @@ app.addBox({ position: [0, 0.5, -3], color: 0x39d5ff });          // 箱（上�
 app.addBox({ size: [2, 1, 1], position: [3, 0.5, -3], color: '#ff8800' });
 app.addSphere({ radius: 0.5, position: [-2, 0.5, -3] });          // 球
 app.addCylinder({ radius: 0.4, height: 1.2, position: [0, 0.6, -6] }); // 柱
-app.addFloor({ size: [10, 10], color: 0x334155 });                // 床の板。[幅, 奥行き]（判定なし）
+app.addFloor({ size: [10, 10], position: [0, 0, 0], color: 0x334155 }); // 床の板。[幅, 奥行き]（判定なし）
 const block = app.addBox({ collider: false });                    // 判定なしもできる
 block.dispose();                                                  // 消す
 ```
@@ -304,6 +323,8 @@ block.dispose();                                                  // 消す
 - `position` は `[x, y, z]`（省略すると目の前・床の上に置く）。`color` は
   `0x39d5ff` でも `'#39d5ff'` でもよい。`rotationY`（向き）・`opacity`（透明度）・
   `name` も指定できる。知らないオプションは理由付きエラーになる
+- どの形も障害物になり、上に乗れる。乗れないようにする場合は `collider: { top: false }`、
+  判定を付けない場合は `collider: false` とする
 - 自分で作ったメッシュに判定だけ付ける場合は `app.addCollider(mesh)`。
   戻り値の `remove()` で外せる。`{ top: false }` で乗れない壁、`{ margin: 0.05 }`
   で少し広く、`{ follow: true }` で動く物（足場・扉）に追従する

@@ -739,7 +739,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 | `spawn` | 初期位置 `[x, y, z]` |
 | `ceiling` | 天井の高さ（m） |
 | `world` | `createMovement` の `world`（`clampToRoom`・`colliders`・`supports`） |
-| `seats` | 座れる椅子の一覧を返す関数。動く物の座席は下記の追従仕組みで親に取り付けると、`x` / `wz` / `seatY` / `faceYaw` が親の現在位置から計算され、座ったアバターが追従して移動先で降りられる（例: sample/plugins/trolley） |
+| `seats` | 座れる椅子の一覧 `[{ id, x, wz, seatY, faceYaw, approachYaw? }]` を返す関数。`x`・`wz` は座面の中心、`seatY` は座面の高さ、`faceYaw` は座った人が向く方向、`approachYaw` は座る前に立つ側の方向（既定は `faceYaw` と同じ）とする。動く物の座席は下記の追従仕組みで親に取り付けると、`x` / `wz` / `seatY` / `faceYaw` が親の現在位置から計算され、座ったアバターが追従して移動先で降りられる（例: sample/plugins/trolley） |
 | `bounds` | 写真のカメラとカメラを収める範囲 `{ minX, maxX, minZ, maxZ }` を返す関数 |
 | `clampCamera` | カメラの位置を収める処理。省略すると `bounds` と天井から求める |
 | `blocked` | 部屋の操作を止める間（メニューなど）に `true` を返す関数。`app.modal` で画面を開いている間（ダイアログを含む）は常に止める |
@@ -748,7 +748,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 | `commands` | `false` のとき、操作（`command`・`keybind`）を登録しない。`{ sit: fn }` のようにオブジェクトを渡すと、同じ ID の操作を差し替える（`null` で登録しない） |
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
 | `input` | `false` のとき、キー・Esc・右クリック・タッチのボタン（`btn-touch-jump`・`btn-touch-sit`・`btn-touch-prone`・`btn-touch-crouch`）・照準を扱わない。`{ crosshair: false, touchButtons: { id: 要素の ID } }` で変えられる（要素の ID に `null` を渡すとそのボタンを扱わない）。`viewButton`（既定 `btn-view`）は、押すと視点を切り替え、今の視点を表示するボタン。要素が無ければ右下のボタン列（frame の `view` 領域）へ自動で足され、既にあればそれを使う。`null` で出さない。`photoButton`（既定 `btn-photo`）の要素は、押すと写真モードを切り替える。2本指のピンチでズームし、クリックで腕を振る |
-| `interaction` | `false` のとき、近くの操作を扱わない。既定では、登録先 `interactable` から届く距離（`reach`。既定 1.5 m。座っている間は `seatedReach`）の操作を選んで `button`（要素の `id`。既定 `btn-action`）に案内する。要素がなければ作成し、`null` を指定すると案内を出さない。案内のボタン・右クリック・操作 `interact` で実行する。`interact` にキーを割り当てる場合は `context.register('keybind', 'interact', { key: 'KeyE', label: '操作' })` とする。`approachRange`（既定 2.5 m）以内なら、届かない操作も案内し、実行するとアバターが対象へ自動接近してから操作する。移動入力を行うと接近を中止する。座っている間は `seatedOk` の操作だけを選び、`standButton`（既定 `btn-sit-sub`）に「立つ」を出す。`seats` の椅子に座る操作も登録する（`seats: false` で登録しない） |
+| `interaction` | `false` のとき、近くの操作を扱わない。既定では、登録先 `interactable` から届く距離（`reach`。既定 1.5 m。座っている間は `seatedReach`）の操作を選んで `button`（要素の `id`。既定 `btn-action`）に案内する。要素がなければ作成し、`null` を指定すると案内を出さない。案内のボタン・右クリック・操作 `interact` で実行する。`interact` にキーを割り当てる場合は `context.register('keybind', 'interact', { key: 'KeyE', label: '操作' })` とする。`approachRange`（既定 2.5 m）以内なら、届かない操作も案内し、実行するとアバターが対象へ自動接近してから操作する。移動入力を行うと接近を中止する。案内する対象の高さは、足元から上下 1.75 m までとする（別の階の物を案内しないため）。座っている間は `seatedOk` の操作だけを選び、`standButton`（既定 `btn-sit-sub`）に「立つ」を出す。`seats` の椅子に座る操作も登録する（`seats: false` で登録しない） |
 | `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」を含む）とする。「アバター」では、標準アバター（`avatar.defaultModels` に指定したモデル `{ id, name, url, height }` の配列。`name` は省略できる）、レガシーアバター（箱を組み合わせたもの）、ファイルの読み込みと、パーツの表示を選ぶ。プラグインはグループ `avatar`・`tools` に項目を加えられる |
 | `avatar`・`movement`・`sitting`・`view`・`look`・`keyboard`・`photo`・`faceTracking` | 各部品のオプションの上書き |
 | `view` | 上記に加え、`hideAvatar()`（アバターを隠す間は `true`）・`override(dt)`（`true` を返すとカメラを置かない）・`showArms()`（`false` の間は1人称の腕を重ねない） |
