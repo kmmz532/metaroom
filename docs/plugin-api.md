@@ -141,7 +141,7 @@ const { id, api } = await app.loadPlugin('https://example.com/other.js', { /* op
 | `scheduleIn(delay, reason)` | 指定したミリ秒後に1回だけ描画を要求する。単調時計を使い、取消関数を返す |
 | `use(plugin, options)` | ほかのプラグインを登録する。metaroom のプラグインに、このプラグインの設定を渡して使うときなどに使用する。登録したプラグインは、このプラグインを外すときに一緒に外す |
 | `menu.add(group, item)`・`menu.toggle()`・`menu.open()`・`menu.close()`・`menu.state` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る。`range: { min, max, step?, value(), onChange(value), format?(value) }` を指定すると、選択後に円周のドラッグで数値を調整できる。`value()` は現在値を返し、`onChange` は範囲内に丸めて刻みに揃えた値を受け取る。矢印キー・Home・Endでも操作できる |
-| `shared.define(key, { read, apply, validate })` | マルチプレイで共有する状態を定義する |
+| `entities` | 参加者全員で共有する物を置く。「[共有する物](#共有する物)」を参照 |
 | `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ。既存の節を消す・書き換えるのはフック `settings:sections`（節の配列の書き換え）で行う |
 | `addBox`・`addSphere`・`addCylinder`・`addFloor` | 物を置く（既定で当たり判定付き。戻り値はメッシュで `dispose()` で消せる）。Three.js を直接触る代わりの入口。書き方は [script-tag.md](script-tag.md) の「物を置く・音を鳴らす」 |
 | `addCollider(mesh, { top, margin, follow })` | 自分で作った物に当たり判定を付ける。戻り値の `remove()` で外せる |
@@ -510,7 +510,7 @@ host.use(codeLab({ x, z, group, examples, challenges, evaluateChallenge }));
 
 ## multiplayer プラグイン
 
-`multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有、共有状態とロックを扱う。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・部屋・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していない部屋にいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。`hostCharacter(id, read)` は、ホストが動かす、参加者ではない人物（AIの仲間など）を登録する。`read()` はホストで今の `{ position, heading, pose, action }` を返し、いない間は `null` を返す。状態は参加者と同じ形式と検査で送り、ほかの参加者は戻り値の `received()` で最後に届いた状態を得る。人数・一覧・アバターの共有には含めない。全員が同じ `id` で登録する。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
+`multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有を扱い、`context.entities` に置いた物を参加者間で共有する。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・部屋・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していない部屋にいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。`hostCharacter(id, read)` は、ホストが動かす、参加者ではない人物（AIの仲間など）を登録する。`read()` はホストで今の `{ position, heading, pose, action }` を返し、いない間は `null` を返す。状態は参加者と同じ形式と検査で送り、ほかの参加者は戻り値の `received()` で最後に届いた状態を得る。人数・一覧・アバターの共有には含めない。全員が同じ `id` で登録する。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
 
 ```js
 host.use(multiplayer({ idPrefix: 'my-room-', toolbar: document.querySelector('.toolbar') }));
@@ -562,7 +562,7 @@ room.add(glass);
 
 `video-player` は `screen` の画面に YouTube・ニコニコ動画・HTTPS 動画ファイルを映す。`open(screenId, { title, settings })` は操作または表示設定を開く。`play(screenId, url)` は再生要求を開始し、使用できない URL なら `false` を返す。`stop(screenId)` は停止要求を開始する。操作結果（他の参加者との競合を含む）を待つには `await requestPlay(screenId, url)` / `await requestStop(screenId)` を使う。URL 判定は `mediaSource(url)` で行う。
 
-`enableSharedVideo(screenId)` で動画を共有する。URL・基準再生位置（秒）・一時停止・基準時刻（ミリ秒）を単一の共有状態としてホストから配信し、後から参加した端末や部屋へ戻った端末も現在位置へ追従する。共有操作（再生開始・停止・一時停止・シーク）は既存の共有ロックを取得し、ホストの確定を待って解放する。共有先への URL に認証情報・動画ファイルのクエリ/フラグメントは許可しない。非表示時はローカルのプレーヤーだけ破棄する。自動再生の失敗やローカルプレーヤー操作は共有状態を書き換えない。
+`enableSharedVideo(screenId)` で動画を共有する。URL・基準再生位置（秒）・一時停止・基準時刻（ミリ秒）を1つの共有する物としてホストから配信し、後から参加した端末や部屋へ戻った端末も現在位置へ追従する。一時停止とシークは、別の動画に切り替わった後には適用しない。共有先への URL に認証情報・動画ファイルのクエリ/フラグメントは許可しない。非表示時はローカルのプレーヤーだけ破棄する。自動再生の失敗やローカルプレーヤー操作は共有状態を書き換えない。
 
 Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して移動した場合も共有動画の再生要求へ統合する。YouTube は公式 IFrame Player API、ニコニコは非公式の埋め込み postMessage プロトコルを使用する。ブラウザーの自動再生制限・埋め込み禁止・広告・バッファリング・端末時計の差によって再生位置や開始時刻がずれる場合がある。自動再生が拒否されたYouTube・直接動画はミュートでの再生を試みる。「この端末で再生を再試行」またはローカルプレーヤー操作で復帰できる場合がある。ニコニコの仕様変更により制御できなくなる可能性がある。共有操作は上記の専用ダイアログが対象であり、プレーヤー固有の音量・コメント・画質などは端末ごとの設定である。
 
@@ -839,7 +839,7 @@ context.entities.place('lamp', lamp, { position, view: new LampView(lamp), label
 ```
 
 - `static state` は最初の状態とする。JSONにできる値だけを入れる。共有・保存されるのは `state` と位置・向き・速度だけである。全員に届くため、秘密の値を入れない。
-- `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞）、`reach`（距離、既定 1.6 m）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
+- `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞）、`reach`（操作できる距離、既定 1.6 m。場所を問わない操作は `Infinity`）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
 - 操作を断る場合は `return this.refuse('理由')` とする。理由は操作した参加者へ通知される。
 - 時間で変化する物は `tick(dt)` に書く。静止中に処理を止めるため、必要な間だけ `true` を返す `awake()` を併せて書く。
 - 状態と位置を変更できるのは、操作・`tick`・`playerLeft(player)` の中だけである。外から変更するとエラーになる。
@@ -849,60 +849,15 @@ context.entities.place('lamp', lamp, { position, view: new LampView(lamp), label
 
 | 名前 | 内容 |
 |---|---|
-| `place(id, 物, { position, yaw, view, parent, label, prompts })` | 物を置く。`position` は世界座標とする。`id` は全員で同じ値とする。`prompts: false` で操作の案内を出さない。取り除く関数を返し、プラグインを外すと自動で取り除く |
+| `place(id, 物, { position, yaw, state, view, parent, label, prompts, onChange })` | 物を置く。`position` は世界座標とする。`state` は最初の状態の上書き（保存した内容の復元等）とする。参加中の部屋では、届いた状態を優先する。`onChange(物)` は状態か位置が変わった場合に呼ぶ。見た目のない物（共有するURL等）で、画面を状態に合わせるために使用する。`id` は全員で同じ値とする。`prompts: false` で操作の案内を出さない。取り除く関数を返し、プラグインを外すと自動で取り除く |
 | `perform(物または id, 操作名, 値)` | 操作を実行する。自分の画面での結果 `{ ok, reason }` を返す。ほかの参加者と競合した場合は、後から確定した状態へ戻る |
+| `point(名前, read)` | 自分の体の点を追加する。`read()` は世界座標か、使用しない間は `null` を返す。規則では `follow(player.point(名前))` で物を追従させ、`player.at(名前)` で位置を読む。`rightHand` は標準で使用できる。操作している本人の画面とHost以外では、`player.at()` は `null` になる |
 | `get(id)` / `selfId` | 置いた物 / 自分の参加者ID |
 | `save()` / `load(data)` | 全部の物の状態の保存と復元。参加中の部屋ではHostだけが復元できる |
 
+1回の操作で渡す値は、JSONにして約4000文字までとする。大きな内容は操作を分ける（例：`paint` の長い線）。変化の多い内容は、変わる部分だけを送れるよう物を分ける（例：`spatial-pen` は線ごとに1つの物とする）。
+
 ルームへの参加・退出の際、参加者が持っている物は手を離れる。物は、全員の画面で同じ `id` と同じ `class` で置く。
-
-## 共有状態
-
-未移行の機能のために残している従来の方式である。新しい機能では[共有する物](#共有する物)を使用する。
-
-`context.shared.define(key, spec)` で、参加者と共有する状態を定義する。`spec` には次の関数を渡す。
-
-| 名前 | 内容 |
-|---|---|
-| `read()` | 現在の値を返す |
-| `apply(value)` | ほかの参加者から届いた値を反映する |
-| `validate(value)` | 届いた値を受け付けるかを返す（省略可） |
-| `accept(value)` | ホストから届いた値を受け付けるかを返す（省略可。既定は `validate`）。ほかの状態との兼ね合いで決まる条件は `validate` にだけ書く |
-| `equal(a, b)` | 値が変わったかの比較（省略可。既定は `Object.is`）。配列などを値で比べる場合に指定する |
-| `lock` | `true` にすると、ロックを持っている参加者だけが書き換えられる（省略可） |
-
-単純な値は宣言形の `context.shared.value(key, { initial, get, validate, accept, onChange, equal, lock, notifyOnEqual })` で定義できる。戻り値は `{ get, set, dispose }` で、`set` は検証に通らなければ理由付きで失敗し、通れば `onChange(value, 'local')` を呼ぶ。ほかの参加者から届いた値は `onChange(value, 'remote')` に流れる。同じ値（`equal` で比較）では `onChange` を呼ばない。初期値が `validate` に通らない場合と、宣言に不明な項目がある場合は、定義した時点で理由付きで失敗する。`define` 側も不明な項目と `read`/`apply` の欠けを定義時点で弾く。値の持ち主が別にある場合は `initial` の代わりに `get: () => 現在値` を渡す（送る値と比較はその都度 `get()` で読む。`initial` とは併用できない）。値が同じでも「届いたこと」自体で分岐する持ち主は `notifyOnEqual: true` で同じ値でも `onChange` を受ける。read/apply を手書きするのは、ロック付きトランザクションとして編集する video-player のような場合だけにする。
-
-### 上部ツールバーの表示方法
-
-設定「上部のバー」の既定値は「自動」である。マウス操作では画面の上端へ移動したときに、タッチ操作では起動直後と上端のつまみを押したときに表示し、タッチ操作では4秒間触れないと非表示にする。「常に表示」では固定表示とし、バーの下端の位置をCSS変数 `--top-bar-inset` に設定する（それ以外では `0px`）。「非表示」では上端のつまみも含めて表示せず、アクションメニューの「設定」から変更する。プログラムからは `context.ui.frame.topBarMode()` と `context.ui.frame.setTopBarMode('auto' | 'always' | 'hidden')` を使用する。
-
-### 上部ツールバーの一時非表示
-
-`context.ui.frame.suppressTopBar()` は端末やポインターの種類によらず上部バーを非表示にし、解除関数を返す。複数のプラグインが抑止している場合はすべてが解除されるまで非表示を維持する。退出時や `context.onDispose` で解除する。通知・下部の操作ボタンは対象外。`suppressTopBar({ allowHover: true })` ならマウスで上端に移動したときの表示は維持し、タッチ端末では非表示にする。従来の `hideTopBar()` はマウスによる一時表示を閉じるだけで、継続的な抑止は行わない。
-
-```js
-const release = context.ui.frame.suppressTopBar();
-context.onDispose(release);
-```
-
-### 上部バーのボタンの書き換え
-
-上部バーのボタンは `context.ui.frame.addButton({ area, id, label, icon, className, shortcut, onClick })` で足す（`area` は左の `toolbar` と右の `toolbarEnd`）。既存のボタンを消す・書き換える・足す場合は、フック `top-bar:buttons` でボタンの宣言の配列を受け取り、除いたり差し替えたりして返す。設定画面の `settings:sections` と同じ形で、こちらはフックの登録・解除の時点で即座に反映する（プラグインを外せば元の並びに戻る）。
-
-```js
-// フォルダ読み込みを消し、設定ボタンの名前を変え、自前のボタンを足す
-context.hooks.filter('top-bar:buttons', (buttons) => [
-  ...buttons
-    .filter((button) => button.id !== 'btn-load-avatar-folder')
-    .map((button) => button.id === 'btn-settings' ? { ...button, label: '設定を開く' } : button),
-  { area: 'toolbarEnd', id: 'btn-my', label: '自前', onClick: () => context.ui.showToast('hi') }
-]);
-```
-
-既定のボタンの `id` は、モデル読込 `btn-load-avatar`・フォルダ `btn-load-avatar-folder`・衣装 `btn-cloth`・標準に戻す `btn-reset-avatar`・チャット `btn-chat`・マルチプレイ `btn-multiplayer`・操作ガイド `btn-help`・設定 `btn-settings`。要素は作り直さないので、持ち主が切り替える表示・非表示（衣装・標準に戻すの `hidden`）は書き換えで壊れない。`addButton` の戻り値の要素を `remove()` すると登録も消え、フックを外しても復活しない。右下のボタン列（視点・写真）は対象外。
-
-フックの登録・解除そのものを知りたい場合は `context.hooks.onChange(({ kind, name, action }) => ...)` が使える（`kind` は `on`・`filter`・`guard`、`action` は `add`・`remove`。プラグインを外すと自動で解除する）。
 
 ## command プラグイン
 
@@ -942,9 +897,9 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 | `gamepad` | Gamepad API によるコントローラー入力 |
 | `mirror` | アバターなどを映す鏡 |
 | `monitor` | screen と連携するモニター設定・URL・画面共有の管理。画面表示そのものは `screen` が担当する |
-| `multiplayer` | P2P参加者、アバター・状態同期、共有状態、ロック |
+| `multiplayer` | P2P参加者、アバター・動作の同期、共有する物の配信 |
 | `object-move` | 対象オブジェクトの配置変更・持ち運びと位置共有 |
-| `paint` | キャンバスへの描画。設定によりPNG画像を共有 |
+| `paint` | キャンバスへの描画と、参加者間での共有 |
 | `hologram` | screen 共通土台の派生（浮遊・半透明・発光・投影台座）。要素とクリックは screen と同じ |
 | `portal` | 部屋間の出入口、移動、部屋切り替え |
 | `screen` | 表示面の共通土台。物体表面への映像・HTML要素・URLの表示と、要素（text / button / row / column / video / html 等）を貼れる表示面（createScreen） |
@@ -967,11 +922,11 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 
 ### その他のワールド機能
 
-- `object-move` は指定したオブジェクトの移動・配置を行い、共有状態とロックを利用して参加者間で位置を同期する。
-- `paint` は2Dキャンバスへの描画を提供する。`sharedKey` を指定した場合はPNGデータURLを共有する。
+- `object-move` は指定したオブジェクトの移動・配置を行い、置いた位置を参加者間で共有する。動かせるのは同時に1人だけとする。部屋側は `ui`・`isSeated` 等の状態を渡す。
+- `paint` は2Dキャンバスへの描画を提供する。描いた線を操作の並びとして参加者全員で共有するため、同時に描いた線は両方が残る。「元に戻す」は自分が最後に描いた線だけを取り消す。`storageKey` を指定すると、描いた内容をブラウザーに保存する。
 - `screen` の表示面（`createScreen({ group, position, hooks, opacity, sides })`、`src/plugins/screen/surface.js`）は、空中にでも物体表面にでも置ける1枚の面に汎用要素を貼り付ける共通土台。要素は `text` / `button`（label、onClick 必須、tone、disabled）/ `row`（横並び、flex で幅比率）/ `column`（縦積み、入れ子可）/ `spacer` / `divider` / `video`（source は video要素・MediaStream・URL、fit: cover/contain。canvasへ描く）/ `html`（element / html文字列 / url のどれか1つを区画の矩形へ射影して重ねる入口。既存の物体表面screenの showElement/showUrl を区画単位にしたもの。`safety` は既定 `true` で、iframe は sandbox（スクリプト実行なし・httpsのみ）、DOM要素は複製して script・イベント属性・`javascript:` URL等を取り除く。その分スクリプトが要るページや生きたDOM要素は動かないため、自由度が要るときだけ `safety: false` で対策を外す。信頼できる内容だけに使うこと。名前は、仕組み名の `sandbox` ではDOM側の対策まで指せず、形容詞の `safe` は何が起きるか曖昧で、内容への信頼を表す `trusted` は `true` で対策が外れる向きが逆になるため `safety` とする）で、1枚に動画だけ・文字だけ・両方・区画分けもできる。見た目は生成オプションの `opacity`（透過率）/ `background` / `accent` / `sides`（`'both'` どちらからも読めて押せる、`'front'` 表だけ、`'double'` 裏は鏡像）で決め、配置・色・文字・要素ごとの draw によるカスタマイズは呼び出し側が持つ。未知のキーは理由付きエラー。クリックは `input:primary-start` フックで受け、`reach` の範囲内が反応する。描画は内容が変わったときだけ行い、`video` は canvas へ描かず VideoTexture の別メッシュで貼る（再生中も canvas 再描画なし）。html区画の射影はカメラか面が動いたときだけ。浮遊（上下動）はホログラムの性質で `floating` オプションで on/off でき、動きを減らす設定（reduced-motion）が有効なときは指定があっても止まる。内容の共有は使う側が共有状態から `setContent` を呼ぶ。screenプラグインのAPIからは `createSurface({...})` でも作れる。
 - `hologram` はその派生で、浮遊・半透明（opacity 0.92）・発光・投影台座を既定にしたもの（`createHologram`）。要素・レイアウト・クリック・裏表は screen と同じで、既定値は生成オプションで上書きできる。勉強クイズとSPIクイズはこの派生を使っている。
-- `spatial-pen` は3D空間に線を描く。部屋と範囲を指定し、multiplayer が利用可能なら描画やペンの所持状態を共有する。
+- `spatial-pen` は3D空間に線を描く。部屋と範囲を指定する。描いた線とペンの所持は参加者全員で共有する。線は32本までとし、超えた場合は最も古い線から消える。
 - `ball` は部屋内のボール挙動を扱い、multiplayer / audio は任意で連携する。
 - `achievements` は解除済みIDを保存し、初回解除時に通知する。
 - `emotes` は設定ファイルで有効にしたエモートを `emote` 登録先へ登録する。

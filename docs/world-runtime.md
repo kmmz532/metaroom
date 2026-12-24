@@ -77,7 +77,7 @@ Metaroom は、ブラウザーだけで利用できることを維持する。�
 
 `WorldObject` / `Entity` クラス階層（`src/world/world-object.js`、座席・colliderはObject所有）は実装済み。一方、Component Runtime、ワールド全体の Command 実行基盤、LocalWorldServer / RemoteWorldServer は存在しない。既存の `object-trait` は将来の Component と同じものとして扱わない。
 
-現在の P2P ホストは、参加者状態の中継、共有状態の同期、ロック、検証の一部を担う。しかし、全オブジェクトのシミュレーションや全ゲームルールを一元的に実行する権威サーバーではない。
+現在の P2P ホストは、参加者状態の中継と、`context.entities` に置いた物の規則の実行・状態の確定を担う。しかし、ゲームのルールはゲームごとに実行しており、全ゲームルールを一元的に実行する権威サーバーではない。
 
 ## 実行モデル（目標）
 

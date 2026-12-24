@@ -140,10 +140,9 @@
 | world-link:arrive | 1 |
 | world-link:url | 1 |
 
-## 共有State
+## 共有する物
 
-- 宣言形 `shared.value` 呼び出し: 12件
-- 手書き `shared.define` 呼び出し: 0件（なし）
+- `entities.place` 呼び出し: 12か所
 
 ## 大きいファイル（上位10）
 
@@ -196,8 +195,7 @@ Sample初期JSは全部入りscript版よりgzipで約182kB大きい（部屋・
   `test/v2-catalog.test.mjs` で固定する。
 - 結合の中心は引き続き描画（frame 39）と同期（multiplayer:send 24）。
   simulation:tick（18）とinput:move（14）が前回より増えた。
-- 共有Stateは宣言形 `shared.value` が12件、手書き `shared.define` の
-  直接呼び出しは0件。残りはvideo-playerが `define` を受け渡す形のみ。
+- 共有は `context.entities` に一本化した。`context.shared` は削除済み。
 - src/worldは1,679行と小さく契約層として健全。大きいのはsample側の
   ゲーム・部屋（night-hotel 1,946行、casino 1,601行、network-lab 1,580行）と
   player.js（1,060行）、screen/surface.js（1,045行）。

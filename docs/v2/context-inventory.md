@@ -14,7 +14,7 @@ Pluginに渡す `context` の項目を、役割と安定性で分類する。
 | register / registry / defineRegistry | 58 / 15 / 8 | 登録 | Stable候補 |
 | plugin（他Plugin取得） | 34 | 他Plugin取得 | Stable候補 |
 | onDispose / use | 23 / 2 | ライフサイクル | Stable候補 |
-| shared | 14 | 登録（共有状態の入口） | Experimental |
+| entities | 13 | 登録（共有する物の入口） | Experimental |
 | menu / settings | 14 / 13 | 登録 | Stable候補 |
 | t / addLang | 17 / 0 | 言語の契約 | Stable候補 |
 | keepRendering / invalidate / scheduleAt / scheduleIn | 2 / 9 / 1 / 0 | 描画・時間の契約 | Experimental |

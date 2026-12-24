@@ -17,7 +17,7 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 └── metaroom
     ├── コア（アプリ、描画、入力、プレイヤー、UI、登録機構）
     ├── @metaroom/avatar（アバター形式の読み込み・変換）
-    └── @metaroom/p2p（P2P 接続、状態同期、ロック）
+    └── @metaroom/p2p（P2P 接続）
 ```
 
 `@metaroom/avatar` と `@metaroom/p2p` は、metaroom コアから独立して利用できるパッケージとして扱う。
@@ -27,7 +27,7 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 | 領域 | 現在の実装 | 主な責務 |
 | --- | --- | --- |
 | アプリケーション | `src/app.js` | Three.js Scene/Renderer、UI、設定、プラグインホスト、描画ループ |
-| プラグイン基盤 | `src/plugins.js` | Registry、Hooks、共有状態、プラグインの登録・解除 |
+| プラグイン基盤 | `src/plugins.js` | Registry、Hooks、プラグインの登録・解除 |
 | ワールド内の物 | `src/world/objects.js` | ObjectType から Three.js Object を生成し、配置・撤去・trait 適用 |
 | 部屋 | `src/world/areas.js` | 現在部屋の範囲、衝突・支持面の取得、表示対象の切り替え |
 | プレイヤー | `src/player/player.js` | ローカルプレイヤーの入力、移動、視点、着席、描画などの組み立て |
@@ -35,7 +35,7 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 | 移動 | `src/player/movement.js` | 歩行、走行、ジャンプ、姿勢、空間クエリとの連携 |
 | 着席 | `src/player/sitting.js` | 座席探索、着席・立ち上がりの状態遷移 |
 | 近くの操作 | `src/player/player-interaction.js` / `src/interaction/actions.js` | interactable 登録から操作候補を選び、実行 |
-| マルチプレイ | `src/plugins/multiplayer/multiplayer.js` | P2P セッション、参加者、アバター状態、共有状態、ロック |
+| マルチプレイ | `src/plugins/multiplayer/multiplayer.js` | P2P セッション、参加者、アバター状態、共有する物の通信路 |
 | シミュレーション時計 | `src/simulation-clock.js` | 描画ループとは別に定期処理を進めるための時計 |
 
 ## 現在の Object / Room モデル
@@ -64,11 +64,10 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 
 ## プラグイン基盤
 
-`src/plugins.js` は、汎用的な登録先、Hooks、共有状態、プラグインのライフサイクルを提供する。
+`src/plugins.js` は、汎用的な登録先、Hooks、プラグインのライフサイクルを提供する。
 
 - Registry：ID 付きの値を登録・取得・解除する。
 - Hooks：通知（on/emit）、値の変換（filter/applyFilters）、実行可否の判定（guard/check）。
-- Shared States：`read` / `apply` / `validate` などを持つ共有状態の定義。
 - Plugin Host：`setup(context)` を実行し、登録したフックや項目を unload 時に解除する。
 
 現在の Plugin Context は `scene`、`camera`、`player`、UI などクライアント機能と結び付いている。将来の Server Plugin や Shared Module の境界はまだ実装されていない。詳細は [plugin-api.md](plugin-api.md)。
@@ -79,10 +78,9 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 
 - 参加者の位置・向き・姿勢・動作は状態データとして送られ、ホストが中継する。
 - 参加者のアバターは別途交換・共有する。
-- プラグインが定義した共有状態は `StateSync` で同期する。
-- `SharedLocks` と共有状態の検証を使い、家具などの同時操作を調整する。
+- プラグインが `context.entities` に置いた物は、規則をホストで実行して状態を確定する。操作した参加者の画面では同じ規則を先に実行し、確定した状態で補正する（`src/world/entity/`）。
 
-ただし、現在のホストは汎用的なワールドシミュレーション全体を権威的に実行しているわけではない。家具の移動などは各プラグインが状態を定義し、ホスト側の検証・ロックを利用する。アバターの移動・姿勢はキャラクター状態の送受信・再生として扱われる。機能ごとに状態の所有者と確定者が異なるため、今後の World Runtime 設計ではこの実態を踏まえて責任を整理する。
+ただし、現在のホストは汎用的なワールドシミュレーション全体を権威的に実行しているわけではない。アバターの移動・姿勢はキャラクター状態の送受信・再生として扱われる。機能ごとに状態の所有者と確定者が異なるため、今後の World Runtime 設計ではこの実態を踏まえて責任を整理する。
 
 ## 描画とシミュレーション
 

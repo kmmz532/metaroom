@@ -203,7 +203,7 @@ JavaScript のクラス、TypeScript Interface、Three.js Object3D をネット�
 ## 10. 次に調査・決定すること
 
 - 現在の `object-type` / `object-trait` を使う全プラグインとワールド定義。
-- object-move の位置状態、ロック、衝突判定、ホスト検証の流れ。
+- object-move の位置状態、衝突判定、ホスト検証の流れ。
 - seat 情報とプレイヤー着席状態の所有者・同期方法。
 - ドア等の状態変化する固定物をどう分類するか。
 - Room / RoomGroup / SubRoom の責務と対応関係。
