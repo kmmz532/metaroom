@@ -58,6 +58,7 @@ import { createCharacter } from '../../player/character.js';
 import { createChatRelay } from '../chat/chat-relay.js';
 import { carryValue } from '../../carry.js';
 import { choicePref } from '../../prefs.js';
+import { eventProblem } from './event-message.js';
 import { cleanText, loadName, MAX_NAME_LENGTH, saveName } from '../chat/chat-text.js';
 import { createAvatarExchange } from './avatar-exchange.js';
 import { createPanel } from './panel.js';
@@ -555,24 +556,22 @@ export function createMultiplayer({
     if (!isConnected() || !session.isHost || typeof id !== 'string' || !members.has(id)) return;
     const msg = { type: 'event', name, data, id: session.selfId };
     const link = links.get(id);
-    if (link && validEvent(msg)) send(link, msg);
+    if (link && sendable(msg)) send(link, msg);
   });
   hooks.on('multiplayer:send', (name, data = null) => {
     if (!isConnected() || typeof name !== 'string') return;
     const msg = { type: 'event', name, data };
-    if (!validEvent(msg)) return;
+    if (!sendable(msg)) return;
     broadcast(session.isHost ? { ...msg, id: session.selfId } : msg);
   });
-  function validEvent(m) {
-    if (typeof m.name !== 'string' || !/^[\w.:-]{1,64}$/.test(m.name)) return false;
-    try {
-      return JSON.stringify(m.data ?? null).length <= (m.name === 'night-hotel:state' ? 896 : 512);
-    } catch {
-      return false;
-    }
+  // 自分が送る出来事を検査し、送れない理由を開発者に知らせる
+  function sendable(msg) {
+    const problem = eventProblem(msg, session.isHost);
+    if (problem) console.warn(`multiplayer:send ${msg.name}: ${problem}`);
+    return !problem;
   }
   function receiveEvent(c, m) {
-    if (!validEvent(m)) return;
+    if (eventProblem(m, !session.isHost)) return;
     const now = performance.now();
     const count = eventCounts.get(c);
     if (!count || now - count.since > 1000) eventCounts.set(c, { since: now, n: 1 });
