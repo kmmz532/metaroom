@@ -182,6 +182,27 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
   }
 
   return {
+    playTone({ frequency = 440, type = 'sine', duration = 0.2, gain = 0.1 } = {}) {
+      if (!context || context.state !== 'running' || volume <= 0 ||
+          !Number.isFinite(frequency) || frequency <= 0 ||
+          !Number.isFinite(duration) || duration <= 0 ||
+          !Number.isFinite(gain) || gain <= 0 ||
+          !['sine', 'square', 'triangle', 'sawtooth'].includes(type)) return;
+      const now = context.currentTime;
+      const length = Math.min(duration, 30);
+      const oscillator = context.createOscillator();
+      const level = context.createGain();
+      oscillator.type = type;
+      oscillator.frequency.value = frequency;
+      level.gain.setValueAtTime(0, now);
+      level.gain.linearRampToValueAtTime(Math.min(gain, 1) * volume, now + Math.min(0.03, length / 3));
+      level.gain.linearRampToValueAtTime(0, now + length);
+      oscillator.connect(level);
+      level.connect(context.destination);
+      oscillator.onended = () => { oscillator.disconnect(); level.disconnect(); };
+      oscillator.start(now);
+      oscillator.stop(now + length);
+    },
     volume: () => volume,
     playLoop,
     setVolume(value) {
