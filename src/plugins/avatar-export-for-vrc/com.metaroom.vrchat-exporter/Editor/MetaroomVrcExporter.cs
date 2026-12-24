@@ -1409,7 +1409,7 @@ namespace MetaRoom
         half _RimLightingMix;
         half _BumpScale;
         float _Cutoff;
-{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; INTERNAL_DATA }};
+{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; float3 worldNormal; INTERNAL_DATA }};
         struct SurfaceOutputToon
         {{
             fixed3 Albedo;
@@ -1436,12 +1436,16 @@ namespace MetaRoom
             int index = (int)round(value * 255.0);
 {zoneColors}            return fixed4(1,1,1,1);
         }}
-        half4 LightingToon(SurfaceOutputToon s, half3 lightDir, half atten)
+        // Paired with LightingToon_GI below, so it must take the UnityGI form.
+        half4 LightingToon(SurfaceOutputToon s, half3 viewDir, UnityGI gi)
         {{
-            half toon = smoothstep(0.0, 0.1, dot(s.Normal, lightDir));
+            half toon = smoothstep(0.0, 0.1, dot(s.Normal, gi.light.dir));
             half3 shade = lerp(s.Shade, fixed3(1,1,1), toon);
             half4 c;
-            c.rgb = s.Albedo * shade * _LightColor0.rgb * atten;
+            c.rgb = s.Albedo * shade * gi.light.color;
+            #ifdef UNITY_LIGHT_FUNCTION_APPLY_INDIRECT
+                c.rgb += s.Albedo * gi.indirect.diffuse;
+            #endif
             c.a = s.Alpha;
             return c;
         }}
@@ -1486,6 +1490,10 @@ namespace MetaRoom
             AssetDatabase.ImportAsset(path);
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
             if (!shader) throw new InvalidDataException("Could not create the zone colour shader.");
+            // A broken shader still loads and shows as magenta in VRChat.
+            if (ShaderUtil.ShaderHasError(shader))
+                throw new InvalidDataException("The zone colour shader does not compile: " + string.Join("; ",
+                    ShaderUtil.GetShaderMessages(shader).Select(message => message.message + " (line " + message.line + ")").Distinct().ToArray()));
             return shader;
         }
 
