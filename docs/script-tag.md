@@ -260,7 +260,7 @@ const app = Metaroom.createMetaroom({
 });
 ```
 
-椅子は `createPlayer` の `seats` に一覧を渡す。`X` キーか「座る」の案内で座る。
+`addBox` などで作った椅子は、`createPlayer` の `seats` に一覧を渡す。`X` キーか「座る」の案内で座る。
 
 ```js
 const chairs = [{ id: 'chair', x: 2, wz: -1, seatY: 0.45, faceYaw: 0 }]; // 位置・座面の高さ・座った人が向く方向

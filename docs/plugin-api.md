@@ -227,7 +227,7 @@ createPlayer は、今いる部屋の範囲にプレイヤーとカメラを収�
 | `movable` | `{ radius, gripHeight, gripWidth, lift, top?, size? }` | 持ち運べる。`top`（上面の高さ）を指定すると上に乗れる。`size` は当たり判定の `[幅, 奥行き]`。`movable`（Map）に入り、object-move プラグインの `objects` に渡す |
 | `collider` | `true` か `{ top, box }` | 通れない。物の外形（箱・円・凸多角形）を `colliders` に入れる。`top: true` で上に乗れる。`box: [minX, maxX, minZ, maxZ]` を指定すると、見た目の大きさではなく物のローカル座標のその範囲を使う |
 
-座れる物を置く例を示す。座席は `objects.seats` を `createPlayer` の `seats` に渡す。渡さない場合、座る案内は表示されない。当たり判定は自動でプレイヤーに接続する。`loadRoom` で置いた物はその部屋にいる間だけ、ほかの物は常に調べる。`movable` の物は、判定が置いた位置から動かないため接続しない。
+座れる物を置く例を示す。座席と当たり判定は、自動でプレイヤーに接続する。`loadRoom` で置いた物はその部屋にいる間だけ、ほかの物は常に対象とする。`movable` の物は、動かした位置と部屋に従い、持ち運ぶ間は対象としない。
 
 ```js
 import * as THREE from 'three';
@@ -235,8 +235,8 @@ import { createMetaroom, createObjects, createPlayer } from 'metaroom';
 
 const app = createMetaroom();
 app.addFloor();
-const objects = createObjects(app.host, { parent: app.scene });
-createPlayer(app, { seats: () => objects.seats });
+createObjects(app.host, { parent: app.scene });
+createPlayer(app);
 
 app.host.registries.register('object-type', 'bench', {
   create() {
@@ -353,6 +353,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `player:lie-down` | 判定 | なし。`false` を返すとうつ伏せにならない |
 | `player:stand-from-prone` | 判定 | なし。`false` を返すと、ジャンプのキーでうつ伏せから起きない |
 | `player:colliders` | 書き換え | 当たり判定の配列 `{ minX, maxX, minZ, maxZ, topY?, round?, inner?, polygon?, height?, minY?, blocksInteraction? }`。`round: true` は範囲に内接する円柱、`inner` はその中央に開いた穴の半径、`polygon: [[x, z], …]` は底面が凸多角形の柱（範囲は多角形を囲む値を指定する）、`topY` は乗れる高さ（0.12 m以下の段差は歩いたまま上り下りする）、`height` と `minY` は投げた物に対する上端と下端とする（`height` を省略すると `topY`、それもなければ上に限りがない壁）。`blocksInteraction: false` は移動衝突を維持したまま操作の遮蔽から外す 。メッシュからは `colliderFromObject(mesh)` で作成でき、外形に合わせて箱・円・凸多角形を選択する（`{ follow: true }` で動くメッシュに追従） |
+| `player:seats` | 書き換え | 座れる椅子の配列（`createPlayer` の `seats` と同じ形式）と `{ room }`（今いる部屋の ID） |
 | `player:supports` | 書き換え | 乗れる箱の配列。`player:colliders` のうち `topY` を持つ箱は自動で含まれるので、台座などはコライダー登録だけで乗れる |
 | `player:pose-context` | 書き換え | 自分のアバターの姿勢に渡す状態（`heldRight`・`penGrip`・`tremor` など）。`heldAim` は物を持つ腕の向き `[左右, 上下, 傾き]`（ラジアン）で、利用者がキーで変えた値が入る。ほかの参加者へは自動で送信する |
 | `player:remote-pose-context` | 書き換え | 参加者のアバターの姿勢に渡す状態と、受け取った動作 `action`。`player:pose-context` で加えた項目は、ここでも `action` から加える |
@@ -774,7 +775,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 | `spawn` | 初期位置 `[x, y, z]` |
 | `ceiling` | 天井の高さ（m） |
 | `world` | `createMovement` の `world`（`clampToRoom`・`colliders`・`supports`） |
-| `seats` | 座れる椅子の一覧 `[{ id, x, wz, seatY, faceYaw, approachYaw? }]` を返す関数。`x`・`wz` は座面の中心、`seatY` は座面の高さ、`faceYaw` は座った人が向く方向、`approachYaw` は座る前に立つ側の方向（既定は `faceYaw` と同じ）とする。動く物の座席は下記の追従仕組みで親に取り付けると、`x` / `wz` / `seatY` / `faceYaw` が親の現在位置から計算され、座ったアバターが追従して移動先で降りられる（例: sample/plugins/trolley） |
+| `seats` | 省略可。座れる椅子の一覧 `[{ id, x, wz, seatY, faceYaw, approachYaw? }]` を返す関数。`x`・`wz` は座面の中心、`seatY` は座面の高さ、`faceYaw` は座った人が向く方向、`approachYaw` は座る前に立つ側の方向（既定は `faceYaw` と同じ）とする。`createObjects` で置いた物の座席と、登録先 `seat` に登録した座席（`room` を指定した場合はその部屋にいる間だけ）は、渡さなくても座れる。動く物の座席は下記の追従仕組みで親に取り付けると、`x` / `wz` / `seatY` / `faceYaw` が親の現在位置から計算され、座ったアバターが追従して移動先で降りられる（例: sample/plugins/trolley） |
 | `bounds` | 写真のカメラとカメラを収める範囲 `{ minX, maxX, minZ, maxZ }` を返す関数 |
 | `clampCamera` | カメラの位置を収める処理。省略すると `bounds` と天井から求める |
 | `blocked` | 部屋の操作を止める間（メニューなど）に `true` を返す関数。`app.modal` で画面を開いている間（ダイアログを含む）は常に止める |

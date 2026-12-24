@@ -27,6 +27,7 @@ import { isBackdrop } from '../../ui/dialog.js';
 import { wrapAngle } from '../../util.js';
 import { coversXZ, overlapsBoxXZ } from '../../physics/collision.js';
 import { footprintOf } from '../../world/footprint.js';
+import { WorldObject } from '../../world/world-object.js';
 
 export function createObjectMover({
   objects,
@@ -90,10 +91,13 @@ export function createObjectMover({
       return true;
     const p = where(v),
       r = f.radius || 0.34;
+    // 動かす物そのものの当たり判定とは重なってよい
+    const own = WorldObject.of(f.group);
+    const blocks = (c, x, z) => (!own || WorldObject.of(c) !== own) && overlapsBoxXZ({ x, z }, c, r);
     if (p.room == null) {
       const { x, z } = p;
       if (Math.abs(x) + r > halfW || Math.abs(z) + r > halfD || !allow(x, z, r)) return false;
-      if (colliders.some((c) => overlapsBoxXZ({ x, z }, c, r))) return false;
+      if (colliders.some((c) => blocks(c, x, z))) return false;
       if (overlap && seats.some((seat) => seat !== f.seat && Math.hypot(x - seat.x, z - seat.z) < r + 0.28))
         return false;
     } else {
@@ -102,7 +106,7 @@ export function createObjectMover({
         { x, wz } = p;
       if (x - r < b.minX || x + r > b.maxX || wz - r < b.minZ || wz + r > b.maxZ || !(a.allow?.(x, wz, r) ?? true))
         return false;
-      if ((a.colliders?.() ?? []).some((c) => overlapsBoxXZ({ x, z: wz }, c, r)))
+      if ((a.colliders?.() ?? []).some((c) => blocks(c, x, wz)))
         return false;
     }
     if (!overlap) return true;

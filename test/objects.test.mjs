@@ -219,12 +219,38 @@ test('placed colliders reach the player without wiring, and only the current roo
   const wall = { minX: 0, maxX: 1, minZ: 0, maxZ: 1 };
   assert.deepEqual(ids(at('a', [wall, ...objects.colliders])), [null, 'loose', 'a-desk', 'b-desk']);
 
-  // the collider of a movable object stays where it was placed, so it is left to the mover
-  host.registries.register('object', 'stool', { type: 'chair', position: [1, 1], collider: true });
-  assert.deepEqual(ids(at(null)), ['loose']);
-  assert.ok(ids(objects.colliders).includes('stool'));
-
   leaveA();
   removeLoose();
   assert.deepEqual(at('a'), []);
+});
+
+test('seats and movable colliders reach the player, and follow the object to where it is put', async () => {
+  const { createObjectMover } = await import('../src/plugins/object-move/index.js');
+  const { host, objects, parent } = setup();
+  const hall = new THREE.Group();
+  const at = (hook, room) => host.hooks.applyFilters(hook, [], { room });
+  objects.loadRoom(defineRoom({ id: 'home', objects: {
+    stool: { type: 'chair', position: [0, 0], collider: true },
+    sofa: { type: 'desk', position: [2, 2], seat: { height: 0.4 } }
+  } }));
+  assert.deepEqual(at('player:seats', 'home').map((seat) => seat.id).sort(), ['sofa', 'stool']);
+  assert.deepEqual(at('player:seats', 'hall'), []);
+  assert.equal(host.hooks.applyFilters('player:seats', objects.seats, { room: 'home' }).length, 2);
+
+  const mover = createObjectMover({
+    objects: objects.movable, colliders: objects.colliders, room: { halfW: 4, halfD: 4 }, currentRoom: () => 'home',
+    rooms: { hall: { bounds: { minX: 8, maxX: 12, minZ: -2, maxZ: 2 }, group: hall } }, player: () => parent
+  });
+  assert.equal(mover.apply('stool', [0.1, 0, 0, 'home']), true, 'its own collider does not block a small move');
+  const [collider] = at('player:colliders', 'home');
+  assert.ok(Math.abs(collider.minX + 0.1) < 1e-6 && Math.abs(collider.maxX - 0.3) < 1e-6);
+  assert.equal(mover.apply('stool', [10, 0, 0, 'hall']), true);
+  assert.deepEqual(at('player:colliders', 'home'), []);
+  assert.equal(at('player:colliders', 'hall')[0].minX, 9.8);
+  assert.deepEqual(at('player:seats', 'hall').map((seat) => [seat.id, seat.x]), [['stool', 10]]);
+  objects.get('stool').visible = false; // carried
+  assert.deepEqual([...at('player:colliders', 'hall'), ...at('player:seats', 'hall')], []);
+  objects.remove('stool');
+  objects.remove('sofa');
+  assert.deepEqual([...at('player:seats', 'home'), ...at('player:seats', 'hall'), ...objects.colliders], []);
 });

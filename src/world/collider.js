@@ -43,6 +43,11 @@ export function colliderFromObject(object, { top = true, margin = 0, follow = fa
 
   object.updateWorldMatrix(true, false);
   const local = outerVertices(verticesOf(object, object.matrixWorld.clone().invert()), TILTS);
+  return followingShape(object, local, measure, ['minY', ...(top ? ['topY'] : [])]);
+}
+
+// object と一緒に動く判定。local は object のローカル座標の頂点、measure はワールド座標の頂点から形を求める関数
+export function followingShape(object, local, measure, extra = []) {
   const measuredAt = new THREE.Matrix4();
   const point = new THREE.Vector3();
   let latest = null;
@@ -59,7 +64,7 @@ export function colliderFromObject(object, { top = true, margin = 0, follow = fa
   };
   current();
   const collider = {};
-  for (const key of ['minX', 'maxX', 'minZ', 'maxZ', 'minY', 'round', 'polygon', ...(top ? ['topY'] : [])])
+  for (const key of ['minX', 'maxX', 'minZ', 'maxZ', 'round', 'polygon', ...extra])
     Object.defineProperty(collider, key, { enumerable: true, get: () => current()[key] });
   return collider;
 }

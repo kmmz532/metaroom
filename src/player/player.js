@@ -560,9 +560,16 @@ export function createPlayer(
     canLieDown: () => (movementRest.canLieDown?.() ?? true) && hooks.check('player:lie-down'),
     canStandFromProne: () => (movementRest.canStandFromProne?.() ?? true) && hooks.check('player:stand-from-prone')
   };
+  // 座れる場所。seats に渡した物・登録先 seat に登録した物（room を指定した物はその部屋にいる間）・createObjects で置いた物
+  const currentSeats = () => {
+    const room = rooms.currentId() ?? null;
+    const registered = host.registries.of('seat').values().map((entry) => entry.seat ?? entry)
+      .filter((seat) => seat.room === undefined || seat.room === room);
+    return hooks.applyFilters('player:seats', [...new Set([...seats(), ...registered])], { room });
+  };
   const hipY = () => rigHipY(avatar.bones || avatar.defaultParts, avatar.height);
   const characterSitting = {
-    seats,
+    seats: currentSeats,
     spatial,
     showToast,
     t,
@@ -676,7 +683,7 @@ export function createPlayer(
       ? null
       : createPlayerInteraction(
           {
-            host, hooks, t, bindings, group, sitState, sitting, seats, spatial, isBlocked, camera, view, firstPerson,
+            host, hooks, t, bindings, group, sitState, sitting, seats: currentSeats, spatial, isBlocked, camera, view, firstPerson,
             addButton: app.frame?.addButton,
             secondPerson: () => view.state.mode === VIEW.SECOND,
             colliders: () => characterMovement.world.colliders(),

@@ -84,6 +84,7 @@ export const KNOWN_HOOKS = new Set([
   'player:seat-occupied',
   'player:seated',
   'player:stood',
+  'player:seats',
   'player:sit',
   'player:speed',
   'player:speed-selection-enabled',
