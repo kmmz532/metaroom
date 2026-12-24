@@ -74,7 +74,13 @@ export default function emoteCustomize({ player, storageKey = 'emote-custom' }) 
           run: open
         }
       ]);
-      return { open };
+      // 登録したプリセットの一覧。VRChat 向けの書き出しが使う。1周期を取り出せるように、2回以上繰り返す定義にする
+      const presets = () => store.list().map(({ name, value }) => {
+        const motion = decodeMotion(value);
+        const period = motion.step * motion.frames.length;
+        return { label: name, def: { ...motionDefinition({ ...motion, repeat: Math.max(2, motion.repeat) }), period } };
+      });
+      return { open, presets };
     }
   };
 }

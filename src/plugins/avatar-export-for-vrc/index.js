@@ -1,5 +1,5 @@
 import { createElement as el } from '../../util.js';
-import { createVrcInput } from './plan.js';
+import { createVrcInput, FEATURES } from './plan.js';
 import { rankOf } from './performance.js';
 import { createZip } from './zip.js';
 import exporterSource from './com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs?raw';
@@ -34,6 +34,12 @@ export const lang = {
     'avatarExportForVrc.wardrobe.selected': '選んだものを追加する',
     'avatarExportForVrc.wardrobe.all': 'すべて',
     'avatarExportForVrc.wardrobe.note': '含めた衣装・髪型は、VRChat内で切り替えられます。Quest版は、含める数が多いほど形が粗くなります。色の変更はPC版のみ対応します。',
+    'avatarExportForVrc.features': 'VRChat内の操作',
+    'avatarExportForVrc.features.expressionMenu': '表情のメニュー',
+    'avatarExportForVrc.features.gestures': 'ハンドジェスチャーの表情',
+    'avatarExportForVrc.features.colors': '色の変更（PC版のみ）',
+    'avatarExportForVrc.features.vrcEmotes': 'VRChat標準のエモート',
+    'avatarExportForVrc.emotes': 'MetaRoomのエモート',
     'avatarExportForVrc.rank': 'パフォーマンスランクの見込み',
     'avatarExportForVrc.rank.note': '三角形が上限を超える場合は、自動で減らします。正式なランクはUnityでの生成後に確認できます。',
     'avatarExportForVrc.rank.item': '項目',
@@ -65,6 +71,12 @@ export const lang = {
     'avatarExportForVrc.wardrobe.selected': 'Add selected items',
     'avatarExportForVrc.wardrobe.all': 'All',
     'avatarExportForVrc.wardrobe.note': 'Included items can be switched in VRChat. The Quest version loses detail as more items are included. Colours can be changed on PC only.',
+    'avatarExportForVrc.features': 'Controls in VRChat',
+    'avatarExportForVrc.features.expressionMenu': 'Expression menu',
+    'avatarExportForVrc.features.gestures': 'Hand gesture expressions',
+    'avatarExportForVrc.features.colors': 'Colour changes (PC only)',
+    'avatarExportForVrc.features.vrcEmotes': 'Standard VRChat emotes',
+    'avatarExportForVrc.emotes': 'MetaRoom emotes',
     'avatarExportForVrc.rank': 'Estimated performance rank',
     'avatarExportForVrc.rank.note': 'Triangles over the limit are reduced automatically. The official rank is available after generation in Unity.',
     'avatarExportForVrc.rank.item': 'Item',
@@ -98,7 +110,7 @@ export default function avatarExportForVrc({ player: { avatar } }) {
   return {
     id: 'avatar-export-for-vrc',
     requires: ['avatar-customize'],
-    setup({ t, menu, ui: { dialog } }) {
+    setup({ t, menu, plugin, registry, ui: { dialog } }) {
       const text = (key) => t(`avatarExportForVrc.${key}`);
       function open() {
         if (!supported(avatar)) return false;
@@ -139,6 +151,29 @@ export default function avatarExportForVrc({ player: { avatar } }) {
           items.append(group);
         }
 
+        // VRChat 内で使う操作と、書き出すエモート
+        const extras = el('div', 'vrc-export-items');
+        const switches = (title, list) => {
+          if (!list.length) return [];
+          const group = el('fieldset');
+          group.append(el('legend', '', { textContent: title }));
+          for (const { label: name, input } of list) {
+            const row = el('label', 'vrc-export-row');
+            row.append(el('span', '', { textContent: name }), input);
+            group.append(row);
+          }
+          extras.append(group);
+          return list;
+        };
+        const checked = () => el('input', '', { type: 'checkbox', checked: true });
+        const features = switches(text('features'), Object.keys(FEATURES).map((id) => (
+          { id, label: text(`features.${id}`), input: checked() })));
+        const emotes = switches(text('emotes'), [
+          ...registry('emote').values().map((def) => ({ label: def.label, def })),
+          ...plugin('emote-customize', { optional: true })?.presets() ?? []
+        ].map((emote) => ({ ...emote, input: checked() })));
+        const controls = [...features, ...emotes].map(({ input }) => input);
+
         const rank = el('table', 'vrc-export-rank');
         const status = el('p');
         status.setAttribute('role', 'status');
@@ -153,6 +188,8 @@ export default function avatarExportForVrc({ player: { avatar } }) {
         };
         const build = (target, options) => createVrcInput({
           source, value: customization.value, definition, label, include: include(), quest: target === 'quest',
+          features: Object.fromEntries(features.map(({ id, input }) => [id, input.checked])),
+          emotes: emotes.filter(({ input }) => input.checked).map(({ label: emote, def }) => ({ label: emote, def })),
           name: target === 'quest' ? `${name} Quest` : name, ...options
         });
         const isCurrent = () => avatar.customization?.definition === definition;
@@ -203,7 +240,7 @@ export default function avatarExportForVrc({ player: { avatar } }) {
         async function saveZip() {
           if (!isCurrent()) return;
           request++; // 計算中の見込みは破棄する
-          const inputs = [platform.input, wardrobe.input, save, ...checks.map(({ input }) => input)].filter(({ disabled }) => !disabled);
+          const inputs = [platform.input, wardrobe.input, save, ...controls, ...checks.map(({ input }) => input)].filter(({ disabled }) => !disabled);
           for (const input of inputs) input.disabled = true;
           status.textContent = text('busy');
           try {
@@ -238,7 +275,7 @@ export default function avatarExportForVrc({ player: { avatar } }) {
         for (const input of [platform.input, wardrobe.input, ...checks.map((check) => check.input)])
           input.addEventListener('change', measure);
         save.addEventListener('click', saveZip);
-        body.append(platform.field, wardrobe.field, items, el('p', '', { textContent: text('wardrobe.note') }),
+        body.append(platform.field, wardrobe.field, items, el('p', '', { textContent: text('wardrobe.note') }), extras,
           rank, el('p', '', { textContent: text('rank.note') }), status);
         if (dialog.openDialog('avatar-export-for-vrc', text('title'), body, save) === false) return false;
         measure();

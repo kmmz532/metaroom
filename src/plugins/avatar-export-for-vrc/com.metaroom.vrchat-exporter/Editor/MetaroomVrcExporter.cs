@@ -30,7 +30,7 @@ namespace MetaRoom
 {
     public static class VrcExporter
     {
-        [Serializable] private class Item { public string id, label; }
+        [Serializable] private class Item { public string id, label; public int value; }
         [Serializable] private class Parameter { public string name, label; public bool toggle; public int initial; public Item[] items; }
         [Serializable] private class State { public int[] values; public bool[] active; public float[] weights; public bool initial; }
         [Serializable] private class Layer { public string[] names, nodes, shapes; public State[] states; }
@@ -55,7 +55,10 @@ namespace MetaRoom
             public PhysBone[] physBones; public PhysBoneCollider[] physBoneColliders;
             // Optional version-2 metadata consumed by the face FX builder.
             public FacePlan facePlan; public GesturePlan gesturePlan;
+            // MetaRoom emotes: local bone rotations (glTF axes) per frame.
+            public string[] emoteBones; public Emote[] emotes;
         }
+        [Serializable] private class Emote { public string id, label; public float duration; public float[] rotations, hipPositions; }
         [Serializable] private class FacePlan { public Expression[] expressions; }
         [Serializable] private class GesturePlan { public GestureMapping[] mappings; }
         [Serializable] private class Expression
@@ -522,6 +525,8 @@ namespace MetaRoom
             else if (data.materials != null) SetupZoneMaterials(root, data, folder);
             SetupPhysBones(root, data);
             var fx = BuildController(root, data, folder, root.GetComponent<VRMBlendShapeProxy>());
+            // Without MetaRoom emotes the avatar keeps VRChat's default Action layer.
+            var action = data.emotes != null && data.emotes.Length > 0 ? BuildActionController(root, data, folder) : null;
             descriptor.customizeAnimationLayers = true;
             var layers = new[] {
                 VRCAvatarDescriptor.AnimLayerType.Base, VRCAvatarDescriptor.AnimLayerType.Additive,
@@ -530,8 +535,13 @@ namespace MetaRoom
             };
             descriptor.baseAnimationLayers = layers.Select(type => new VRCAvatarDescriptor.CustomAnimLayer
             {
-                type = type, isDefault = type != VRCAvatarDescriptor.AnimLayerType.FX,
-                animatorController = type == VRCAvatarDescriptor.AnimLayerType.FX ? fx : null
+                type = type,
+                animatorController = type == VRCAvatarDescriptor.AnimLayerType.FX ? fx
+                    : type == VRCAvatarDescriptor.AnimLayerType.Action ? action : null
+            }).Select(layer =>
+            {
+                layer.isDefault = !layer.animatorController;
+                return layer;
             }).ToArray();
             var asset = ScriptableObject.CreateInstance<VRCExpressionParameters>();
             asset.parameters = data.parameters.Select(parameter => new VRCExpressionParameters.Parameter
@@ -779,8 +789,11 @@ namespace MetaRoom
         private static void AddFaceLayer(AnimatorController controller, GameObject root, Input data,
             VRMBlendShapeProxy proxy)
         {
+            // The menu and the hand gestures can be exported independently.
             var manual = data.parameters.FirstOrDefault(parameter => parameter.name == ManualFaceParameter);
-            if (manual == null || manual.items == null || manual.items.Length == 0) return;
+            var items = manual?.items ?? (data.gesturePlan?.mappings ?? new GestureMapping[0])
+                .Select(mapping => new Item { id = mapping.id }).ToArray();
+            if (items.Length == 0) return;
             if (!proxy || proxy.BlendShapeAvatar == null)
                 throw new InvalidDataException("VRM BlendShapeAvatar is missing; cannot build face expressions.");
 
@@ -790,7 +803,7 @@ namespace MetaRoom
                     string.Equals(clip.BlendShapeName, expression.name, StringComparison.Ordinal))
                 : clips.FirstOrDefault(clip => string.Equals(clip.Preset.ToString(), expression.preset,
                     StringComparison.OrdinalIgnoreCase));
-            var expressions = manual.items.Select((item, index) =>
+            var expressions = items.Select((item, index) =>
             {
                 var expression = (data.facePlan.expressions ?? new Expression[0])
                     .FirstOrDefault(entry => entry.id == item.id);
@@ -993,11 +1006,13 @@ namespace MetaRoom
                 transition.duration = 0;
                 transition.canTransitionToSelf = false;
                 foreach (var (name, value) in conditions)
-                    transition.AddCondition(AnimatorConditionMode.Equals, value, name);
+                    if (name != ManualFaceParameter || manual != null)
+                        transition.AddCondition(AnimatorConditionMode.Equals, value, name);
             }
 
-            foreach (var (expression, _, value) in expressions)
-                AddTransition(states[expression.id], (ManualFaceParameter, value));
+            if (manual != null)
+                foreach (var (expression, _, value) in expressions)
+                    AddTransition(states[expression.id], (ManualFaceParameter, value));
 
             var gestureMappings = (data.gesturePlan?.mappings ?? new GestureMapping[0])
                 .Select(mapping => (mapping, expression: expressions.FirstOrDefault(entry =>
@@ -1028,6 +1043,132 @@ namespace MetaRoom
             {
                 AddTransition(neutral, (ManualFaceParameter, 0));
             }
+        }
+
+        private const string DefaultActionController =
+            "Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Animation/Controllers/vrc_AvatarV3ActionLayer.controller";
+
+        // MetaRoom emotes join a copy of VRChat's default Action controller, so
+        // VRChat's own emotes, the AFK pose and the seated emotes keep working.
+        // The added states reuse its blending and tracking states.
+        private static AnimatorController BuildActionController(GameObject root, Input data, string folder)
+        {
+            var path = folder + "/Action.controller";
+            if (!AssetDatabase.CopyAsset(DefaultActionController, path))
+                throw new IOException("The default Action controller was not found in the VRChat Avatars SDK: " + DefaultActionController);
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
+            var machine = controller.layers[0].stateMachine;
+            AnimatorState Find(string name) => machine.states.Select(entry => entry.state).FirstOrDefault(state => state.name == name)
+                ?? throw new InvalidDataException("The default Action controller has no state named " + name);
+            var prepare = Find("Prepare Standing");
+            var blendOut = Find("BlendOut Stand");
+            AnimatorStateTransition Connect(AnimatorState from, AnimatorState to, float duration, AnimatorConditionMode mode, int value)
+            {
+                var transition = from.AddTransition(to);
+                transition.hasExitTime = false;
+                transition.hasFixedDuration = true;
+                transition.duration = duration;
+                transition.AddCondition(mode, value, EmoteParameter);
+                return transition;
+            }
+            var items = data.parameters.Single(parameter => parameter.name == EmoteParameter).items.ToDictionary(item => item.id);
+            var first = data.emotes.Min(emote => items[emote.id].value);
+            // The default controller sends only 1-8 to the standing emotes.
+            Connect(Find("WaitForActionOrAFK"), prepare, 0, AnimatorConditionMode.Greater, first - 1);
+            foreach (var emote in data.emotes)
+            {
+                var clip = BuildEmoteClip(root, data.emoteBones, emote);
+                AssetDatabase.AddObjectToAsset(clip, controller);
+                var state = machine.AddState("MetaRoom " + emote.id);
+                state.motion = clip;
+                state.writeDefaultValues = false;
+                var value = items[emote.id].value;
+                Connect(prepare, state, 0.25f, AnimatorConditionMode.Equals, value);
+                Connect(state, blendOut, 0.25f, AnimatorConditionMode.NotEqual, value);
+            }
+            EditorUtility.SetDirty(controller);
+            return controller;
+        }
+
+        // Poses the avatar's own bones for each frame and reads the pose back as
+        // Humanoid muscles, which is what VRChat's Action layer can play.
+        private static AnimationClip BuildEmoteClip(GameObject root, string[] bones, Emote emote)
+        {
+            var transforms = root.GetComponentsInChildren<Transform>(true);
+            var targets = bones.Select(name => transforms.Single(transform => transform.name == name)).ToArray();
+            var hips = root.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Hips);
+            var restRotations = targets.Select(target => target.localRotation).ToArray();
+            var restHips = hips.localPosition;
+            var frames = emote.hipPositions.Length / 3;
+            if (frames < 2 || emote.rotations.Length != frames * bones.Length * 4)
+                throw new InvalidDataException("Invalid emote data: " + emote.id);
+            var body = Enumerable.Range(0, 7).Select(_ => new Keyframe[frames]).ToArray();
+            var muscles = Enumerable.Range(0, HumanTrait.MuscleCount).Select(_ => new Keyframe[frames]).ToArray();
+            var pose = new HumanPose();
+            var previous = Quaternion.identity;
+            using (var handler = new HumanPoseHandler(root.GetComponent<Animator>().avatar, root.transform))
+            {
+                for (var frame = 0; frame < frames; frame++)
+                {
+                    // glTF is right-handed; UniVRM flips Z on import.
+                    var h = frame * 3;
+                    hips.localPosition = new Vector3(emote.hipPositions[h], emote.hipPositions[h + 1], -emote.hipPositions[h + 2]);
+                    for (var i = 0; i < targets.Length; i++)
+                    {
+                        var r = (frame * targets.Length + i) * 4;
+                        targets[i].localRotation = new Quaternion(-emote.rotations[r], -emote.rotations[r + 1],
+                            emote.rotations[r + 2], emote.rotations[r + 3]).normalized;
+                    }
+                    handler.GetHumanPose(ref pose);
+                    var q = pose.bodyRotation;
+                    if (frame > 0 && Quaternion.Dot(previous, q) < 0) q = new Quaternion(-q.x, -q.y, -q.z, -q.w);
+                    previous = q;
+                    var time = emote.duration * frame / (frames - 1);
+                    var values = new[] { pose.bodyPosition.x, pose.bodyPosition.y, pose.bodyPosition.z, q.x, q.y, q.z, q.w };
+                    for (var i = 0; i < body.Length; i++) body[i][frame] = new Keyframe(time, values[i]);
+                    for (var i = 0; i < muscles.Length; i++) muscles[i][frame] = new Keyframe(time, pose.muscles[i]);
+                }
+            }
+            for (var i = 0; i < targets.Length; i++) targets[i].localRotation = restRotations[i];
+            hips.localPosition = restHips;
+
+            var clip = new AnimationClip { name = "MetaRoom " + emote.id, frameRate = 30 };
+            void Curve(string property, Keyframe[] keys)
+            {
+                // Linear keys: the frames are dense, and overshoot would break the loop seam.
+                var curve = new AnimationCurve(keys);
+                for (var i = 0; i < keys.Length; i++)
+                {
+                    AnimationUtility.SetKeyLeftTangentMode(curve, i, AnimationUtility.TangentMode.Linear);
+                    AnimationUtility.SetKeyRightTangentMode(curve, i, AnimationUtility.TangentMode.Linear);
+                }
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Animator), property), curve);
+            }
+            var names = new[] { "RootT.x", "RootT.y", "RootT.z", "RootQ.x", "RootQ.y", "RootQ.z", "RootQ.w" };
+            for (var i = 0; i < names.Length; i++) Curve(names[i], body[i]);
+            for (var i = 0; i < muscles.Length; i++)
+            {
+                // Gaze and speech stay on their own VRChat channels.
+                var muscle = HumanTrait.MuscleName[i];
+                if (muscle.Contains(" Eye ") || muscle.StartsWith("Jaw ")) continue;
+                Curve(MuscleProperty(muscle), muscles[i]);
+            }
+            var settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.loopTime = true;
+            // Keep the motion in the pose: a VRChat avatar's root cannot be moved by an animation.
+            settings.loopBlendOrientation = settings.loopBlendPositionY = settings.loopBlendPositionXZ = true;
+            settings.keepOriginalOrientation = settings.keepOriginalPositionY = settings.keepOriginalPositionXZ = true;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+            return clip;
+        }
+
+        // Finger muscles are animated as "LeftHand.Index.1 Stretched", not by their HumanTrait name.
+        private static string MuscleProperty(string muscle)
+        {
+            var words = muscle.Split(new[] { ' ' }, 3);
+            return words.Length == 3 && new[] { "Thumb", "Index", "Middle", "Ring", "Little" }.Contains(words[1])
+                ? words[0] + "Hand." + words[1] + "." + words[2]
+                : muscle;
         }
 
         // One FX layer per colour zone. The radial menu parameter is the
@@ -1585,7 +1726,7 @@ namespace MetaRoom
             var root = input.parameters.Where(parameter => !parameter.toggle).Select(parameter => Link(parameter.label,
                 Page(parameter.items.Select((item, index) => Toggle(item.label, parameter.name,
                     // 0 means "none" for expressions and emotes.
-                    parameter.name == ManualFaceParameter || parameter.name == EmoteParameter ? index + 1 : index)).ToArray()))).ToList();
+                    parameter.name == EmoteParameter ? item.value : parameter.name == ManualFaceParameter ? index + 1 : index)).ToArray()))).ToList();
             var parts = input.parameters.Where(parameter => parameter.toggle)
                 .Select(parameter => Toggle(parameter.label, parameter.name, 1)).ToArray();
             if (parts.Length > 0) root.Add(Link("Parts / パーツ", Page(parts)));

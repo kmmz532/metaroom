@@ -46,7 +46,7 @@ MToon 表面マテリアルを置換する際は、UV Animation は Scroll X/Y�
 
 | 機能 | 現行の出力 | 対応状況 |
 |---|---|---|
-| エモート | VRChat標準の立ち姿8種類（手を振る・拍手・指さし・応援・ダンス・バク転・落ち込む・倒れる）をメニューに表示。パラメーターは `VRCEmote` | MetaRoomのエモートは書き出さない。VRChat上の動作は未検証 |
+| エモート | VRChat標準の立ち姿8種類と、MetaRoomのエモート（自作したものを含む）を1つのメニューに表示。パラメーターは `VRCEmote` で、標準は1〜8、MetaRoomは17以降。MetaRoomの動きは `emotes.js` が骨の回転に変換し、Unityが人型アニメーションとしてSDK標準のAction Layerの複製に追加する。同じ項目を再び選択するまで繰り返す | Unityでの再生は確認済み（Kernel、SDK 3.10.7）。VRChat上の動作は未検証 |
 | 手動表情 / Gesture | FX Animator、手動 Int Toggle、右手優先・左手 fallback。Gestureはグー＝ふくれっ面、パー＝驚き目、指さし＝ジト目、ピース＝喜び、ロック＝楽しみ、指鉄砲＝怒り、サムズアップ＝悲しみ | 実装済み。Unityでの生成と、Quest 版（Kernel・全衣装）の衣装・部位・表情・Gesture の再生は確認済み（2026-12-24、SDK 3.10.7）。VRChat上の動作は未検証 |
 | Blink | PC は Face Tracking の EyeClosedLeft/Right、Quest は共通 `blink` のみ | 部分対応 |
 | Eye Look | Humanoid の左右 Eye ボーンによる Bone Rotation | 両ボーンがある場合のみ |

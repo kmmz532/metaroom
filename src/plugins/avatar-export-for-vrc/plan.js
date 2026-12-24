@@ -70,7 +70,7 @@ function combinations(parameters) {
 // order, because VRChat syncs cross-platform parameters by list position
 // and type, not by name; dropping entries would misalign every toggle
 // after them for PC viewers.
-export function createVrcPlan(definition, value, label, { quest = false, reservedBits = 0, dropped = new Set() } = {}) {
+export function createVrcPlan(definition, value, label, { quest = false, reservedBits = 0, dropped = new Set(), colorMenu = true } = {}) {
   definition = { ...definition, choices: definition.choices.filter(({ id }) => supportedChoices.has(id)) };
   const initial = cleanCustomValue(definition, value);
   // A choice with a single option has nothing to switch, so it gets no parameter.
@@ -131,7 +131,9 @@ export function createVrcPlan(definition, value, label, { quest = false, reserve
     throw new RangeError(
       `Avatar appearance controls need ${usedBits} expression-parameter bits; VRChat allows ${PARAMETER_BUDGET_BITS}.`
     );
-  const { colors, materials } = colorPlan(definition, initial, label, usedBits, dropped);
+  const { colors: menuColors, materials } = colorPlan(definition, initial, label, usedBits, dropped);
+  // Without the menu the zones keep their initial colour as a constant material colour.
+  const colors = colorMenu ? menuColors : [];
   if (quest) return { quest: true, parameters, layers, colors, materials: [] };
   return { parameters, layers, colors, materials };
 }
@@ -212,19 +214,32 @@ const EXPRESSION_LABELS = Object.freeze({
 // VRChat's default Action layer plays its standing emotes from this built-in
 // parameter (1-8, in this order). A custom Expressions Menu replaces the
 // default one, so the emotes must be listed again to stay reachable.
-const EMOTE_PARAMETER = Object.freeze({
-  name: 'VRCEmote', label: 'エモート / Emotes', toggle: false, initial: 0,
-  items: [
-    { id: 'wave', label: '手を振る / Wave' },
-    { id: 'clap', label: '拍手 / Clap' },
-    { id: 'point', label: '指さし / Point' },
-    { id: 'cheer', label: '応援 / Cheer' },
-    { id: 'dance', label: 'ダンス / Dance' },
-    { id: 'backflip', label: 'バク転 / Backflip' },
-    { id: 'sadness', label: '落ち込む / Sadness' },
-    { id: 'die', label: '倒れる / Die' }
-  ]
-});
+const VRC_EMOTES = Object.freeze([
+  { id: 'wave', label: '手を振る / Wave' },
+  { id: 'clap', label: '拍手 / Clap' },
+  { id: 'point', label: '指さし / Point' },
+  { id: 'cheer', label: '応援 / Cheer' },
+  { id: 'dance', label: 'ダンス / Dance' },
+  { id: 'backflip', label: 'バク転 / Backflip' },
+  { id: 'sadness', label: '落ち込む / Sadness' },
+  { id: 'die', label: '倒れる / Die' }
+].map((emote, i) => ({ ...emote, value: i + 1 })));
+
+// 9-16 are VRChat's seated emotes, so MetaRoom's own emotes follow them. The
+// Unity side adds them to a copy of the default Action controller.
+const FIRST_METAROOM_EMOTE = 17;
+const MAX_METAROOM_EMOTES = 255 - FIRST_METAROOM_EMOTE + 1;
+
+function emoteParameter(vrcEmotes, emotes) {
+  const own = emotes.map(({ id, label }, i) => ({ id, label, value: FIRST_METAROOM_EMOTE + i }));
+  // Both sets have a wave and a clap, so VRChat's are marked when both are listed.
+  const standard = own.length ? VRC_EMOTES.map((emote) => ({ ...emote, label: `${emote.label} (VRC)` })) : VRC_EMOTES;
+  const items = [...own, ...(vrcEmotes ? standard : [])];
+  return items.length ? { name: 'VRCEmote', label: 'エモート / Emotes', toggle: false, initial: 0, items } : null;
+}
+
+// What the export dialog can switch off. Everything is included by default.
+export const FEATURES = Object.freeze({ expressionMenu: true, gestures: true, colors: true, vrcEmotes: true });
 
 // VRChat hand gestures: 1 fist, 2 open hand, 3 point, 4 victory,
 // 5 rock'n'roll, 6 hand gun, 7 thumbs up. 0 (neutral) has no expression.
@@ -357,7 +372,9 @@ function layersWithShapes(layers, switched) {
 }
 
 // dryRun: モデルを作らずに、操作の一覧と性能の見込みだけを返す
-export async function createVrcInput({ source, value, definition, name, label, encodeTexture, images, quest = false, include = WARDROBE.worn, dryRun = false }) {
+export async function createVrcInput({ source, value, definition, name, label, encodeTexture, images, quest = false, include = WARDROBE.worn, features, emotes = [], dryRun = false }) {
+  const { expressionMenu, gestures, colors: colorMenu, vrcEmotes } = { ...FEATURES, ...features };
+  const ownEmotes = emotes.slice(0, MAX_METAROOM_EMOTES).map((emote, i) => ({ ...emote, id: `metaroom-${i + 1}` }));
   const { exportCustomizedVrm } = await import('../avatar-customize/vrm-export.js');
   // Read the VRM face inventory before planning appearance parameters so
   // its manual-expression selector and the emotes can reserve their sync budget.
@@ -369,16 +386,19 @@ export async function createVrcInput({ source, value, definition, name, label, e
   const facePlan = createVrcFacePlan(sourceModel);
   const manualExpressions = facePlan.expressions.filter(({ custom, preset, bindCount, materialValueCount }) =>
     (bindCount > 0 || materialValueCount > 0) && (custom || ['joy', 'angry', 'sorrow', 'fun'].includes(preset)));
-  const faceParameter = manualExpressions.length ? {
+  const faceParameter = expressionMenu && manualExpressions.length ? {
     name: 'MetaRoom/Face/Manual', label: '表情 / Expressions', toggle: false, initial: 0,
     items: manualExpressions.map((expression) => ({
       id: expression.id,
       label: EXPRESSION_LABELS[expression.id] ?? expression.name
     }))
   } : null;
-  const plan = createVrcPlan(definition, value, label, { quest, reservedBits: faceParameter ? 16 : 8, dropped: usage.dropped });
+  const emoteMenu = emoteParameter(vrcEmotes, ownEmotes);
+  const plan = createVrcPlan(definition, value, label, {
+    quest, colorMenu, reservedBits: (faceParameter ? 8 : 0) + (emoteMenu ? 8 : 0), dropped: usage.dropped
+  });
   if (faceParameter) plan.parameters.push(faceParameter);
-  plan.parameters.push(EMOTE_PARAMETER);
+  if (emoteMenu) plan.parameters.push(emoteMenu);
   // Materials that only dropped meshes use are not in the exported VRM.
   const vrmMaterials = sourceModel.extensions?.VRM?.materialProperties ?? [];
   const usedMaterials = new Set(sourceModel.nodes.filter(({ mesh, name: node }) => mesh !== undefined && !usage.dropped.has(node))
@@ -418,11 +438,12 @@ export async function createVrcInput({ source, value, definition, name, label, e
     material.materialIndex = slots.findIndex(({ name: slot }) => slot === material.name);
     if (material.materialIndex < 0) throw new Error(`VRM material slot is missing for colour mask ${material.name}`);
   }
-  const gesturePlan = createVrcGesturePlan(facePlan);
+  const gesturePlan = gestures ? createVrcGesturePlan(facePlan) : { mappings: [] };
+  const { bakeEmotes } = await import('./emotes.js');
   // Additive metadata: version remains 2; older Unity tools ignore these optional fields.
   return {
     version: 2, name, vrm: base64(exported), stats,
-    ...plan, ...springs, facePlan, gesturePlan,
+    ...plan, ...springs, facePlan, gesturePlan, ...bakeEmotes(sourceModel, ownEmotes),
     faceCapabilities: summarizeVrcFaceCapabilities(facePlan)
   };
 }

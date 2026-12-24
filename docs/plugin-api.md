@@ -174,7 +174,7 @@ context.hooks.on('frame', update, {
 
 | type | 登録するもの |
 |---|---|
-| `emote` | エモート（`{ label, icon, duration, aim(t), joints(t), ... }`） |
+| `emote` | エモート（`{ label, icon, duration, period, aim(t), joints(t), ... }`。`period` は1周期の秒数で、VRChat向けの書き出しで使用する） |
 | `asset` | 素材の URL。名前は「プラグインの ID/ファイル名」（`audio/click` など）。`assets/` に置いた素材より優先する |
 | `shader` | シェーダーの GLSL（`{ vertex?, fragment? }`）。名前は素材と同じ「プラグインの ID/ファイル名」。`.vsh`・`.fsh` のファイルより優先する |
 | `avatar-action` | エモートの一覧に出さない動作（`(params) => 定義`）。マルチプレイで共有し、相手の画面では登録した関数から定義を求める |
