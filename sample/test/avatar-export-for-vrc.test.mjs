@@ -458,7 +458,7 @@ test('VRChat exporter transfers MToon surface properties and reports the convers
   assert.match(source, /ShaderUtil\.CompilePass\(probe, pass, true\)[\s\S]*ShaderUtil\.ShaderHasError\(shader\)/);
   assert.match(source, /WorldNormalVector\(IN, o\.Normal\)/);
   assert.match(source, /o\.Shade = tex2D\(_ShadeTexture, shadeUv\)\.rgb \* _ShadeColor\.rgb/);
-  assert.match(source, /half3 shade = lerp\(s\.Shade, fixed3\(1,1,1\), toon\)/);
+  assert.match(source, /half3 light = lerp\(s\.Shade, fixed3\(1,1,1\), toon\) \* gi\.light\.color/);
   assert.match(source, /var rimTexture = material\.HasProperty\("_RimTexture"\)/);
   assert.match(source, /material\.SetTexture\("_RimTexture", rimTexture\)/);
   assert.match(source, /var sphereAdd = material\.HasProperty\("_SphereAdd"\)/);
