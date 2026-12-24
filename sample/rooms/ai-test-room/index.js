@@ -56,7 +56,9 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
 
   // Logic & Gravity Sandbox: a standalone instrument in the open centre of room G.
   // Keep it inside this room group so it follows the gallery's visibility lifecycle.
+  const resonanceText = key => text('resonance.' + key);
   const resonance = createResonanceNodes(THREE, {
+    translate: resonanceText,
     playAudioTone: options => host.plugins.get('audio')?.playTone(options),
     position: { x: x + 9.4, y: 0, z: z - 24 },
     radius: 2.1,
@@ -66,16 +68,16 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     exhibit('ai-test-resonance-node-' + index, () => ({
       target,
       reach: 1.25,
-      name: 'Resonance Node ' + (index + 1),
-      verb: 'Resonate',
+      name: resonanceText('node') + ' ' + (index + 1),
+      verb: resonanceText('resonate'),
       run: () => resonance.triggerNode(index),
     }));
   }
   // Separate controls outside the pitch ring avoid accidental notes while editing.
   const controls = [
-    ['undo', 'Undo last note', 'Undo', resonance.undoNote, 0x4fc3f7],
-    ['replay', 'Replay melody', 'Replay', resonance.replayPhrase, 0x81c784],
-    ['clear', 'Clear melody', 'Clear', resonance.clearPhrase, 0xffb74d],
+    ['undo', resonanceText('undoName'), resonanceText('undo'), resonance.undoNote, 0x4fc3f7],
+    ['replay', resonanceText('replayName'), resonanceText('replay'), resonance.replayPhrase, 0x81c784],
+    ['clear', resonanceText('clearName'), resonanceText('clear'), resonance.clearPhrase, 0xffb74d],
   ];
   controls.forEach(([id, name, verb, run, color], i) => {
     const button = new THREE.Mesh(
@@ -118,8 +120,8 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   exhibit('ai-test-resonance-mode', () => ({
     target: { x: resonance.group.position.x + modeButton.position.x, z: resonance.group.position.z + modeButton.position.z },
     reach: 0.8,
-    name: resonance.isAutoEcho() ? 'Automatic echo' : 'Manual composition',
-    verb: resonance.isAutoEcho() ? 'Switch to manual' : 'Switch to automatic',
+    name: resonance.isAutoEcho() ? resonanceText('automatic') : resonanceText('manual'),
+    verb: resonance.isAutoEcho() ? resonanceText('switchManual') : resonanceText('switchAutomatic'),
     run: () => {
       const automatic = resonance.toggleAutoEcho();
       modeButton.material.color.setHex(automatic ? 0x81c784 : 0x9575cd);
@@ -135,12 +137,12 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   exhibit('ai-test-resonance-tempo', () => ({
     target: { x: resonance.group.position.x + tempoButton.position.x, z: resonance.group.position.z + tempoButton.position.z },
     reach: 0.8,
-    name: 'Playback speed: ' + resonance.getPlaybackRate() + '×',
-    verb: 'Change speed',
+    name: resonanceText('speedName') + ': ' + resonance.getPlaybackRate() + '×',
+    verb: resonanceText('changeSpeed'),
     run: () => resonance.cyclePlaybackRate(),
   }));
   // Label the two outer controls just like the central editing buttons.
-  for (const [button, title] of [[modeButton, 'Mode'], [tempoButton, 'Speed']]) {
+  for (const [button, title] of [[modeButton, resonanceText('mode')], [tempoButton, resonanceText('speed')]]) {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 96;
@@ -164,7 +166,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   // Memory controls occupy a second row, outside the pitch ring.
   for (let slot = 0; slot < 3; slot++) {
     for (const save of [true, false]) {
-      const verb = save ? 'Save' : 'Load';
+      const verb = save ? resonanceText('save') : resonanceText('load');
       const color = save ? 0x9575cd : 0x80cbc4;
       const button = new THREE.Mesh(
         new THREE.BoxGeometry(0.36, 0.18, 0.36),
@@ -191,13 +193,13 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       );
       label.position.set(button.position.x, 1.12, button.position.z);
       resonance.group.add(label);
-      exhibit('ai-test-resonance-memory-' + slot + '-' + verb.toLowerCase(), () => {
+      exhibit('ai-test-resonance-memory-' + slot + '-' + (save ? 'save' : 'load'), () => {
         const filled = resonance.hasMemory(slot);
         button.material.emissiveIntensity = filled ? 0.8 : 0.25;
         return {
           target: { x: resonance.group.position.x + button.position.x, z: resonance.group.position.z + button.position.z },
           reach: 0.8,
-          name: 'Melody ' + (slot + 1) + (filled ? ' (saved)' : ' (empty)'),
+          name: resonanceText('melody') + ' ' + (slot + 1) + (filled ? resonanceText('saved') : resonanceText('empty')),
           verb,
           run: () => save ? resonance.savePhrase(slot) : resonance.loadPhrase(slot),
         };
