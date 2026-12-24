@@ -55,6 +55,55 @@
 </script>
 ```
 
+## 既定プラグイン
+
+script版では、部屋としてすぐ使えるよう次のプラグインが既定で入る
+（`Metaroom.DEFAULT_PLUGIN_IDS`、入った一覧は `app.defaultPlugins`）。
+Core自体はプラグイン0個でも動く土台のままで、npm版・sampleには入らない。
+
+| id | 内容 | 入る時 |
+|---|---|---|
+| `debug` | デバッグパネル（`?debug=1`）と設定の「デバッグ」 | `createMetaroom` |
+| `emotes` | 標準エモートの登録 | `createMetaroom` |
+| `gamepad` | ゲームコントローラーの移動・視点・操作 | `createMetaroom` |
+| `command` | チャットの `/` コマンド | `createMetaroom` |
+| `chat-markdown` | チャットのMarkdown表示 | `createMetaroom` |
+| `chat` | チャット画面・吹き出し（topbarにボタン） | `createMetaroom` |
+| `multiplayer` | ルーム作成・参加、参加者表示、共有状態・ロック（topbarにボタン） | `createPlayer` の直後 |
+
+`multiplayer` はプレイヤーが要るので `createPlayer`（または
+`playerControlPlugin`）の直後に入る。入るまでは
+`app.pendingDefaultPlugins` に出る。共有状態（`context.shared.value`）は
+この既定の `multiplayer` が参加者へ同期するので、URLプラグイン側で
+マルチプレイを別に用意しなくてよい。同じページを開いた人同士が同じ部屋に
+入れるよう、接続先（`idPrefix`）と表示名・共有設定の保存先はページの
+パスから決める。ページを移しても招待コードを保ちたい場合は下の
+`options` で `idPrefix` を明示する。
+
+素材や配置に依存するもの（`audio` の足音素材、`shaders` の見た目、
+`avatar-customize` 等）は既定に入れない。必要な部屋が自分で足す。
+
+外し方・設定の仕方:
+
+```js
+const app = Metaroom.createMetaroom({
+  title: 'my room',
+  plugins: {
+    exclude: ['chat'], // 既定から外す。同じidは後からも登録できない
+    options: { multiplayer: { idPrefix: 'my-room-' } } // 既定プラグインへの設定
+  }
+});
+// 全部切る場合: plugins: { defaults: false }
+```
+
+- `exclude` に既定でない id を書くと警告が出る（後から同じ id を登録
+  しようとすると理由付きエラーになる点は同じ）。書き間違いの確認に使う。
+- `options` に既定でない id を書く、`defaults: false` と `options` を
+  併用する、`exclude` と `options` の両方に同じ id を書く、はいずれも
+  理由付きエラーになる。
+- `exclude` した id は後からも登録できないので、同じ id の自前プラグイン
+  への差し替えはできない。自前のものを足す場合は別の id で読み込む。
+
 ## プラグインをURLで読み込む
 
 プラグインはURLで指定できる。`createMetaroom` の `plugins` に並べるか、
@@ -83,17 +132,22 @@
   待たない場合も、失敗はコンソールに理由付きで出る。
 - 同じURLは1回だけ読み込む。失敗したURLは覚えないので、直して再試行できる。
 - 外す場合は `app.host.unload(id)`。
-- 既定で入るプラグインを外したい場合は、`plugins` を
-  `{ load: [...], exclude: ['chat'] }` の形で書く。`exclude` に書いた
-  id のプラグインは登録できなくなる（登録しようとすると理由付きエラー）。
-  除外だけなら `plugins: { exclude: ['chat'] }` でよい。
-  除外した一覧は `app.excludedPlugins` で見える。
+- 既定プラグインを外す・設定する場合は上の「既定プラグイン」を参照。
+  URL読み込みと併用する場合は
+  `plugins: { load: [...], exclude: ['chat'] }` の形で書く。
 
 プラグイン側はESモジュールで、default export にプラグインそのもの
 （`{ id, setup }`）か、それを返す関数を置く（名前付き export の
 `plugin` / `createPlugin` でもよい）。`options` は関数と `setup` の
 第2引数の両方に渡る。`setup` の中身は通常のプラグインと同じで、
 context（`context.ui`・`context.render`・`context.hooks` など）だけを使う。
+
+URLプラグインの中では `import 'three'` のような名前だけの import は
+解決できない。THREE や同梱の生成関数は `globalThis.Metaroom` から取る:
+
+```js
+const { THREE, colliderFromObject, createScreen, createHologram } = globalThis.Metaroom;
+```
 
 ```js
 // my-plugin.js
@@ -110,6 +164,10 @@ export default function myPlugin(options = {}) {
   };
 }
 ```
+
+`manifest` はURLプラグインには要らない（書いてもよい）。
+`manifest.metaroomApi` の版（`^2.0.0` 等）はプラグインAPIの版で、
+script版の配布物の版（`Metaroom.VERSION`、現在 `0.0.1`）とは別の番号。
 
 安全面の注意:
 

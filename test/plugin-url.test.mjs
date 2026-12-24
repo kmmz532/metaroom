@@ -154,11 +154,23 @@ test('取得失敗・形の不正・重複idはURLと理由付きで失敗し、
 });
 
 test('plugins指定は配列形と { load, exclude } 形の両方を受け付ける', () => {
-  assert.deepEqual(normalizePluginsOption(['./a.js']), { load: ['./a.js'], exclude: [] });
-  assert.deepEqual(normalizePluginsOption({ exclude: ['chat', 'chat'] }), { load: [], exclude: ['chat'] });
+  assert.deepEqual(normalizePluginsOption(['./a.js']), {
+    load: ['./a.js'], exclude: [], defaults: true, options: {}
+  });
+  assert.deepEqual(normalizePluginsOption({ exclude: ['chat', 'chat'] }), {
+    load: [], exclude: ['chat'], defaults: true, options: {}
+  });
   assert.deepEqual(
     normalizePluginsOption({ load: ['./a.js'], exclude: ['chat'] }),
-    { load: ['./a.js'], exclude: ['chat'] }
+    { load: ['./a.js'], exclude: ['chat'], defaults: true, options: {} }
+  );
+  assert.deepEqual(
+    normalizePluginsOption({ defaults: false }),
+    { load: [], exclude: [], defaults: false, options: {} }
+  );
+  assert.deepEqual(
+    normalizePluginsOption({ options: { chat: { key: null } } }).options,
+    { chat: { key: null } }
   );
   assert.throws(() => normalizePluginsOption({ excludes: [] }), /不明な項目/);
   assert.throws(() => normalizePluginsOption({ exclude: [1] }), /plugins\.exclude/);

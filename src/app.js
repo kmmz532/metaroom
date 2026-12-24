@@ -16,7 +16,8 @@
 //     keys: { load(), save(bindings), onChange(bindings) }（createControls に渡す）
 //     plugins: URLで読み込むプラグインの配列（文字列URLか { url, options }。書いた順に読み込む）。
 //       { load: [...], exclude: ['chat'] } と書くと、exclude の id のプラグインは登録できない
-//       （既定で入るプラグインを外す指定。除外だけなら { exclude: [...] }）
+//       （除外だけなら { exclude: [...] }）。既定プラグインの組は script版の入口だけが持ち、
+//       plugins.defaults / plugins.options も script版だけの指定（Coreでは理由付きエラー）
 //   app.loadPlugin(url, options) / app.loadPlugins([...]): URLのプラグインを読み込む（Promise<{ id, url, api }>）
 //   app.pluginsReady: plugins 指定分の読み込み完了（プラグインidの配列。失敗すると理由付きでreject）
 //   app.start(update): 描画ループを始める。毎フレーム update(dt) の後に emit('frame', dt, camera) を呼び、描画する。
@@ -83,6 +84,16 @@ export function createMetaroom({
   };
   let disposed = false;
   // URLプラグインの指定ミスは、画面を作る前に理由付きで知らせる
+  if (
+    pluginOptions &&
+    !Array.isArray(pluginOptions) &&
+    typeof pluginOptions === 'object' &&
+    ('defaults' in pluginOptions || 'options' in pluginOptions)
+  )
+    throw new Error(
+      'createMetaroom: plugins.defaults / plugins.options は script版だけの指定です' +
+        '（Coreは既定プラグインを持ちません。プラグインは host.use で登録してください）'
+    );
   const { load: pluginUrls, exclude: excludedPlugins } = normalizePluginsOption(pluginOptions);
   for (const spec of pluginUrls) normalizePluginUrlSpec(spec);
 

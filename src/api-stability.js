@@ -22,6 +22,7 @@ export const API_STABILITY = Object.freeze({
   loadPlugins: 'stable',
   createPluginUrlLoader: 'experimental',
   normalizePluginUrlSpec: 'experimental',
+  DEFAULT_PLUGIN_IDS: 'experimental',
   createHooks: 'stable',
   createRegistry: 'stable',
   createKeyedRegistry: 'stable',

@@ -63,20 +63,31 @@ export function normalizePluginUrlSpec(spec, baseUrl) {
 //   plugins: ['./my-plugin.js']
 //   plugins: { load: ['./my-plugin.js'], exclude: ['chat'] }
 //   plugins: { exclude: ['chat'] }  // 除外だけ
+// script版では defaults（既定プラグインの組を入れるか。既定 true）と
+// options（{ 既定プラグインid: 設定 }）も書ける。Core自体は既定の組を持たない。
 export function normalizePluginsOption(plugins = []) {
-  if (Array.isArray(plugins)) return { load: plugins, exclude: [] };
+  if (Array.isArray(plugins)) return { load: plugins, exclude: [], defaults: true, options: {} };
   if (!plugins || typeof plugins !== 'object')
-    throw new Error('createMetaroom: plugins はURLの配列か { load, exclude } で指定してください');
-  const unknown = Object.keys(plugins).filter((key) => key !== 'load' && key !== 'exclude');
+    throw new Error('createMetaroom: plugins はURLの配列か { load, exclude, defaults, options } で指定してください');
+  const unknown = Object.keys(plugins).filter(
+    (key) => !['load', 'exclude', 'defaults', 'options'].includes(key)
+  );
   if (unknown.length)
-    throw new Error(`createMetaroom: plugins の不明な項目 ${unknown.join('・')} があります（load と exclude だけ）`);
+    throw new Error(
+      `createMetaroom: plugins の不明な項目 ${unknown.join('・')} があります（load・exclude・defaults・options だけ）`
+    );
   const load = plugins.load ?? [];
   if (!Array.isArray(load))
     throw new Error('createMetaroom: plugins.load はURL（文字列か { url, options }）の配列で指定してください');
   const exclude = plugins.exclude ?? [];
   if (!Array.isArray(exclude) || exclude.some((id) => typeof id !== 'string' || !id.trim()))
     throw new Error('createMetaroom: plugins.exclude はプラグインid（文字列）の配列で指定してください');
-  return { load, exclude: [...new Set(exclude.map((id) => id.trim()))] };
+  return {
+    load,
+    exclude: [...new Set(exclude.map((id) => id.trim()))],
+    defaults: plugins.defaults ?? true,
+    options: plugins.options ?? {}
+  };
 }
 
 function pluginFromModule(module, options, url) {

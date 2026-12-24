@@ -9,11 +9,125 @@
 //   <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 //   <script>
 //     const app = Metaroom.createMetaroom({ title: 'my room' });
+//     const player = Metaroom.createPlayer(app, { touchControls: true, autoUpdate: true });
 //     app.start();
 //   </script>
+//
+// script版だけ、既定プラグインの組（src/default-plugins.js）が入る。
+// Core自体はプラグイン0個でも動く土台のままで、npm版・sampleは自分で選ぶ。
+// 外す・設定する・全部切る指定は createMetaroom の plugins で書く:
+//   plugins: { exclude: ['chat'] }
+//   plugins: { options: { multiplayer: { idPrefix: 'my-room-' } } }
+//   plugins: { defaults: false }
 import './bundle.css';
+
+import { createMetaroom as createCoreMetaroom } from './app.js';
+import { createPlayer as createCorePlayer } from './player/player.js';
+import {
+  DEFAULT_PLUGIN_IDS,
+  defaultRoomScope,
+  installDefaultPlugins,
+  validateDefaultPluginOptions
+} from './default-plugins.js';
+import { normalizePluginsOption } from './plugin-url.js';
+import { createPlayerControlPlugin } from './plugins/player-control/plugin.js';
+import debug from './plugins/debug/index.js';
+import emotes, { lang as emotesLang } from './plugins/emotes/index.js';
+import gamepad from './plugins/gamepad/index.js';
+import { lang as gamepadLang } from './plugins/gamepad/lang/index.js';
+import command from './plugins/command/index.js';
+import chatMarkdown from './plugins/chat-markdown/index.js';
+import chat, { lang as chatLang } from './plugins/chat/index.js';
+import multiplayer, { lang as multiplayerLang } from './plugins/multiplayer/index.js';
 
 export * from './index.js';
 export * as THREE from 'three';
 export { createScreen } from './plugins/screen/surface.js';
 export { createHologram } from './plugins/hologram/index.js';
+export { DEFAULT_PLUGIN_IDS };
+
+const installers = new WeakMap();
+
+function defaultDefinitions() {
+  const scope = defaultRoomScope(globalThis.location?.pathname ?? '/');
+  return [
+    { id: 'debug', create: (options) => debug(options) },
+    { id: 'emotes', create: (options) => emotes(options), lang: emotesLang },
+    { id: 'gamepad', create: (options) => gamepad(options), lang: gamepadLang },
+    { id: 'command', create: (options) => command(options) },
+    { id: 'chat-markdown', create: (options) => chatMarkdown(options) },
+    {
+      id: 'chat',
+      lang: chatLang,
+      create: (options, app) => chat({ toolbar: app.frame.toolbar, ...options })
+    },
+    {
+      id: 'multiplayer',
+      lang: multiplayerLang,
+      afterPlayer: true,
+      create: (options, app) =>
+        multiplayer({
+          toolbar: app.frame.toolbar,
+          // 同じページの人同士が同じ部屋に入り、別ページと混ざらない既定値。
+          // options で上書きできる（ページを移す場合は idPrefix の明示を推奨）
+          idPrefix: `metaroom-${scope}-`,
+          nameStorageKey: `metaroom-${scope}:player-name`,
+          sharePreferenceKey: `metaroom-${scope}:avatar-sharing:v1`,
+          ...options
+        })
+    }
+  ];
+}
+
+export function createMetaroom(options = {}) {
+  const { load, exclude, defaults, options: defaultOptions } = normalizePluginsOption(
+    options.plugins ?? []
+  );
+  validateDefaultPluginOptions({ defaults, exclude, options: defaultOptions });
+  const app = createCoreMetaroom({ ...options, plugins: { load, exclude } });
+  if (!defaults) {
+    app.defaultPlugins = Object.freeze([]);
+    app.pendingDefaultPlugins = Object.freeze([]);
+    return app;
+  }
+  for (const id of exclude)
+    if (!DEFAULT_PLUGIN_IDS.includes(id))
+      console.warn(
+        `[metaroom] plugins.exclude の ${id} は既定プラグインではありません` +
+          `（既定は ${DEFAULT_PLUGIN_IDS.join('・')}）。` +
+          '後から同じ id のプラグインを登録しようとすると理由付きエラーになります'
+      );
+  const installer = installDefaultPlugins(app, defaultDefinitions(), {
+    exclude,
+    options: defaultOptions
+  });
+  installers.set(app, installer);
+  // 既定で入る id（multiplayer は createPlayer の直後に入るので、
+  // 入るまでは pendingDefaultPlugins にも出る）
+  app.defaultPlugins = installer.ids;
+  Object.defineProperty(app, 'pendingDefaultPlugins', {
+    enumerable: true,
+    get: () => installer.pendingIds()
+  });
+  return app;
+}
+
+export function createPlayer(app, options = {}) {
+  const player = createCorePlayer(app, options);
+  const installer = installers.get(app);
+  if (installer) {
+    installer.installAfterPlayer();
+    const dispose = player.dispose.bind(player);
+    let disposed = false;
+    player.dispose = () => {
+      if (disposed) return false;
+      disposed = true;
+      installer.uninstallAfterPlayer();
+      return dispose();
+    };
+  }
+  return player;
+}
+
+// player-control プラグイン形でも、既定の multiplayer が入るようにする
+export const playerControlPlugin = createPlayerControlPlugin(createPlayer);
