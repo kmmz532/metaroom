@@ -12,7 +12,7 @@
 | 操作 | `src/interaction/{actions,geometry,interaction-reach}.js` と `src/player/player-interaction.js`：代表点・明示Shape・距離・自動接近、各種操作登録。移行後は基本遮蔽を候補・接近・実行で確認 | 全対象共通の操作面、形状の所有関係、経路・寿命・Authority再検証は未完成。Shapeは一部対象に導入済み |
 | 遷移 | `src/plugins/portal/`（`destinationRef`でDestination解決、失敗時は留まって理由通知）、`sample/navigation.js`（場所メニュー/再スポーン）、sample-worldのゲート到着登録 | 準備/確定/取消の共通化は場所メニュー側のみ。直接World間Handoff/Federationは別課題 |
 | 状態・同期 | 共有する物の標準は `context.entities`（`src/world/entity/`、[プラグインAPI](../plugin-api.md#共有する物)）。全機能を移行済み。`context.shared` と共有のロックは削除済み。ゲーム（night-hotel、which-shoji）はホストが進行を計算し、`SharedGame`（`EntityObject` の派生）で進行と操作を共有する。途中での追加・削除・複製と、物のまとまりに対応する。参加者に見せない状態は `secret` と `reveal` で扱う。`WorldRuntime` は廃止した | 再接続時の扱い、Host本人に対する秘匿は未対応 |
-| 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot、`world-snapshot.js` schema v3（`entities.save()` の内容） | 基準WorldのIndexedDB Save/Export/ImportはHeadless Chromeで合格。増減する物とまとまりを含む保存はNodeテストのみ。実機は未検証 |
+| 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot、`world-snapshot.js` schema v3（`entities.save()` の内容） | 基準WorldのIndexedDB Save/Export/Importは、増減する物とまとまりを含めHeadless Chromeで合格。実機は未検証 |
 | P2P | `@metaroom/p2p` とmultiplayer Plugin：接続・参加者・アバター・共有する物の通信路 | 単一Hostでのv2 WorldAction適合、状態の復元、Host終了方針、通信劣化時の比較実測が必要。Remote Runtime、Sub-Hostは未実装 |
 | Avatar | `src/avatar/`：複数形式ロード、Pose/表情、デフォルトAvatar、個別共有 | Format Providerと論理Avatar/Colliderの境界、入力上限・Placeholder・共通異常処理の整理。全形式の完全互換は未確立 |
 | UI・入力 | `src/ui/`、`src/input/`、ゲームPlugin：共通メニュー・Prompt・画面・タッチ/キーボード等 | UI Host/Provider、所有者、置換/解除、Focus/タッチキャンセル、World/Platform境界の統一は未完成 |
