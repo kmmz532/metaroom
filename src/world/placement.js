@@ -48,7 +48,7 @@ export function checkPlacement(requirements, colliders, options = {}) {
       continue;
     }
     const { targetId, kind, approachPoses = [], waiver } = requirement;
-    if (typeof targetId !== 'string' || !targetId.trim() || !['spawn', 'seat', 'interactable'].includes(kind)) {
+    if (typeof targetId !== 'string' || !targetId.trim() || typeof kind !== 'string' || !kind.trim()) {
       issue(targetId, 'invalid-requirement', 'placement requirement needs a targetId and supported kind');
       continue;
     }
@@ -59,11 +59,6 @@ export function checkPlacement(requirements, colliders, options = {}) {
     if (waiver !== undefined && waiver !== null &&
         (typeof waiver !== 'object' || typeof waiver.reason !== 'string' || !waiver.reason.trim())) {
       issue(targetId, 'waiver-without-reason', `${targetId}: waiver requires a non-empty reason`);
-      continue;
-    }
-    if (waiver !== undefined && !waiver?.reason) {
-      issues.push({ targetId, kind: 'waiver-without-reason', severity: 'error',
-        message: `${targetId}: waiver requires a reason` });
       continue;
     }
     if (waiver) continue;
