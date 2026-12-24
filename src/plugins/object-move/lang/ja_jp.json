@@ -1,6 +1,5 @@
 {
   "objectMove.busy": "他の参加者が操作中です",
-  "objectMove.syncFailed": "位置の同期に失敗しました",
   "objectMove.carryStart": "持ちました。右クリックで置く・Escで戻す",
   "objectMove.cannotPlace": "この位置には置けません",
   "objectMove.cannotPlaceHere": "この位置には配置できません",

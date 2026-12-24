@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { createObjectMover } from '../src/plugins/object-move/object-move.js';
+import objectMove, { createObjectMover } from '../src/plugins/object-move/index.js';
+import { createRoom } from './support/entity-room.mjs';
 
 function setup() {
   const scene = new THREE.Scene();
@@ -93,7 +94,7 @@ test('1人称で向いていない方の物を持っても、物の向きは変�
     colliders: [],
     player: () => player,
     facing: () => view,
-    locks: () => ({ self: () => null, acquire: async () => true, renew() {}, release() {}, owner: () => null }),
+    share: { self: () => 'me', holder: () => 'me', hold: async () => true, release() {}, put: async () => true },
     isSeated: () => false,
     ui: { isOpen: () => false },
     showToast() {},
@@ -128,7 +129,7 @@ test('canHandle が false の間は、持ち続けるが置けない', async () 
     colliders: [],
     player: () => player,
     canHandle: () => handle,
-    locks: () => ({ self: () => null, acquire: async () => true, renew() {}, release() {}, owner: () => null }),
+    share: { self: () => 'me', holder: () => 'me', hold: async () => true, release() {}, put: async () => true },
     isSeated: () => false,
     ui: { isOpen: () => false },
     showToast() {},
@@ -147,4 +148,40 @@ test('canHandle が false の間は、持ち続けるが置けない', async () 
   assert.equal(mover.canPlaceCarry(), false);
   handle = true;
   assert.equal(mover.canPlaceCarry(), true);
+});
+
+test('同時に持とうとしたら1人だけが動かし、置いた位置は全員と途中参加者に届く', async () => {
+  const wait = () => new Promise((resolve) => setImmediate(resolve));
+  const { host, screens: { a, b }, run, join, leave } = createRoom((_place, one) => {
+    const { objects, group } = setup();
+    Object.assign(one, { box: group, player: new THREE.Group() });
+    one.mover = objectMove({
+      objects, room: { halfW: 2, halfD: 2 }, colliders: [], player: () => one.player,
+      isSeated: () => false, ui: { isOpen: () => false }, showToast() {}
+    }).setup({ t: (key) => key, entities: one.service, hooks: { check: () => true } });
+  }, { guests: ['a', 'b'] });
+  const settle = async (ticks) => { for (let i = 0; i < ticks; i++) { run(1); await wait(); for (const one of [host, a, b]) one.mover.updateCarry([], 1 / 30); } };
+  void a.mover.beginCarry('box');
+  void b.mover.beginCarry('box');
+  await settle(40);
+  assert.equal(host.mover.holder('box'), 'a');
+  assert.equal(a.mover.getCarry().phase, 'hold');
+  assert.equal(b.mover.getCarry(), null);
+  assert.deepEqual(b.notices, ['objectMove.busy']);
+  a.player.position.set(1, 0, 0);
+  await a.mover.placeCarry();
+  await settle(40);
+  const late = join('late');
+  run(30);
+  for (const one of [host, a, b, late]) {
+    assert.deepEqual(one.box.position.toArray().map((v) => Math.round(v * 100) / 100), [1, 0, 0.72]);
+    assert.equal(one.mover.holder('box'), null);
+  }
+  b.player.position.set(1, 0, 0);
+  void b.mover.beginCarry('box');
+  await settle(10);
+  assert.equal(host.mover.holder('box'), 'b');
+  leave('b');
+  run(30);
+  assert.equal(host.mover.holder('box'), null);
 });

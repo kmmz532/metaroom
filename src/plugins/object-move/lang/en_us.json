@@ -1,6 +1,5 @@
 {
   "objectMove.busy": "Someone else is using this",
-  "objectMove.syncFailed": "Failed to sync the position",
   "objectMove.carryStart": "Picked up. Right-click to place, Esc to put back",
   "objectMove.cannotPlace": "Cannot place it here",
   "objectMove.cannotPlaceHere": "Cannot place it here",

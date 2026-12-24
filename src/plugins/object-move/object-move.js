@@ -14,13 +14,13 @@
 //   colliders: 壁や固定の家具の当たり判定の配列
 //   player(): プレイヤーの three.js のオブジェクト
 //   facing(): 省略可。体の向きがカメラに合わせて決まる場合（1人称）はその向き、決まらなければ null
-//   locks(): 共有のロック（acquire・release・renew・owner・self）。flush(key): 共有状態の送信を待つ
+//   share: 参加者との共有。{ self(), holder(id), hold(id), release(id), put(id, 位置の値) }
+//     hold と put は、できたかを Promise で返す。put が成功すると持つのをやめ、共有する側が apply で反映する
 //   isSeated(): 座っているか。canCarry(): 持ち運びを続けられるか（伏せている・ドアを使っているなどで false）
 //   canHandle(): 省略可。持ち上げる・置く動作を始められるか（ジャンプ中などで false。持っている物はそのまま持ち続ける）
 //   ui: { isOpen(), open(), close() } ダイアログを開いている間の扱い
 //   syncCarry(id, model, original): 省略可。持ち運び中の見た目を毎フレーム合わせる（回転する羽根など）
 //   showToast(text) / t(key)
-//   keyPrefix: 共有状態とロックのキーの接頭辞（既定は object.）
 //   hooks: 省略可。判定のフック object:move（物の id）で、編集と持ち運びを取りやめられる
 import * as THREE from 'three';
 import { isBackdrop } from '../../ui/dialog.js';
@@ -37,8 +37,7 @@ export function createObjectMover({
   colliders,
   player,
   facing = () => null,
-  locks: getLocks,
-  flush,
+  share,
   isSeated,
   canCarry = () => true,
   canHandle = () => true,
@@ -46,7 +45,6 @@ export function createObjectMover({
   syncCarry,
   showToast,
   t: tr,
-  keyPrefix = 'object.',
   hooks
 }) {
   const { halfW, halfD, zOffset: ROOM_Z_OFFSET = 0, allow = () => true } = room;
@@ -149,17 +147,12 @@ export function createObjectMover({
     const f = objects.get(id);
     if (!f || carrying || carryPending || carriedVisuals.has(id)) return;
     if (hooks && !hooks.check('object:move', id)) return;
-    const sharedLocks = getLocks();
     const playerGroup = player();
     if (isSeated() || ui.isOpen()) return;
-    const key = keyPrefix + id;
-    if (!(await sharedLocks.acquire(key))) {
-      showToast(tr('objectMove.busy'));
-      return;
-    }
+    if (!(await share.hold(id))) return;
     const dialog = document.createElement('dialog');
     if (ui.isOpen() || isSeated()) {
-      sharedLocks.release(key);
+      share.release(id);
       return;
     }
     dialog.className = 'game-dialog';
@@ -258,15 +251,13 @@ export function createObjectMover({
       return b;
     }
     let finishing = false;
-    const timer = setInterval(() => sharedLocks.renew(key), 1000);
     dialog.addEventListener(
       'close',
       () => {
         ui.close();
-        clearInterval(timer);
         preview.removeFromParent();
         for (const m of previewMaterials) m.dispose();
-        sharedLocks.release(key);
+        share.release(id);
         dialog.remove();
       },
       { once: true }
@@ -300,11 +291,7 @@ export function createObjectMover({
         }
         finishing = true;
         save.disabled = cancel.disabled = true;
-        const previous = read(id);
-        if (!apply(id, v) || !(await flush(key))) {
-          apply(id, previous);
-          showToast(tr('objectMove.syncFailed'));
-        }
+        await share.put(id, v);
         dialog.close();
       },
       'btn btn-blue'
@@ -460,11 +447,12 @@ export function createObjectMover({
   function updateCarry(remote = [], dt = 0) {
     const active = new Set();
     const c = carrying;
-    if (c && !c.finishing) {
-      if (c.invalid() || (c.self && c.locks.owner(c.key) !== c.self)) {
+    // 置いた位置が反映されるまで、持っている見た目を残す
+    if (c?.finishing) active.add(c.id);
+    else if (c) {
+      if (c.invalid() || share.holder(c.id) !== c.self) {
         cancelCarry();
       } else {
-        c.locks.renew(c.key);
         if (c.phase === 'lift') {
           c.heading = facing() ?? c.heading;
           c.t = Math.min(1, c.t + dt / LIFT_SECONDS);
@@ -497,44 +485,36 @@ export function createObjectMover({
     if (!f || carrying || carryPending || carriedVisuals.has(id)) return;
     if (hooks && !hooks.check('object:move', id)) return;
     carryPending = true;
-    let locked = false;
-    const locks = getLocks();
-    const key = keyPrefix + id;
+    let held = false;
     try {
       const playerGroup = player();
-      const self = locks.self();
-      const invalid = () => locks.self() !== self || isSeated() || ui.isOpen() || !canCarry();
+      const self = share.self();
+      const invalid = () => share.self() !== self || isSeated() || ui.isOpen() || !canCarry();
       const nearby = () =>
         Math.hypot(f.target.x - playerGroup.position.x, f.target.wz - playerGroup.position.z) < CARRY_REACH;
       if (invalid() || !canHandle() || !nearby() || standingOn(f, playerGroup.position)) return;
-      locked = await locks.acquire(key);
-      if (!locked) {
-        showToast(tr('objectMove.busy'));
-        return;
-      }
-      if (invalid() || !nearby() || (self && locks.owner(key) !== self) || carriedVisuals.has(id)) return;
+      held = await share.hold(id);
+      if (!held) return;
+      if (invalid() || !nearby() || carriedVisuals.has(id)) return;
       // 持ち上げた後の体の向き。1人称では物の方ではなくカメラの向きになるため、それを基準に物の向きを記録する
       const heading = facing() ?? Math.atan2(f.target.x - playerGroup.position.x, f.target.wz - playerGroup.position.z);
       carrying = {
         id,
-        key,
-        locks,
         self,
         player: playerGroup,
         invalid,
-        flush,
         yaw: wrapAngle(f.group.rotation.y - heading),
         heading,
         phase: 'lift',
         t: 0,
         finishing: false
       };
-      locked = false;
+      held = false;
       carryVisual(id, playerGroup.position, playerGroup.rotation.y, carrying);
       showToast(tr('objectMove.carryStart'));
     } finally {
       carryPending = false;
-      if (locked) locks.release(key);
+      if (held) share.release(id);
     }
   }
   function rotateCarry(angle) {
@@ -548,7 +528,7 @@ export function createObjectMover({
   async function placeCarry() {
     const c = carrying;
     if (!c || c.finishing || c.phase !== 'hold') return;
-    if ((c.self && c.locks.owner(c.key) !== c.self) || c.invalid()) {
+    if (share.holder(c.id) !== c.self || c.invalid()) {
       cancelCarry();
       return;
     }
@@ -571,24 +551,17 @@ export function createObjectMover({
       return;
     }
     c.finishing = true;
-    const previous = read(c.id);
+    // 断られたら、元の位置に残る
+    if (!(await share.put(c.id, v))) share.release(c.id);
+    if (carrying === c) carrying = null;
     removeCarryVisual(c.id);
-    try {
-      if (!apply(c.id, v) || !(await c.flush(c.key))) {
-        apply(c.id, previous);
-        showToast(tr('objectMove.syncFailed'));
-      }
-    } finally {
-      if (carrying === c) carrying = null;
-      c.locks.release(c.key);
-    }
   }
   function cancelCarry() {
     const c = carrying;
     if (!c || c.finishing) return false;
     carrying = null;
     removeCarryVisual(c.id);
-    c.locks.release(c.key);
+    share.release(c.id);
     return true;
   }
   return {
@@ -606,6 +579,7 @@ export function createObjectMover({
     isSeatCarried,
     carriedColliders,
     carryBusy,
+    holder: (id) => share.holder(id),
     sampleCarry,
     updateCarry,
     beginCarry,
