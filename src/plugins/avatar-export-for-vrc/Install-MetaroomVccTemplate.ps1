@@ -37,6 +37,8 @@ if (-not [string]::IsNullOrWhiteSpace($ProjectPath)) {
     $editorFolder = Join-Path $projectRoot "Assets\Editor"
     New-Item -ItemType Directory -Force -Path $editorFolder | Out-Null
     Copy-Item -LiteralPath $exporterSource -Destination (Join-Path $editorFolder "MetaroomVrcExporter.cs") -Force
+    # Unity recompiles a replaced script only when its timestamp changes.
+    (Get-Item -LiteralPath (Join-Path $editorFolder "MetaroomVrcExporter.cs")).LastWriteTime = Get-Date
 
     Write-Host ""
     Write-Host "Metaroom exporter installed into the existing Unity project."
@@ -83,6 +85,8 @@ $manifest.dependencies | Add-Member -MemberType NoteProperty -Name "com.vrmc.uni
 $editorFolder = Join-Path $templatePath "Assets\Editor"
 New-Item -ItemType Directory -Force -Path $editorFolder | Out-Null
 Copy-Item -LiteralPath $exporterSource -Destination (Join-Path $editorFolder "MetaroomVrcExporter.cs") -Force
+# Unity recompiles a replaced script only when its timestamp changes.
+(Get-Item -LiteralPath (Join-Path $editorFolder "MetaroomVrcExporter.cs")).LastWriteTime = Get-Date
 
 Write-Host ""
 Write-Host "Metaroom Avatar template installed successfully."

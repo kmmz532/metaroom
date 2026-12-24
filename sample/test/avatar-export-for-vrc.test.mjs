@@ -544,12 +544,18 @@ test('VRChat Unity setup ZIP includes an installer that generates assets directl
     { name: 'Avatar/Install-MetaroomVccTemplate.ps1', data: installer },
     { name: 'Avatar/Install-MetaroomVccTemplate.bat', data: launcher },
     { name: 'Avatar/avatar.metaroom-vrc.json', data: '{"version":2,"vrm":"embedded-base64"}' }
-  ]);
+  ], new Date(2026, 6, 15, 13, 45, 30));
   const bytes = Buffer.from(await archive.arrayBuffer());
   assert.equal(bytes.readUInt32LE(0), 0x04034b50, 'ZIP local file header');
   assert.equal(bytes.readUInt32LE(bytes.length - 22), 0x06054b50, 'ZIP end of central directory');
   const centralOffset = bytes.readUInt32LE(bytes.length - 6);
   assert.equal(bytes.readUInt32LE(centralOffset), 0x02014b50, 'ZIP central directory');
+  // Unity keeps the old compiled exporter when a replaced script has the same timestamp.
+  for (const at of [10, centralOffset + 12]) {
+    assert.equal(bytes.readUInt16LE(at), 13 << 11 | 45 << 5 | 15, 'ZIP entry time');
+    assert.equal(bytes.readUInt16LE(at + 2), 46 << 9 | 7 << 5 | 15, 'ZIP entry date');
+  }
+  assert.equal(installer.match(/\.LastWriteTime = Get-Date/g)?.length, 2);
   assert.equal(bytes.readUInt16LE(centralOffset + 10), 0, 'entries use STORE compression for browser portability');
   assert.ok(bytes.includes(Buffer.from('MetaroomExporter/Editor/MetaroomVrcExporter.cs')));
   assert.ok(bytes.includes(Buffer.from('Install-MetaroomVccTemplate.bat')));

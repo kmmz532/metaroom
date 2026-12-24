@@ -23,9 +23,20 @@ function header(size) {
 function write16(view, offset, value) { view.setUint16(offset, value, true); }
 function write32(view, offset, value) { view.setUint32(offset, value, true); }
 
+// ZIP stores local time in 2-second steps.
+function dosTime(date) {
+  return {
+    time: date.getHours() << 11 | date.getMinutes() << 5 | date.getSeconds() >> 1,
+    day: (date.getFullYear() - 1980) << 9 | (date.getMonth() + 1) << 5 | date.getDate()
+  };
+}
+
 // Small ZIP writer using the STORE method. It avoids external runtime
 // dependencies and preserves binary VRM data embedded in the JSON file.
-export async function createZip(files) {
+// Files carry the export time: Unity does not recompile a replaced script whose
+// timestamp is unchanged, so a fixed date would keep the old exporter running.
+export async function createZip(files, date = new Date()) {
+  const { time, day } = dosTime(date);
   const local = [];
   const central = [];
   let offset = 0;
@@ -44,8 +55,8 @@ export async function createZip(files) {
     write16(localView, 4, 20);
     write16(localView, 6, 0x0800);
     write16(localView, 8, 0);
-    write16(localView, 10, 0);
-    write16(localView, 12, 0x0021);
+    write16(localView, 10, time);
+    write16(localView, 12, day);
     write32(localView, 14, crc);
     write32(localView, 18, data.length);
     write32(localView, 22, data.length);
@@ -60,8 +71,8 @@ export async function createZip(files) {
     write16(centralView, 6, 20);
     write16(centralView, 8, 0x0800);
     write16(centralView, 10, 0);
-    write16(centralView, 12, 0);
-    write16(centralView, 14, 0x0021);
+    write16(centralView, 12, time);
+    write16(centralView, 14, day);
     write32(centralView, 16, crc);
     write32(centralView, 20, data.length);
     write32(centralView, 24, data.length);
