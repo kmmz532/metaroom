@@ -137,10 +137,19 @@ async function travel(page) {
     const { x, y, z, yaw, room } = await state(page);
     return { room, pose: [x, y, z, Math.cos(yaw), Math.sin(yaw)].map(value => +value.toFixed(2) + 0) };
   };
-  await place(page, [5, 0, -4.6], NORTH);
-  await showsPrompt(page, 'annex');
-  for (let i = 0; i < 5; i++) await page.keyboard.press('KeyE');
-  await inRoom('annex');
+  const enterPortal = async presses => {
+    await place(page, [5, 0, -4.6], NORTH);
+    await showsPrompt(page, 'annex');
+    for (let i = 0; i < presses; i++) await page.keyboard.press('KeyE');
+    await inRoom('annex');
+  };
+  // On a slow machine a late press lands after the arrival and starts walking to
+  // the door, so the arrival itself is measured with a single press.
+  await enterPortal(5);
+  await menu('lab');
+  await inRoom('lab');
+  await page.mouse.move(400, 300);
+  await enterPortal(1);
   const byPortal = await arrival();
   await menu('lab');
   await inRoom('lab');
