@@ -46,14 +46,19 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
     const q = questionId();
     const inQuestion = state.phase === 'question' || state.phase === 'reveal';
     const answered = state.answers[selfId()] !== undefined;
-    const choiceButton = i => ({
-      type: 'button', onClick: () => choose(i),
-      label: `${LETTERS[i]}. ${text('spi.q' + q + '.' + i)}`,
-      accent: COLORS[i], height: 0.13,
-      tone: state.phase === 'reveal' && ANSWERS[q] === i ? 'success'
-        : state.answers[selfId()] === i ? 'warning' : 'normal',
-      disabled: state.phase === 'reveal' || answered
-    });
+    const choiceButton = i => {
+      const selected = state.answers[selfId()] === i;
+      return {
+        type: 'button', onClick: () => choose(i),
+        label: `${LETTERS[i]}. ${text('spi.q' + q + '.' + i)}`,
+        accent: COLORS[i], height: 0.13,
+        tone: state.phase === 'reveal' && ANSWERS[q] === i ? 'success'
+          : selected ? 'warning' : 'normal',
+        // 選択済みの回答は無効化後も文字を明るく保ち、選択状態を見失わないようにする。
+        style: { color: selected ? '#ffffff' : answered ? '#b8cbd8' : '#ffffff' },
+        disabled: state.phase === 'reveal' || answered
+      };
+    };
     hologram.setContent({ elements: [
       { type: 'text', text: text('spi.title'), size: 'title', align: 'center' },
       { type: 'text', size: 'small', align: 'center', color: '#38e0d0',
