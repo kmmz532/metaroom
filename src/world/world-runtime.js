@@ -169,7 +169,7 @@ export class WorldRuntime {
         if (!existing && !definition) return refused('object-set-mismatch');
         const validate = existing?.validate ?? definition.validate;
         const handlers = existing?.handlers ?? definition.handlers;
-        const cloneState = existing?.cloneState ?? definition.cloneState;
+        const cloneState = existing ? existing.cloneState : definition.cloneState;
         try {
           const state = immutableData(object.state);
           if (validate(state) !== true) return refused('invalid-state');
