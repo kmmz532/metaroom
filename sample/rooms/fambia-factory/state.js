@@ -80,6 +80,14 @@ export function addMachineInput(state, machineId, item, amount = 1) {
   machine.inputs[item] = nextAmount;
   return true;
 }
+export function loadMachineInputFromInventory(state, machineId, item, amount = 1) {
+  const machine = state.machines[machineId];
+  if (!machine || !Number.isSafeInteger(amount) || amount <= 0 ||
+      !Number.isSafeInteger(state.inventory[item]) || state.inventory[item] < amount) return false;
+  if (!addMachineInput(state, machineId, item, amount)) return false;
+  state.inventory[item] -= amount;
+  return true;
+}
 export function startMachineRecipe(state, machineId, recipeId, { fromInventory = false } = {}) {
   const machine = state.machines[machineId], recipe = recipeFor(state, recipeId);
   if (!machine || !recipe || !machineAccepts(machine, recipeId) || machine.remaining > 0 ||
