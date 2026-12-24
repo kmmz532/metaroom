@@ -17,8 +17,7 @@
 | `object-type` | `create(params, def)` で Three.js Object3D を生成する型 |
 | `object-trait` | 生成物に性質を適用する処理 |
 | `object` | 配置する物の ID、型、位置、回転、params、trait の値 |
-| `room` | object 定義と area 定義をまとめて登録する単位 |
-| `area` | 歩行範囲、衝突・支持面、表示グループ、ロード準備など |
+| `room` | object 定義、歩行範囲、衝突・支持面、表示グループ、ロード準備などをまとめて登録する単位（旧 `area` は統合済み） |
 
 配置時には ObjectType の `create()` が Three.js オブジェクトを作り、位置・回転を設定して親 Group に追加する。その後、ObjectType の既定 traits と個別 object 定義の traits を合わせ、各 ObjectTrait の `apply()` を実行する。解除関数が返された場合は、物を撤去するときに逆順で解除する。
 
@@ -207,7 +206,7 @@ JavaScript のクラス、TypeScript Interface、Three.js Object3D をネット�
 - object-move の位置状態、ロック、衝突判定、ホスト検証の流れ。
 - seat 情報とプレイヤー着席状態の所有者・同期方法。
 - ドア等の状態変化する固定物をどう分類するか。
-- Room / Area / RoomGroup / SubRoom の責務と対応関係。
+- Room / RoomGroup / SubRoom の責務と対応関係。
 - 論理状態を保存・同期する対象と、Three.js 表示専用データの区別。
 - Component を導入する実例が本当にあるか。既存 trait を一括で Component 化しない。
 
@@ -311,7 +310,7 @@ Group を作っただけで自動的に Prefab になるわけではない。ま
 
 初期設計では ObjectGroup の子孫は同一 Room に属することを基本とする。複数 Room をまたぐ Group は、RoomGroup と責務が混ざるため扱わない。Room 間で共通構成を再利用したい場合は Prefab / Package の参照を検討する。
 
-Area / Surface / Level は空間問い合わせや歩行可能領域を表す概念であり、ObjectGroup の入れ子階層と同一視しない。建物 Group が複数階を含む場合でも、階層 Group がそのまま Level ID になるわけではない。
+Room の歩行範囲や判定の高さは空間問い合わせに使う情報であり、ObjectGroup の入れ子階層と同一視しない。建物 Group が複数階を含む場合でも、階層 Group から階の区別を推測しない。
 
 ### 実行時負荷
 
