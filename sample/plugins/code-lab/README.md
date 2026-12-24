@@ -105,7 +105,6 @@ const portal = metaroom.plugins.get('portal');
 
 // 公開されているメソッドを呼び出す
 console.log('現在の部屋:', await portal.room());
-console.log('出入口一覧:', await portal.list());
 ```
 
 同じ呼び出しは `metaroom.call` でも書けます。
