@@ -1,6 +1,6 @@
 // Stable geometry for both the browser and headless regression/benchmark runs.
 import * as THREE from 'three';
-import { applyDoorAction, createBaselineRuntime, DOOR_ID } from './device-state.js';
+import { Door, DOOR_ID } from './device-state.js';
 
 export const FIXTURE_VERSION = 1;
 export const AREAS = {
@@ -23,7 +23,7 @@ export const PROBES = {
   annexPortal: [18, 0, -3.3]
 };
 
-export function createBaselineWorld(scene = new THREE.Scene(), runtime = createBaselineRuntime()) {
+export function createBaselineWorld(scene = new THREE.Scene()) {
   const rooms = Object.fromEntries(Object.entries(AREAS).map(([id, bounds]) => {
     const group = new THREE.Group();
     group.name = id;
@@ -76,26 +76,19 @@ export function createBaselineWorld(scene = new THREE.Scene(), runtime = createB
   box('annex', 'door-wall-right', 18.6, 22, 0, 2.6, -.1, .1, 0x64748b, { solid: true });
   const door = box('annex', 'door', 17.4, 18.6, 0, 2.2, -.1, .1, 0xb08968, { solid: true });
   const doorData = door.data;
-  const doorObject = runtime.object(DOOR_ID);
-  doorObject.bind(door.mesh);
-  doorObject.bind(doorData);
-  // Presentation and collision are projections of committed logical state.
+  // Presentation and collision are projections of the shared state.
   let moved = false;
-  function renderDoor(value) {
+  function showDoor(value) {
+    if (disposed) return;
     door.mesh.visible = !value;
     const index = rooms.annex.colliders.indexOf(doorData);
     if (value && index >= 0) rooms.annex.colliders.splice(index, 1);
     else if (!value && index < 0) rooms.annex.colliders.push(doorData);
   }
-  renderDoor(runtime.read(DOOR_ID).state.open);
-  const unsubscribe = runtime.subscribe(event => {
-    if (event.object.id === DOOR_ID) renderDoor(event.object.state.open);
-  });
   let disposed = false;
   function disposePresentation() {
     if (disposed) return;
     disposed = true;
-    unsubscribe();
     for (const room of Object.values(rooms)) room.group.removeFromParent();
     geometry.dispose();
     for (const material of materials.values()) material.dispose();
@@ -107,9 +100,8 @@ export function createBaselineWorld(scene = new THREE.Scene(), runtime = createB
     crate.data.minZ += dz;
     crate.data.maxZ += dz;
   }
-  return { scene, rooms, board, toggle, crate, door, runtime, disposePresentation, moveCrate,
-    presentationActive: () => !disposed,
-    isOpen: () => runtime.read(DOOR_ID).state.open };
+  return { scene, rooms, board, toggle, crate, door, showDoor, disposePresentation, moveCrate,
+    presentationActive: () => !disposed };
 }
 
 export function registerBaselineRooms(host, world) {
@@ -146,20 +138,20 @@ export function portalDefinitions(navigation = null) {
   }));
 }
 
-// The Plugin Host is the entry point to the logical state.
-export function baselineDevice(world, activeRoom, onChange = () => {}, { requestToggle = null } = {}) {
+// Places the shared door and the operations around it.
+export function baselineDevice(world, activeRoom, onChange = () => {}) {
   return {
     id: 'baseline-device',
     setup(context) {
-      const { runtime } = world;
-      const notify = ({ state, version }) => {
-        if (world.presentationActive()) onChange(state.open, version);
+      const door = new Door();
+      const show = () => {
+        if (!world.presentationActive()) return;
+        world.showDoor(door.state.open);
+        onChange(door.state.open, door.state.count);
       };
-      context.onDispose(runtime.subscribe(event => {
-        if (event.object.id === DOOR_ID) notify(event.object);
-      }));
-      notify(runtime.read(DOOR_ID));
-      const change = () => requestToggle ? requestToggle() : applyDoorAction(runtime, 'toggle');
+      context.entities.place(DOOR_ID, door, { prompts: false, onChange: show });
+      show();
+      const change = () => context.entities.perform(door, 'toggle');
       const action = (id, room, get) => {
         const available = () => world.presentationActive() && activeRoom() === room;
         return context.register('interactable', id, {
@@ -181,7 +173,7 @@ export function baselineDevice(world, activeRoom, onChange = () => {}, { request
         target: world.door.mesh, interactionBounds: world.door.data, reach: 1.1,
         name: 'Door', verb: 'Toggle', run: change
       }));
-      return { count: () => runtime.read(DOOR_ID).version };
+      return { door };
     }
   };
 }

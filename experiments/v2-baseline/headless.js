@@ -4,18 +4,24 @@ import { createSpatialQuery } from 'metaroom/player/spatial.js';
 import { createPlayerInteraction } from 'metaroom/player/player-interaction.js';
 import { createMovement } from 'metaroom/player/movement.js';
 import { createSitState } from 'metaroom/player/sitting.js';
+import { createEntityService } from 'metaroom/world/entity/entity-service.js';
+import { TICK } from 'metaroom/world/entity/entity-world.js';
 import { createRooms } from 'metaroom/world/areas.js';
 import portal from 'metaroom/plugins/portal';
 import { createBaselineWorld, registerBaselineRooms, baselineDevice, portalDefinitions, SPAWNS } from './world.js';
 
 // Simulation only: use the real selection/controller with no DOM prompt.
 export function createHeadlessBaseline() {
-  const host = createPluginHost();
+  const services = {};
+  const host = createPluginHost(services);
   const { hooks } = host;
   const world = createBaselineWorld();
   registerBaselineRooms(host, world);
   const actor = new THREE.Group();
   actor.position.set(SPAWNS.lab.x, 0, SPAWNS.lab.z);
+  const entities = services.entities = createEntityService({
+    hooks, registries: host.registries, scene: world.scene, player: () => ({ group: actor })
+  });
   host.use(portal({ room: 'lab', player: { group: actor }, portals: portalDefinitions() }));
   const portals = host.plugins.get('portal');
   const rooms = createRooms(host, { current: portals.room });
@@ -43,7 +49,8 @@ export function createHeadlessBaseline() {
     if (old === undefined) delete globalThis.document;
     else globalThis.document = old;
   }
-  return { world, host, actor, rooms, portals, spatial, movement, interaction };
+  return { world, host, actor, rooms, portals, spatial, movement, interaction, entities,
+    door: host.plugins.get('baseline-device').door, tick: () => hooks.emit('simulation:tick', TICK) };
 }
 
 // Drive the actual movement step at a fixed dt/speed, without a jump.

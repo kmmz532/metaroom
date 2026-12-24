@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { checkManifest, createPluginHost } from 'metaroom/plugin-host';
-import { counterAction, createCounterRuntime, COUNTER_ID } from '../examples/minimal-world/device.js';
+import { EntityWorld } from 'metaroom/world';
+import { Counter, COUNTER_MAX } from '../examples/minimal-world/device.js';
 import counterPlugin from '../examples/minimal-world/plugin.js';
 
 test('minimal world example uses only the public entry and a valid manifest', () => {
@@ -13,11 +14,15 @@ test('minimal world example uses only the public entry and a valid manifest', ()
     new URL('../examples/minimal-world/manifest.json', import.meta.url), 'utf8'));
   assert.deepEqual(checkManifest(manifest), { ok: true, problems: [] });
 
-  const runtime = createCounterRuntime();
-  for (let i = 0; i < 11; i++) counterAction(runtime, 'increment');
-  assert.equal(runtime.read(COUNTER_ID).state.count, 10);
-  counterAction(runtime, 'reset');
-  assert.equal(runtime.read(COUNTER_ID).state.count, 0);
+  const world = new EntityWorld();
+  const counter = world.add('counter', new Counter());
+  world.join('p', { position: { x: 0, y: 0, z: 0 }, yaw: 0, points: {} });
+  const act = name => world.perform('p', { id: 'counter', name });
+  for (let i = 0; i < COUNTER_MAX; i++) assert.equal(act('increment').ok, true);
+  assert.equal(act('increment').ok, false);
+  assert.equal(counter.state.count, COUNTER_MAX);
+  assert.equal(act('reset').ok, true);
+  assert.equal(counter.state.count, 0);
 });
 
 test('release fixture itself imports only public entries', () => {
@@ -27,11 +32,20 @@ test('release fixture itself imports only public entries', () => {
   assert.deepEqual(internal, []);
 });
 
-test('minimal plugin example registers through the public context only', () => {
+test('minimal plugin example places its device through the public context only', () => {
   const source = readFileSync(new URL('../examples/minimal-world/plugin.js', import.meta.url), 'utf8');
-  assert.deepEqual([...source.matchAll(/from '([^']+)'/g)], []);
-  const host = createPluginHost({});
+  assert.deepEqual([...source.matchAll(/from '([^']+)'/g)].map(match => match[1]), ['./device.js']);
+  const world = new EntityWorld();
+  const placed = [];
+  const host = createPluginHost({ entities: {
+    place: (id, object, options) => { placed.push([id, options.label]); world.add(id, object, options); return () => world.unplace(id); },
+    define() {}, point() {}
+  } });
   host.use(counterPlugin());
-  host.hooks.emit('simulation:tick');
-  assert.equal(host.plugins.get('example.counter').ticks(), 1);
+  assert.deepEqual(placed, [['example.counter', 'Counter']]);
+  world.join('p', { position: { x: 0, y: 0, z: 0 }, yaw: 0, points: {} });
+  world.perform('p', { id: 'example.counter', name: 'increment' });
+  assert.equal(host.plugins.get('example.counter').count(), 1);
+  host.unload('example.counter');
+  assert.equal(world.object('example.counter'), undefined);
 });

@@ -37,17 +37,21 @@ async function ready(page) {
 }
 async function view(page) {
   return page.evaluate(() => {
-    const { world } = globalThis.baseline;
-    const door = world.runtime.read('annex-door');
+    const { world, door } = globalThis.baseline;
     const label = world.rooms.lab.group.getObjectByName('baseline-door-state-label');
     return {
-      open: door.state.open, version: door.version, visible: world.door.mesh.visible,
+      open: door.state.open, version: door.state.count, visible: world.door.mesh.visible,
       collider: world.rooms.annex.colliders.includes(world.door.data),
       label: label.material.map.image.toDataURL()
     };
   });
 }
 async function checkView(page, open, version, label) {
+  // A restored state reaches the presentation on the next simulation tick.
+  await page.waitForFunction(([wanted, count]) => {
+    const { world, door } = globalThis.baseline;
+    return door.state.open === wanted && door.state.count === count && world.door.mesh.visible === !wanted;
+  }, [open, version], { timeout: 10_000 }).catch(() => {});
   const actual = await view(page);
   assert.deepEqual([actual.open, actual.version, actual.visible, actual.collider],
     [open, version, !open, !open], 'State, door mesh and collider must agree');
@@ -55,16 +59,12 @@ async function checkView(page, open, version, label) {
   return actual.label;
 }
 async function toggle(page) {
-  const result = await page.evaluate(() => {
-    const { runtime } = globalThis.baseline.world;
-    const door = runtime.read('annex-door');
-    return runtime.applyAction({ worldId: runtime.id, objectId: door.id, actionType: 'toggle',
-      expectedVersion: door.version, payload: null });
+  const result = await page.evaluate(async () => {
+    const { app, door } = globalThis.baseline;
+    const { ok } = await app.entities.perform(door, 'toggle');
+    return ok;
   });
-  assert.equal(result.ok, true);
-  assert.equal(result.event.eventType, 'object-state-changed');
-  assert.equal(result.event.actionType, 'toggle');
-  assert.equal(result.notificationErrors, 0);
+  assert.equal(result, true);
 }
 async function press(page, name) {
   // The fixture uses the real hover-revealed desktop toolbar.
@@ -114,17 +114,19 @@ try {
   const openLabel = await checkView(a, true, 1);
   assert.notEqual(openLabel, closedLabel);
   const savedOpen = await save(a, 1);
-  assert.equal(JSON.parse(savedOpen.text).objects[0].state.open, true);
+  const openObjects = JSON.parse(savedOpen.text).entities.objects;
+  assert.equal(openObjects['annex-door'].states[0].open, true);
 
   const download = a.waitForEvent('download');
   await press(a, 'export');
   const exported = join(temp, 'export.json');
   await (await download).saveAs(exported);
-  assert.deepEqual(JSON.parse(await readFile(exported, 'utf8')), JSON.parse(savedOpen.text));
+  const exportedSnapshot = JSON.parse(await readFile(exported, 'utf8'));
+  assert.deepEqual(exportedSnapshot.entities.objects, openObjects);
   await a.reload();
   await ready(a);
   await checkView(a, true, 1, openLabel);
-  console.log('PASS: WorldAction, save, export and reload reconstruct the canvas label and collider');
+  console.log('PASS: action, save, export and reload reconstruct the canvas label and collider');
 
   const b = await context.newPage();
   await b.goto(url);
@@ -144,9 +146,25 @@ try {
   await toast(a, 'Snapshot import failed (invalid-snapshot).');
   assert.deepEqual(await stored(a), savedClosed);
   await checkView(a, false, 2);
+  const accept = page => page.waitForEvent('dialog').then(async dialog => {
+    assert.equal(dialog.type(), 'confirm');
+    await dialog.accept();
+  });
+  const mismatched = join(temp, 'mismatched.json');
+  const damaged = structuredClone(exportedSnapshot);
+  damaged.entities.objects['annex-door'].states = [];
+  await writeFile(mismatched, JSON.stringify(damaged));
+  let dialog = accept(a);
+  await chooseImport(a, mismatched);
+  await dialog;
+  await toast(a, 'Snapshot import failed (invalid-state).');
+  assert.deepEqual(await stored(a), savedClosed);
+  await checkView(a, false, 2);
   const incompatible = join(temp, 'incompatible.json');
   await writeFile(incompatible, JSON.stringify({ ...JSON.parse(savedOpen.text), definitionVersion: 2 }));
+  dialog = accept(a);
   await chooseImport(a, incompatible);
+  await dialog;
   await toast(a, 'Snapshot import failed (definition-version-mismatch).');
   assert.deepEqual(await stored(a), savedClosed);
 
@@ -156,19 +174,17 @@ try {
   assert.deepEqual(await stored(a), savedClosed);
   await checkView(a, false, 2);
 
-  const reload = a.waitForEvent('load', { timeout: 30_000 });
-  const accepted = a.waitForEvent('dialog').then(async dialog => {
-    assert.equal(dialog.type(), 'confirm');
-    await dialog.accept();
-  });
+  dialog = accept(a);
   await chooseImport(a, exported);
-  await accepted;
-  await reload;
-  await ready(a);
+  await dialog;
+  await toast(a, 'Snapshot saved.');
   await checkView(a, true, 1, openLabel);
   const imported = await stored(a);
   assert.equal(imported.revision, 3);
-  assert.deepEqual(JSON.parse(imported.text), JSON.parse(savedOpen.text));
+  assert.deepEqual(JSON.parse(imported.text), exportedSnapshot);
+  await a.reload();
+  await ready(a);
+  await checkView(a, true, 1, openLabel);
   console.log('PASS: invalid and cancelled imports preserve data; confirmed import restores the exported state');
 
   const corrupt = { revision: 4, text: '{' };

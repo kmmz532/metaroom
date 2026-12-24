@@ -1,6 +1,7 @@
-// Minimal plugin example: a reusable plugin built only on the public
-// context surface (hooks). Copy this shape for your own plugin.
-export default function counterPlugin() {
+// Minimal plugin example: places the shared counter through the public context.
+import { Counter } from './device.js';
+
+export default function counterPlugin({ position = { x: 0, y: 1, z: 0 } } = {}) {
   return {
     id: 'example.counter',
     manifest: {
@@ -8,10 +9,10 @@ export default function counterPlugin() {
       version: '0.1.0',
       requires: { metaroomApi: '^2.0.0', plugins: [] }
     },
-    setup(context) {
-      let ticks = 0;
-      context.hooks.on('simulation:tick', () => { ticks++; });
-      return { ticks: () => ticks };
+    setup({ entities }) {
+      const counter = new Counter();
+      entities.place('example.counter', counter, { position, label: 'Counter' });
+      return { count: () => counter.state.count };
     }
   };
 }

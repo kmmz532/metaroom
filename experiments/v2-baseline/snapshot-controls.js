@@ -1,8 +1,10 @@
 import { WorldSnapshotStore } from 'metaroom/platform/world-snapshot-store.js';
-import { decodeWorldSnapshot, encodeWorldSnapshot, MAX_SNAPSHOT_TEXT_LENGTH } from 'metaroom/world/world-snapshot.js';
-import { createBaselineRuntime } from './device-state.js';
+import { createWorldSnapshot, decodeWorldSnapshot, encodeWorldSnapshot, MAX_SNAPSHOT_TEXT_LENGTH } from 'metaroom/world/world-snapshot.js';
+import { BASELINE_WORLD_ID } from './device-state.js';
 
-// Fixture-only UI. Runtime and storage modules remain independent of the DOM.
+const DEFINITION_VERSION = 1;
+
+// Fixture-only UI. Entity and storage modules remain independent of the DOM.
 export class BaselineSnapshots {
   #app;
   #store = new WorldSnapshotStore({ dbName: 'metaroom-v2-baseline-snapshots' });
@@ -13,18 +15,27 @@ export class BaselineSnapshots {
   constructor(app) { this.#app = app; }
 
   async load() {
-    const runtime = createBaselineRuntime();
-    const saved = await this.#store.load(runtime.id);
+    const saved = await this.#store.load(BASELINE_WORLD_ID);
     if (!saved.ok) this.#app.showToast(`Snapshot load failed (${saved.code}). Saving is disabled.`);
     else if (saved.snapshot) {
-      const restored = runtime.restoreSnapshot(saved.snapshot);
+      const restored = this.#restore(saved.snapshot);
       if (!restored.ok) this.#app.showToast(`Snapshot restore failed (${restored.code}). Saving is disabled.`);
       else {
         this.#writable = true;
         this.#revision = saved.revision;
       }
     } else this.#writable = true;
-    return runtime;
+  }
+
+  #current() {
+    return createWorldSnapshot({ worldId: BASELINE_WORLD_ID, definitionVersion: DEFINITION_VERSION, entities: this.#app.entities });
+  }
+  // Restores everything or nothing.
+  #restore(snapshot) {
+    if (snapshot.worldId !== BASELINE_WORLD_ID) return { ok: false, code: 'world-mismatch' };
+    if (snapshot.definitionVersion !== DEFINITION_VERSION) return { ok: false, code: 'definition-version-mismatch' };
+    try { this.#app.entities.load(snapshot.entities); return { ok: true }; }
+    catch { return { ok: false, code: 'invalid-state' }; }
   }
 
   async #save(snapshot) {
@@ -42,8 +53,8 @@ export class BaselineSnapshots {
     return true;
   }
 
-  #export(runtime) {
-    const result = encodeWorldSnapshot(runtime.createSnapshot());
+  #export() {
+    const result = encodeWorldSnapshot(this.#current());
     if (!result.ok) {
       this.#app.showToast(`Snapshot export failed (${result.code}).`);
       return;
@@ -51,7 +62,7 @@ export class BaselineSnapshots {
     const url = URL.createObjectURL(new Blob([result.text], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${runtime.id}.json`;
+    link.download = `${BASELINE_WORLD_ID}.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -67,13 +78,13 @@ export class BaselineSnapshots {
       return;
     }
     const decoded = decodeWorldSnapshot(await file.text());
-    const result = decoded.ok ? createBaselineRuntime().restoreSnapshot(decoded.snapshot) : decoded;
+    if (decoded.ok && !globalThis.confirm('Replace the current World state and its saved snapshot? Unsaved changes will be lost.')) return;
+    const result = decoded.ok ? this.#restore(decoded.snapshot) : decoded;
     if (!result.ok) {
       this.#app.showToast(`Snapshot import failed (${result.code}).`);
       return;
     }
-    if (!globalThis.confirm('Replace the current World state and its saved snapshot, then reload? Unsaved changes will be lost.')) return;
-    if (await this.#save(decoded.snapshot)) location.reload();
+    await this.#save(decoded.snapshot);
   }
 
   async #run(operation) {
@@ -84,7 +95,7 @@ export class BaselineSnapshots {
     finally { this.#busy = false; }
   }
 
-  addControls(runtime) {
+  addControls() {
     const { frame } = this.#app;
     const input = document.createElement('input');
     input.type = 'file';
@@ -97,8 +108,8 @@ export class BaselineSnapshots {
       input.value = '';
       if (file) void this.#run(() => this.#import(file));
     });
-    frame.addButton({ area: 'toolbarEnd', id: 'baseline-snapshot-save', label: 'Save', onClick: () => this.#run(() => this.#save(runtime.createSnapshot())) });
-    frame.addButton({ area: 'toolbarEnd', id: 'baseline-snapshot-export', label: 'Export', onClick: () => this.#run(() => this.#export(runtime)) });
+    frame.addButton({ area: 'toolbarEnd', id: 'baseline-snapshot-save', label: 'Save', onClick: () => this.#run(() => this.#save(this.#current())) });
+    frame.addButton({ area: 'toolbarEnd', id: 'baseline-snapshot-export', label: 'Export', onClick: () => this.#run(() => this.#export()) });
     frame.addButton({ area: 'toolbarEnd', id: 'baseline-snapshot-import', label: 'Import', onClick: () => { if (!this.#busy) input.click(); } });
   }
 }

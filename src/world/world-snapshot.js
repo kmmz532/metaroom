@@ -1,44 +1,30 @@
+// context.entities.save() の内容を、World の id と定義の版を付けて文字列にする。
+// 物ごとの中身は、復元するときに entities.load() が確かめる
 import { immutableData, validId } from './world-data.js';
-import { WorldGroupRegistry } from './world-groups.js';
 
-export const WORLD_SNAPSHOT_SCHEMA_VERSION = 2;
+export const WORLD_SNAPSHOT_SCHEMA_VERSION = 3;
 export const MAX_SNAPSHOT_TEXT_LENGTH = 4_000_000;
-const MAX_OBJECTS = 4096;
 const positiveVersion = value => Number.isSafeInteger(value) && value > 0;
-const exactKeys = (value, keys) => value && typeof value === 'object' && !Array.isArray(value) &&
-  Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const refused = code => ({ ok: false, code });
 
-// Only portable logical data belongs in the snapshot, not rules or presentation.
 export function normalizeWorldSnapshot(input) {
   let snapshot;
   try { snapshot = immutableData(input, { left: 100000, chars: 2000000, maxDepth: 35 }); }
   catch { return refused('invalid-snapshot'); }
-  if (!snapshot || typeof snapshot !== 'object') return refused('invalid-snapshot');
-  if (!positiveVersion(snapshot.schemaVersion)) return refused('invalid-snapshot');
+  if (!plain(snapshot) || !positiveVersion(snapshot.schemaVersion)) return refused('invalid-snapshot');
   if (snapshot.schemaVersion !== WORLD_SNAPSHOT_SCHEMA_VERSION) return refused('unsupported-snapshot-version');
-  if (!exactKeys(snapshot, ['schemaVersion', 'worldId', 'definitionVersion', 'objects', 'groups', 'placements']) ||
-      !validId(snapshot.worldId) || !positiveVersion(snapshot.definitionVersion) ||
-      !Array.isArray(snapshot.objects) || snapshot.objects.length > MAX_OBJECTS) return refused('invalid-snapshot');
-  const ids = new Set();
-  for (const object of snapshot.objects) {
-    if (!exactKeys(object, ['id', 'typeId', 'version', 'state']) || !validId(object.id) ||
-        !validId(object.typeId) || !Number.isSafeInteger(object.version) || object.version < 0 ||
-        ids.has(object.id)) return refused('invalid-snapshot');
-    ids.add(object.id);
-  }
-  const hierarchy = new WorldGroupRegistry().validateSnapshot(
-    snapshot.groups, snapshot.placements, [...ids]
-  );
-  if (!hierarchy.ok) return hierarchy;
-  snapshot = {
-    ...snapshot,
-    groups: [...hierarchy.groups.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-    placements: [...hierarchy.placements].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
-      .map(([objectId, placement]) => ({ objectId, ...placement }))
-  };
-  return { ok: true, snapshot };
+  const { schemaVersion, worldId, definitionVersion, entities, ...rest } = snapshot;
+  if (Object.keys(rest).length || !validId(worldId) || !positiveVersion(definitionVersion) ||
+      !plain(entities) || !plain(entities.objects)) return refused('invalid-snapshot');
+  // その場にいた参加者は保存しない
+  const { tick, random, counts, objects } = entities;
+  if (!Number.isSafeInteger(tick) || !Number.isInteger(random) || !plain(counts)) return refused('invalid-snapshot');
+  return { ok: true, snapshot: { schemaVersion, worldId, definitionVersion, entities: { tick, random, counts, objects } } };
 }
+
+export const createWorldSnapshot = ({ worldId, definitionVersion = 1, entities }) =>
+  ({ schemaVersion: WORLD_SNAPSHOT_SCHEMA_VERSION, worldId, definitionVersion, entities: entities.save() });
 
 export function encodeWorldSnapshot(input) {
   const result = normalizeWorldSnapshot(input);

@@ -6,28 +6,17 @@ import portal from 'metaroom/plugins/portal';
 import { BaselineSnapshots } from './snapshot-controls.js';
 import { createBaselineWorld, registerBaselineRooms, baselineDevice, portalDefinitions, PORTALS, SPAWNS, PROBES } from './world.js';
 import { createBaselineNavigation } from './navigation.js';
-import { createBaselineSharing, createBaselineP2pSharing } from './sharing.js';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
-import { createBaselineRuntime } from './device-state.js';
+import { BASELINE_WORLD_ID } from './device-state.js';
 
 async function start() {
   const app = createMetaroom({ title: 'MetaRoom v2 baseline', background: 0x94a3b8, lang: [multiplayerLang],
     help: 'WASD / touch joystick: move. E / right click: interact. X: sit. V: change view.' });
   const { scene, host, frame } = app;
   const snapshots = new BaselineSnapshots(app);
-  const shareRole = new URLSearchParams(location.search).get('share');
-  // A guest replica must start unrestored so the host snapshot can land;
-  // the host keeps the saved-snapshot behaviour.
-  const runtime = shareRole === 'guest' || shareRole === 'p2p' ? createBaselineRuntime() : await snapshots.load();
-  const sharing = shareRole === 'host' || shareRole === 'guest'
-    ? createBaselineSharing({
-        runtime, role: shareRole,
-        channel: new BroadcastChannel('metaroom-v2-baseline-sharing'),
-        selfId: shareRole + '-' + Math.random().toString(36).slice(2, 10)
-      })
-    : null;
-  const world = createBaselineWorld(scene, runtime);
-  if (shareRole !== 'guest' && shareRole !== 'p2p') snapshots.addControls(runtime);
+  // A shared session starts fresh; the Host state reaches the participants.
+  const shared = new URLSearchParams(location.search).get('share') === 'p2p';
+  const world = createBaselineWorld(scene);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2));
   registerBaselineRooms(host, world);
   host.registries.register('keybind', 'interact', { key: 'KeyE', label: 'Interact', group: 'Controls' });
@@ -45,7 +34,7 @@ async function start() {
   player.view.setYaw(SPAWNS.lab.yaw);
   // Portal, place menu and respawn share one Destination registry (V2-04).
   const navigation = createBaselineNavigation({
-    worldId: world.runtime.id, spawns: SPAWNS, currentRoom: 'lab',
+    worldId: BASELINE_WORLD_ID, spawns: SPAWNS, currentRoom: 'lab',
     apply: ({ destination, arrival }) => {
       player.interaction.cancelApproach();
       portals.setRoom(destination.roomId);
@@ -60,8 +49,7 @@ async function start() {
       isProne: () => player.movement.isProne() }
   }));
   const portals = host.plugins.get('portal');
-  let p2pSharing = null;
-  if (shareRole === 'p2p') {
+  if (shared) {
     host.use(multiplayer({
       idPrefix: 'metaroom-v2-baseline-',
       bounds: { x: 64, yMin: -8, yMax: 16, z: 64 },
@@ -69,12 +57,6 @@ async function start() {
       sharePreferenceKey: 'metaroom-v2-baseline:avatar-sharing:v1',
       toolbar: document.querySelector('.toolbar')
     }));
-    p2pSharing = createBaselineP2pSharing({
-      runtime, hooks: host.hooks,
-      multiplayer: () => host.plugins.get('multiplayer'),
-      onSessionEnd: () => app.showToast('Host left. The shared session has ended; reload to rejoin.')
-    });
-    setInterval(() => p2pSharing.poll(), 500);
     frame.addButton({ label: 'マルチ', onClick: () => host.plugins.get('multiplayer')?.openPanel() });
   }
 
@@ -112,12 +94,11 @@ async function start() {
     label(world.rooms[from].group, 'TO ' + to.toUpperCase(), 1.8, .45, position.x, 2.1, position.z);
   }
   host.use(baselineDevice(world, portals.room,
-    (open, count) => updateBoard((open ? 'OPEN' : 'CLOSED') + ' · ' + count),
-    { requestToggle: sharing ? () => sharing.toggleDoor() : p2pSharing ? async () => {
-        const result = await p2pSharing.toggleDoor();
-        app.showToast('toggle: ' + (result?.ok ? 'ok' : result?.code ?? 'unknown'));
-        return result;
-      } : null }));
+    (open, count) => updateBoard((open ? 'OPEN' : 'CLOSED') + ' · ' + count)));
+  if (!shared) {
+    await snapshots.load();
+    snapshots.addControls();
+  }
 
   function visit(id) {
     if (portals.isUsing() || navigation.inProgress() || player.sitState.active ||
@@ -133,7 +114,7 @@ async function start() {
   // Local experiment only; the normal Sample does not load this page.
   if (new URLSearchParams(location.search).has('debug')) {
     globalThis.baseline = {
-      app, player, portals, world, visit, probes: PROBES,
+      app, player, portals, world, visit, door: host.plugins.get('baseline-device').door, probes: PROBES,
       performance: () => app.performance?.data(),
       resetPerformance: () => app.performance?.reset(),
       rendererInfo: () => ({ memory: { ...app.renderer.info.memory }, render: { ...app.renderer.info.render } })

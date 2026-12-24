@@ -2,12 +2,12 @@ import { performance } from 'node:perf_hooks';
 import { arch, cpus, platform, release } from 'node:os';
 import { climbBaselineStairs, createHeadlessBaseline } from './headless.js';
 import { FIXTURE_VERSION, PROBES } from './world.js';
-import { applyDoorAction } from './device-state.js';
+import { DOOR_ID } from './device-state.js';
 
 const SEED = 20261221;
 const OPERATIONS = 10000;
 const ROUNDS = 7;
-const { actor, spatial, interaction, movement, world, host } = createHeadlessBaseline();
+const { actor, spatial, interaction, movement, world, host, door, entities, tick } = createHeadlessBaseline();
 const probes = Object.values(PROBES).slice(0, 7);
 // Seeded order is the same across current and future implementations.
 let seed = SEED;
@@ -56,9 +56,11 @@ const result = {
     action: measure(() => interaction.find() ? 1 : 0),
     collision: measure(() => { movement.resolveCollisions(actor.position, actor.position.y); return actor.position.x; }),
     doorAction: measure(() => {
-      const result = applyDoorAction(world.runtime, 'toggle');
-      if (!result.ok) throw new Error(`Door WorldAction failed: ${result.code}`);
-      return Number(result.object.state.open);
+      const before = door.state.count;
+      void entities.perform(DOOR_ID, 'toggle');
+      tick();
+      if (door.state.count !== before + 1) throw new Error('Door action failed');
+      return Number(door.state.open);
     })
   },
   extraDistantActions: { 100: actionScale(100), 500: actionScale(500) },

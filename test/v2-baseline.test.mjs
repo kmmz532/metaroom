@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { climbBaselineStairs, createHeadlessBaseline } from '../experiments/v2-baseline/headless.js';
 import { createBaselineWorld, PROBES, SPAWNS } from '../experiments/v2-baseline/world.js';
-import { applyDoorAction, createBaselineRuntime, DOOR_ID } from '../experiments/v2-baseline/device-state.js';
+import { DOOR_ID } from '../experiments/v2-baseline/device-state.js';
 
 test('baseline picks the correct floor and seat with overlapping XZ', () => {
   const { actor, spatial, interaction, world } = createHeadlessBaseline();
@@ -15,11 +15,12 @@ test('baseline picks the correct floor and seat with overlapping XZ', () => {
 });
 
 test('baseline uses the shape edge of a big board and moves the crate collider with its mesh', () => {
-  const { actor, interaction, world } = createHeadlessBaseline();
+  const { actor, interaction, world, door, tick } = createHeadlessBaseline();
   actor.position.set(...PROBES.boardEdge);
   assert.equal(interaction.find()?.name, 'Board');
   interaction.run();
-  assert.equal(world.isOpen(), true);
+  tick();
+  assert.equal(door.state.open, true);
   assert.equal(world.rooms.annex.colliders.includes(world.door.data), false);
   actor.position.set(...PROBES.boardFar);
   assert.equal(interaction.find(), null);
@@ -50,51 +51,53 @@ test('baseline can travel via current portal API in both directions', () => {
   }
 });
 
-test('the door action applies presentation and collision, and unloading the device keeps the state', () => {
-  const { host, world } = createHeadlessBaseline();
-  assert.equal(applyDoorAction(world.runtime, 'set-open', 'true').ok, false);
-  applyDoorAction(world.runtime, 'set-open', true);
-  assert.equal(world.runtime.read(DOOR_ID).version, 1);
+test('the door action applies presentation and collision, and unloading the device removes its operations', async () => {
+  const { host, world, entities, door, tick } = createHeadlessBaseline();
+  const set = async open => { const result = entities.perform(DOOR_ID, 'set', open); tick(); return result; };
+  assert.equal((await set('true')).ok, false);
+  assert.equal((await set(true)).ok, true);
+  assert.equal(door.state.count, 1);
   assert.equal(world.door.mesh.visible, false);
-  applyDoorAction(world.runtime, 'set-open', false);
+  assert.equal(world.rooms.annex.colliders.includes(world.door.data), false);
+  await set(false);
   assert.equal(world.door.mesh.visible, true);
   assert.equal(world.rooms.annex.colliders.includes(world.door.data), true);
+  assert.equal(door.state.count, 2);
   assert.ok(host.unload('baseline-device'));
   assert.equal(host.registries.of('interactable').has('baseline-board'), false);
-  assert.equal(world.runtime.read(DOOR_ID).version, 2);
+  assert.equal(entities.get(DOOR_ID), undefined);
 });
 
-test('door presentation can be disposed and rebuilt from the same logical state', () => {
-  const runtime = createBaselineRuntime();
-  const first = createBaselineWorld(undefined, runtime);
-  assert.equal(first.door.mesh.visible, true);
+test('door presentation can be disposed and rebuilt from the same shared state', async () => {
+  const { world: first, entities, door, tick } = createHeadlessBaseline();
   first.disposePresentation();
   assert.equal(first.scene.children.length, 0);
-  assert.equal(applyDoorAction(runtime, 'toggle').ok, true);
+  const toggled = entities.perform(door, 'toggle');
+  tick();
+  assert.equal((await toggled).ok, true);
   assert.equal(first.door.mesh.visible, true);
-  const next = createBaselineWorld(undefined, runtime);
+  const next = createBaselineWorld();
+  next.showDoor(door.state.open);
   assert.equal(next.door.mesh.visible, false);
   assert.equal(next.rooms.annex.colliders.includes(next.door.data), false);
-  assert.equal(next.runtime.read(DOOR_ID).version, 1);
-  applyDoorAction(runtime, 'toggle');
+  next.showDoor(false);
   assert.equal(next.door.mesh.visible, true);
   assert.equal(next.rooms.annex.colliders.includes(next.door.data), true);
   next.disposePresentation();
 });
 
-test('disposing presentation retires its operations but does not remove logical state', () => {
-  const { actor, interaction, world, host } = createHeadlessBaseline();
+test('disposing presentation retires its operations but does not remove the shared state', () => {
+  const { actor, interaction, world, host, entities, door, tick } = createHeadlessBaseline();
   actor.position.set(...PROBES.switchFront);
   const action = interaction.find();
   assert.equal(action.name, 'Switch');
   world.disposePresentation();
   assert.equal(action.available(), false);
   assert.equal(host.registries.of('interactable').get('baseline-switch').action(), null);
-  assert.equal(world.runtime.read(DOOR_ID).version, 0);
-  assert.equal(applyDoorAction(world.runtime, 'toggle').ok, true);
-  assert.equal(world.runtime.read(DOOR_ID).state.open, true);
-  assert.equal(host.unload('baseline-device'), true);
-  assert.equal(world.runtime.read(DOOR_ID).version, 1);
+  assert.equal(door.state.count, 0);
+  void entities.perform(door, 'toggle');
+  tick();
+  assert.equal(door.state.open, true);
 });
 
 test('baseline movement permits a clear passage below the deck and blocks the partition', () => {
@@ -118,15 +121,17 @@ test('baseline jump under deck is capped by ceiling', () => {
 });
 
 test('baseline wall hides the action on the opposite side but the switch remains usable from the front', () => {
-  const { actor, interaction, world } = createHeadlessBaseline();
+  const { actor, interaction, door, tick } = createHeadlessBaseline();
   actor.position.set(...PROBES.switchBehindWall);
   assert.equal(interaction.find()?.name, undefined);
   assert.equal(interaction.run(), null);
-  assert.equal(world.isOpen(), false);
+  tick();
+  assert.equal(door.state.open, false);
   actor.position.set(...PROBES.switchFront);
   assert.equal(interaction.find()?.name, 'Switch');
   assert.equal(interaction.run()?.name, 'Switch');
-  assert.equal(world.isOpen(), true);
+  tick();
+  assert.equal(door.state.open, true);
 });
 
 test('baseline normal walking reaches the upper floor and returns by the stairs', () => {

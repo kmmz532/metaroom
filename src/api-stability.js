@@ -46,12 +46,6 @@ export const API_STABILITY = Object.freeze({
   createAttachment: 'stable',
   colliderFromObject: 'stable',
   createCreatorApi: 'experimental', // addBox 等の制作者向け入口（app / context 経由が正）
-  // 共有・保存の土台
-  WorldRuntime: 'stable',
-  createWorldHost: 'stable',
-  createWorldReplica: 'stable',
-  createWorldSharingEndpoint: 'stable',
-  WORLD_SHARING_MESSAGES: 'stable',
   // アバター読み込み
   createAvatarLoader: 'stable',
   AVATAR_FILE_ACCEPT: 'experimental',

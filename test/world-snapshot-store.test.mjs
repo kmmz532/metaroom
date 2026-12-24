@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { WorldSnapshotStore } from '../src/platform/world-snapshot-store.js';
-import { createBaselineRuntime, applyDoorAction } from '../experiments/v2-baseline/device-state.js';
+import { createWorldSnapshot } from '../src/world/world-snapshot.js';
+import { createHeadlessBaseline } from '../experiments/v2-baseline/headless.js';
+
+const worldId = 'v2-baseline';
+function baseline() {
+  const { entities, door, tick } = createHeadlessBaseline();
+  return {
+    toggle() { void entities.perform(door, 'toggle'); tick(); },
+    // 保存しない参加者の一覧を除いた形
+    snapshot() {
+      const made = JSON.parse(JSON.stringify(createWorldSnapshot({ worldId, entities })));
+      delete made.entities.players;
+      return made;
+    }
+  };
+}
 
 // An injected transaction double verifies the store contract, not IndexedDB itself.
 function database() {
@@ -45,37 +60,37 @@ function database() {
 test('save/load preserve the snapshot and reject a stale persistence revision', async () => {
   const db = database();
   const store = new WorldSnapshotStore({ open: db.open });
-  const runtime = createBaselineRuntime();
-  assert.deepEqual(await store.load(runtime.id), { ok: true, snapshot: null, revision: null });
-  const first = runtime.createSnapshot();
+  const world = baseline();
+  assert.deepEqual(await store.load(worldId), { ok: true, snapshot: null, revision: null });
+  const first = world.snapshot();
   assert.deepEqual(await store.save(first), { ok: true, revision: 1 });
-  applyDoorAction(runtime, 'toggle');
-  const changed = runtime.createSnapshot();
+  world.toggle();
+  const changed = world.snapshot();
   assert.deepEqual(await store.save(changed, { expectedRevision: 1 }), { ok: true, revision: 2 });
   assert.deepEqual(await store.save(first, { expectedRevision: 1 }), { ok: false, code: 'save-conflict' });
-  assert.deepEqual(await store.load(runtime.id), { ok: true, snapshot: changed, revision: 2 });
+  assert.deepEqual(await store.load(worldId), { ok: true, snapshot: changed, revision: 2 });
   assert.equal(db.closes(), 5);
 });
 
 test('failed transaction and non-compatible stored records do not overwrite prior data', async () => {
   const db = database();
   const store = new WorldSnapshotStore({ open: db.open });
-  const runtime = createBaselineRuntime();
-  const snapshot = runtime.createSnapshot();
+  const world = baseline();
+  const snapshot = world.snapshot();
   await store.save(snapshot);
-  const original = db.records.get(runtime.id);
+  const original = db.records.get(worldId);
   db.failCommit(true);
-  applyDoorAction(runtime, 'toggle');
-  assert.equal((await store.save(runtime.createSnapshot(), { expectedRevision: 1 })).code, 'storage-unavailable');
-  assert.equal(db.records.get(runtime.id), original);
+  world.toggle();
+  assert.equal((await store.save(world.snapshot(), { expectedRevision: 1 })).code, 'storage-unavailable');
+  assert.equal(db.records.get(worldId), original);
   db.failCommit(false);
   assert.equal((await store.save({ ...snapshot, definitionVersion: 2 }, { expectedRevision: 1 })).code, 'definition-version-mismatch');
-  assert.equal(db.records.get(runtime.id), original);
+  assert.equal(db.records.get(worldId), original);
   const broken = { revision: 1, text: '{' };
-  db.records.set(runtime.id, broken);
-  assert.equal((await store.load(runtime.id)).code, 'invalid-snapshot');
+  db.records.set(worldId, broken);
+  assert.equal((await store.load(worldId)).code, 'invalid-snapshot');
   assert.equal((await store.save(snapshot, { expectedRevision: 1 })).code, 'invalid-snapshot');
-  assert.equal(db.records.get(runtime.id), broken);
+  assert.equal(db.records.get(worldId), broken);
   db.failOpen(true);
-  assert.equal((await store.load(runtime.id)).code, 'storage-unavailable');
+  assert.equal((await store.load(worldId)).code, 'storage-unavailable');
 });
