@@ -309,6 +309,14 @@ export function createResonanceNodes(THREE, options = {}) {
     const node = nodes[index];
     if (!node || (!fromMemory && node.cooldown > 0)) return;
 
+    // A full manual score stays intact; visitors can still audition pitches.
+    if (!fromMemory && !autoEcho && phrase.length >= phraseLimit) {
+      node.energy = 1.0;
+      node.cooldown = 0.45;
+      playTone(node.freq, 0.065);
+      return;
+    }
+
     node.energy = 1.0;
     if (!fromMemory) node.cooldown = 0.45;
     if (!fromMemory) {
