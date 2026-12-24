@@ -23,6 +23,7 @@ export const GAMEPAD_BUTTONS = {
 export const DEFAULT_GAMEPAD_BINDINGS = {
   jump: 'a',
   action: 'x',
+  interactNext: 'rb',
   back: 'b',
   menu: 'y',
   sprint: 'ls',

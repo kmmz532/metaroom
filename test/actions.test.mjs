@@ -106,3 +106,41 @@ test('届かない操作は、使えるかを確かめない', () => {
   assert.equal(finder.find().verb, 'near');
   assert.equal(checked, 1);
 });
+
+test('1つの物の操作は並べて案内し、選んだものを実行する', () => {
+  const hooks = createHooks(), registries = createRegistries(hooks), ran = [], shown = [];
+  let holding = false;
+  const counter = (x) => ['order', 'reset'].map((key) => ({ target: { x }, group: 'counter', key, verb: key, run: () => ran.push(key) }));
+  let x = 0.5;
+  registries.register('interactable', 'entities', { action: () => [
+    ...(holding ? counter(x).slice(1) : counter(x)), { target: { x: 0.9 }, group: 'lamp', key: 'toggle', verb: 'toggle', run: () => ran.push('toggle') }
+  ] });
+  const actions = createActions({ registries, hooks, distanceTo: (target) => Math.abs(target.x),
+    onChange: (action, choices) => shown.push([action?.verb, choices.map(({ verb }) => verb)]) });
+  actions.update();
+  assert.deepEqual(shown.at(-1), ['order', ['order', 'reset']]);
+  actions.pickNext();
+  actions.update();
+  assert.deepEqual(shown.at(-1), ['reset', ['order', 'reset']]);
+  actions.run();
+  actions.pickNext();
+  actions.run();
+  assert.deepEqual(ran, ['reset', 'order']);
+  // 物が動いても、案内を作り直さない
+  actions.update();
+  const count = shown.length;
+  x = 0.4;
+  actions.update();
+  assert.equal(shown.length, count);
+  // 使えなくなった操作は一覧から消え、残りが1つなら並べない
+  holding = true;
+  actions.update();
+  assert.deepEqual(shown.at(-1), ['reset', []]);
+  // 別の物へ移ると、選択は最初に戻る
+  holding = false;
+  actions.pick(counter(x)[1]);
+  x = 5;
+  assert.equal(actions.update().verb, 'toggle');
+  x = 0.5;
+  assert.equal(actions.update().verb, 'order');
+});

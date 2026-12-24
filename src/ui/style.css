@@ -1148,11 +1148,12 @@ body:not(.touch-ui) #help-card .help-touch {
 }
 
 /* 操作の案内（左右中央の下寄り）。照準やアバターから離して表示する。
-       タッチ端末は左下の仮想スティック（下端から約136 px）に重ならないよう78%、マウス操作の端末は85%に置く。
+       タッチ端末は左下の仮想スティック（下端から約136 px）に重ならないよう78%、マウス操作の端末は85%の高さに置く。
+       行が増えても画面の下へはみ出さないよう、下端（1行分の約40 px）を基準にして上へ伸ばす。
        背景の明るさに関係なく読めるよう、白文字に縁取りと影を付ける */
 #action-buttons {
   position: fixed;
-  top: 78%;
+  bottom: max(8px, calc(22% - 40px));
   left: 50%;
   z-index: 20;
   display: flex;
@@ -1180,7 +1181,7 @@ body:not(.touch-ui) #help-card .help-touch {
 }
 @media (hover: hover) and (pointer: fine) {
   #action-buttons {
-    top: 85%;
+    bottom: max(8px, calc(15% - 40px));
   }
 }
 /* 幅の狭い画面では、スティックを右下のボタン列の上に置き、案内はその上、右のタッチ操作を除いた幅の中央に置く */
@@ -1192,7 +1193,6 @@ body:not(.touch-ui) #help-card .help-touch {
     bottom: max(204px, calc(env(safe-area-inset-bottom) + 186px));
   }
   .touch-ui #action-buttons {
-    top: auto;
     bottom: max(200px, calc(env(safe-area-inset-bottom) + 182px));
     left: calc(50% - 46px);
   }
@@ -1200,7 +1200,6 @@ body:not(.touch-ui) #help-card .help-touch {
 /* 幅も高さも小さい横の画面では、案内を右下のボタン列の上に置く */
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 720px) {
   .touch-ui #action-buttons {
-    top: auto;
     bottom: max(76px, calc(env(safe-area-inset-bottom) + 70px));
   }
 }
@@ -1223,6 +1222,48 @@ body:not(.touch-ui) #help-card .help-touch {
     0 2px 0 rgba(255, 255, 255, 0.35),
     0 2px 8px rgba(0, 0, 0, 0.5);
   font: 700 0.85em / 1 var(--ui-font);
+  text-shadow: none;
+}
+.action-choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.action-choices.hidden {
+  display: none;
+}
+.action-choices-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+  font-size: 14px;
+  white-space: nowrap;
+  text-shadow: 0 0 3px #000, 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+.action-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+.touch-ui .action-switch {
+  display: none;
+}
+/* 選んでいない操作は、キーと印の場所だけを空けてそろえる */
+.action-choice:not([aria-current]) {
+  opacity: 0.75;
+}
+.action-choice:not([aria-current]) > :first-child {
+  visibility: hidden;
+}
+.action-choice .action-verb::before {
+  content: '▶ ';
+  font-size: 0.75em;
+}
+.action-choice:not([aria-current]) .action-verb::before {
+  color: transparent;
   text-shadow: none;
 }
 .action-target {

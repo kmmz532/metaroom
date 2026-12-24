@@ -70,6 +70,7 @@ const KEYBINDS = {
   photo: ['KeyP', 'photo', 'view'],
   photoAvatar: ['Alt', 'photoAvatar', 'view'],
   brow: ['KeyB', 'brow', 'view'],
+  interactNext: ['KeyQ', 'interactNext', 'action'],
   heldUp: ['KeyI', 'heldUp', 'held'],
   heldDown: ['KeyK', 'heldDown', 'held'],
   heldLeft: ['KeyJ', 'heldLeft', 'held'],

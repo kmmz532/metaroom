@@ -191,7 +191,7 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
         if (prompts === false || (typeof prompts === 'function' && !prompts())) continue;
         const { x, y, z } = object.position;
         list.push({
-          target: { x, y, z }, name: label ? t(label) : '',
+          group: id, key: name, target: { x, y, z }, name: label ? t(label) : '',
           verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? name),
           reach: spec.reach ?? DEFAULT_REACH, available: () => view?.parent?.visible !== false,
           run: () => perform(id, name)

@@ -5,7 +5,7 @@ import { InteractionReach, finitePoint, positionOf } from '../interaction/intera
 import { keyLabel } from '../input/key-bindings.js';
 import { createActions } from '../interaction/actions.js';
 import { poseBlocker } from '../world/placement.js';
-import { keyCapIcon, mouseRightIcon, renderActionPrompt } from '../ui/action-prompt.js';
+import { keyCapIcon, mouseRightIcon, renderActionChoices, renderActionPrompt } from '../ui/action-prompt.js';
 
 export function createPlayerInteraction(
   { host, hooks, t, bindings, group, sitState, sitting, seats, spatial = null, colliders = () => [], reachHeight = () => 1, radius = 0.35, isBlocked, camera, view, firstPerson, secondPerson, addButton },
@@ -68,12 +68,30 @@ export function createPlayerInteraction(
     accept: acceptAction,
     // 椅子へ歩いている間・座る途中・立つ途中は、操作を選ばない
     canAct,
-    onChange(action) {
+    onChange(action, choices) {
       if (!buttonElement) return;
-      if (action) renderActionPrompt(buttonElement, icon(), action.verb, action.name);
-      buttonElement.classList.toggle('hidden', !action);
+      const many = choices.length > 1;
+      if (many) showChoices(action, choices);
+      else if (action) renderActionPrompt(buttonElement, icon(), action.verb, action.name);
+      buttonElement.classList.toggle('hidden', !action || many);
+      choicesElement?.classList.toggle('hidden', !many);
     }
   });
+  // 1つの物に操作が複数あるときの一覧。案内のボタンの場所に出す
+  let choicesElement = null;
+  function showChoices(selected, choices) {
+    if (!choicesElement) {
+      choicesElement = document.createElement('div');
+      choicesElement.className = 'action-choices';
+      buttonElement.after(choicesElement);
+      created.push(choicesElement);
+    }
+    renderActionChoices(choicesElement, {
+      choices, selected, icon, switchLabel: t('metaroom.player.keys.interactNext'),
+      switchKey: bindings.interactNext && keyLabel(bindings.interactNext),
+      onPick(action) { finder.pick(action); run(); }
+    });
+  }
 
   let approaching = null;
   // 自動接近の失敗は黙って消さず、理由付きで通知する（V2-03）。
@@ -194,6 +212,8 @@ export function createPlayerInteraction(
   listen(buttonElement, 'click', run);
   if (!host.registries.of('command').has('interact'))
     registrationDisposers.push(host.registries.register('command', 'interact', run));
+  if (!host.registries.of('command').has('interactNext'))
+    registrationDisposers.push(host.registries.register('command', 'interactNext', () => finder.pickNext()));
   // 座っている間は「立つ」のボタンを出す
   const showStandKey = () =>
     standElement &&

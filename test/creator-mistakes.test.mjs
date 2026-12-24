@@ -134,3 +134,25 @@ test('案内のボタンは、HTML になければ作り、外すときに取り
 test('標準のプラグインは、登録するだけで文言が入る', () => {
   assert.ok(multiplayer().lang.ja_jp['multiplayer.button']);
 });
+
+test('持った物は足元か指定した高さに置かれ、退出した人の物も空中に残らない', () => {
+  const put = (part, finish) => {
+    class Can extends EntityObject { components = [part]; }
+    const world = new EntityWorld();
+    const can = world.add('can', new Can());
+    world.join('p', { position: { x: 0, y: 0.25, z: 0 }, yaw: 0, points: { rightHand: { x: 0.3, y: 1, z: 0.4 } } });
+    assert.equal(world.perform('p', { id: 'can', name: 'pickUp' }).ok, true);
+    world.step();
+    assert.equal(can.position.y, 1);
+    finish(world);
+    assert.equal(can.component(Holdable).state.heldBy, null);
+    return { ...can.position };
+  };
+  const down = (world) => assert.equal(world.perform('p', { id: 'can', name: 'putDown' }).ok, true);
+  const leave = (world) => world.leave('p');
+  for (const finish of [down, leave]) {
+    assert.deepEqual(put(new Holdable(), finish), { x: 0.3, y: 0.25, z: 0.4 });
+    assert.equal(put(new Holdable({ surface: ({ x }) => x + 0.45 }), finish).y, 0.75);
+    assert.equal(put(new Holdable({ surface: null }), finish).y, 1);
+  }
+});

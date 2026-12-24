@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 const { chromium } = await import(process.env.METAROOM_PLAYWRIGHT_MODULE ?? 'playwright');
 const exampleUrl = pathToFileURL(resolve('examples/script-tag/index.html')).href;
-const TIMEOUT = 60_000; // software WebGL is slow
+const TIMEOUT = Number(process.env.METAROOM_TIMEOUT ?? 60_000); // software WebGL is slow
 const errors = [];
 const browser = await chromium.launch({
   ...(process.env.METAROOM_CHROME_PATH ? { executablePath: process.env.METAROOM_CHROME_PATH } : { channel: 'chrome' }),
@@ -52,6 +52,35 @@ try {
   await lampOn(host, false);
   await host.locator('.waiting-notice').waitFor({ state: 'hidden', timeout: TIMEOUT });
 
+  // 1つの物に操作が複数あれば、並べて案内する。Q で選び、右クリックの操作か、行を押して実行する
+  await host.evaluate(() => {
+    class Counter extends Metaroom.EntityObject {
+      static state = { count: 0 };
+      static actions = { order: { label: '注文する' }, reset: { label: '0に戻す' } };
+      order() { this.state.count++; }
+      reset() { this.state.count = 0; }
+    }
+    globalThis.counter = new Counter();
+    globalThis.removeCounter = app.entities.place('test.counter', counter, { position: [0, 1, -0.6], label: '注文カウンター' });
+  });
+  const rows = host.locator('.action-choice');
+  const selected = host.locator('.action-choice[aria-current]');
+  const count = (n) => host.waitForFunction((want) => counter.state.count === want, n, { timeout: TIMEOUT });
+  await rows.nth(1).waitFor({ state: 'visible', timeout: TIMEOUT });
+  assert.equal(await prompt.isVisible(), false);
+  assert.match(await selected.innerText(), /注文する/);
+  const last = await rows.nth(1).boundingBox();
+  assert.ok(last.y + last.height <= 400, `the last choice must stay on screen: ${JSON.stringify(last)}`);
+  if (process.env.METAROOM_SCREENSHOT) await host.screenshot({ path: process.env.METAROOM_SCREENSHOT });
+  await rows.nth(0).click();
+  await count(1);
+  await host.keyboard.press('KeyQ');
+  await host.waitForFunction(() => document.querySelector('.action-choice[aria-current]')?.textContent.includes('0に戻す'), undefined, { timeout: TIMEOUT });
+  await host.evaluate(() => app.controls.run('interact'));
+  await count(0);
+  await host.evaluate(() => removeCounter());
+  await prompt.waitFor({ state: 'visible', timeout: TIMEOUT });
+
   // 部屋を作り、招待コードで参加する。途中参加の状態と、参加側からの操作が共有される
   const guest = await open();
   await host.locator('#btn-multiplayer').click();
@@ -66,7 +95,6 @@ try {
   await lampOn(guest, true);
   await lampOn(host, true);
   assert.deepEqual(errors, []);
-  if (process.env.METAROOM_SCREENSHOT) await guest.screenshot({ path: process.env.METAROOM_SCREENSHOT });
   console.log('script-tag example: file:// start, interaction, join and shared state verified');
 } finally {
   await browser.close();

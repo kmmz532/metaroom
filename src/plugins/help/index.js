@@ -20,6 +20,7 @@ const KEYS = [
     'action',
     [
       ['interact', ['interact']],
+      ['interactNext', ['interactNext']],
       ['menu', ['menu']],
       ['chat', ['chat']]
     ]
