@@ -83,7 +83,7 @@ export class WorldGroupRegistry {
     return record;
   }
   group(id) { return this.#groups.get(id); }
-  groups() { return [...this.#groups.values()].sort((a, b) => a.id.localeCompare(b.id)); }
+  groups() { return [...this.#groups.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0); }
 
   groupWorldTransform(id) { return this.#groupWorld(id); }
   objectWorldTransform(objectId) {

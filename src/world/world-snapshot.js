@@ -1,4 +1,5 @@
 import { immutableData, validId } from './world-data.js';
+import { WorldGroupRegistry } from './world-groups.js';
 
 export const WORLD_SNAPSHOT_SCHEMA_VERSION = 2;
 export const MAX_SNAPSHOT_TEXT_LENGTH = 4_000_000;
@@ -38,6 +39,16 @@ export function normalizeWorldSnapshot(input) {
       }))
     };
   }
+  const hierarchy = new WorldGroupRegistry().validateSnapshot(
+    snapshot.groups, snapshot.placements, [...ids]
+  );
+  if (!hierarchy.ok) return hierarchy;
+  snapshot = {
+    ...snapshot,
+    groups: [...hierarchy.groups.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    placements: [...hierarchy.placements].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([objectId, placement]) => ({ objectId, ...placement }))
+  };
   return { ok: true, snapshot };
 }
 

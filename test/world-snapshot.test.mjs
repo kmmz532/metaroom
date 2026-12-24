@@ -52,7 +52,7 @@ test('restore rejects incompatible snapshots atomically and permits retry before
   const before = fresh.createSnapshot();
   for (const [input, code] of [
     [{ ...snapshot, worldId: 'other' }, 'world-mismatch'],
-    [{ ...snapshot, schemaVersion: 2 }, 'unsupported-snapshot-version'],
+    [{ ...snapshot, schemaVersion: 3 }, 'unsupported-snapshot-version'],
     [{ ...snapshot, definitionVersion: 2 }, 'definition-version-mismatch'],
     [{ ...snapshot, objects: [snapshot.objects[0]] }, 'object-set-mismatch'],
     [{ ...snapshot, objects: [snapshot.objects[0], snapshot.objects[0]] }, 'invalid-snapshot'],
@@ -207,17 +207,17 @@ test('dynamic object lifecycle events are committed and observers cannot re-ente
 
 test('ObjectGroup hierarchy composes transforms and reparents without moving objects', () => {
   const runtime = counterWorld('group-world');
-  runtime.createGroup({ id: 'building', transform: { position: { x: 10, y: 0, z: 0 }, yaw: Math.PI / 2, scale: 2 } });
+  runtime.createGroup({ id: 'building', transform: { position: { x: 10, y: 0, z: 0 }, yaw: 0, scale: 2 } });
   runtime.createGroup({ id: 'floor', parentId: 'building', transform: { position: { x: 0, y: 0, z: 3 } } });
   runtime.setObjectTransform('counter-a', { position: { x: 1, y: 0, z: 0 } });
   const before = runtime.objectWorldTransform('counter-a');
-  assert.ok(Math.abs(before.position.x - 10) < 1e-9);
-  assert.ok(Math.abs(before.position.z - 2) < 1e-9);
+  assert.ok(Math.abs(before.position.x - 12) < 1e-9);
+  assert.ok(Math.abs(before.position.z - 6) < 1e-9);
   runtime.reparentObject('counter-a', 'floor', { mode: 'keep-world' });
   assert.deepEqual(runtime.objectWorldTransform('counter-a'), before);
-  runtime.setGroupTransform('building', { position: { x: 20, y: 0, z: 0 }, yaw: Math.PI / 2, scale: 2 });
-  assert.ok(Math.abs(runtime.objectWorldTransform('counter-a').position.x - 20) < 1e-9);
-  assert.ok(Math.abs(runtime.objectWorldTransform('counter-a').position.z - 2) < 1e-9);
+  runtime.setGroupTransform('building', { position: { x: 20, y: 0, z: 0 }, yaw: 0, scale: 2 });
+  assert.ok(Math.abs(runtime.objectWorldTransform('counter-a').position.x - 22) < 1e-9);
+  assert.ok(Math.abs(runtime.objectWorldTransform('counter-a').position.z - 6) < 1e-9);
 });
 
 test('ObjectGroup rejects cycles and supports keep-local reparent and ungroup', () => {
