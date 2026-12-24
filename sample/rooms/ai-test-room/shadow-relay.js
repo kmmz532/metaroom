@@ -115,7 +115,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       ctx.fillText('Stand on the other during replay.', w / 2, 158);
       ctx.fillText('Hold both for 1 second.', w / 2, 200);
       ctx.font = '22px sans-serif';
-      ctx.fillText('Gold rings mark each second in 3D.', w / 2, 235);
+      ctx.fillText('Gold tile: rewind the echo.', w / 2, 235);
     }) }));
   sign.position.set(x + 17.85, 1.65, origin.z);
   sign.rotation.y = -Math.PI / 2;
@@ -142,9 +142,28 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       phase === 'won' ? 'Solved! Play again' : phase === 'replay' ? 'Restart recording' : 'Record 8s',
     run: start
   }));
+  // Let visitors rehearse the timing without recording the same route again.
+  exhibit('ai-test-shadow-relay-rewind', () => {
+    if (phase !== 'replay' && phase !== 'won') return null;
+    return {
+      target: { x: origin.x + 1.5, z: origin.z },
+      reach: 0.65, name: 'Shadow Relay / Replay', verb: 'Rewind echo',
+      run: () => {
+        if (phase !== 'replay' && phase !== 'won') return;
+        phase = 'replay'; elapsed = 0; cursor = 0; held = 0;
+        ghost.position.set(samples[0].x, 0.72 + samples[0].y, samples[0].z);
+        ghost.rotation.y = 0;
+        [...arms, ...legs].forEach(limb => { limb.rotation.x = 0; });
+        link.visible = false;
+      }
+    };
+  });
+  const rewindMarker = box(origin.x - x + 1.5, 0.025, origin.z - z,
+    0.48, 0.05, 0.48, new THREE.MeshStandardMaterial({ color: 0xffd28a }));
+  rewindMarker.visible = false;
   hooks.on('frame', dt => {
     const p = localPlayer?.group?.position;
-    if (!group.visible || !inside(p)) { if (phase !== 'idle') reset(); showStatus('READY'); return; }
+    if (!group.visible || !inside(p)) { if (phase !== 'idle') reset(); rewindMarker.visible = false; showStatus('READY'); return; }
     const step = Math.min(0.1, Math.max(0, dt));
     if (phase === 'record') {
       elapsed = Math.min(duration, elapsed + step);
@@ -185,6 +204,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       held = paired ? held + step : 0;
       if (held >= 1) phase = 'won';
     }
+    rewindMarker.visible = phase === 'replay' || phase === 'won';
     link.visible = phase === 'won';
     clock.visible = phase === 'record' || phase === 'replay';
     if (clock.visible) {
