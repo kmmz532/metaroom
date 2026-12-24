@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { scaredMouth } from '../plugins/surprised/scared-mouth.js';
+import { scaredMouth } from '../../src/avatar/scared-mouth.js';
 
 test('the scared mouth never leaves room for the resting smile, and trembles', () => {
   const seen = new Set();

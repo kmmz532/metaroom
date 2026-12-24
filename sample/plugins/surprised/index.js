@@ -4,8 +4,8 @@ import {
   adjustableExpressions, availableExpressions, CUSTOM_EXPRESSION,
   getActiveExpression, getCustomExpression, setCustomExpression, setExpression
 } from '@metaroom/avatar/avatar-expression-state.js';
-import { scaredMouth } from './scared-mouth.js';
-import { scaredBrows } from './scared-brows.js';
+import { scaredMouth } from 'metaroom/avatar/scared-mouth.js';
+import { scaredBrows } from 'metaroom/avatar/scared-brows.js';
 
 export function surpriseWeights(parts, time=0, reduced=false) {
   const weights={};

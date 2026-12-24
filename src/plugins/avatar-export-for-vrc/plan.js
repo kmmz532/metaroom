@@ -1,3 +1,4 @@
+import { SURPRISED, surprisedExpression } from './surprise.js';
 import { cleanCustomValue, customizationMorphs, visibleNodes, wornZones } from '../../avatar/appearance-model.js';
 
 export const hideShape = (node) => `Hide ${node}`;
@@ -163,6 +164,8 @@ export function createVrcFacePlan(model) {
       materialValueCount: (group.materialValues ?? []).length
     };
   });
+  const surprised = surprisedExpression(model, expressions);
+  if (surprised) expressions.push(surprised);
   return { expressions };
 }
 
@@ -194,6 +197,7 @@ const EXPRESSION_LABELS = Object.freeze({
   angry: '怒り / Angry',
   sorrow: '悲しみ / Sorrow',
   fun: '楽しみ / Fun',
+  [SURPRISED]: '驚き / Surprised',
   'custom:eyeSmile': '笑い目 / Smiling eyes',
   'custom:eyeAngry': '怒り目 / Angry eyes',
   'custom:eyeJito': 'ジト目 / Half-closed eyes',
@@ -246,7 +250,7 @@ export const FEATURES = Object.freeze({ expressionMenu: true, gestures: true, co
 // 5 rock'n'roll, 6 hand gun, 7 thumbs up. 0 (neutral) has no expression.
 const GESTURE_EXPRESSIONS = Object.freeze([
   { id: 'custom:cheekPuff', gesture: 1 },
-  { id: 'custom:eyeWide', gesture: 2 },
+  { id: SURPRISED, gesture: 2 },
   { id: 'custom:eyeJito', gesture: 3 },
   { id: 'joy', gesture: 4 },
   { id: 'fun', gesture: 5 },

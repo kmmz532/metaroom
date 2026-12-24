@@ -9,6 +9,7 @@ import {
   addAtlas, addHideShape, addMaterial, anchorsOf, buildAtlas, canvasImages, countTriangles, cutTransparent, foldHidden, moveWeights, openVrm,
   planSprings, readParts, readTints, replaceMeshes, simplify, weightedBones
 } from './model-parts.js';
+import { addGazeShapes } from './surprise.js';
 
 export const QUEST_LIMITS = RANK_LIMITS.quest.Medium;
 const ATLAS_SIZE = 2048;
@@ -132,7 +133,10 @@ export async function optimizeForQuest(bytes, { dropped, switched, keep, bake, i
   const parts = simplify(removeCovered(cut, transparent, switched), QUEST_LIMITS.triangles);
   const texture = await addAtlas(vrm, buildAtlas(parts, images, tints, transparent, ATLAS_SIZE), 'Quest Atlas', codec);
   for (const part of parts) if (opened.has(part.material)) foldHidden(part, openedBy(part));
-  for (const part of parts) if (switched.has(part.name)) addHideShape(part, anchors);
+  for (const part of parts) {
+    addGazeShapes(model, part, anchors);
+    if (switched.has(part.name)) addHideShape(part, anchors);
+  }
   const primitives = [false, true].flatMap((blend) => {
     const members = parts.filter((part) => transparent.has(part.material) === blend);
     return members.length ? [{ parts: members,

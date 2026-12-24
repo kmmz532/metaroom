@@ -7,6 +7,7 @@ import {
   addAtlas, addHideShape, addMaterial, anchorsOf, buildAtlas, canvasImages, countTriangles, foldHidden, moveWeights, openVrm,
   planSprings, readParts, readTints, replaceMeshes, simplify, weightedBones
 } from './model-parts.js';
+import { addGazeShapes } from './surprise.js';
 
 export const PC_LIMITS = RANK_LIMITS.pc.Good;
 const EFFECTS_SIZE = 1024;
@@ -72,7 +73,10 @@ export async function optimizeForPc(bytes, { dropped, switched, keep, bake, zone
     effect = addMaterial(vrm, { name: 'Face Effects', parts: effectParts, blend: true, texture });
     for (const part of effectParts) if (opened.has(part.material)) foldHidden(part, openedBy(part));
   }
-  for (const part of parts) if (switched.has(part.name)) addHideShape(part, anchors);
+  for (const part of parts) {
+    addGazeShapes(model, part, anchors);
+    if (switched.has(part.name)) addHideShape(part, anchors);
+  }
   const meshes = [['Face', true], ['Body', false]].map(([name, face]) => {
     const members = parts.filter((part) => faceMaterials.has(part.material) === face);
     const slots = new Map();

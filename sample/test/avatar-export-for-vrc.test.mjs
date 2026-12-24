@@ -159,6 +159,19 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   assert.deepEqual(quest.colors, bundle.colors);
   assert.deepEqual(quest.facePlan, bundle.facePlan);
   assert.deepEqual(quest.gesturePlan, bundle.gesturePlan);
+  // MetaRoom's surprised face loops: the mouth trembles and the eyes dart about.
+  const surprised = bundle.facePlan.expressions.find(({ id }) => id === 'metaroom:surprised');
+  assert.equal(bundle.gesturePlan.mappings.find(({ gesture }) => gesture === 2).id, surprised.id);
+  const curveOf = (key) => surprised.curves.find(({ expression, shape }) => (expression || shape) === key).values;
+  for (const key of ['o', 'custom:mouthFrown', 'gazeLeft', 'gazeRight', 'gazeUp', 'gazeDown']) {
+    const values = curveOf(key);
+    assert.ok(Math.max(...values) - Math.min(...values) > 0.2, `${key} moves`);
+    assert.ok(Math.abs(values[0] - values.at(-1)) < 0.01, `${key} loops`);
+    assert.ok(values.every((value) => value >= 0 && value <= 1), key);
+  }
+  curveOf('o').forEach((value, i) => assert.ok(Math.abs(value + curveOf('custom:mouthFrown')[i] - 1) < 0.001));
+  for (const { vrm } of [bundle, quest])
+    assert.ok(readModel(Buffer.from(vrm, 'base64')).meshes.some(({ extras }) => extras.targetNames.includes('gazeLeft')));
   assert.deepEqual(quest.layers, bundle.layers);
   assert.deepEqual(quest.materials, []);
   assert.deepEqual(quest.physBoneColliders, []);

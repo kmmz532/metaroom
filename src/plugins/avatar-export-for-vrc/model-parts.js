@@ -146,8 +146,8 @@ export function planSprings(model, weighted, limits) {
     return {
       root: nodes[parent].name,
       ignore: nodes[parent].children.filter((child) => !roots.has(child) && !moved.has(child)).map((child) => nodes[child].name),
-      pull: stiffiness / (stiffiness + 6),
-      momentum: (1 - drag) * 0.9,
+      pull: stiffiness / (stiffiness + 4),
+      momentum: (1 - drag) * 0.65,
       stiffness: drag * 0.5,
       gravity: Math.min(1, Math.max(0, group.gravityPower ?? 0)) * (-y / (Math.hypot(x, y, z) || 1)),
       gravityFalloff: 0.5,

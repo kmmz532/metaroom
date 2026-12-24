@@ -1,5 +1,5 @@
-import { scaredBrows } from './scared-brows.js';
-import { scaredMouth } from './scared-mouth.js';
+import { scaredBrows } from 'metaroom/avatar/scared-brows.js';
+import { scaredMouth } from 'metaroom/avatar/scared-mouth.js';
 
 export function fearWeights(parts,strength,time=0,{reduced=false,waiting=false,initial=false}={}){
  const has=id=>parts.has(id),weights={};

@@ -64,7 +64,10 @@ namespace MetaRoom
         [Serializable] private class Expression
         {
             public string id, name, preset; public bool custom; public int bindCount, materialValueCount;
+            // A looping expression made of other expressions and blend shapes over time.
+            public float duration; public ExpressionCurve[] curves;
         }
+        [Serializable] private class ExpressionCurve { public string expression, shape; public float[] values; }
         [Serializable] private class GestureMapping { public string id; public int gesture; }
 
         [MenuItem("MetaRoom/Generate VRChat Avatar")]
@@ -372,6 +375,119 @@ namespace MetaRoom
                 "MetaRoom → Upload Selected Avatar (Current Platform).", "OK");
         }
 
+        [MenuItem("MetaRoom/Update Selected Avatar")]
+        public static void UpdateFromMenu()
+        {
+            const string title = "Metaroom Avatar Update";
+            try
+            {
+                var selected = Selection.activeGameObject;
+                var prefabPath = !selected ? null : EditorUtility.IsPersistent(selected)
+                    ? AssetDatabase.GetAssetPath(selected)
+                    : PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(selected);
+                if (string.IsNullOrEmpty(prefabPath) || !prefabPath.StartsWith(AvatarFolder + "/", StringComparison.Ordinal))
+                {
+                    EditorUtility.DisplayDialog(title, "Select a generated avatar in the scene, or its prefab in " + AvatarFolder + ".", "OK");
+                    return;
+                }
+                var input = EditorUtility.OpenFilePanel("Select the new data for " + Path.GetFileNameWithoutExtension(prefabPath), "", "json");
+                if (string.IsNullOrEmpty(input) || !SaveScenesBeforeExport()) return;
+                var kept = UpdateAvatar(input, prefabPath);
+                EditorUtility.DisplayDialog(title, "Updated " + prefabPath + ".\n\nMaterials kept as they were: " +
+                    (kept.Length == 0 ? "none" : string.Join(", ", kept)) + ".", "OK");
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                EditorUtility.DisplayDialog(title, error.Message, "OK");
+            }
+        }
+
+        // Replaces the generated files of an avatar but keeps their GUIDs, so scenes keep their
+        // instance together with the components and settings added there. Materials that use
+        // another shader, such as lilToon, stay as they are. Returns their names.
+        private static string[] UpdateAvatar(string inputPath, string prefabPath)
+        {
+            if (EditorSettings.serializationMode != SerializationMode.ForceText)
+                throw new InvalidOperationException("Set Project Settings > Editor > Asset Serialization to Force Text first.");
+            var folder = Path.GetDirectoryName(prefabPath).Replace('\\', '/');
+            var quest = JsonUtility.FromJson<Input>(File.ReadAllText(inputPath)).quest;
+            if (File.Exists(folder + "/QuestAudit.txt") != quest)
+                throw new InvalidDataException(quest ? "The selected avatar is the PC version, but the data is for Quest."
+                    : "The selected avatar is the Quest version, but the data is for PC.");
+            var old = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            // Only the prefab itself is replaced; additions to the scene instance are kept by Unity.
+            var added = old.GetComponentsInChildren<Component>(true).Where(component => !component ||
+                !(component is Transform || component is Animator || component is SkinnedMeshRenderer || component is PipelineManager ||
+                  component is VRCAvatarDescriptor || component is VRCPhysBone || component is VRCPhysBoneCollider))
+                .Select(component => component ? component.GetType().Name : "missing script").Distinct().ToArray();
+            if (added.Length > 0)
+                throw new InvalidOperationException("The prefab itself has added components, which an update would remove: " +
+                    string.Join(", ", added) + ". Add them to the avatar in the scene instead.");
+            var blueprintId = old.GetComponent<PipelineManager>()?.blueprintId;
+
+            var created = Generate(inputPath);
+            var source = Path.GetDirectoryName(created).Replace('\\', '/');
+            try
+            {
+                var kept = new List<string>();
+                var guids = new Dictionary<string, string>();
+                var files = Directory.GetFiles(source).Select(Path.GetFileName)
+                    .Where(name => !name.EndsWith(".meta", StringComparison.Ordinal) && name != "AvatarLink.json" &&
+                        name != Path.GetFileName(created)).ToArray();
+                foreach (var name in files)
+                {
+                    if (!File.Exists(folder + "/" + name)) continue;
+                    guids[AssetDatabase.AssetPathToGUID(source + "/" + name)] = AssetDatabase.AssetPathToGUID(folder + "/" + name);
+                    if (!name.EndsWith(".mat", StringComparison.Ordinal)) continue;
+                    var shader = AssetDatabase.LoadAssetAtPath<Material>(folder + "/" + name)?.shader;
+                    if (shader && !IsGeneratedShader(shader.name)) kept.Add(Path.GetFileNameWithoutExtension(name));
+                }
+                string Relink(string text) => System.Text.RegularExpressions.Regex.Replace(text, "guid: ([0-9a-f]{32})",
+                    match => guids.TryGetValue(match.Groups[1].Value, out var guid) ? "guid: " + guid : match.Value);
+                foreach (var name in files)
+                {
+                    if (kept.Contains(Path.GetFileNameWithoutExtension(name)) && name.EndsWith(".mat", StringComparison.Ordinal)) continue;
+                    var target = folder + "/" + name;
+                    var text = new[] { ".mat", ".asset", ".controller" }.Contains(Path.GetExtension(name));
+                    if (text) File.WriteAllText(target, Relink(File.ReadAllText(source + "/" + name)));
+                    else File.Copy(source + "/" + name, target, true);
+                    // A new file takes its GUID along; the generated folder is deleted below.
+                    if (guids.ContainsValue(AssetDatabase.AssetPathToGUID(target))) continue;
+                    var meta = File.ReadAllText(source + "/" + name + ".meta");
+                    var guid = Guid.NewGuid().ToString("N");
+                    guids[AssetDatabase.AssetPathToGUID(source + "/" + name)] = guid;
+                    File.WriteAllText(target + ".meta", meta.Replace(AssetDatabase.AssetPathToGUID(source + "/" + name), guid));
+                }
+                // References to new files are only known after the first pass.
+                foreach (var path in files.Where(name => new[] { ".mat", ".asset", ".controller" }.Contains(Path.GetExtension(name)))
+                    .Select(name => folder + "/" + name))
+                {
+                    var text = File.ReadAllText(path);
+                    var linked = Relink(text);
+                    if (linked != text) File.WriteAllText(path, linked);
+                }
+                File.WriteAllText(created, Relink(File.ReadAllText(created)));
+                AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+
+                var root = PrefabUtility.LoadPrefabContents(created);
+                try
+                {
+                    root.name = old.name;
+                    if (!string.IsNullOrEmpty(blueprintId)) root.GetComponent<PipelineManager>().blueprintId = blueprintId;
+                    // Unity matches the objects by name, so references from scenes stay valid.
+                    if (!PrefabUtility.SaveAsPrefabAsset(root, prefabPath)) throw new IOException("Could not save the avatar prefab.");
+                }
+                finally { PrefabUtility.UnloadPrefabContents(root); }
+                AssetDatabase.SaveAssets();
+                return kept.ToArray();
+            }
+            finally { AssetDatabase.DeleteAsset(source); }
+        }
+
+        private static bool IsGeneratedShader(string name) => name.StartsWith("MetaRoom/", StringComparison.Ordinal) ||
+            name.StartsWith("VRChat/Mobile/", StringComparison.Ordinal) || name == "VRM/MToon";
+
         // Returns the path of the generated prefab. Open scenes are left as they are.
         private static string Generate(string inputPath)
         {
@@ -392,7 +508,7 @@ namespace MetaRoom
                 {
                     SceneManager.MoveGameObjectToScene(root, scene);
                     root.name = rootName;
-                    const string baseFolder = "Assets/Metaroom/Avatars";
+                    const string baseFolder = AvatarFolder;
                     EnsureAssetFolder(baseFolder);
                     string folder = AssetDatabase.GenerateUniqueAssetPath(baseFolder + "/" + rootName);
                     AssetDatabase.CreateFolder(baseFolder, Path.GetFileName(folder));
@@ -684,7 +800,9 @@ namespace MetaRoom
                 physBone.stiffness = entry.stiffness;
                 physBone.gravity = entry.gravity;
                 physBone.gravityFalloff = entry.gravityFalloff;
-                physBone.immobile = 0;
+                // Walking would otherwise drag the hair far behind. Turning and nodding still move it.
+                physBone.immobileType = VRCPhysBoneBase.ImmobileType.World;
+                physBone.immobile = 0.8f;
                 physBone.radius = entry.radius;
                 physBone.allowCollision = VRCPhysBoneBase.AdvancedBool.True;
                 physBone.allowGrabbing = VRCPhysBoneBase.AdvancedBool.False;
@@ -794,6 +912,7 @@ namespace MetaRoom
         }
 
 
+        private const string AvatarFolder = "Assets/Metaroom/Avatars";
         private const string ManualFaceParameter = "MetaRoom/Face/Manual";
         private const string EmoteParameter = "VRCEmote";
 
@@ -824,6 +943,8 @@ namespace MetaRoom
                     string.Equals(clip.BlendShapeName, expression.name, StringComparison.Ordinal))
                 : clips.FirstOrDefault(clip => string.Equals(clip.Preset.ToString(), expression.preset,
                     StringComparison.OrdinalIgnoreCase));
+            // JsonUtility never leaves the array null.
+            bool IsAnimated(Expression expression) => expression.curves != null && expression.curves.Length > 0;
             var expressions = items.Select((item, index) =>
             {
                 var expression = (data.facePlan.expressions ?? new Expression[0])
@@ -831,7 +952,7 @@ namespace MetaRoom
                 if (expression == null)
                     throw new InvalidDataException("Face expression metadata is missing: " + item.id);
                 var clip = FindClip(expression);
-                if (clip == null)
+                if (clip == null && !IsAnimated(expression))
                     throw new InvalidDataException("VRM face expression clip is missing: " + expression.name);
                 return (expression, clip, value: index + 1);
             }).ToArray();
@@ -842,7 +963,7 @@ namespace MetaRoom
                 .ToDictionary(group => group.Key, group => group.ToArray());
             var shapeBindings = new Dictionary<string, (SkinnedMeshRenderer renderer, string shape)>();
             foreach (var entry in expressions)
-                foreach (var binding in entry.clip.Values ?? new BlendShapeBinding[0])
+                foreach (var binding in entry.clip?.Values ?? new BlendShapeBinding[0])
                 {
                     if (!renderers.TryGetValue(binding.RelativePath ?? "", out var targets) || targets.Length != 1)
                         throw new InvalidDataException("VRM face binding renderer path is missing or ambiguous: " + binding.RelativePath);
@@ -858,6 +979,38 @@ namespace MetaRoom
                     shapeBindings[binding.RelativePath + "\0" + binding.Index] = (renderer, shape);
                 }
 
+            // Expression id -> animated shapes: (binding key, weight at full strength, values over time).
+            var animatedShapes = new Dictionary<string, List<(string key, float weight, float[] values)>>();
+            foreach (var expression in expressions.Select(entry => entry.expression).Where(IsAnimated))
+            {
+                var shapes = animatedShapes[expression.id] = new List<(string, float, float[])>();
+                foreach (var curve in expression.curves)
+                {
+                    if (!string.IsNullOrEmpty(curve.shape))
+                    {
+                        foreach (var pair in renderers)
+                        {
+                            var index = pair.Value[0].sharedMesh.GetBlendShapeIndex(curve.shape);
+                            if (index < 0) continue;
+                            shapeBindings[pair.Key + "\0" + index] = (pair.Value[0], curve.shape);
+                            shapes.Add((pair.Key + "\0" + index, 100, curve.values));
+                        }
+                        continue;
+                    }
+                    var part = (data.facePlan.expressions ?? new Expression[0]).FirstOrDefault(entry => entry.id == curve.expression);
+                    var clip = part == null ? null : FindClip(part);
+                    if (clip == null) throw new InvalidDataException("VRM face expression clip is missing: " + curve.expression);
+                    foreach (var binding in clip.Values ?? new BlendShapeBinding[0])
+                    {
+                        var key = (binding.RelativePath ?? "") + "\0" + binding.Index;
+                        if (!renderers.TryGetValue(binding.RelativePath ?? "", out var targets) || targets.Length != 1)
+                            throw new InvalidDataException("VRM face binding renderer path is missing or ambiguous: " + binding.RelativePath);
+                        shapeBindings[key] = (targets[0], targets[0].sharedMesh.GetBlendShapeName(binding.Index));
+                        shapes.Add((key, binding.Weight, curve.values));
+                    }
+                }
+            }
+
             // VRM MaterialValueBindings identify materials by name. Texture
             // transform bindings are split into _ST_S (scale.x / offset.x)
             // and _ST_T (scale.y / offset.y) by UniVRM; merge both halves
@@ -868,7 +1021,7 @@ namespace MetaRoom
             foreach (var entry in expressions)
             {
                 var expressionValues = new Dictionary<string, Vector4>();
-                foreach (var binding in entry.clip.MaterialValues ?? new MaterialValueBinding[0])
+                foreach (var binding in entry.clip?.MaterialValues ?? new MaterialValueBinding[0])
                 {
                     var isTextureScale = binding.ValueName.EndsWith("_ST_S", StringComparison.Ordinal);
                     var isTextureOffset = binding.ValueName.EndsWith("_ST_T", StringComparison.Ordinal);
@@ -970,7 +1123,7 @@ namespace MetaRoom
             {
                 name = machine.name, defaultWeight = 1, stateMachine = machine
             });
-            AnimationClip MakeClip(string name, BlendShapeClip selected)
+            AnimationClip MakeClip(string name, BlendShapeClip selected, Expression animated = null)
             {
                 var animation = new AnimationClip { name = name };
                 foreach (var pair in shapeBindings)
@@ -989,6 +1142,26 @@ namespace MetaRoom
                             typeof(SkinnedMeshRenderer), "blendShape." + target.shape,
                             AnimationCurve.Constant(0, 1, binding.Weight));
                     }
+                if (animated != null)
+                {
+                    foreach (var (key, weight, values) in animatedShapes[animated.id])
+                    {
+                        var target = shapeBindings[key];
+                        var curve = values.Length == 1 ? AnimationCurve.Constant(0, animated.duration, values[0] * weight)
+                            : new AnimationCurve(values.Select((value, i) =>
+                                new Keyframe(animated.duration * i / (values.Length - 1), value * weight)).ToArray());
+                        for (var i = 0; i < curve.length; i++)
+                        {
+                            AnimationUtility.SetKeyLeftTangentMode(curve, i, AnimationUtility.TangentMode.Linear);
+                            AnimationUtility.SetKeyRightTangentMode(curve, i, AnimationUtility.TangentMode.Linear);
+                        }
+                        BindCurve(animation, root.transform, target.renderer.transform,
+                            typeof(SkinnedMeshRenderer), "blendShape." + target.shape, curve);
+                    }
+                    var settings = AnimationUtility.GetAnimationClipSettings(animation);
+                    settings.loopTime = true;
+                    AnimationUtility.SetAnimationClipSettings(animation, settings);
+                }
                 var selectedValues = selected == null ? null : expressions
                     .First(entry => ReferenceEquals(entry.clip, selected)).expression.id;
                 materialValuesByExpression.TryGetValue(selectedValues ?? "", out var selectedMaterialValues);
@@ -1015,7 +1188,7 @@ namespace MetaRoom
             foreach (var (expression, clip, _) in expressions)
             {
                 var state = machine.AddState(expression.id);
-                state.motion = MakeClip(expression.name, clip);
+                state.motion = MakeClip(expression.name, clip, IsAnimated(expression) ? expression : null);
                 state.writeDefaultValues = false;
                 states.Add(expression.id, state);
             }
@@ -1565,6 +1738,7 @@ namespace MetaRoom
 
         // "Hide" blend shapes fold a part into the body and shorten its normals. A skirt around
         // both legs would still show between the knees, so MToon has to skip those triangles.
+        // Scaling the avatar shortens every normal, so they are compared with the tangents.
         // This is UniVRM's own MToon (MIT) with that single change.
         private static void SetupMToonMaterials(GameObject root, string folder)
         {
@@ -1596,7 +1770,7 @@ namespace MetaRoom
             string Read(string name) => File.ReadAllText(Path.GetFullPath(source + "/" + name)).Replace("\r\n", "\n");
             // MToon normalizes the normals first, so mark the hidden vertices before that.
             const string normalize = "v.normal = normalize(v.normal);";
-            const string mark = "v.normal = dot(v.normal, v.normal) < 0.25 ? 0 : normalize(v.normal);";
+            const string mark = "v.normal = dot(v.normal, v.normal) < 0.25 * dot(v.tangent.xyz, v.tangent.xyz) ? 0 : normalize(v.normal);";
             Write("MToonCore.cginc", Replace(Read("MToonCore.cginc"), "o.pos = projectedVertex;",
                 "o.pos = dot(v.normal, v.normal) < 0.25 ? 0 : projectedVertex;"));
             Write("MToonSM3.cginc", Replace(Read("MToonSM3.cginc"), normalize, mark));
@@ -1611,7 +1785,7 @@ namespace MetaRoom
             {
                 v2f o;
                 TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
-                if (dot(v.normal, v.normal) < 0.25) o.pos = 0;
+                if (dot(v.normal, v.normal) < 0.25 * dot(v.tangent.xyz, v.tangent.xyz)) o.pos = 0;
                 o.uv = TRANSFORM_TEX(v.texcoord, _MainTex);
                 return o;
             }
@@ -1704,10 +1878,11 @@ namespace MetaRoom
         half _BumpScale;
 {cutoff}{uniforms}        struct Input {{ float2 uv_MainTex; float2 uv_BumpMap; float2 uv_EmissionMap; float2 uv_ShadeTexture; float2 uv_RimTexture; float3 viewDir; float3 worldNormal; INTERNAL_DATA }};
         // ""Hide"" blend shapes shorten the normals of the parts they hide.
+        // Scaling the avatar shortens every normal, so compare with the tangent, which scales as well.
         // Drop those triangles entirely.
         void vert(inout appdata_full v)
         {{
-            if (dot(v.normal, v.normal) < 0.25) v.vertex.xyz = 0;
+            if (dot(v.normal, v.normal) < 0.25 * dot(v.tangent.xyz, v.tangent.xyz)) v.vertex.xyz = 0;
         }}
         struct SurfaceOutputToon
         {{
