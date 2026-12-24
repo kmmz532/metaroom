@@ -81,6 +81,29 @@ try {
   await host.evaluate(() => removeCounter());
   await prompt.waitFor({ state: 'visible', timeout: TIMEOUT });
 
+  // 当たり判定は見た目の形に合う。外側を囲む四角なら手前の面で止まる位置を、歩いて通り抜ける
+  await host.evaluate(async () => {
+    await app.loadPlugin({ id: 'probe', setup(context) { globalThis.player = context.player; } });
+    globalThis.slanted = app.addBox({ size: [2.4, 1, 0.2], position: [-2, 0.5, -1.5], rotationY: -Math.PI / 4 });
+  });
+  const walkNorth = async (label, x, reached) => {
+    await host.evaluate((from) => {
+      player.group.position.set(from, 0, 0.5);
+      player.group.rotation.y = Math.PI;
+      player.view.setYaw(Math.PI);
+    }, x);
+    await host.keyboard.down('KeyW');
+    try {
+      await host.waitForFunction(reached, undefined, { timeout: TIMEOUT });
+    } catch (error) {
+      assert.fail(`${label}: ${error.message} ${JSON.stringify(await host.evaluate(() => player.group.position))}`);
+    } finally { await host.keyboard.up('KeyW'); }
+  };
+  await walkNorth('past the round table', 0.5, () => player.group.position.z < -2.6);
+  // 斜めの壁の手前側の空き。四角なら z = -0.3 付近で止まる
+  await walkNorth('into the corner of the slanted wall', -2.5, () => player.group.position.z < -1);
+  await host.evaluate(() => { slanted.dispose(); player.group.position.set(0, 0, 0.5); });
+
   // 描画先は id で選べる。別の要素の中に置いても画面全体に広がる
   const custom = await context.newPage();
   custom.on('pageerror', (error) => errors.push(error.message));
