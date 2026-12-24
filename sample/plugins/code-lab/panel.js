@@ -475,6 +475,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   const advancedControls = document.createElement('div');
   Object.assign(advancedControls.style, { display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '6px' });
   advancedControls.append(clearObjects, hintButton, shareButton, sharedButton, reset);
+  for (const type of ['pointerdown', 'click']) moreSummary.addEventListener(type, event => event.stopPropagation());
   moreActions.append(moreSummary, advancedControls);
   controls.append(execute, nextExample, challengeButton);
   toolbar.append(controls, moreActions);
