@@ -14,16 +14,8 @@
   // プラグインはURLで指定できる（相対URLはこのページ基準。httpsかlocalhostで配信すること）
   const app = Metaroom.createMetaroom({ title: 'my room', plugins: ['./plugin.js'] });
   app.pluginsReady.then((ids) => console.log('plugins loaded', ids));
-  const { THREE } = Metaroom;
-  const box = new THREE.Mesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshStandardMaterial({ color: 0x39d5ff })
-  );
-  box.position.set(0, 1.4, -3);
-  app.scene.add(box);
-  // 既定の明るさが入るので、ライトを足さなくても見える
-  // 箱に当たり判定を付ける（メッシュから箱を作る）
-  app.hooks.filter('player:colliders', (list) => [...list, Metaroom.colliderFromObject(box)]);
+  // 箱を置く（当たり判定付き。follow で回転に追従する）。Three.js を直接触らなくてよい
+  const box = app.addBox({ position: [0, 1.4, -3], color: 0x39d5ff, collider: { follow: true } });
   const hologram = Metaroom.createHologram({ group: app.scene, hooks: app.hooks, position: [1.8, 1.6, -3] });
   hologram.setContent({ elements: [{ type: 'text', text: 'hello', size: 'title', align: 'center' }] });
   // アバター付きプレイヤー。VRMのURLを直接指定する

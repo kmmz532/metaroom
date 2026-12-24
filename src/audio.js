@@ -87,17 +87,27 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
   globalThis.document?.addEventListener('visibilitychange', recover);
   window.addEventListener('pageshow', recover);
 
-  function play(name, { gain, delay = 0, pan = 0, rate = 1 }) {
-    if (!context || volume <= 0) return;
+  function play(name, { gain, delay = 0, pan = 0, rate = 1, maxWait = 0.25 }) {
+    let stopped = false;
+    let source = null;
+    const handle = {
+      stop() {
+        if (stopped) return false;
+        stopped = true;
+        try { source?.stop(); } catch { /* 鳴り終わっていたら何もしない */ }
+        return true;
+      }
+    };
+    if (!context || volume <= 0) return handle;
     const when = context.currentTime + delay;
-    const expires = performance.now() + (delay + .25) * 1000;
+    const expires = performance.now() + (delay + maxWait) * 1000;
     const pending=resumePending;
     void buffers.get(name)?.then(async (buffer) => {
       if(!buffer)return;
       if(context.state!=='running'&&pending)await pending;
       // Do not replay a backlog of footsteps after a delayed unlock.
-      if(context.state!=='running'||performance.now()>expires||volume<=0)return;
-      const source = context.createBufferSource();
+      if(stopped||context.state!=='running'||performance.now()>expires||volume<=0)return;
+      source = context.createBufferSource();
       source.buffer = buffer;
       source.playbackRate.value = rate;
       const level = context.createGain();
@@ -110,6 +120,7 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
       } else level.connect(context.destination);
       source.start(Math.max(when, context.currentTime));
     });
+    return handle;
   }
 
   function playLoop(name, { gain = 1, pan = 0, fade = 0.5 } = {}) {
@@ -186,9 +197,11 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
       gains.set(name, gain);
       if (context) buffers.set(name, decode(recording));
     },
-    playSfx(name, delay = 0, { gain: level = 1, pan = 0 } = {}) {
+    // 戻り値の stop() で鳴らす前・鳴っている最中どちらでも止められる
+    playSfx(name, delay = 0, { gain: level = 1, pan = 0, rate = 1, maxWait } = {}) {
       const gain = gains.get(name);
-      if (gain !== undefined && level > 0) play(name, { gain: gain * level, delay, pan });
+      if (gain === undefined || level <= 0) return { stop: () => false };
+      return play(name, { gain: gain * level, delay, pan, rate, maxWait });
     },
     // runAmt: 走っている度合い（0〜1）。side: -1 で左足、1 で右足
     // surface: 床の種類。その足音がなければ default を鳴らす

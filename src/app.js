@@ -24,6 +24,7 @@
 //     update は描画済みなら true、別のカメラを使うなら { camera, rendered } を返す
 //     update が描画を自分で行う場合は true を返す
 //     起動時と、表示する部屋が変わったときは、シェーダーが揃うまで前の画面のまま待つ（shader-readiness.js）
+//   app.addBox/addSphere/addCylinder/addFloor/addCollider/playSound: 制作者向けの小さなAPI（creator-api.js）
 //   app.performance: 重さの計測（?debug のときだけ。performance-monitor.js）
 //   app.hitches(): 画面が引っかかったフレームの記録（hitch-log.js）
 import * as THREE from 'three';
@@ -55,6 +56,7 @@ import { menuRoot, settingSections } from './ui/menu-tree.js';
 import { createRadialMenu } from './ui/radial-menu.js';
 import { buildControlsEditor, createSettings } from './ui/settings.js';
 import { createToast } from './ui/toast.js';
+import { createCreatorApi } from './creator-api.js';
 
 export function createMetaroom({
   title = '',
@@ -581,7 +583,11 @@ export function createMetaroom({
     get activeHooks() { return activeContinuousHooks(); },
     get activeHookDetails() { return activeContinuousHookDetails(); }
   });
+  // 制作者向けの小さなAPI（addBox・playSound 等。creator-api.js）。
+  // app にもプラグインの context にも同じものを出す
+  const creator = createCreatorApi({ scene, hooks, assets, invalidate });
   Object.assign(services, {
+    ...creator,
     // 実体は担当ごとにまとめる。context直下には契約（登録・購読・言語など）だけを置く
     ui: { dialog, modal, showToast, frame },
     render: { scene, lights, camera, renderer, performance: monitor, rendering: metaroomRendering() },
@@ -644,6 +650,8 @@ export function createMetaroom({
     keepRendering,
     scheduleAt,
     scheduleIn,
+    // 物を置く・音を鳴らす（creator-api.js）。Three.js を直接触る代わりの入口
+    ...creator,
     assets,
     shaders,
     controls,

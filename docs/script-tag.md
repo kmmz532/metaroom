@@ -59,13 +59,7 @@ JSは2種類ある。公開API・CSS（`metaroom.min.css` 共通）は同じで�
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room' });
-  const block = new Metaroom.THREE.Mesh(
-    new Metaroom.THREE.BoxGeometry(1, 1, 1),
-    new Metaroom.THREE.MeshStandardMaterial({ color: 0x39d5ff })
-  );
-  block.position.set(0, 0.5, -3);
-  app.scene.add(block);
-  app.hooks.filter('player:colliders', (list) => [...list, Metaroom.colliderFromObject(block)]);
+  app.addBox({ position: [0, 0.5, -3], color: 0x39d5ff });
   Metaroom.createPlayer(app);
   app.start();
 </script>
@@ -235,26 +229,49 @@ const screen = Metaroom.createScreen({ group: app.scene, hooks: app.hooks, posit
 `floating`（上下動。ホログラム既定オン、スクリーン既定オフ）。
 未知のキーは理由付きエラーになる。
 
-## 当たり判定
+## 物を置く・音を鳴らす（Three.js を直接触らない入口）
 
-メッシュから箱を作るヘルパーがある。手で座標を計算しなくてよい。
+よくある物は `app` の関数で置ける。当たり判定も既定で付くので、
+フックを書かなくてよい。戻り値は THREE のメッシュで、`dispose()` で消せる
+（当たり判定も一緒に外れる）。
 
 ```js
-const box = new Metaroom.THREE.Mesh(
-  new Metaroom.THREE.BoxGeometry(1, 1, 1),
-  new Metaroom.THREE.MeshStandardMaterial({ color: 0x39d5ff })
-);
-box.position.set(0, 0.5, -3);
-app.scene.add(box);
-app.hooks.filter('player:colliders', (list) => [...list, Metaroom.colliderFromObject(box)]);
+app.addBox({ position: [0, 0.5, -3], color: 0x39d5ff });          // 箱（上に乗れる）
+app.addBox({ size: [2, 1, 1], position: [3, 0.5, -3], color: '#ff8800' });
+app.addSphere({ radius: 0.5, position: [-2, 0.5, -3] });          // 球
+app.addCylinder({ radius: 0.4, height: 1.2, position: [0, 0.6, -6] }); // 柱
+app.addFloor({ size: [10, 10], color: 0x334155 });                // 床の板（判定なし）
+const block = app.addBox({ collider: false });                    // 判定なしもできる
+block.dispose();                                                  // 消す
 ```
 
-`colliderFromObject(object, { top: false })` で乗れない壁に、
-`{ margin: 0.05 }` で少し広げられる。動く足場や扉は
-`colliderFromObject(door, { follow: true })` で、メッシュの動きに
-当たり判定が追従する（作り直し不要）。`topY` を持つコライダーは
-乗れる面としても扱われるので、この登録だけで箱や台座の上に
-ジャンプして乗れる（0.12m以下の段差は歩いたまま上がれる）。
+- `position` は `[x, y, z]`（省略すると目の前・床の上に置く）。`color` は
+  `0x39d5ff` でも `'#39d5ff'` でもよい。`rotationY`（向き）・`opacity`（透明度）・
+  `name` も指定できる。知らないオプションは理由付きエラーになる
+- 自分で作ったメッシュに判定だけ付ける場合は `app.addCollider(mesh)`。
+  戻り値の `remove()` で外せる。`{ top: false }` で乗れない壁、`{ margin: 0.05 }`
+  で少し広く、`{ follow: true }` で動く物（足場・扉）に追従する
+- 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
+
+音も `app.playSound` で鳴らせる。素材の名前（`audio/click` 等）か音声ファイルのURLを渡す。
+ブラウザの決まりで、最初の操作（タップ・クリック・キー）の後から鳴る。
+
+```js
+app.playSound('audio/click');
+app.playSound('./bell.mp3', { volume: 0.8, rate: 1.2, pan: -0.5, delay: 0.2 });
+const rain = app.playSound('./rain.mp3', { loop: true, volume: 0.3 });
+rain.stop();
+// マルチプレイの参加者にも鳴らす。at は音の位置（遠い人には小さく聞こえる）
+app.playSound('./bell.mp3', { shared: true, at: [0, 1, -3], volume: 0.8 });
+```
+
+- `volume`（音量、既定 1）・`rate`（再生速度）・`pan`（左右 -1〜1）・
+  `delay`（遅らせる秒数）・`loop`（繰り返し。自分の画面だけ）・
+  `shared`（参加者にも鳴らすか。既定 `false`）・`at`（音の位置）
+- 戻り値の `stop()` で止められる。全体の音量は設定の「サウンド」と同じ保存先を読む
+- 足音や字幕まで要る部屋は `audio` プラグインを使う（こちらは入口の簡易版）
+
+プラグインの中では `context.addBox` / `context.playSound` 等、同じものが使える。
 
 ## topbar（標準HUD）の見た目
 
