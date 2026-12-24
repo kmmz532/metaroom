@@ -14,7 +14,8 @@ import {
   addMachineInput,
   startMachineRecipe,
   collectMachineOutputs,
-  getMachineRecipeStatus
+  getMachineRecipeStatus,
+  loadMachineInputFromInventory
 } from '../rooms/fambia-factory/state.js';
 import {
   createFactoryLayout,
@@ -274,4 +275,25 @@ test('machine input buffers reject unsafe integers and overflow without mutation
   assert.equal(addMachineInput(state, 'furnace', 'raw-ore', Number.MAX_SAFE_INTEGER), true);
   assert.equal(addMachineInput(state, 'furnace', 'raw-ore', 1), false);
   assert.equal(state.furnace.inputs['raw-ore'], Number.MAX_SAFE_INTEGER);
+});
+
+test('inventory ingredients can be loaded into a machine before production starts', () => {
+  const state = createFactoryState();
+  state.inventory['metal-ingot'] = 2;
+  assert.equal(loadMachineInputFromInventory(state, 'press', 'metal-ingot', 1), true);
+  assert.equal(state.inventory['metal-ingot'], 1);
+  assert.equal(state.press.inputs['metal-ingot'], 1);
+  assert.equal(getMachineRecipeStatus(state, 'press', 'press-plate').canStart, true);
+  assert.equal(startPressing(state), true);
+  assert.equal(state.press.inputs['metal-ingot'], 0);
+  assert.equal(state.inventory['metal-ingot'], 1);
+});
+
+test('loading machine inputs rejects unavailable or unsupported items without consuming inventory', () => {
+  const state = createFactoryState();
+  state.inventory['metal-ingot'] = 1;
+  assert.equal(loadMachineInputFromInventory(state, 'press', 'metal-ingot', 2), false);
+  assert.equal(loadMachineInputFromInventory(state, 'furnace', 'metal-ingot', 1), false);
+  assert.equal(loadMachineInputFromInventory(state, 'press', 'metal-ingot', 0), false);
+  assert.equal(state.inventory['metal-ingot'], 1);
 });
