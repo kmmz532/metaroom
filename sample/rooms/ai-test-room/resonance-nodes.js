@@ -212,6 +212,8 @@ export function createResonanceNodes(THREE, options = {}) {
   let replayRequested = false;
   let echoRemaining = 0;
   let autoEcho = true;
+  const playbackRates = [0.5, 1, 1.5, 2];
+  let playbackRateIndex = 1;
 
   // A single reusable light traces the next note during the echo.
   const trailGeo = new THREE.SphereGeometry(0.075, 12, 8);
@@ -472,7 +474,7 @@ export function createResonanceNodes(THREE, options = {}) {
         triggerNode(trailFrom, true);
         echoRemaining--;
         phraseStep = (phraseStep + 1) % phrase.length;
-        trailDuration = phraseStep === 0 ? 0.65 : phrase[phraseStep].interval;
+        trailDuration = (phraseStep === 0 ? 0.65 : phrase[phraseStep].interval) / playbackRates[playbackRateIndex];
         echoTimer += trailDuration;
       }
     } else if (wasEchoing && (echoTimer -= elapsed) <= 0) {
@@ -541,6 +543,16 @@ export function createResonanceNodes(THREE, options = {}) {
       return autoEcho;
     },
     isAutoEcho: () => autoEcho,
+    getPlaybackRate: () => playbackRates[playbackRateIndex],
+    cyclePlaybackRate() {
+      const previous = playbackRates[playbackRateIndex];
+      playbackRateIndex = (playbackRateIndex + 1) % playbackRates.length;
+      const rate = playbackRates[playbackRateIndex];
+      // Preserve beat progress when changing speed during playback.
+      echoTimer *= previous / rate;
+      trailDuration *= previous / rate;
+      return rate;
+    },
     savePhrase,
     loadPhrase,
     hasMemory: slot => Number.isInteger(slot) && Boolean(memories[slot]),
