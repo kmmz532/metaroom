@@ -58,11 +58,11 @@ export class WorldRuntime {
     return notificationErrors;
   }
 
-  #record(id, typeId, state, validate, handlers) {
+  #record(id, typeId, state, validate, handlers, dynamic = false) {
     const instance = new WorldObject(id, typeId);
     const current = Object.freeze({ id, typeId, version: 0, state });
     instance.activate();
-    return { instance, current, validate, handlers };
+    return { instance, current, validate, handlers, dynamic };
   }
 
   registerObjectType({ typeId, validate, actions }) {
@@ -92,7 +92,7 @@ export class WorldRuntime {
     const definition = this.#types.get(typeId);
     if (!definition) throw new Error('Unknown world object type');
     const state = this.#validateInitialState(definition.validate, initialState);
-    const record = this.#record(id, typeId, state, definition.validate, definition.handlers);
+    const record = this.#record(id, typeId, state, definition.validate, definition.handlers, true);
     this.#records.set(id, record);
     this.#notify(Object.freeze({ worldId: this.id, eventType: 'object-created', object: record.current }));
     return record.instance;
@@ -163,6 +163,12 @@ export class WorldRuntime {
         } catch { return refused('invalid-state'); }
       }
 
+      // Individually registered objects belong to the fixed world definition.
+      // Only instances created from reusable types may be absent from a snapshot.
+      for (const [id, record] of this.#records) {
+        if (!retainedIds.has(id) && !record.dynamic) return refused('object-set-mismatch');
+      }
+
       // Commit only after the complete snapshot and every type-specific state pass.
       for (const [id, record] of this.#records) {
         if (!retainedIds.has(id)) {
@@ -173,7 +179,7 @@ export class WorldRuntime {
       for (const change of changes) {
         if (change.existing) change.existing.current = change.current;
         else this.#records.set(change.id, this.#record(
-          change.id, change.current.typeId, change.current.state, change.validate, change.handlers
+          change.id, change.current.typeId, change.current.state, change.validate, change.handlers, true
         ));
       }
       this.#restoreClosed = true;
