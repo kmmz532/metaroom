@@ -13,7 +13,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 const ID = 'virtual:metaroom-avatars';
 const RESOLVED = `\0${ID}`;
 const SETTINGS = 'avatars.json';
-// 標準アバターの選択で、別の意味に使う id（avatar/avatar-loader.js）
+// 標準アバターの選択で、別の意味に使う id（plugins/avatar-loader/loader.js）
 const RESERVED = ['legacy', 'custom'];
 const isModel = (file) => /\.vrm$/i.test(file);
 

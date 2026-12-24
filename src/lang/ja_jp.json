@@ -25,10 +25,10 @@
   "metaroom.avatar.default": "デフォルト{id}",
   "metaroom.avatar.loaded": "{name} を読み込みました",
   "metaroom.avatar.reset": "アバターを{name}に切り替えました",
-  "metaroom.avatar.bar.load": "モデル読込",
-  "metaroom.avatar.bar.folder": "フォルダ",
-  "metaroom.avatar.bar.cloth": "衣装切替",
-  "metaroom.avatar.bar.reset": "標準に戻す",
+  "metaroom.avatar.loader.load": "モデル読込",
+  "metaroom.avatar.loader.folder": "フォルダ",
+  "metaroom.avatar.loader.cloth": "衣装切替",
+  "metaroom.avatar.loader.reset": "標準に戻す",
   "metaroom.avatar.part.tie": "ネクタイ",
   "metaroom.avatar.part.clipFace": "髪飾り（顔）",
   "metaroom.avatar.part.clipWindow": "髪飾り（窓）",
@@ -265,5 +265,5 @@
   "metaroom.help.how.handle": "上端のつまみを押す",
   "metaroom.help.note": "移動キーの2回押しでも走る。アバターのファイルは画面へドロップして読み込む。上部のバーは画面の上端で表示する。",
   "metaroom.help.button": "操作",
-  "metaroom.avatar.bar.drop": "アバターのファイルをドロップ（.vrm / .pmx / .pmd / .fbx / .glb / .zip / .unitypackage）"
+  "metaroom.avatar.loader.drop": "アバターのファイルをドロップ（.vrm / .pmx / .pmd / .fbx / .glb / .zip / .unitypackage）"
 }

@@ -17,7 +17,7 @@ const formatError = (e) => [`ERROR ${e.message || ''} ${e.at || e.url || ''}`];
 const formatJson = (e) => [
   `${e.kind}: ${JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k]) => k !== 'kind')))}`
 ];
-// アバターの読み込み（metaroom/avatar/avatar-loader.js）が記録する種類の書式
+// アバターの読み込み（metaroom/plugins/avatar-loader/loader.js）が記録する種類の書式
 export const AVATAR_DEBUG_FORMATS = {
   files: (e) => [`files: ${e.files.length} / images: ${[...new Set(e.images)].join(', ')}`],
   material: (e) => [

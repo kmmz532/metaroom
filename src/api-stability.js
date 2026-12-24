@@ -54,7 +54,6 @@ export const API_STABILITY = Object.freeze({
   WORLD_SHARING_MESSAGES: 'stable',
   // アバター読み込み
   createAvatarLoader: 'stable',
-  installAvatarBar: 'stable',
   AVATAR_FILE_ACCEPT: 'experimental',
   createDefaultAvatars: 'experimental',
   // スクリーン／ホログラム（script版の追加分。APIはまだ育てている）

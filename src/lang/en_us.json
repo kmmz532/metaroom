@@ -25,10 +25,10 @@
   "metaroom.avatar.default": "Default {id}",
   "metaroom.avatar.loaded": "Loaded {name}",
   "metaroom.avatar.reset": "Avatar switched to {name}",
-  "metaroom.avatar.bar.load": "Load model",
-  "metaroom.avatar.bar.folder": "Folder",
-  "metaroom.avatar.bar.cloth": "Outfit",
-  "metaroom.avatar.bar.reset": "Reset avatar",
+  "metaroom.avatar.loader.load": "Load model",
+  "metaroom.avatar.loader.folder": "Folder",
+  "metaroom.avatar.loader.cloth": "Outfit",
+  "metaroom.avatar.loader.reset": "Reset avatar",
   "metaroom.avatar.part.tie": "Tie",
   "metaroom.avatar.part.clipFace": "Hair clip (face)",
   "metaroom.avatar.part.clipWindow": "Hair clip (window)",
@@ -265,5 +265,5 @@
   "metaroom.help.how.handle": "Tap the top handle",
   "metaroom.help.note": "Double-tap a movement key to run. Drop an avatar file on the window to load it. Move to the top edge to show the bar.",
   "metaroom.help.button": "Controls",
-  "metaroom.avatar.bar.drop": "Drop avatar files (.vrm / .pmx / .pmd / .fbx / .glb / .zip / .unitypackage)"
+  "metaroom.avatar.loader.drop": "Drop avatar files (.vrm / .pmx / .pmd / .fbx / .glb / .zip / .unitypackage)"
 }

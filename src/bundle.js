@@ -1,7 +1,7 @@
 // script タグで読み込む単一ファイル版（metaroom.min.js）の入口。
 // 中身は通常の入口 src/index.js と同じで、加えて THREE と
 // スクリーン／ホログラムの生成関数を同梱する。アバター読み込み
-// （createAvatarLoader・installAvatarBar）も通常の入口から入る。
+// （createAvatarLoader）も通常の入口から入る。
 // デフォルトアバター一覧は含めない（別タグ metaroom-default-avatars.min.js）。
 // 見た目（標準HUDなど）は別ファイル metaroom.min.css として出るので、
 // 使う側は <link> で読み込む（JS には埋め込まない）。
@@ -42,7 +42,7 @@ import multiplayer, { lang as multiplayerLang } from './plugins/multiplayer/inde
 import settings from './plugins/settings/index.js';
 import photo from './plugins/photo/index.js';
 import help from './plugins/help/index.js';
-import avatarBar from './plugins/avatar-bar/index.js';
+import avatarLoader from './plugins/avatar-loader/index.js';
 
 export * from './index.js';
 export * as THREE from 'three';
@@ -68,7 +68,7 @@ function defaultDefinitions() {
     { id: 'settings', create: (options) => settings(options) },
     { id: 'help', create: (options) => help(options) },
     { id: 'photo', afterPlayer: true, create: (options) => photo(options) },
-    { id: 'avatar-bar', afterPlayer: true, create: (options) => avatarBar(options) },
+    { id: 'avatar-loader', afterPlayer: true, create: (options) => avatarLoader(options) },
     {
       id: 'multiplayer',
       lang: multiplayerLang,

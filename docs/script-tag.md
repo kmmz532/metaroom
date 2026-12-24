@@ -36,7 +36,7 @@ JSは2種類ある。公開API・CSS（`metaroom.min.css` 共通）は同じで�
 - グローバル `Metaroom` に、通常の入口 `src/index.js` の公開API
   （`createMetaroom`、`createPlayer`、プラグインホストなど）が入る
 - 加えて `Metaroom.THREE`、`Metaroom.createScreen`、`Metaroom.createHologram` を同梱する
-- アバター読み込み（`createAvatarLoader`、`installAvatarBar`）も入っている。
+- アバター読み込み（`createAvatarLoader`）も入っている。
   デフォルトアバター一覧は本体に含めず、別タグで任意に読み込む（下の「アバター」）
 - CSS を読み込まないと topbar などの標準HUDは素の見た目になる。CSS には
   アイコン（Font Awesome）とフォントの読み込みも含まれる
@@ -85,10 +85,10 @@ Core自体はプラグイン0個でも動く土台のままで、npm版・sample
 | `settings` | 設定画面への入口（topbar右端の歯車ボタン） | `createMetaroom` |
 | `help` | 操作ガイド（中身＋topbarの「操作」ボタン） | `createMetaroom` |
 | `photo` | 写真モードへの入口（右下の「写真」ボタン） | `createPlayer` の直後 |
-| `avatar-bar` | アバターバー（モデル読込・フォルダ・衣装切替・標準に戻す・名前・ドロップ読み込み） | `createPlayer` の直後 |
+| `avatar-loader` | アバター読み込み（モデル読込・フォルダ・衣装切替・標準に戻す・名前・ドロップ読み込み） | `createPlayer` の直後 |
 | `multiplayer` | ルーム作成・参加、参加者表示、共有状態・ロック（topbarにボタン） | `createPlayer` の直後 |
 
-`photo`・`avatar-bar`・`multiplayer` はプレイヤーが要るので `createPlayer`（または
+`photo`・`avatar-loader`・`multiplayer` はプレイヤーが要るので `createPlayer`（または
 `playerControlPlugin`）の直後に入る。入るまでは
 `app.pendingDefaultPlugins` に出る。共有状態（`context.shared.value`）は
 この既定の `multiplayer` が参加者へ同期するので、URLプラグイン側で
@@ -349,12 +349,11 @@ VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` �
 置き場所だけ差し替えられる。npm利用時は `metaroom/default-avatars` 入口から
 同じ一覧をimportできる。
 
-上部のバー（topbar）のアバターバー（モデル読込・フォルダ・衣装切替・
+上部のバー（topbar）のアバター読み込み（モデル読込・フォルダ・衣装切替・
 標準に戻す・アバター名・画面へのドロップ読み込み）は、全部入り版では
-既定プラグイン `avatar-bar` が `createPlayer` の直後に出す。HTML に要素を
-書く必要はない。外す場合は `plugins: { exclude: ['avatar-bar'] }`。
-軽い版やnpm版では `metaroom/plugins/avatar-bar` を自分で登録するか、
-従来の `Metaroom.installAvatarBar(app, player)` でも同じ一式を出せる。自分のモデルは topbar の「モデル読込」から
+既定プラグイン `avatar-loader` が `createPlayer` の直後に出す。HTML に要素を
+書く必要はない。外す場合は `plugins: { exclude: ['avatar-loader'] }`。
+軽い版やnpm版では `metaroom/plugins/avatar-loader` を自分で登録する。自分のモデルは topbar の「モデル読込」から
 選ぶか、`player.avatar.pickFiles()` / `player.avatar.loadFiles(files)` で
 読み込む。
 

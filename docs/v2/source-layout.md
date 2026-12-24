@@ -8,7 +8,7 @@
 - `src/` は243ファイル。
 - `src/plugins/` は134ファイル。
 - `src/` 直下は26ファイル。
-- `src/player/player.js` は865行、`src/avatar/avatar-loader.js` は757行。
+- `src/player/player.js` は865行、`src/plugins/avatar-loader/loader.js` は757行。
 - `avatar/`、`player/`、`ui/`、`input/`、`multiplayer/`、`world/` 等は既に存在するが、責務境界は未整理。
 
 Plugin Hostと個々のPlugin実装は分ける。現在のPlugin全てをCore必須として扱わず、標準Plugin、公式Plugin Pack、Community / Sample、実験用途を棚卸しする。
@@ -110,7 +110,7 @@ LocalWorldServerがブラウザー内で動くため、`server/` を「別マシ
 1. `src/` 直下26ファイルの責務・配置先。
 2. `src/plugins/` 134ファイルの用途・依存・権限・配布区分。
 3. `src/player/player.js` の入力、移動、着席、視点、Avatar連携。
-4. `src/avatar/avatar-loader.js` の形式解析、変換、Runtime、表示。
+4. `src/plugins/avatar-loader/loader.js` の形式解析、変換、Runtime、表示。
 5. `src/multiplayer/` と `src/plugins/multiplayer/` の境界。
 6. `src/world/` の論理データとThree.js表示の境界。
 7. Import依存グラフ、循環依存、公開パス。

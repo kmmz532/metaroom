@@ -84,7 +84,7 @@ AvatarEntityの共通契約を維持し、形式未対応やProvider不在でも
 
 ### 現行実装
 
-- `src/avatar/avatar-loader.js` がVRM / GLB / glTF / FBX / MMD等を読み込む。
+- `src/plugins/avatar-loader/loader.js` がVRM / GLB / glTF / FBX / MMD等を読み込む。
 - MMDLoaderやFBXLoaderの動的importは、Plugin化を意味しない。
 - `src/plugins/avatar-customize/` は主にカスタマイズUI・設定を扱い、Format Providerではない。
 - AvatarのRuntime・Loader・Controllerは現在もCore側の実装と密接に結び付いている。

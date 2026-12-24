@@ -8,7 +8,7 @@
 //   calm(): 危険がなく、遠回しな頼み方にも応じてよいか（省略可）
 //   situation(): 会話モデルに渡す状況。[言語ファイルのキー, 値] の配列
 import { extractAvatarFiles } from '@metaroom/avatar/avatar-files.js';
-import { AVATAR_FILE_ACCEPT } from 'metaroom/avatar/avatar-loader.js';
+import { AVATAR_FILE_ACCEPT } from 'metaroom/plugins/avatar-loader/loader.js';
 import * as fflate from 'fflate';
 import { createAvatarSession } from 'metaroom/avatar/avatar-session.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';

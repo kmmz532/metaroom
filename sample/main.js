@@ -34,7 +34,7 @@ import debug from 'metaroom/plugins/debug';
 import settingsPlugin from 'metaroom/plugins/settings';
 import photoPlugin from 'metaroom/plugins/photo';
 import helpPlugin from 'metaroom/plugins/help';
-import avatarBarPlugin from 'metaroom/plugins/avatar-bar';
+import avatarLoaderPlugin from 'metaroom/plugins/avatar-loader';
 import portal from 'metaroom/plugins/portal';
 import playerControl from 'metaroom/plugins/player-control';
 import shaderStyles from 'metaroom/plugins/shaders';
@@ -137,8 +137,8 @@ host.use(playerControl(app, {
 }));
 const me = host.plugins.get('player-control');
 host.use(photoPlugin({ label: t('sample.bar.photo') }));
-// アバターバー（モデル読込・フォルダ・衣装・標準に戻す・名前・ドロップ）
-host.use(avatarBarPlugin());
+// アバター読み込み（モデル読込・フォルダ・衣装・標準に戻す・名前・ドロップ）
+host.use(avatarLoaderPlugin());
 const { avatar, movement, sitState } = me;
 const player = me.group;
 host.registries.register('debug-pick', 'avatar', () => avatar.root);
