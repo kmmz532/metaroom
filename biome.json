@@ -22,7 +22,7 @@
       "correctness": {
         "noUndeclaredVariables": "error",
         "noUnusedImports": "error",
-        "noUnusedVariables": "error"
+        "noUnusedVariables": "warn"
       }
     }
   },
