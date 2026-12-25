@@ -833,23 +833,18 @@ export function createScreen(options = {}) {
     const key = [currentCamera?.matrixWorld?.elements?.join(','),
       currentCamera?.projectionMatrix?.elements?.join(','),
       root.matrixWorld.elements.join(','), globalThis.innerWidth,
-      globalThis.innerHeight, globalThis.visualViewport?.width,
-      globalThis.visualViewport?.height, globalThis.visualViewport?.offsetLeft,
-      globalThis.visualViewport?.offsetTop, globalThis.visualViewport?.scale,
+      globalThis.innerHeight,
       group.visible, root.visible,
       entries.map(({ rect }) => [rect.x, rect.y, rect.width, rect.height].join(':')).join('|')
     ].join(';');
     const changed = key !== htmlProjectionKey;
     if (changed) htmlProjectionKey = key;
-    // DOM射影はレイアウト viewport ではなく、実際に見えている visual viewport に合わせる。
-    // モバイルでソフトウェアキーボードが開いたときや、拡大表示で visual viewport が
-    // 縮小・移動したときも、3D面とDOM入力欄の座標を同じ表示領域に揃える。
-    const visualViewport = globalThis.visualViewport;
+    // 3Dカメラとcanvasの射影はレイアウト viewport 基準。
+    // visualViewport はキーボード表示で高さが縮むため、ここに合わせると
+    // 3D面とDOM入力欄の倍率・位置がずれてしまう。固定DOMも同じ基準で配置する。
     const viewport = {
-      width: visualViewport?.width ?? globalThis.innerWidth ?? 0,
-      height: visualViewport?.height ?? globalThis.innerHeight ?? 0,
-      offsetLeft: visualViewport?.offsetLeft ?? 0,
-      offsetTop: visualViewport?.offsetTop ?? 0
+      width: globalThis.innerWidth ?? 0,
+      height: globalThis.innerHeight ?? 0
     };
     root.updateWorldMatrix?.(true, false);
     for (const { element, rect } of entries) {
@@ -868,11 +863,9 @@ export function createScreen(options = {}) {
         .map(([u, v]) => {
           const point = new THREE.Vector3((u - 0.5) * width, (0.5 - v) * height, 0.001)
             .applyMatrix4(root.matrixWorld).project(currentCamera);
-          // position: fixed の原点はレイアウト viewport 側なので、
-          // 可視 viewport の原点オフセットを加えて配置する。
           return [
-            ((point.x + 1) / 2) * viewport.width + viewport.offsetLeft,
-            ((1 - point.y) / 2) * viewport.height + viewport.offsetTop
+            ((point.x + 1) / 2) * viewport.width,
+            ((1 - point.y) / 2) * viewport.height
           ];
         });
       resource.wrapper.style.transform = quadTransform(pw, ph, corners);
