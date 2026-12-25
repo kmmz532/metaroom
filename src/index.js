@@ -14,7 +14,20 @@ export { createMetaroom } from './app.js';
 export { COMMIT, VERSION, VERSION_INFO, VERSION_LABEL } from './version.js';
 export { API_STABILITY, apiStability } from './api-stability.js';
 export { colliderFromObject } from './world/collider.js';
-export { createCreatorApi } from './creator-api.js';
+export {
+  BoxObject,
+  Collider,
+  CreatorObject,
+  CylinderObject,
+  FloorObject,
+  Interactable,
+  LightObject,
+  Seat,
+  ShapeObject,
+  SphereObject,
+  TextObject,
+  createCreatorApi
+} from './creator-api.js';
 export { fetchJson, loadPluginConfig, mergeConfig } from './config.js';
 export { createTranslator, DEFAULT_LOCALE, localeFromLanguage } from './i18n.js';
 export { lang } from './lang/index.js';

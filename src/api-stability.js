@@ -46,6 +46,17 @@ export const API_STABILITY = Object.freeze({
   createAttachment: 'stable',
   colliderFromObject: 'stable',
   createCreatorApi: 'experimental', // addBox 等の制作者向け入口（app / context 経由が正）
+  CreatorObject: 'experimental', // クラス形の制作者API（推奨。app / context を第1引数に渡す）
+  ShapeObject: 'experimental',
+  BoxObject: 'experimental',
+  SphereObject: 'experimental',
+  CylinderObject: 'experimental',
+  FloorObject: 'experimental',
+  TextObject: 'experimental',
+  LightObject: 'experimental',
+  Collider: 'experimental',
+  Interactable: 'experimental',
+  Seat: 'experimental',
   // アバター読み込み
   createAvatarLoader: 'stable',
   AVATAR_FILE_ACCEPT: 'experimental',

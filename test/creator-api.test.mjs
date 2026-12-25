@@ -1,7 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { createCreatorApi } from '../src/creator-api.js';
+import {
+  BoxObject,
+  Collider,
+  CreatorObject,
+  CylinderObject,
+  FloorObject,
+  Interactable,
+  LightObject,
+  Seat,
+  ShapeObject,
+  SphereObject,
+  TextObject,
+  createCreatorApi
+} from '../src/creator-api.js';
 import { createHooks, createRegistries } from '../src/plugins.js';
 import { createActionFinder } from '../src/interaction/actions.js';
 
@@ -168,4 +181,79 @@ test('addText needs a browser canvas and rejects unknown options first', () => {
   const { api } = setup();
   assert.throws(() => api.addText('hi', { colour: 'red' }), /知らないオプション colour/);
   assert.throws(() => api.addText('hi'), /canvas/);
+});
+
+test('class form places shapes and keeps the placed object in hand', () => {
+  const { scene, api, colliders, registries } = setup();
+  let opened = null;
+  const bench = new BoxObject(api, {
+    size: [1.8, 0.45, 0.6],
+    position: [2, 0.225, -3],
+    seat: true,
+    interact: { verb: '開ける', run: (target) => { opened = target; } }
+  });
+  assert.ok(bench instanceof BoxObject);
+  assert.ok(bench instanceof ShapeObject);
+  assert.ok(bench instanceof CreatorObject);
+  assert.equal(scene.children.includes(bench.mesh), true);
+  assert.equal(bench.object, bench.mesh);
+  assert.deepEqual(bench.position.toArray(), [2, 0.225, -3]);
+  assert.equal(colliders().length, 1);
+  assert.equal(bench.collider, colliders()[0]);
+  assert.equal([...registries.of('seat').values()].length, 1);
+  assert.equal(bench.seat.seat.seatY, 0.45);
+
+  const finder = createActionFinder({ registries, distanceTo: () => 0.5, reach: 2 });
+  finder.find().run();
+  assert.equal(opened, bench);
+
+  bench.setColor('#ff8800');
+  assert.equal(bench.mesh.material.color.getHex(), 0xff8800);
+  bench.visible = false;
+  assert.equal(bench.mesh.visible, false);
+  assert.equal(bench.dispose(), true);
+  assert.equal(bench.disposed, true);
+  assert.equal(scene.children.includes(bench.mesh), false);
+  assert.deepEqual(colliders(), []);
+  assert.equal([...registries.of('seat').values()].length, 0);
+  assert.equal(bench.dispose(), false);
+
+  assert.ok(new SphereObject(api) instanceof SphereObject);
+  assert.ok(new CylinderObject(api) instanceof CylinderObject);
+  assert.ok(new FloorObject(api) instanceof FloorObject);
+  assert.throws(() => new BoxObject(null), /app かプラグインの context/);
+  assert.throws(() => new BoxObject(api, { colour: 'red' }), /知らないオプション colour/);
+});
+
+test('class form covers text, light and attachments for hand-made meshes', () => {
+  const { scene, api, colliders, registries } = setup();
+  const lamp = new LightObject(api, { position: [0, 3, -3], color: 0xffd9a0 });
+  assert.equal(lamp.light.isPointLight, true);
+  lamp.setIntensity(5).setColor('#ffffff');
+  assert.equal(lamp.intensity, 5);
+  assert.throws(() => lamp.setIntensity(-1), /intensity/);
+  assert.equal(lamp.dispose(), true);
+  assert.equal(scene.children.includes(lamp.light), false);
+
+  assert.throws(() => new TextObject(api, 'hi', { colour: 'red' }), /知らないオプション colour/);
+  assert.throws(() => new TextObject(api, 'hi'), /canvas/);
+
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 1), new THREE.MeshStandardMaterial());
+  mesh.position.set(-2, 0.25, -4);
+  scene.add(mesh);
+  const collider = new Collider(api, mesh, { top: false });
+  assert.equal(colliders().length, 1);
+  assert.equal(collider.collider.topY, undefined);
+  let operated = null;
+  const interactable = new Interactable(api, mesh, (target) => { operated = target; });
+  const finder = createActionFinder({ registries, distanceTo: () => 0.5, reach: 2 });
+  finder.find().run();
+  assert.equal(operated, mesh);
+  const seat = new Seat(api, mesh);
+  assert.equal(seat.seat.seatY, 0.5);
+  assert.equal(interactable.dispose(), true);
+  assert.equal(seat.remove(), true);
+  assert.equal(collider.remove(), true);
+  assert.deepEqual(colliders(), []);
+  assert.equal(collider.remove(), false);
 });

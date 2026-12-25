@@ -306,46 +306,65 @@ const screen = Metaroom.createScreen({ group: app.scene, hooks: app.hooks, posit
 
 ## 物を置く・音を鳴らす（Three.js を直接触らない入口）
 
-よくある物は `app` の関数で置ける。当たり判定も既定で付くので、
-フックを書かなくてよい。戻り値は THREE のメッシュで、`dispose()` で消せる
-（当たり判定も一緒に外れる）。
+よくある物はクラスで置くのが推奨である。当たり判定も既定で付くので、
+フックを書かなくてよい。置いた物が手元に残り、`dispose()` で消せる
+（当たり判定も一緒に外れる）。第1引数は `app` でも、プラグインの
+`context` でもよい。
 
 ```js
-app.addBox({ position: [0, 0.5, -3], color: 0x39d5ff });          // 箱（上に乗れる）
-app.addBox({ size: [2, 1, 1], position: [3, 0.5, -3], color: '#ff8800' });
-app.addSphere({ radius: 0.5, position: [-2, 0.5, -3] });          // 球
-app.addCylinder({ radius: 0.4, height: 1.2, position: [0, 0.6, -6] }); // 柱
-app.addFloor({ size: [10, 10], position: [0, 0, 0], color: 0x334155 }); // 床の板。[幅, 奥行き]（判定なし）
-const block = app.addBox({ collider: false });                    // 判定なしもできる
+const { BoxObject, SphereObject, CylinderObject, FloorObject, TextObject, LightObject } = Metaroom;
+new BoxObject(app, { position: [0, 0.5, -3], color: 0x39d5ff }); // 箱（上に乗れる）
+new BoxObject(app, { size: [2, 1, 1], position: [3, 0.5, -3], color: '#ff8800' });
+new SphereObject(app, { radius: 0.5, position: [-2, 0.5, -3] }); // 球
+new CylinderObject(app, { radius: 0.4, height: 1.2, position: [0, 0.6, -6] }); // 柱
+new FloorObject(app, { size: [10, 10], position: [0, 0, 0], color: 0x334155 }); // 床の板。[幅, 奥行き]（判定なし）
+const block = new BoxObject(app, { collider: false });           // 判定なしもできる
 block.dispose();                                                  // 消す
-// 近づくと案内が出る操作も付けられる（操作キーで run が呼ばれる）
-app.addBox({ position: [2, 0.5, -3], interact: { verb: '開ける', run: () => {} } });
+// 近づくと案内が出る操作も付けられる（操作キーで run が呼ばれ、物そのものが渡る）
+new BoxObject(app, { position: [2, 0.5, -3], interact: { verb: '開ける', run: (box) => {} } });
 // 座れるベンチ（上面が座面になる）
-app.addBox({ size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true });
-const sign = app.addText('ようこそ', { position: [0, 2, -3], background: 'rgba(0,0,0,0.55)' });
+new BoxObject(app, { size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true });
+const sign = new TextObject(app, 'ようこそ', { position: [0, 2, -3], background: 'rgba(0,0,0,0.55)' });
 sign.setText('またね');                                            // 看板の書き換え
-app.addLight({ position: [0, 3, -3], color: 0xffd9a0 });           // 明かり（点光源）
+new LightObject(app, { position: [0, 3, -3], color: 0xffd9a0 });  // 明かり（点光源）
 ```
+
+形のクラスは `BoxObject`・`SphereObject`・`CylinderObject`・`FloorObject`、
+看板は `TextObject`、明かりは `LightObject` である。共通の土台は
+`CreatorObject`（形は `ShapeObject`）で、`object`（THREE 側の実体）・
+`position`・`name`・`visible`・`disposed`・`dispose()` を持つ。形は
+`mesh`・`collider`・`interactable`・`seat`・`setColor()`、看板は
+`text`・`setText()`、明かりは `light`・`intensity`・`setIntensity()`・
+`setColor()` も持つ。
+
+`app.addBox(...)`・`context.addBox(...)` 等の関数形も互換・短い書き方として
+残る。戻り値は THREE のメッシュ（明かりは光源）で、オプションはクラス形と
+同じである。既存のコードを移行する必要はないが、新しく書く場合はクラス形を
+使う。
 
 - `position` は `[x, y, z]`（省略すると目の前・床の上に置く）。`color` は
   `0x39d5ff` でも `'#39d5ff'` でもよい。`rotationY`（向き）・`opacity`（透明度）・
   `name` も指定できる。知らないオプションは理由付きエラーになる
 - どの形も障害物になり、上に乗れる。乗れないようにする場合は `collider: { top: false }`、
   判定を付けない場合は `collider: false` とする
-- 自分で作ったメッシュに判定だけ付ける場合は `app.addCollider(mesh)`。
-  戻り値の `remove()` で外せる。`{ top: false }` で乗れない壁、`{ margin: 0.05 }`
-  で少し広く、`{ follow: true }` で動く物（足場・扉）に追従する
+- 自分で作ったメッシュに判定だけ付ける場合は `new Metaroom.Collider(app, mesh)`。
+  `remove()` で外せる。`{ top: false }` で乗れない壁、`{ margin: 0.05 }`
+  で少し広く、`{ follow: true }` で動く物（足場・扉）に追従する。
+  関数形 `app.addCollider(mesh)` も同じ
 - 判定は真上から見た外形に合う。円柱と球は円、回転した箱や三角柱はその形のままになる。
   高さ方向はまっすぐな柱として扱い、凹んだ形はへこみを埋めた外形になる
 - `interact` で近くの操作を宣言できる。`{ verb, name?, run, reach? }` か関数の略記、
-  複数の操作は配列で並べる。自分で作った物には `app.addInteractable(mesh, { verb, run })`
-  （戻り値の `remove()` で外せる）。`dispose()` すると操作も一緒に外れる
+  複数の操作は配列で並べる。自分で作った物には
+  `new Metaroom.Interactable(app, mesh, { verb, run })`（`remove()` で外せる。
+  関数形 `app.addInteractable(mesh, { verb, run })` も同じ）。
+  `dispose()` すると操作も一緒に外れる
 - `seat: true` で上面に座れる。向きは `seat: { yaw: Math.PI }`（`faceYaw` も同じ意味）、
   座面の高さは `height`、位置のずれは `offset: [x, z]`。自分で作った物には
-  `app.addSeat(mesh)`（戻り値の `remove()` で外せる）。`dispose()` すると座席も一緒に外れる
-- `addText('文字', { position, width, height, color, background })` で看板が出る。
-  改行も可。戻り値の `setText()` で書き換え、`dispose()` で消せる。`interact` も付けられる
-- `addLight({ position, color, intensity, distance })` で点光源が出る。
+  `new Metaroom.Seat(app, mesh)`（`remove()` で外せる。関数形 `app.addSeat(mesh)` も同じ）。
+  `dispose()` すると座席も一緒に外れる
+- `new TextObject(app, '文字', { position, width, height, color, background })` で看板が出る。
+  改行も可。`setText()` で書き換え、`dispose()` で消せる。`interact` も付けられる
+- `new LightObject(app, { position, color, intensity, distance })` で点光源が出る。
   `type: 'directional'`（平行光）・`'ambient'`（全体光）も可。`dispose()` で消せる
 - 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
 
@@ -369,7 +388,9 @@ audio.playSfx('./bell.mp3', { shared: true, at: [0, 1, -3], volume: 0.8 });
 - 戻り値の `stop()` で止められる。全体の音量は設定の「サウンド」で変えられる
 - 外したい場合は `plugins: { exclude: ['audio'] }`
 
-プラグインの中では `context.addBox` 等、物を置く入口が同じように使える。
+プラグインの中では、クラスの第1引数に `context` を渡す
+（例: `new Metaroom.BoxObject(context, { position: [0, 0.5, -3] })`）。
+`context.addBox` 等の関数形も同じように使える。
 音は `context.plugin('audio', { optional: true })?.playSfx(...)` と取る。
 
 ## topbar（標準HUD）の見た目

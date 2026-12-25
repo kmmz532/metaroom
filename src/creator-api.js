@@ -1,5 +1,16 @@
 // 制作者向けの小さなAPI。Three.js を直接触らなくても、物を置ける。
 //
+// 推奨はクラス形。置いた物そのものが手元に残り、dispose() や setText() を
+// その物へ呼べる。第1引数は app でもプラグインの context でもよい。
+//
+//   const box = new BoxObject(app, { position: [0, 0.5, -3], color: 0x39d5ff });
+//   const bench = new BoxObject(context, { size: [1.8, 0.45, 0.6], seat: true });
+//   const sign = new TextObject(app, 'ようこそ', { position: [0, 2, -3] });
+//   const lamp = new LightObject(app, { position: [0, 3, -3] });
+//   box.dispose();
+//
+// app.addBox 等の関数形も互換・短い書き方として残す。
+//
 //   app.addBox({ position: [0, 0.5, -3], color: 0x39d5ff })
 //     箱を置く。既定で当たり判定付き（上に乗れる）。戻り値は THREE.Mesh で、
 //     mesh.dispose() で消せる（当たり判定も一緒に外れる）
@@ -372,4 +383,191 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
   }
 
   return { addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight };
+}
+
+// ---- クラス形（推奨） ----
+// 関数形と同じ配置・当たり判定・操作・座席の仕組みを使い、置いた物を
+// クラスとして手元に残す。既存の app.addBox 等は互換・短い書き方として残す。
+function createFromHost(label, host, method, ...args) {
+  if (typeof host?.[method] !== 'function')
+    throw new Error(`${label}: 第1引数に app かプラグインの context を渡してください`);
+  return host[method](...args);
+}
+
+// interact の run には、内部のメッシュではなくクラス側の物を渡す。
+function withClassInteract(options, ref) {
+  if (!options || typeof options !== 'object' || Array.isArray(options) || !('interact' in options))
+    return options;
+  const wrap = (spec) => {
+    if (typeof spec === 'function') return (target) => spec(ref.current ?? target);
+    if (!spec || typeof spec !== 'object' || typeof spec.run !== 'function') return spec;
+    return { ...spec, run: (target) => spec.run(ref.current ?? target) };
+  };
+  return {
+    ...options,
+    interact: Array.isArray(options.interact) ? options.interact.map(wrap) : wrap(options.interact)
+  };
+}
+
+export class CreatorObject {
+  #object;
+  #disposed = false;
+
+  constructor(object, label = 'CreatorObject') {
+    if (!object || typeof object.dispose !== 'function')
+      throw new Error(`${label}: 配置された物が必要です（app か context を第1引数に渡してください）`);
+    this.#object = object;
+  }
+
+  // THREE 側の実体。細かい見た目を触る場合の逃げ道。
+  get object() { return this.#object; }
+  get position() { return this.#object.position; }
+  get name() { return this.#object.name; }
+  set name(value) { this.#object.name = String(value); }
+  get visible() { return this.#object.visible; }
+  set visible(value) { this.#object.visible = Boolean(value); }
+  get disposed() { return this.#disposed; }
+
+  dispose() {
+    if (this.#disposed) return false;
+    const result = this.#object.dispose();
+    this.#disposed = true;
+    return result;
+  }
+}
+
+export class ShapeObject extends CreatorObject {
+  constructor(host, method, options, label) {
+    const ref = { current: null };
+    super(createFromHost(label, host, method, withClassInteract(options, ref)), label);
+    ref.current = this;
+  }
+
+  get mesh() { return this.object; }
+  get collider() { return this.object.collider ?? null; }
+  get interactable() { return this.object.interactable ?? null; }
+  get seat() { return this.object.seat ?? null; }
+
+  setColor(color) {
+    if (!this.object.material?.color?.set)
+      throw new Error(`${this.constructor.name}: 色を変えられる素材がありません`);
+    this.object.material.color.set(color);
+    return this;
+  }
+}
+
+export class BoxObject extends ShapeObject {
+  constructor(host, options) { super(host, 'addBox', options, 'BoxObject'); }
+}
+
+export class SphereObject extends ShapeObject {
+  constructor(host, options) { super(host, 'addSphere', options, 'SphereObject'); }
+}
+
+export class CylinderObject extends ShapeObject {
+  constructor(host, options) { super(host, 'addCylinder', options, 'CylinderObject'); }
+}
+
+export class FloorObject extends ShapeObject {
+  constructor(host, options) { super(host, 'addFloor', options, 'FloorObject'); }
+}
+
+export class TextObject extends CreatorObject {
+  constructor(host, text, options) {
+    const ref = { current: null };
+    super(
+      createFromHost('TextObject', host, 'addText', text, withClassInteract(options, ref)),
+      'TextObject'
+    );
+    ref.current = this;
+  }
+
+  get mesh() { return this.object; }
+  get interactable() { return this.object.interactable ?? null; }
+  get text() { return this.object.text ?? ''; }
+
+  setText(text) {
+    this.object.setText(text);
+    return this;
+  }
+}
+
+export class LightObject extends CreatorObject {
+  constructor(host, options) {
+    super(createFromHost('LightObject', host, 'addLight', options), 'LightObject');
+  }
+
+  get light() { return this.object; }
+  get intensity() { return this.object.intensity; }
+  set intensity(value) { this.setIntensity(value); }
+  get color() { return this.object.color; }
+
+  setIntensity(value) {
+    if (!Number.isFinite(value) || value < 0)
+      throw new Error('LightObject: intensity は 0 以上の数で指定してください');
+    this.object.intensity = value;
+    return this;
+  }
+
+  setColor(color) {
+    this.object.color.set(color);
+    return this;
+  }
+}
+
+class CreatorAttachment {
+  #handle;
+  #removed = false;
+
+  constructor(handle, label) {
+    if (!handle || typeof handle.remove !== 'function')
+      throw new Error(`${label}: 登録できませんでした（app か context を第1引数に渡してください）`);
+    this.#handle = handle;
+  }
+
+  get handle() { return this.#handle; }
+  get removed() { return this.#removed; }
+
+  remove() {
+    if (this.#removed) return false;
+    const result = this.#handle.remove();
+    this.#removed = true;
+    return result;
+  }
+
+  dispose() { return this.remove(); }
+}
+
+function unwrapTarget(target) {
+  return target instanceof CreatorObject ? target.object : target;
+}
+
+export class Collider extends CreatorAttachment {
+  constructor(host, target, options) {
+    super(createFromHost('Collider', host, 'addCollider', unwrapTarget(target), options), 'Collider');
+  }
+
+  get collider() { return this.handle.collider; }
+}
+
+export class Interactable extends CreatorAttachment {
+  constructor(host, target, interact) {
+    const ref = { current: target };
+    const wrapped = withClassInteract({ interact }, ref).interact;
+    super(
+      createFromHost('Interactable', host, 'addInteractable', unwrapTarget(target), wrapped),
+      'Interactable'
+    );
+  }
+
+  get id() { return this.handle.id; }
+}
+
+export class Seat extends CreatorAttachment {
+  constructor(host, target, options) {
+    super(createFromHost('Seat', host, 'addSeat', unwrapTarget(target), options), 'Seat');
+  }
+
+  get id() { return this.handle.id; }
+  get seat() { return this.handle.seat; }
 }
