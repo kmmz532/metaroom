@@ -533,19 +533,8 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   burst.visible = false;
   tree.add(burst);
   let burstLife = 0;
-  const scheduledTimeouts = new Set();
-  const schedule = (callback, delay) => {
-    const timer = setTimeout(() => {
-      scheduledTimeouts.delete(timer);
-      callback();
-    }, delay);
-    scheduledTimeouts.add(timer);
-    return timer;
-  };
-  const cancelSchedule = timer => {
-    clearTimeout(timer);
-    scheduledTimeouts.delete(timer);
-  };
+  const schedule = (callback, delay) => setTimeout(callback, delay);
+  const cancelSchedule = timer => clearTimeout(timer);
 
   const celebrate = (originY = 1.2, palette = baubleColors) => {
     for (let i = 0; i < BURST_COUNT; i++) {
