@@ -176,12 +176,10 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     }
   }
   hooks.on('frame', dt => {
-    if (group.visible) {
-      const position = localPlayer?.group?.position;
-      // Ignore visitors on the mezzanine above the instrument.
-      resonance.update(dt, position && Math.abs(position.y - resonance.group.position.y) < 2.5 ? [position] : []);
-    }
-  }, { active: () => group.visible });
+    const position = localPlayer?.group?.position;
+    // Ignore visitors on the mezzanine above the instrument.
+    resonance.update(dt, position && Math.abs(position.y - resonance.group.position.y) < 2.5 ? [position] : []);
+  }, { active: () => group.visible && isNearby(resonance.group.position) });
   const material = color => new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
   const wall = material(0x263746), trim = material(0x8ab8c1);
   const box = (dx, y, dz, w, h, d, mat) => {
