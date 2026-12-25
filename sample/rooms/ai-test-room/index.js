@@ -256,6 +256,13 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       echoLamps.push({ lamp, energy: 0 });
     }
   }
+  // A second ribbon in the floor sill makes the artwork visible in first-person
+  // view without adding a collision surface or an actual light source.
+  for (const echo of echoLamps) {
+    const p = echo.lamp.position;
+    echo.floor = box(p.x - x, 0.027, p.z - z, 3.8, 0.006, 0.09,
+      new THREE.MeshBasicMaterial({ color: 0x526a72 }));
+  }
   const restingColor = new THREE.Color(0x526a72);
   const echoColor = new THREE.Color(0xffd28a);
   hooks.on('frame', dt => {
@@ -268,6 +275,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       const rate = nearby ? 8 : 0.8;
       echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * Math.max(0, dt)));
       echo.lamp.material.color.copy(restingColor).lerp(echoColor, echo.energy);
+      echo.floor.material.color.copy(echo.lamp.material.color);
     }
   }, { active: () => group.visible });
 
