@@ -2,7 +2,13 @@
 // ビルド時（vite/plugins.js）と実行時（plugins.js の loadPlugins）の両方で使う
 //   infoOf(item): { id, name?, requires?, optional? } を返す
 export function orderPlugins(list, infoOf = (item) => item) {
-  const byId = new Map(list.map((item) => [infoOf(item).id ?? infoOf(item).name, item]));
+  const byId = new Map();
+  for (const item of list) {
+    const id = infoOf(item).id ?? infoOf(item).name;
+    if (!id) throw new Error('プラグインには id（または name）が必要です');
+    if (byId.has(id)) throw new Error(`プラグインの id が重複しています: ${id}`);
+    byId.set(id, item);
+  }
   const order = [];
   const state = new Map();
   const visit = (id, path) => {
