@@ -239,5 +239,16 @@ export function buildLayout({ x, z, box, material }) {
       ridge.rotation.z = -side * 0.22;
     }
   }
+  // Open clerestory frames distinguish the learning wing without enclosing
+  // the camera or introducing overhead collision surfaces. Keep the central
+  // sky aperture clear and leave the mezzanine in the other wing untouched.
+  const canopy = material(0x405b61);
+  for (const id of ['I', 'J', 'K', 'L']) {
+    const room = ROOMS[id];
+    for (const side of [-1, 1]) {
+      box(room.x + side * 5.55, 3.10, room.z, 0.22, 0.20, 11.2, canopy);
+      box(room.x, 3.10, room.z + side * 5.55, 11.2, 0.20, 0.22, canopy);
+    }
+  }
   return { partitions, cameraCutaways };
 }
