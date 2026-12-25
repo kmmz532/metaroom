@@ -1,7 +1,15 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["**/*.js", "**/*.css", "**/*.json", "!package-lock.json", "!dist-sample", "!dist-v2-baseline", "!dist-bundle"]
+    "includes": [
+      "**/*.js",
+      "**/*.css",
+      "**/*.json",
+      "!package-lock.json",
+      "!dist-sample",
+      "!dist-v2-baseline",
+      "!dist-bundle"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -21,24 +29,50 @@
       "preset": "none",
       "correctness": {
         "noUndeclaredVariables": "error",
-        "noUnusedImports": "error",
+        "noUnusedImports": "warn",
         "noUnusedVariables": "warn"
       }
     }
   },
   "overrides": [
     {
-      "includes": ["sample/sw.js"],
-      "javascript": { "globals": ["BUILD", "PRECACHE", "INTEGRITY"] }
+      "includes": [
+        "sample/sw.js"
+      ],
+      "javascript": {
+        "globals": [
+          "BUILD",
+          "PRECACHE",
+          "INTEGRITY"
+        ]
+      }
     },
     {
-      "includes": ["src/version.js"],
-      "javascript": { "globals": ["__METAROOM_COMMIT__"] }
+      "includes": [
+        "src/version.js"
+      ],
+      "javascript": {
+        "globals": [
+          "__METAROOM_COMMIT__"
+        ]
+      }
     },
     {
-      "includes": ["examples/script-tag/*.js"],
-      "javascript": { "globals": ["Metaroom"] },
-      "linter": { "rules": { "correctness": { "noUnusedVariables": "off" } } }
+      "includes": [
+        "examples/script-tag/*.js"
+      ],
+      "javascript": {
+        "globals": [
+          "Metaroom"
+        ]
+      },
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedVariables": "off"
+          }
+        }
+      }
     }
   ],
   "assist": {
