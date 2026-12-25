@@ -231,7 +231,8 @@ export function installFlockLantern({ host, x, z, group, box, material, wood, ex
   let aiNext = 8;
   hooks.on('frame', dt => {
     if (!group.visible) return;
-    const step = Math.min(dt, 0.05);
+    // Ignore invalid/negative deltas and clamp resumed frames to keep flock motion stable.
+    const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.05);
     if (connected() && !isHost()) {
       follow(step);
     } else {
