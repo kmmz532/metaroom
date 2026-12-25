@@ -94,10 +94,18 @@ const probabilities = [[6,2],[8,3],[10,4],[12,5],[6,3],[20,7],[10,2],[12,4],[8,1
 probabilities.forEach(([total,favorable],i) => {
   const gcd=(a,b)=>b?gcd(b,a%b):a;
   const d=gcd(total,favorable);
-  const answer=favorable/d+'/'+total/d;
-  const wrong=[(favorable+1)+'/'+total,favorable+'/'+(total+1), (total-favorable-1)+'/'+total];
+  const fraction = (numerator, denominator) => {
+    const divisor = gcd(numerator, denominator);
+    return (numerator / divisor) + '/' + (denominator / divisor);
+  };
+  const answer=fraction(favorable,total);
+  const wrong=[
+    fraction(favorable+1,total),
+    fraction(favorable,total+1),
+    fraction(total-favorable,total)
+  ];
   add('prob-' + i,'確率','1から' + total + 'までの数字が1つずつ書かれたカードから1枚引く。' + favorable + '以下の数字を引く確率はどれか。',
-    [answer,...wrong],0,'該当するカードは' + favorable + '枚、全体は' + total + '枚。確率は' + favorable + '/' + total + '。');
+    [answer,...wrong],0,'該当するカードは' + favorable + '枚、全体は' + total + '枚。確率は' + answer + '。');
 });
 
 const sets = [[40,22,18,10],[50,30,25,15],[60,35,28,13],[45,26,24,12],[80,42,38,20],[70,40,32,18],[55,31,29,15],[90,50,45,25],[100,62,48,30],[65,36,34,20]];
