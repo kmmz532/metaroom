@@ -124,7 +124,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   group.add(sign);
   credit?.(17.85, 1.02, -20.1, -Math.PI / 2);
   // Pre-render status faces so the countdown never uploads a canvas every frame.
-  const labels = ['READY', ...Array.from({ length: 8 }, (_, i) => 'RECORD ' + (i + 1) + 's'), 'REPLAY', 'REPLAY 0.5x', 'REPLAY 1.5x', ...Array.from({ length: 10 }, (_, i) => 'HOLD ' + (i * 10) + '%'), 'SOLVED'];
+  const labels = ['READY', 'PAUSED', ...Array.from({ length: 8 }, (_, i) => 'RECORD ' + (i + 1) + 's'), 'REPLAY', 'REPLAY 0.5x', 'REPLAY 1.5x', ...Array.from({ length: 10 }, (_, i) => 'HOLD ' + (i * 10) + '%'), 'SOLVED'];
   const faces = new Map(labels.map(label => [label, canvasTexture(512, 128, (ctx, w, h) => {
     ctx.fillStyle = '#142c40'; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = label === 'SOLVED' ? '#80ffb0' : '#e1f5ff';
@@ -179,7 +179,21 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   });
   hooks.on('frame', dt => {
     const p = localPlayer?.group?.position;
-    if (!group.visible || !inside(p)) { if (phase !== 'idle') reset(); rewindMarker.visible = false; speedMarker.visible = false; showStatus('READY'); return; }
+    if (!group.visible || !inside(p)) {
+      // An unfinished recording cannot include positions outside the exhibit.
+      // Completed recordings survive a short excursion; replay time is frozen.
+      if (phase === 'record') reset();
+      held = 0;
+      ghost.visible = false;
+      rewindMarker.visible = false;
+      speedMarker.visible = false;
+      clock.visible = false;
+      link.visible = false;
+      pads.forEach(pad => pad.material.emissive.setHex(0));
+      showStatus(phase === 'replay' || phase === 'won' ? 'PAUSED' : 'READY');
+      return;
+    }
+    ghost.visible = phase === 'replay' || phase === 'won';
     const step = Math.min(0.1, Math.max(0, dt));
     if (phase === 'record') {
       elapsed = Math.min(duration, elapsed + step);
