@@ -245,6 +245,31 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installCasino(casinoContext);
   installShadowRelay(context);
   installGallerySigns(context);
+  // Threshold echoes: walking through the learning wing leaves a fading light
+  // in the architectural lintels. Local artwork, not shared gameplay state.
+  const echoLamps = [];
+  for (const dx of [24]) {
+    for (const dz of [-6, -18, -30]) {
+      const lamp = box(dx, 2.85, dz, 3.8, 0.055, 0.30,
+        new THREE.MeshBasicMaterial({ color: 0x526a72 }));
+      echoLamps.push({ lamp, energy: 0 });
+    }
+  }
+  const restingColor = new THREE.Color(0x526a72);
+  const echoColor = new THREE.Color(0xffd28a);
+  hooks.on('frame', dt => {
+    const position = localPlayer?.group?.position;
+    for (const echo of echoLamps) {
+      const p = echo.lamp.position;
+      const nearby = position && Math.abs(position.y) < 1.8 &&
+        Math.abs(position.x - p.x) < 2.3 && Math.abs(position.z - p.z) < 0.8;
+      const target = nearby ? 1 : 0;
+      const rate = nearby ? 8 : 0.8;
+      echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * Math.max(0, dt)));
+      echo.lamp.material.color.copy(restingColor).lerp(echoColor, echo.energy);
+    }
+  }, { active: () => group.visible });
+
   host.registries.register('room', AI_TEST_ROOM, {
     // AIルームは身体同士が柔らかく押し合う
     avatarCollision: 'soft',
