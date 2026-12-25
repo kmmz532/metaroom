@@ -104,7 +104,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     const p = localPlayer?.group?.position;
     if (!inside(p)) return;
     reset();
-    samples.push({ t: 0, x: p.x, y: p.y, z: p.z });
+    samples.push({ t: 0, x: p.x, y: p.y, z: p.z, yaw: localPlayer.group.rotation.y });
     phase = 'record';
   };
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.9),
@@ -113,7 +113,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       ctx.fillStyle = '#e1f5ff'; ctx.textAlign = 'center';
       ctx.font = 'bold 48px sans-serif'; ctx.fillText('Shadow Relay', w / 2, 58);
       ctx.font = '28px sans-serif';
-      ctx.fillText('片方の床で8秒間記録', w / 2, 116);
+      ctx.fillText('片方の床に立ち、8秒間記録', w / 2, 116);
       ctx.fillText('再生中にもう片方の床へ', w / 2, 158);
       ctx.fillText('1秒維持 / 橙：自分 / 青：分身', w / 2, 200);
       ctx.font = '22px sans-serif';
@@ -140,7 +140,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   group.add(status);
   const showStatus = label => { status.material.map = faces.get(label); };
   exhibit('ai-test-shadow-relay', () => ({
-    target: origin, reach: 1.4, name: 'Shadow Relay',
+    target: origin, reach: 1.85, name: 'Shadow Relay',
     verb: phase === 'record' ? '記録中：残り ' + Math.ceil(duration - elapsed) + '秒 / 再記録' :
       phase === 'won' ? '成功！もう一度' : phase === 'replay' ? '再記録' : '8秒間記録',
     run: start
@@ -155,7 +155,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
         if ((phase !== 'replay' && phase !== 'won') || !inside(localPlayer?.group?.position)) return;
         phase = 'replay'; elapsed = 0; cursor = 0; held = 0;
         ghost.position.set(samples[0].x, 0.72 + samples[0].y, samples[0].z);
-        ghost.rotation.y = 0;
+        ghost.rotation.y = samples[0].yaw;
         [...arms, ...legs].forEach(limb => { limb.rotation.x = 0; });
         link.visible = false;
       }
@@ -199,14 +199,14 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     if (phase === 'record') {
       elapsed = Math.min(duration, elapsed + step);
       if (elapsed - samples[samples.length - 1].t >= 0.05 || elapsed === duration) {
-        samples.push({ t: elapsed, x: p.x, y: p.y, z: p.z });
+        samples.push({ t: elapsed, x: p.x, y: p.y, z: p.z, yaw: localPlayer.group.rotation.y });
         updateRoute(samples);
         updateTicks(samples);
       }
       if (elapsed === duration) {
         phase = 'replay'; elapsed = 0; cursor = 0;
         ghost.position.set(samples[0].x, 0.72 + samples[0].y, samples[0].z);
-        ghost.rotation.y = 0;
+        ghost.rotation.y = samples[0].yaw;
         [...arms, ...legs].forEach(limb => { limb.rotation.x = 0; });
         ghost.visible = true;
       }
@@ -225,7 +225,8 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       ghost.position.set(a.x + (b.x - a.x) * k, 0.72 + a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
       const dx = b.x - a.x, dz = b.z - a.z;
       const speed = Math.hypot(dx, dz) / Math.max(0.001, b.t - a.t) * rates[rateIndex];
-      if (speed > 0.08) ghost.rotation.y = Math.atan2(dx, dz);
+      const turn = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));
+      ghost.rotation.y = a.yaw + turn * k;
       const swing = Math.sin(elapsed * 12) * Math.min(0.55, speed * 0.25);
       arms.forEach((limb, i) => { limb.rotation.x = i === 0 ? swing : -swing; });
       legs.forEach((limb, i) => { limb.rotation.x = i === 0 ? -swing : swing; });
