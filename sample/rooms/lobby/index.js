@@ -21,6 +21,13 @@ function canvasTexture(paint, repeat = 1) {
 export function createLobby(room, half, ceiling) {
   const group = new THREE.Group();
   room.add(group);
+  // Camera-cutaway surfaces are separate from the merged static room mesh.
+  const wallRoot = new THREE.Group();
+  wallRoot.name = 'sample-lobby-camera-cutaway-walls';
+  const roofRoot = new THREE.Group();
+  roofRoot.name = 'sample-lobby-camera-cutaway-roof';
+  room.add(wallRoot, roofRoot);
+  const cameraCutaways = [];
   const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...options });
 
   // 描き込みテクスチャ（木目・絨毯・漆喰・本の背）。乱数は種固定で毎回同じ絵にする
@@ -166,36 +173,52 @@ export function createLobby(room, half, ceiling) {
     }
     return shadowless.get(mat);
   }
-  function add(geometry, x, y, z, mat, top = y) {
+  function add(geometry, x, y, z, mat, top = y, parent = group) {
     const mesh = new THREE.Mesh(geometry, top > OVERHEAD ? overhead(mat) : mat);
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    group.add(mesh);
+    parent.add(mesh);
     return mesh;
   }
-  function box(x, y, z, w, h, d, mat, solid = false, top = false) {
-    const mesh = add(new THREE.BoxGeometry(w, h, d), x, y, z, mat, y + h / 2);
+  function box(x, y, z, w, h, d, mat, solid = false, top = false, parent = group) {
+    const mesh = add(new THREE.BoxGeometry(w, h, d), x, y, z, mat, y + h / 2, parent);
     if (solid) colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, ...(top ? { topY: y + h / 2 } : {}) });
     return mesh;
   }
   const soft = (x, y, z, w, h, d, mat, radius = 0.04) => add(new RoundedBoxGeometry(w, h, d, 3, radius), x, y, z, mat, y + h / 2);
-  const rod = (x, y, z, top, bottom, h, mat, segments = 16) => add(new THREE.CylinderGeometry(top, bottom, h, segments), x, y, z, mat, y + h / 2);
+  const rod = (x, y, z, top, bottom, h, mat, segments = 16, parent = group) =>
+    add(new THREE.CylinderGeometry(top, bottom, h, segments), x, y, z, mat, y + h / 2, parent);
   // A wooden frame around an opening or picture facing Z.
-  function frame(x, y, z, w, h, bar, depth, mat) {
+  function frame(x, y, z, w, h, bar, depth, mat, parent = group) {
     for (const s of [-1, 1]) {
-      box(x + s * (w + bar) / 2, y, z, bar, h + 2 * bar, depth, mat);
-      box(x, y + s * (h + bar) / 2, z, w, bar, depth, mat);
+      box(x + s * (w + bar) / 2, y, z, bar, h + 2 * bar, depth, mat, false, false, parent);
+      box(x, y + s * (h + bar) / 2, z, w, bar, depth, mat, false, false, parent);
     }
   }
   // Raised panels along a wainscot: centred at (x, z), running along X or Z.
-  function panels(x, z, length, alongX) {
+  function panels(x, z, length, alongX, parent = group) {
     const count = Math.max(1, Math.round(length / 0.8)), step = length / count;
     for (let i = 0; i < count && length > 0.4; i++) {
       const t = (i + 0.5) * step - length / 2;
-      if (alongX) box(x + t, 0.5, z, step - 0.16, 0.56, 0.03, walnut);
-      else box(x, 0.5, z + t, 0.03, 0.56, step - 0.16, walnut);
+      if (alongX) box(x + t, 0.5, z, step - 0.16, 0.56, 0.03, walnut, false, false, parent);
+      else box(x, 0.5, z + t, 0.03, 0.56, step - 0.16, walnut, false, false, parent);
     }
+  }
+  function cutawayWall(bounds, x, y, z, w, h, d, mat = cream, keepLower = true) {
+    const object = new THREE.Group();
+    object.name = 'sample-lobby-wall-cutaway';
+    wallRoot.add(object);
+    let lower = null;
+    if (keepLower) {
+      lower = new THREE.Group();
+      lower.name = 'sample-lobby-wall-lower';
+      lower.visible = false;
+      wallRoot.add(lower);
+      box(x, 0.14, z, w, 0.28, d, mat, false, false, lower);
+    }
+    cameraCutaways.push({ object, lower, bounds });
+    return object;
   }
   // A closed book with its pages showing.
   function book(x, y, z, w, d, cover) {
@@ -205,19 +228,30 @@ export function createLobby(room, half, ceiling) {
     box(x + w / 2 - 0.004, y + 0.02, z, 0.008, 0.04, d, cover);
   }
   box(0, -0.035, 0, half * 2, 0.07, half * 2, material(0xffffff, { map: stone }));
-  box(0, ceiling + 0.05, 0, half * 2, 0.10, half * 2, cream);
+  box(0, ceiling + 0.05, 0, half * 2, 0.10, half * 2, cream, false, false, roofRoot);
+  let northWall = null;
   for (const s of [-1, 1]) {
-    box(s * (half + 0.04), ceiling / 2, 0, 0.08, ceiling, half * 2, cream);
-    if (s === 1) box(0, ceiling / 2, s * (half + 0.04), half * 2, ceiling, 0.08, cream);
+    const wall = cutawayWall({
+      min: { x: s * (half + 0.04) - 0.04, y: 0, z: -half },
+      max: { x: s * (half + 0.04) + 0.04, y: ceiling, z: half }
+    }, s * (half + 0.04), ceiling / 2, 0, 0.08, ceiling, half * 2);
+    box(s * (half + 0.04), ceiling / 2, 0, 0.08, ceiling, half * 2, cream, false, false, wall);
     for (const y of [0.09, 0.92, ceiling - 0.05]) {
-      box(s * (half - 0.045), y, 0, 0.09, 0.10, half * 2, dark);
-      if (s === 1) box(0, y, s * (half - 0.045), half * 2, 0.10, 0.09, dark);
+      box(s * (half - 0.045), y, 0, 0.09, 0.10, half * 2, dark, false, false, wall);
     }
-    box(s * (half - 0.045), 0.48, 0, 0.075, 0.82, half * 2, walnut);
-    panels(s * (half - 0.09), 0, half * 2 - 0.2, false);
+    box(s * (half - 0.045), 0.48, 0, 0.075, 0.82, half * 2, walnut, false, false, wall);
+    panels(s * (half - 0.09), 0, half * 2 - 0.2, false, wall);
     if (s === 1) {
-      box(0, 0.48, s * (half - 0.045), half * 2, 0.82, 0.075, walnut);
-      panels(0, s * (half - 0.09), half * 2 - 0.2, true);
+      northWall = cutawayWall({
+        min: { x: -half, y: 0, z: half },
+        max: { x: half, y: ceiling, z: half + 0.08 }
+      }, 0, ceiling / 2, half + 0.04, half * 2, ceiling, 0.08);
+      box(0, ceiling / 2, s * (half + 0.04), half * 2, ceiling, 0.08, cream, false, false, northWall);
+      for (const y of [0.09, 0.92, ceiling - 0.05]) {
+        box(0, y, s * (half - 0.045), half * 2, 0.10, 0.09, dark, false, false, northWall);
+      }
+      box(0, 0.48, s * (half - 0.045), half * 2, 0.82, 0.075, walnut, false, false, northWall);
+      panels(0, s * (half - 0.09), half * 2 - 0.2, true, northWall);
     }
   }
   // A real opening through every wall layer, including the wainscot and trims.
@@ -226,13 +260,21 @@ export function createLobby(room, half, ceiling) {
   for (const [left, right] of wallSpans(-half, half, entryX, width)) {
     const x = (left + right) / 2;
     const w = right - left;
-    box(x, ceiling / 2, -half - 0.04, w, ceiling, 0.08, cream);
-    box(x, 0.48, -half + 0.045, w, 0.82, 0.075, walnut);
-    panels(x, -half + 0.09, w - 0.2, true);
-    for (const y of [0.09, 0.92, ceiling - 0.05]) box(x, y, -half + 0.045, w, 0.10, 0.09, dark);
+    const wall = cutawayWall({
+      min: { x: left, y: 0, z: -half - 0.08 },
+      max: { x: right, y: ceiling, z: -half }
+    }, x, ceiling / 2, -half - 0.04, w, ceiling, 0.08);
+    box(x, ceiling / 2, -half - 0.04, w, ceiling, 0.08, cream, false, false, wall);
+    box(x, 0.48, -half + 0.045, w, 0.82, 0.075, walnut, false, false, wall);
+    panels(x, -half + 0.09, w - 0.2, true, wall);
+    for (const y of [0.09, 0.92, ceiling - 0.05]) box(x, y, -half + 0.045, w, 0.10, 0.09, dark, false, false, wall);
   }
-  box(entryX, (height + ceiling) / 2, -half - 0.04, width, ceiling - height, 0.08, cream);
-  box(entryX, ceiling - 0.05, -half + 0.045, width, 0.10, 0.09, dark);
+  const southHeader = cutawayWall({
+    min: { x: entryX - width / 2, y: height, z: -half - 0.08 },
+    max: { x: entryX + width / 2, y: ceiling, z: -half }
+  }, entryX, (height + ceiling) / 2, -half - 0.04, width, ceiling - height, 0.08, cream, false);
+  box(entryX, (height + ceiling) / 2, -half - 0.04, width, ceiling - height, 0.08, cream, false, false, southHeader);
+  box(entryX, ceiling - 0.05, -half + 0.045, width, 0.10, 0.09, dark, false, false, southHeader);
   // The casing hides where the wall layers meet the opening.
   for (const side of [-1, 1]) box(entryX + side * (width / 2 + 0.045), height / 2, -half + 0.04, 0.1, height, 0.16, dark);
   box(entryX, height + 0.055, -half + 0.04, width + 0.3, 0.12, 0.2, dark);
@@ -248,10 +290,10 @@ export function createLobby(room, half, ceiling) {
   }
   box(entryX, ceiling / 2, -half - corridorDepth, width + 0.2, ceiling, 0.10, material(0x100c0b));
   for (const x of [-3.65, -1.25, 1.25, 3.65]) {
-    box(x, ceiling / 2, 3.90, 0.12, ceiling, 0.18, dark);
-    box(x, 0.12, 3.89, 0.17, 0.24, 0.23, dark);
-    box(x, 2.6, 3.88, 0.17, 0.06, 0.23, bronze);
-    box(x, 2.67, 3.87, 0.21, 0.08, 0.26, dark);
+    box(x, ceiling / 2, 3.90, 0.12, ceiling, 0.18, dark, false, false, northWall);
+    box(x, 0.12, 3.89, 0.17, 0.24, 0.23, dark, false, false, northWall);
+    box(x, 2.6, 3.88, 0.17, 0.06, 0.23, bronze, false, false, northWall);
+    box(x, 2.67, 3.87, 0.21, 0.08, 0.26, dark, false, false, northWall);
   }
   // Inlaid rug and central chandelier.
   const rug = material(0xffffff, { map: canvasTexture((ctx) => {
@@ -352,17 +394,17 @@ export function createLobby(room, half, ceiling) {
   // Night windows with sills and curtains.
   for (const x of [-2.2, 2.2]) {
     const glass = material(0x1e3945, { emissive: 0x315568, emissiveIntensity: 0.38, roughness: 0.2 });
-    box(x, 1.65, 3.95, 1.46, 1.25, 0.06, glass);
-    frame(x, 1.65, 3.93, 1.46, 1.25, 0.09, 0.14, walnut);
-    box(x, 1.65, 3.91, 0.035, 1.25, 0.04, walnut);
-    box(x, 1.65, 3.91, 1.46, 0.035, 0.04, walnut);
-    box(x, 0.97, 3.87, 1.74, 0.045, 0.24, walnut);
+    box(x, 1.65, 3.95, 1.46, 1.25, 0.06, glass, false, false, northWall);
+    frame(x, 1.65, 3.93, 1.46, 1.25, 0.09, 0.14, walnut, northWall);
+    box(x, 1.65, 3.91, 0.035, 1.25, 0.04, walnut, false, false, northWall);
+    box(x, 1.65, 3.91, 1.46, 0.035, 0.04, walnut, false, false, northWall);
+    box(x, 0.97, 3.87, 1.74, 0.045, 0.24, walnut, false, false, northWall);
     // Curtains on a rod, drawn to the sides.
-    rod(x, 2.43, 3.8, 0.014, 0.014, 1.86, bronze, 10).rotation.z = Math.PI / 2;
+    rod(x, 2.43, 3.8, 0.014, 0.014, 1.86, bronze, 10, northWall).rotation.z = Math.PI / 2;
     for (const side of [-1, 1]) {
-      add(new THREE.SphereGeometry(0.028, 12, 8), x + side * 0.93, 2.43, 3.8, bronze, 2.5);
-      box(x + side * 0.88, 2.43, 3.87, 0.02, 0.02, 0.14, bronze);
-      for (let i = 0; i < 5; i++) rod(x + side * (0.87 - i * 0.052), 1.715, 3.8 + (i % 2) * 0.018, 0.032, 0.036, 1.43, curtain, 10);
+      add(new THREE.SphereGeometry(0.028, 12, 8), x + side * 0.93, 2.43, 3.8, bronze, 2.5, northWall);
+      box(x + side * 0.88, 2.43, 3.87, 0.02, 0.02, 0.14, bronze, false, false, northWall);
+      for (let i = 0; i < 5; i++) rod(x + side * (0.87 - i * 0.052), 1.715, 3.8 + (i % 2) * 0.018, 0.032, 0.036, 1.43, curtain, 10, northWall);
     }
   }
   // ---- 2階（東壁沿いの階段＋北側メザニン） ----
@@ -443,5 +485,8 @@ export function createLobby(room, half, ceiling) {
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
   const surfaceAt = (x, z) => (Math.abs(x) < 1.23 && Math.abs(z) < 3.4 ? 'carpet' : 'stone');
-  return { colliders, seats, surfaceAt };
+  return {
+    colliders, seats, surfaceAt,
+    cameraCutaway: { parts: cameraCutaways, roof: { object: roofRoot, cameraHeight: 2.7 } }
+  };
 }
