@@ -309,17 +309,11 @@ export function createResonanceNodes(THREE, options = {}) {
     const node = nodes[index];
     if (!node || (!fromMemory && node.cooldown > 0)) return;
 
-    // A full manual score stays intact; visitors can still audition pitches.
-    if (!fromMemory && !autoEcho && phrase.length >= phraseLimit) {
-      node.energy = 1.0;
-      node.cooldown = 0.45;
-      playTone(node.freq, 0.065);
-      return;
-    }
-
+    // A full manual score stays intact; audition uses the same visual feedback.
+    const auditionOnly = !fromMemory && !autoEcho && phrase.length >= phraseLimit;
     node.energy = 1.0;
     if (!fromMemory) node.cooldown = 0.45;
-    if (!fromMemory) {
+    if (!fromMemory && !auditionOnly) {
       // Allow a short editing window after the echo; longer pauses start anew.
       if (autoEcho && echoRemaining === 0 && !wasEchoing && quietTime >= 8) {
         phrase.length = 0;
