@@ -44,6 +44,16 @@ export function createFactoryState(definitions = DEFAULT_DEFINITIONS) {
 }
 
 function recipeFor(state, id) { return state.recipes[id]; }
+function hasSafeRecipeOutputs(state, recipe) {
+  const totals = new Map();
+  for (const output of recipe.outputs ?? []) {
+    if (!Number.isSafeInteger(output.amount) || output.amount <= 0 || !(output.item in state.inventory)) return false;
+    const total = (totals.get(output.item) ?? 0) + output.amount;
+    if (!Number.isSafeInteger(total)) return false;
+    totals.set(output.item, total);
+  }
+  return totals.size > 0;
+}
 function machineAccepts(machine, recipeId) { return Boolean(machine && (machine.accepts ?? []).includes(recipeId)); }
 export function getMachineRecipeStatus(state, machineId, recipeId, { fromInventory = false } = {}) {
   const machine = state.machines[machineId], recipe = recipeFor(state, recipeId);
@@ -57,8 +67,7 @@ export function getMachineRecipeStatus(state, machineId, recipeId, { fromInvento
     if (!Number.isSafeInteger(total)) return null;
     required.set(input.item, total);
   }
-  if (recipe.outputs.some(output => !Number.isSafeInteger(output.amount) || output.amount <= 0 ||
-      !(output.item in state.inventory))) return null;
+  if (!hasSafeRecipeOutputs(state, recipe)) return null;
   const missingInputs = [];
   for (const [item, amount] of required) {
     const available = (machine.inputs[item] ?? 0) + (fromInventory ? state.inventory[item] ?? 0 : 0);
@@ -102,8 +111,7 @@ export function startMachineRecipe(state, machineId, recipeId, { fromInventory =
     if (!Number.isSafeInteger(total)) return false;
     required.set(input.item, total);
   }
-  if (recipe.outputs.some(output => !Number.isSafeInteger(output.amount) || output.amount <= 0 ||
-      !(output.item in state.inventory))) return false;
+  if (!hasSafeRecipeOutputs(state, recipe)) return false;
   // Validate every ingredient before consuming any of them.
   for (const [item, amount] of required) {
     if ((machine.inputs[item] ?? 0) + (fromInventory ? state.inventory[item] : 0) < amount) return false;
