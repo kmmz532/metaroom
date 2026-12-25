@@ -250,7 +250,8 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   const echoLamps = [];
   for (const dx of [24]) {
     for (const dz of [-6, -18, -30]) {
-      const lamp = box(dx, 2.85, dz, 3.8, 0.055, 0.30,
+      // Mount the luminous ribbon below the solid lintel, not inside it.
+      const lamp = box(dx, 2.68, dz, 3.8, 0.035, 0.24,
         new THREE.MeshBasicMaterial({ color: 0x526a72 }));
       echoLamps.push({ lamp, energy: 0 });
     }
