@@ -232,8 +232,8 @@ export function createLobby(room, half, ceiling) {
   let northWall = null;
   for (const s of [-1, 1]) {
     const wall = cutawayWall({
-      min: { x: s * (half + 0.04) - 0.04, y: 0, z: -half },
-      max: { x: s * (half + 0.04) + 0.04, y: ceiling, z: half }
+      min: { x: s > 0 ? half - 0.105 : -half - 0.08, y: 0, z: -half },
+      max: { x: s > 0 ? half + 0.08 : -half + 0.105, y: ceiling, z: half }
     }, s * (half + 0.04), ceiling / 2, 0, 0.08, ceiling, half * 2);
     box(s * (half + 0.04), ceiling / 2, 0, 0.08, ceiling, half * 2, cream, false, false, wall);
     for (const y of [0.09, 0.92, ceiling - 0.05]) {
@@ -243,7 +243,7 @@ export function createLobby(room, half, ceiling) {
     panels(s * (half - 0.09), 0, half * 2 - 0.2, false, wall);
     if (s === 1) {
       northWall = cutawayWall({
-        min: { x: -half, y: 0, z: half },
+        min: { x: -half, y: 0, z: half - 0.105 },
         max: { x: half, y: ceiling, z: half + 0.08 }
       }, 0, ceiling / 2, half + 0.04, half * 2, ceiling, 0.08);
       box(0, ceiling / 2, s * (half + 0.04), half * 2, ceiling, 0.08, cream, false, false, northWall);
@@ -262,7 +262,7 @@ export function createLobby(room, half, ceiling) {
     const w = right - left;
     const wall = cutawayWall({
       min: { x: left, y: 0, z: -half - 0.08 },
-      max: { x: right, y: ceiling, z: -half }
+      max: { x: right, y: ceiling, z: -half + 0.105 }
     }, x, ceiling / 2, -half - 0.04, w, ceiling, 0.08);
     box(x, ceiling / 2, -half - 0.04, w, ceiling, 0.08, cream, false, false, wall);
     box(x, 0.48, -half + 0.045, w, 0.82, 0.075, walnut, false, false, wall);
@@ -271,7 +271,7 @@ export function createLobby(room, half, ceiling) {
   }
   const southHeader = cutawayWall({
     min: { x: entryX - width / 2, y: height, z: -half - 0.08 },
-    max: { x: entryX + width / 2, y: ceiling, z: -half }
+    max: { x: entryX + width / 2, y: ceiling, z: -half + 0.105 }
   }, entryX, (height + ceiling) / 2, -half - 0.04, width, ceiling - height, 0.08, cream, false);
   box(entryX, (height + ceiling) / 2, -half - 0.04, width, ceiling - height, 0.08, cream, false, false, southHeader);
   box(entryX, ceiling - 0.05, -half + 0.045, width, 0.10, 0.09, dark, false, false, southHeader);
