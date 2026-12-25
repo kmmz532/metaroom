@@ -24,14 +24,14 @@ export default function sampleWorld() {
       ceilingLight.userData.shadowIntensity = 1;
       scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.2), ceilingLight);
 
-      // ---- 部屋（幅 8 m × 奥行き 8 m、天井 2.8 m） ----
+      // ---- 部屋（幅 8 m × 奥行き 8 m、天井 5.6 m・2階あり） ----
       // 部屋と庭は別の部屋。それぞれのグループに入れ、今いる部屋だけを表示する
       const roomGroup = new THREE.Group();
       const gardenGroup = new THREE.Group();
       const fambiaFactoryRoot = new THREE.Group();
       scene.add(roomGroup, gardenGroup, fambiaFactoryRoot);
       const HALF = 4;
-      const CEILING = 2.8;
+      const CEILING = 5.6;
       const { colliders, seats, surfaceAt } = createLobby(roomGroup, HALF, CEILING);
 
       // ---- 庭（部屋から離れた場所にある、もう1つの部屋。幅 48 m × 奥行き 48 m） ----

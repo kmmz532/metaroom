@@ -11,6 +11,9 @@ export const API_STABILITY = Object.freeze({
   createMetaroom: 'stable',
   createPlayer: 'stable',
   playerControlPlugin: 'stable',
+  stairsPlugin: 'experimental', // 階段の生成（段高自動・手すり・コライダー）
+  createStairs: 'experimental',
+  planStairs: 'experimental',
   VERSION: 'stable',
   COMMIT: 'stable',
   VERSION_INFO: 'stable',

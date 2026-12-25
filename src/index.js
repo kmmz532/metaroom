@@ -36,6 +36,7 @@ export { lang } from './lang/index.js';
 export { createMovement, SPEEDS } from './player/movement.js';
 export { createPlayer } from './player/player.js';
 export { default as playerControlPlugin } from './plugins/player-control/index.js';
+export { default as stairsPlugin, createStairs, planStairs } from './plugins/stairs/index.js';
 export { AVATAR_FILE_ACCEPT, createAvatarLoader } from './plugins/avatar-loader/loader.js';
 export { createDefaultAvatars } from './avatar/default-avatars.js';
 export { createDialog } from './ui/dialog.js';

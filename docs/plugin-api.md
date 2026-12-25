@@ -532,6 +532,25 @@ host.use(playerControl(app));
 const me = host.plugins.get('player-control');
 ```
 
+## stairs プラグイン
+
+`stairs` は階段を生成する標準プラグイン（`metaroom/plugins/stairs`）。段高は歩いて上れる上限12cm以下に自動で刻まれ、手すりとコライダー（段ごとの `topY`）も一緒に返る。段の `topY` が移動側の勾配計算に渡り、姿勢側で足の振り上げと前傾が段の急さに合わせて変わる（階段アニメーション）。`position` は最下段の手前端の中心、`yaw=0` で -Z 方向へ上る。
+
+```js
+import stairsPlugin, { createStairs } from 'metaroom/plugins/stairs';
+host.use(stairsPlugin());
+const s = host.plugins.get('stairs').addStairs(roomGroup, {
+  height: 2.8,          // 上る高さ（必須）
+  width: 1, tread: 0.28, // 幅・踏み面（省略可）
+  steps: 24,             // 省略すると段高12cm以下になる最小段数
+  position: [3.4, 0, 3.4], yaw: 0,
+  railing: 'both'        // 'both' / 'left' / 'right' / false
+});
+colliders.push(...s.colliders); // 部屋のコライダーへ登録する
+```
+
+プラグインとして登録せず `createStairs(options)` を直接呼んでも同じ物が返る（`group` を自分で追加する）。段数が少なすぎて段高が上限を超える指定は、必要な段数を示す理由付きエラーになる。
+
 ## code-lab プラグイン
 
 `code-lab` はワールド内でJavaScriptを書いて実行できるsampleプラグイン（`sample/plugins/code-lab`、標準プラグインではない）。エディタ（補完・署名ヘルプ・シンタックスハイライト）、worker実行系、簡易物理、アニメーション、実行中UIホスト、コード共有、課題判定の仕組みはプラグイン側にあり、例題・課題の中身は利用側が `examples` / `challenges` / `evaluateChallenge` で渡す。`storageKey` で下書き・クリア保存先、`shareChannel` で共有チャンネルを分けられる。部品だけ使う場合は `createCodeLabRuntime` / `createCodeLabPhysics` / `createCodeLabAnimations` / `createCodeLabUIHost` やエディタ関数を個別に import できる。

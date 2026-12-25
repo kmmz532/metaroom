@@ -4,6 +4,8 @@ import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 import { HOTEL_ENTRANCE } from './doorway.js';
 import { DOOR_OPENING, wallSpans } from '../doorway.js';
 import { createHotelChandelier } from '../hotel-chandelier.js';
+import { LOBBY_FLOOR_Y, MEZZANINE, LANDING, STAIR, secondFloorColliders } from './second-floor.js';
+import { createStairs } from 'metaroom/plugins/stairs';
 
 function canvasTexture(paint, repeat = 1) {
   const canvas = document.createElement('canvas');
@@ -139,7 +141,7 @@ export function createLobby(room, half, ceiling) {
   }
   box(entryX, ceiling / 2, -half - corridorDepth, width + 0.2, ceiling, 0.10, material(0x100c0b));
   for (const x of [-3.65, -1.25, 1.25, 3.65]) {
-    box(x, 1.4, 3.90, 0.12, 2.8, 0.18, dark);
+    box(x, ceiling / 2, 3.90, 0.12, ceiling, 0.18, dark);
     box(x, 0.12, 3.89, 0.17, 0.24, 0.23, dark);
     box(x, 2.6, 3.88, 0.17, 0.06, 0.23, bronze);
     box(x, 2.67, 3.87, 0.21, 0.08, 0.26, dark);
@@ -256,6 +258,86 @@ export function createLobby(room, half, ceiling) {
       for (let i = 0; i < 5; i++) rod(x + side * (0.87 - i * 0.052), 1.715, 3.8 + (i % 2) * 0.018, 0.032, 0.036, 1.43, curtain, 10);
     }
   }
+  // ---- 2階（東壁沿いの階段＋北側メザニン） Muse 作 ----
+  colliders.push(...secondFloorColliders());
+  const FY = LOBBY_FLOOR_Y;
+  // 階段は標準 stairs プラグインで作る（段高は自動で12cm以下）
+  const stairs = createStairs({
+    height: FY, steps: STAIR.steps, tread: STAIR.tread, width: STAIR.width,
+    position: [STAIR.centerX, 0, STAIR.southEdge], railing: 'left',
+    materials: { body: walnut, tread: dark, rail: bronze }
+  });
+  group.add(stairs.group);
+  colliders.push(...stairs.colliders);
+  const railX = STAIR.centerX - STAIR.width / 2;
+  rod(railX, 0.5, STAIR.southEdge + 0.08, 0.05, 0.06, 1.0, dark, 12);
+  add(new THREE.SphereGeometry(0.075, 16, 12), railX, 1.05, STAIR.southEdge + 0.08, bronze);
+  // 2階の床スラブ（下面は梁付き）
+  for (const f of [MEZZANINE, LANDING]) {
+    const w = f.maxX - f.minX, d = f.maxZ - f.minZ;
+    const cx = (f.minX + f.maxX) / 2, cz = (f.minZ + f.maxZ) / 2;
+    box(cx, FY - 0.09, cz, w, 0.18, d, walnut);
+    box(cx, FY - 0.005, cz, w, 0.03, d, material(0xffffff, { map: stone }));
+    box(cx, FY - 0.22, cz, w, 0.08, d, dark);
+  }
+  // メザニン南縁の手すり
+  box((MEZZANINE.minX + MEZZANINE.maxX) / 2, FY + 0.95, MEZZANINE.maxZ,
+    MEZZANINE.maxX - MEZZANINE.minX, 0.06, 0.1, walnut);
+  box((MEZZANINE.minX + MEZZANINE.maxX) / 2, FY + 0.5, MEZZANINE.maxZ,
+    MEZZANINE.maxX - MEZZANINE.minX, 0.03, 0.05, bronze);
+  for (let x = MEZZANINE.minX + 0.15; x < MEZZANINE.maxX; x += 0.42) {
+    rod(x, FY + 0.47, MEZZANINE.maxZ, 0.016, 0.016, 0.94, bronze, 8);
+  }
+  // 2階のしつらえ: 本棚・読書テーブル・椅子・ラグ・ランプ
+  box(-2.6, FY + 0.02, -3.2, 2.6, 0.02, 1.3, rug);
+  colliders.push({ minX: -3.9, maxX: -1.7, minZ: -3.95, maxZ: -3.62, minY: FY, topY: FY + 1.9 });
+  box(-2.8, FY + 0.95, -3.8, 2.2, 1.9, 0.3, walnut);
+  const bookColors = [0x6d2c32, 0x2f4a5a, 0x8a6a3c, 0x344c46, 0x73503b, 0x4a3a5a];
+  for (let shelf = 0; shelf < 4; shelf++) {
+    const y = FY + 0.28 + shelf * 0.44;
+    box(-2.8, y - 0.14, -3.63, 2.05, 0.035, 0.24, dark);
+    for (let i = 0; i < 16; i++) {
+      if ((i * 7 + shelf * 3) % 11 === 5) continue;
+      box(-3.75 + i * 0.125, y, -3.66, 0.085, 0.26 + ((i + shelf) % 3) * 0.03, 0.17,
+        material(bookColors[(i + shelf * 2) % bookColors.length]));
+    }
+  }
+  colliders.push({ minX: -3.05, maxX: -2.15, minZ: -3.45, maxZ: -2.75, minY: FY, topY: FY + 0.46 });
+  soft(-2.6, FY + 0.44, -3.1, 0.9, 0.05, 0.7, dark, 0.02);
+  for (const dx of [-0.38, 0.38]) for (const dz of [-0.28, 0.28]) {
+    box(-2.6 + dx, FY + 0.21, -3.1 + dz, 0.05, 0.42, 0.05, dark);
+  }
+  book(-2.65, FY + 0.47, -3.1, 0.27, 0.2, material(0x6d2c32));
+  for (const side of [-1, 1]) {
+    const cx = -2.6 + side * 0.78;
+    seats.push({ x: cx, wz: -3.1, seatY: FY + 0.45, faceYaw: side < 0 ? Math.PI / 2 : -Math.PI / 2 });
+    box(cx, FY + 0.4, -3.1, 0.44, 0.05, 0.44, walnut);
+    soft(cx, FY + 0.45, -3.1, 0.45, 0.07, 0.43, fabric, 0.03);
+    for (const dx of [-0.18, 0.18]) for (const dz of [-0.18, 0.18]) {
+      box(cx + dx, FY + 0.19, -3.1 + dz, 0.04, 0.38, 0.04, dark);
+    }
+    box(cx + side * 0.21, FY + 0.72, -3.1, 0.04, 0.6, 0.44, walnut);
+  }
+  rod(0.6, FY + 0.75, -3.7, 0.03, 0.05, 1.5, bronze, 10);
+  rod(0.6, FY + 1.58, -3.7, 0.13, 0.2, 0.24, lamp, 20);
+  colliders.push({ minX: 0.45, maxX: 0.75, minZ: -3.85, maxZ: -3.55, minY: FY, topY: FY + 1.7 });
+  // 上階の窓（南壁）
+  for (const x of [-2.2, 2.2]) {
+    const glass = material(0x1e3945, { emissive: 0x315568, emissiveIntensity: 0.38, roughness: 0.2 });
+    box(x, FY + 1.55, 3.95, 1.46, 1.25, 0.06, glass);
+    frame(x, FY + 1.55, 3.93, 1.46, 1.25, 0.09, 0.14, walnut);
+    box(x, FY + 1.55, 3.91, 0.035, 1.25, 0.04, walnut);
+    box(x, FY + 0.87, 3.87, 1.74, 0.045, 0.24, walnut);
+  }
+  // 銘板
+  const plate = material(0xffffff, { map: canvasTexture((ctx) => {
+    ctx.fillStyle = '#312721'; ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = '#c6a36a'; ctx.lineWidth = 8; ctx.strokeRect(24, 150, 464, 212);
+    ctx.fillStyle = '#e8e0ce'; ctx.font = 'bold 92px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Muse 作', 256, 256);
+  }) });
+  box(railX - 0.02, 1.45, STAIR.southEdge + 0.08, 0.04, 0.34, 0.52, plate);
   // 動かないため、素材ごとにまとめて描画の回数を減らす
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
