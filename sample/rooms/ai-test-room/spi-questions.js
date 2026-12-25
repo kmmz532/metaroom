@@ -95,7 +95,7 @@ probabilities.forEach(([total,favorable],i) => {
   const gcd=(a,b)=>b?gcd(b,a%b):a;
   const d=gcd(total,favorable);
   const answer=favorable/d+'/'+total/d;
-  const wrong=[(favorable+1)+'/'+total,favorable+'/'+(total+1), (total-favorable)+'/'+total];
+  const wrong=[(favorable+1)+'/'+total,favorable+'/'+(total+1), (total-favorable-1)+'/'+total];
   add('prob-' + i,'確率','1から' + total + 'までの数字が1つずつ書かれたカードから1枚引く。' + favorable + '以下の数字を引く確率はどれか。',
     [answer,...wrong],0,'該当するカードは' + favorable + '枚、全体は' + total + '枚。確率は' + favorable + '/' + total + '。');
 });
