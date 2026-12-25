@@ -1389,6 +1389,10 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         active: () => Boolean(travel),
         update(dt) { const walking = travel?.phase === 'walk' || travel?.phase === 'approach'; updateTravel(dt); return walking; }
       });
+      // Keep idle/on-demand rendering active while the entrance door rotates.
+      hooks.filter('render:rate', rate =>
+        travel && travel.phase !== 'wait' ? Math.max(rate, 60) : rate
+      );
       hooks.guard('player:height', () => !frozen());
       for (const name of ['player:posture', 'player:sit', 'player:lie-down', 'player:stand-from-prone', 'player:swing']) hooks.guard(name, () => !frozen());
       hooks.guard('photo:start',()=>spectating()?Boolean(spectatorTarget()):!frozen());
