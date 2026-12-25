@@ -258,7 +258,9 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
   const aquariumActive = () => group.visible && isNearby(aquariumPosition);
   hooks.on('frame', dt => {
     if (!aquariumActive()) return;
-    tankTime += dt;
+    // Clamp resumed/background-tab frames to avoid fish and particles jumping.
+    const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.05);
+    tankTime += step;
     const direction = current === 2 ? -1 : 1;
     for (const [i, entry] of fish.entries()) {
       const angle = entry.phase + tankTime * entry.speed * currents[current] * direction;
@@ -275,7 +277,7 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
         ahead.set(x + tank.x + Math.cos(next) * entry.radiusX, desired.y,
           z + tank.z + Math.sin(next) * entry.radiusZ);
       }
-      entry.swimmer.position.lerp(desired, Math.min(1, dt * 2.2));
+      entry.swimmer.position.lerp(desired, Math.min(1, step * 2.2));
       entry.swimmer.lookAt(ahead);
       entry.tail.rotation.y = Math.sin(tankTime * 7 + entry.phase) * 0.45;
     }
@@ -297,13 +299,13 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
         0.08 * currents[current];
     });
     for (let i = 0; i < bubbleCount; i++) {
-      bubblePositions[i * 3 + 1] += dt * (0.14 + currents[current] * 0.08) * (feeding ? 2.2 : 1);
+      bubblePositions[i * 3 + 1] += step * (0.14 + currents[current] * 0.08) * (feeding ? 2.2 : 1);
       if (bubblePositions[i * 3 + 1] > 1.08) bubblePositions[i * 3 + 1] = 0;
     }
     bubbleGeometry.attributes.position.needsUpdate = true;
     if (feeding) {
       for (let i = 0; i < foodCount; i++) {
-        foodPositions[i * 3 + 1] -= dt * 0.16;
+        foodPositions[i * 3 + 1] -= step * 0.16;
         if (foodPositions[i * 3 + 1] < 0) foodPositions[i * 3 + 1] = 0.45;
       }
       foodGeometry.attributes.position.needsUpdate = true;
