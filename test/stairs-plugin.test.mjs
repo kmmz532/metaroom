@@ -20,7 +20,7 @@ test('createStairs builds steps, railing and colliders', () => {
   assert.ok(Math.abs(stepColliders.at(-1).topY - 2.8) < 1e-9);
   assert.ok(s.colliders.some((c) => c.id.startsWith('stairs-rail-left')));
   assert.ok(!s.colliders.some((c) => c.id.startsWith('stairs-rail-right')));
-  assert.ok(s.group.children.length > 24);
+  assert.ok(s.group.children.length <= 8, `static stair meshes should be batched, got ${s.group.children.length}`);
   assert.ok(s.slope > 0.3 && s.slope < 0.5);
 });
 
@@ -37,12 +37,13 @@ test('handrail rises toward -Z, matching the stair slope', () => {
   const rail = s.group.children.find((c) => c.name === 'stairs-rail');
   assert.ok(rail, 'rail mesh exists');
   // 円柱の長軸Yを回転させた向き: 上り側（-Z）が高くなければならない
-  const axis = { y: Math.cos(rail.rotation.x), z: Math.sin(rail.rotation.x) };
+  const angle = rail.userData.slopeAngle;
+  const axis = { y: Math.sin(angle), z: -Math.cos(angle) };
   assert.ok(axis.y > 0, `rail axis should point up, got y=${axis.y}`);
   assert.ok(axis.z < 0, `rail axis should point toward -Z (uphill), got z=${axis.z}`);
   assert.ok(Math.abs(axis.y / -axis.z - s.slope) < 1e-9, 'rail slope matches stair slope');
   const stringer = s.group.children.find((c) => c.name === 'stairs-stringer');
-  assert.ok(stringer && stringer.rotation.x > 0, 'stringer tilts uphill toward -Z');
+  assert.ok(stringer && stringer.userData.slopeAngle > 0, 'stringer tilts uphill toward -Z');
   assert.ok(s.group.children.some((c) => c.name === 'stairs-runner'), 'runner strips exist');
   assert.ok(s.group.children.some((c) => c.name === 'stairs-nosing'), 'nosing exists');
 });
