@@ -93,17 +93,22 @@ work.forEach(([a,b],i) => {
 const probabilities = [[6,2],[8,3],[10,4],[12,5],[6,3],[20,7],[10,2],[12,4],[8,1],[20,5]];
 probabilities.forEach(([total,favorable],i) => {
   const gcd=(a,b)=>b?gcd(b,a%b):a;
-  const d=gcd(total,favorable);
   const fraction = (numerator, denominator) => {
     const divisor = gcd(numerator, denominator);
     return (numerator / divisor) + '/' + (denominator / divisor);
   };
   const answer=fraction(favorable,total);
-  const wrong=[
-    fraction(favorable+1,total),
-    fraction(favorable,total+1),
-    fraction(total-favorable,total)
+  const wrongCandidates = [
+    fraction(favorable + 1, total),
+    fraction(favorable, total + 1),
+    fraction(Math.max(1, favorable - 1), total),
+    fraction(favorable, total - 1)
   ];
+  const wrong = [...new Set(wrongCandidates.filter(value => value !== answer))].slice(0, 3);
+  while (wrong.length < 3) {
+    const candidate = fraction(favorable + wrong.length + 2, total + wrong.length + 3);
+    if (candidate !== answer && !wrong.includes(candidate)) wrong.push(candidate);
+  }
   add('prob-' + i,'確率','1から' + total + 'までの数字が1つずつ書かれたカードから1枚引く。' + favorable + '以下の数字を引く確率はどれか。',
     [answer,...wrong],0,'該当するカードは' + favorable + '枚、全体は' + total + '枚。確率は' + answer + '。');
 });
