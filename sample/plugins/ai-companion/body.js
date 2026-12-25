@@ -1,4 +1,5 @@
-// 仲間の体。移動・着席・姿勢・動作は、プレイヤーと共通の createCharacter が行う。
+// 仲間の体。身体は AvatarEntity（参加者のいないNPC）。移動・着席・姿勢・動作は、
+// プレイヤーと共通の createCharacter が行い、AvatarEntity がそれを包む。
 // ここでは、行き先までの経路を移動の入力に変えることと、アバターの表示を扱う。行き先は呼び出し側が決める
 import * as THREE from 'three';
 import { dampHeading, wrapAngle, dampSpeed } from 'metaroom/util.js';
@@ -12,6 +13,7 @@ import { headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
 import { clearLine, findPath, freeSpotNear, START_CLEARANCE } from './path.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';
 import { seatFront } from 'metaroom/player/sitting.js';
+import { AvatarEntity } from 'metaroom/player/avatar-entity.js';
 import { createCharacter, worldMove } from 'metaroom/player/character.js';
 
 import { SPEEDS, CROUCH_SPEED } from 'metaroom/player/movement.js';
@@ -81,19 +83,26 @@ export function createBody({ id, scene, camera, player, renderer, models, appear
   });
   const { actor, sitting } = character;
   const { position } = actor;
+  // 身体は AvatarEntity。AI制御（update の経路）とネットワーク受信（follow）の
+  // どちらでも同じ実体を使う。参加者ではないので participantId は null
+  const entity = new AvatarEntity({
+    name: id, character, position: actor.position.toArray(), yaw: actor.rotation.y
+  })._markAdded();
   // 参加者の一覧（multiplayer:remotes）の1件と同じ形
   const record = {
     id,
     position,
     get heading() { return actor.rotation.y; },
     set heading(yaw) { actor.rotation.y = yaw; },
-    get prone() { return character.pose()?.[3] ?? 0; },
-    get seated() { return character.pose()?.[0] ?? 0; },
+    get prone() { return entity.pose()?.[3] ?? 0; },
+    get seated() { return entity.pose()?.[0] ?? 0; },
     avatarHeight: 1.56,
     rightHand: null,
     action: {},
     actionAt: 0,
-    overrides: {}
+    overrides: {},
+    entity,
+    avatarEntity: entity
   };
   let ref = null;
   let request = 0;
@@ -175,7 +184,7 @@ export function createBody({ id, scene, camera, player, renderer, models, appear
   }
 
   function place(at, yaw) {
-    character.reset();
+    entity.reset();
     requestedSeat = null;
     position.set(at.x, 0, at.z);
     record.heading = yaw;
@@ -208,7 +217,7 @@ export function createBody({ id, scene, camera, player, renderer, models, appear
     const stay=()=>{
       steering.intent={...intent,crouch:false,fixed:null};
       const walking=character.step(dt,null);
-      character.act(intent.action?.id,intent.action?.params);
+      entity.act(intent.action?.id,intent.action?.params);
       character.animate(dt,walking);
       show(dt,0,steering.intent,null);
     };
@@ -294,7 +303,7 @@ export function createBody({ id, scene, camera, player, renderer, models, appear
     lastHeading = record.heading;
     const shuffling = !moving && visible && !character.movement.jump.active && !intent.fixed && spin > .25;
     if (shuffling) character.gait.advance(dt, Math.min(.65, spin * .24));
-    character.act(intent.action?.id, intent.action?.params);
+    entity.act(intent.action?.id, intent.action?.params);
     character.animate(dt, moving || shuffling);
     const near = look && distance(position, look) < 4 && speed < WALK * .65 && !intent.fixed;
     const focus = intent.lookTarget;
@@ -307,11 +316,11 @@ export function createBody({ id, scene, camera, player, renderer, models, appear
     visible = shown;
     if (state !== lastState) {
       lastState = state;
-      character.receive(state);
+      entity.receive(state);
     }
-    character.follow(dt);
+    entity.follow(dt);
     placed = true;
-    show(dt, 0, { action: { ...state.action, ...character.action() } }, null);
+    show(dt, 0, { action: { ...state.action, ...entity.action() } }, null);
   }
 
   let scanRemaining = 0;
@@ -321,16 +330,16 @@ export function createBody({ id, scene, camera, player, renderer, models, appear
   // アバターの表示。視線と表情を決め、姿勢は character が付ける
   function show(dt, speed, intent, look) {
     scanRemaining -= dt;
-    record.actionAt = performance.now() - character.actionAge() * 1000;
+    record.actionAt = performance.now() - entity.actionAge() * 1000;
     // 動作の ID・時刻と体の状態は character のものを使う（終わった動作は送らない）
-    record.action = { blink: true, look: [0, 0], ...intent.action, ...character.action() };
+    record.action = { blink: true, look: [0, 0], ...intent.action, ...entity.action() };
 
     const shown = ref && (ref.actor || ref.root);
     if (!shown) return;
     // カメラが体の中に入るときは描かない
     shown.visible = visible && record.action.concealed !== true && !(camera && distance(camera.position, position) < 0.45);
     if (!visible) return;
-    character.place(ref);
+    entity.place(ref);
     if (look && ref.rig?.head?.bone) {
       const { yaw, pitch } = headLookToward(ref.rig, shown, look);
       record.action.look = [yaw, pitch];
@@ -347,19 +356,21 @@ export function createBody({ id, scene, camera, player, renderer, models, appear
     record.action.look = [gazeYaw, gazePitch];
     intent.present?.(record.action, { heading: record.heading, expressive: intent.expressive !== false });
     // 怖がる表情など、状況による表情。送らずに、それぞれの画面で動作から求める
-    character.render(ref, dt, { ...record.action, ...expressionFor(record.action, ref.controller.expressionTargets ?? new Map(), dt) });
+    entity.render(ref, dt, { ...record.action, ...expressionFor(record.action, ref.controller.expressionTargets ?? new Map(), dt) });
     for (const material of ref.animatedMaterials ?? []) material.update(dt);
   }
 
   return {
     record,
+    entity,
+    avatarEntity: entity,
     setAvatar,
     sit,stand,seatStatus,
     get seat(){return requestedSeat??(sitting.state.active?sitting.state.seat:null);},
     get customization(){return ref?.customization??null;},
     update,
     follow,
-    pose: character.pose,
+    pose: () => entity.pose(),
     isVisible: () => Boolean(ref) && visible,
     viewTarget() {
       if (!ref || !visible) return null;
@@ -379,7 +390,7 @@ export function createBody({ id, scene, camera, player, renderer, models, appear
     },
     hide() {
       visible = false;
-      requestedSeat=null;character.reset();
+      requestedSeat=null;entity.reset();
       placed = false;
       if (ref) (ref.actor || ref.root).visible = false;
     },
@@ -387,6 +398,7 @@ export function createBody({ id, scene, camera, player, renderer, models, appear
       request++;
       ref?.release();
       ref = null;
+      entity.dispose();
     }
   };
 }

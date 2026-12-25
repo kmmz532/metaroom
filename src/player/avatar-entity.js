@@ -19,7 +19,7 @@ import { EntityObject } from '../world/entity/entity-object.js';
 import { createCharacter } from './character.js';
 
 const AVATAR_KEYS = new Set([
-  'name', 'position', 'yaw', 'actor', 'character', 'object', 'color',
+  'name', 'participantId', 'position', 'yaw', 'actor', 'character', 'object', 'color',
   'control', 'onTick', 'interact'
 ]);
 
@@ -65,7 +65,11 @@ export class AvatarEntity extends EntityObject {
     if (onTick !== null && typeof onTick !== 'function')
       throw new Error('AvatarEntity: onTick は関数で指定してください');
 
+    if (options.participantId !== undefined && options.participantId !== null && typeof options.participantId !== 'string')
+      throw new Error('AvatarEntity: participantId は文字列で指定してください');
     this._name = String(name);
+    // 参加者（接続）の識別。NPCは null、遠隔は相手の参加者ID。身体とは別
+    this._participantId = options.participantId ?? null;
     this._control = control;
     this._onTick = onTick;
     this._env = null;
@@ -88,6 +92,7 @@ export class AvatarEntity extends EntityObject {
   }
 
   get name() { return this._name; }
+  get participantId() { return this._participantId; }
   set name(value) { this._name = String(value); }
   // 身体の姿勢が正本。共有Entityの position（共有データ）とは別経路
   get position() { return this.actor.position; }
@@ -119,6 +124,20 @@ export class AvatarEntity extends EntityObject {
     this._onTick?.(dt, this);
     return moving;
   }
+
+  // ネットワーク受信の制御入力。届いた状態を受け取り、follow で追う。
+  // 遠隔参加者と、ホストが動かす人物（ai-companion の非ホスト側）が使う
+  receive(state, at) { return this.character.receive(state, at); }
+  follow(dt, realtime = false) { return this.character.follow(dt, realtime); }
+  received() { return this.character.received(); }
+  // 身体の出力。入力の種類によらず同じ形
+  pose() { return this.character.pose(); }
+  action() { return this.character.action(); }
+  actionAge() { return this.character.actionAge(); }
+  act(id, params) { return this.character.act(id, params); }
+  reset() { return this.character.reset(); }
+  place(ref) { return this.character.place(ref); }
+  render(ref, dt, action) { return this.character.render(ref, dt, action); }
 
   say(text) {
     this._sayText = String(text ?? '');

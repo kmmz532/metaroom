@@ -1,5 +1,6 @@
 // マルチプレイ。@metaroom/p2p で部屋をつなぎ、次のものを参加者と共有する。
-//   - 参加者の位置・向き・姿勢・動作（変化がある間は毎秒15回、ない間は毎秒2回。ホストが中継する）
+//   - 参加者の位置・向き・姿勢・動作（変化がある間は毎秒15回、ない間は毎秒2回。ホストが中継する）。
+//     遠隔の身体は AvatarEntity（participantId で識別。共有Entityには登録しない）
 //   - アバター（@metaroom/avatar で GLB に変換し、分割して送る。Private は暗号化する。共有の設定は保存する）
 //   - context.entities に置いた物（entityTransport を通信路として渡す）
 //   - 表示名とチャット（chat プラグインの createChatRelay）・画面共有
@@ -54,6 +55,7 @@ import { createHostedCharacters } from '../../multiplayer/hosted-characters.js';
 import { spatialFootstep } from '../../multiplayer/remote-footsteps.js';
 import { decodeState, encodeState, PROTOCOL_VERSION } from '../../multiplayer/state-codec.js';
 import { compactAction, createStateGate } from '../../multiplayer/state-gate.js';
+import { AvatarEntity } from '../../player/avatar-entity.js';
 import { createCharacter } from '../../player/character.js';
 import { createChatRelay } from '../chat/chat-relay.js';
 import { carryValue } from '../../carry.js';
@@ -120,9 +122,9 @@ export function createMultiplayer({
     remotes = new Map();
   // ほかの参加者が座っている椅子か（腰を下ろした参加者が、座面の近くにいるか）
   function isSeatOccupied(seat) {
-    for (const { character } of remotes.values()) {
-      const sit = character.pose()?.[0] ?? 0;
-      const { x, z } = character.actor.position;
+    for (const { entity } of remotes.values()) {
+      const sit = entity.pose()?.[0] ?? 0;
+      const { x, z } = entity.actor.position;
       if (sit > 0.3 && Math.hypot(x - seat.x, z - (seat.wz ?? seat.z)) < 0.45)
         return true;
     }
@@ -251,7 +253,11 @@ export function createMultiplayer({
     target.y += avatar.height;
     return target;
   };
-  const setRemoteName = (id, name) => chat.setName?.(id, name, remoteHead(id));
+  const setRemoteName = (id, name) => {
+    const r = remotes.get(id);
+    if (r && name) r.entity.name = name;
+    chat.setName?.(id, name, remoteHead(id));
+  };
   const setSelfName = () => chat.setName?.('self', myName(), selfHead);
   // 表示名とチャットの中継は chat プラグインの createChatRelay が扱う
   const relay = createChatRelay({
@@ -408,6 +414,7 @@ export function createMultiplayer({
     scene.remove(r.mesh);
     r.mesh.geometry.dispose();
     r.mesh.material.dispose();
+    r.entity.dispose();
   }
   const SESSION_STATUS = {
     preparing: () => t('multiplayer.status.preparing'),
@@ -509,7 +516,12 @@ export function createMultiplayer({
           hooks.emit('multiplayer:footstep', run, side, spatial, hooks.applyFilters('floor:surface', null, character.actor.position));
         }
       });
-      r = { mesh, character, ready: !avatar.prepare };
+      // 遠隔の身体も AvatarEntity。参加者IDで識別し、共有Entityには登録しない
+      const entity = new AvatarEntity({
+        name: relay.nameOf(id) || id, participantId: id, character,
+        position: [p[0], p[1], p[2]], yaw: p[3]
+      })._markAdded();
+      r = { mesh, entity, character: entity.character, ready: !avatar.prepare };
       // 仮の姿も、シェーダーの準備が終わってから表示する
       const added = r;
       avatar
@@ -519,7 +531,7 @@ export function createMultiplayer({
       remotes.set(id, r);
       setRemoteName(id, relay.nameOf(id));
     }
-    r.character.receive(state);
+    r.entity.receive(state);
     // The first presentation after a packet must evaluate new time-based actions,
     // even when Avatar LOD would otherwise skip this frame.
     r.presentationDirty = true;
@@ -658,8 +670,8 @@ export function createMultiplayer({
             time: m.time,
             id: c.peer,
             p: m.p,
-            pose: remotes.get(c.peer)?.character.received().pose,
-            action: remotes.get(c.peer)?.character.received().action
+            pose: remotes.get(c.peer)?.entity.received().pose,
+            action: remotes.get(c.peer)?.entity.received().action
           },
           c.peer
         );
@@ -716,12 +728,12 @@ export function createMultiplayer({
     let interpolating = false;
     let presentationActive = false;
     for (const r of remotes.values()) {
-      const { actor } = r.character;
-      interpolating = r.character.follow(dt, true) || interpolating;
+      const { actor } = r.entity;
+      interpolating = r.entity.follow(dt, true) || interpolating;
       r.mesh.position.copy(actor.position);
       r.mesh.position.y += PLACEHOLDER_HEIGHT;
       r.mesh.rotation.y = actor.rotation.y;
-      const pose = r.character.pose();
+      const pose = r.entity.pose();
       if (!pose) continue;
       const [sit, crouch, deep, prone] = pose;
       r.mesh.scale.y = 1 - Math.max(sit * 0.45, crouch * 0.25, deep * 0.5, prone * 0.75);
@@ -731,15 +743,15 @@ export function createMultiplayer({
     const listed = [];
     for (const [id, r] of remotes) {
       r.overrides = {};
-      const { actor } = r.character;
+      const { actor } = r.entity;
       listed.push({
         ...describeRemote(id, {
           position: actor.position,
           heading: actor.rotation.y,
-          pose: r.character.pose(),
-          action: r.character.action(),
-          at: performance.now() - r.character.actionAge() * 1000
-        }),
+          pose: r.entity.pose(),
+          action: r.entity.action(),
+          at: performance.now() - r.entity.actionAge() * 1000
+        }, r.entity),
         rightHand: avatars.refs.get(id)?.controller?.rig?.rightHand ?? null,
         overrides: r.overrides
       });
@@ -764,7 +776,7 @@ export function createMultiplayer({
     for (const [id, ref] of avatars.refs) {
       const r = remotes.get(id);
       if (!r) continue;
-      const a = { ...r.character.action(), ...r.overrides },
+      const a = { ...r.entity.action(), ...r.overrides },
         actor = ref.actor || ref.root;
       actor.visible = shown.has(id);
       const clothKey = (a.cloth || []).join(',');
@@ -778,11 +790,11 @@ export function createMultiplayer({
         const hidden = new Set(a.hidden);
         for (const [index, node] of ref.partNodes) node.visible = !hidden.has(index);
       }
-      r.character.place(ref);
+      r.entity.place(ref);
       avatars.setHeightScale(id, a.avatarScale ?? 1);
       try {
         // 遠くにいる・画面の外にいる参加者は、姿勢の更新を間引く
-        const blinkActive = ref.controller?.isAutoBlinking?.(r.character.actionAge()) === true;
+        const blinkActive = ref.controller?.isAutoBlinking?.(r.entity.actionAge()) === true;
         const step = lod.due(ref, dt, {
           position: actor.position,
           height: ref.height ?? avatar.height,
@@ -791,7 +803,7 @@ export function createMultiplayer({
         });
         if (step > 0) {
           if (actor.visible) r.presentationDirty = false;
-          r.presentationActive = r.character.render(ref, step, a);
+          r.presentationActive = r.entity.render(ref, step, a);
         }
         if (!actor.visible) r.presentationActive = false;
         if (actor.visible && r.presentationActive) presentationActive = true;
@@ -880,7 +892,7 @@ export function createMultiplayer({
     for (const [id, ref] of avatars.refs) {
       const remote = remotes.get(id);
       if (!remote?.shown || !(ref.actor || ref.root).visible) continue;
-      const delay = ref.controller?.nextAutoBlinkIn?.(remote.character.actionAge());
+      const delay = ref.controller?.nextAutoBlinkIn?.(remote.entity.actionAge());
       if (Number.isFinite(delay) && delay >= 0) next = Math.min(next, delay);
     }
     return next < Infinity ? next : null;
@@ -888,12 +900,14 @@ export function createMultiplayer({
 
   // Gameplay uses received positions, not camera-dependent interpolation.
   function remoteStates(){
-    return Array.from(remotes,([id,r])=>describeRemote(id,r.character.received()));
+    return Array.from(remotes,([id,r])=>describeRemote(id,r.entity.received()));
   }
   // 参加者の一覧の1件。state は、表示している状態か、最後に届いた状態
-  function describeRemote(id, { position: { x, y, z }, heading, pose, action, at }) {
+  function describeRemote(id, { position: { x, y, z }, heading, pose, action, at }, entity = null) {
     return {
       id,
+      entity,
+      avatarEntity: entity,
       position: { x, y, z },
       heading,
       prone: pose?.[3] ?? 0,

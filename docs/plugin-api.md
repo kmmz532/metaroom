@@ -386,7 +386,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `multiplayer:action` | 書き換え | 送る自分の動作。プラグインが項目を足す |
 | `multiplayer:send-action` | 書き換え | 自分とホストが動かす人物の、送る直前の動作・元の値・人物の ID。検証で落ちる値を項目として加える |
 | `multiplayer:receive-action` | 書き換え | 届いた動作の検証済みの値・届いた値・送り主の ID |
-| `multiplayer:remotes` | 通知 | 参加者の一覧（`{ id, position, heading, action, actionAt, overrides }`）と `dt` |
+| `multiplayer:remotes` | 通知 | 参加者の一覧（`{ id, entity, position, heading, action, actionAt, overrides }`。`entity` は遠隔の身体 `AvatarEntity`）と `dt` |
 | `multiplayer:remote-visible` | 判定 | 参加者（`multiplayer:remotes` の一覧の 1 件）を表示するか。`false` で隠す |
 | `multiplayer:leave` | 通知 | 部屋を離れたとき |
 | `multiplayer:names` | 通知 | 表示名が変わったとき |

@@ -94,11 +94,11 @@ WorldObject
 - **WorldObject**（`src/world/world-object.js`）：基底。ID、型ID、所属Room、座席、当たり判定、ライフサイクルを持つ。
 - **StaticObject**（`src/world/world-object.js`）：原則固定配置の物。壁・床・家具・看板・明かり、制作者APIの `BoxObject` 等、部屋定義で置く物（`createObjects` が生成・破棄を管理する）。スクリーン／ホログラムは表示面でありここ。例外的に表示内容などを共有しても分類は変わらない（共有URLは現行 `SharedPage extends EntityObject` が別に持つ）。
 - **EntityObject**（`src/world/entity/entity-object.js`）：個体として状態・位置を管理する物。状態と操作は参加者で共有する。「〜の一種」は継承、「〜できる」は `Component` で表す。書き方は[プラグインAPI](../plugin-api.md#共有する物)を参照する。
-- **AvatarEntity**（`src/player/avatar-entity.js`）：身体。プレイヤー・NPC・遠隔参加者は別クラスにせず、制御入力の違いだけにする。
+- **AvatarEntity**（`src/player/avatar-entity.js`）：身体。プレイヤー・NPC・遠隔参加者は別クラスにせず、制御入力の違いだけにする。プレイヤー・遠隔参加者（`participantId` で識別）・ai-companion の仲間はいずれも AvatarEntity 実体である。
 
 分類軸は原則固定かどうかであり、共有するかどうかではない。StaticObject は原則固定配置の物で、例外的に表示内容などを共有しても分類は変わらない。座標が動く・共有される部分は Entity 的であり、家具移動プラグインなどで動かせる・座標を共有するようになった時点で StaticObject から EntityObject へ昇格しうる。EntityObject は個体として状態・位置を管理する物である。 ホログラムは表示面であり、内容の共有では再分類しない。座標が動く・共有されるようになれば昇格の対象になる。
 
-階層と同期経路は別である。AvatarEntity が EntityObject の子でも、プレイヤーと遠隔は共有Entity（EntityWorld）には登録しない。
+階層と同期経路は別である。AvatarEntity が EntityObject の子でも、プレイヤーと遠隔は共有Entity（EntityWorld）には登録しない。遠隔の姿勢は `entity.receive(state)` / `entity.follow(dt)` で受ける。
 
 ## 4. ObjectGroup
 

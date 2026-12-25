@@ -110,3 +110,22 @@ test('objects.add rejects a plain EntityObject with a reason (shared things go t
   assert.equal(lamp.added, true);
   lamp.dispose();
 });
+
+test('remote body: AvatarEntity carries participantId and network control input', () => {
+  const remote = new AvatarEntity({ name: '相手', participantId: 'peer-1', position: [1, 0, 2], yaw: 0.5 });
+  assert.equal(remote.participantId, 'peer-1');
+  remote._markAdded();
+  remote.receive({ p: [3, 0, 4, 1], pose: [0, 0, 0, 0, 0, 0, 0, 0], action: { id: null } });
+  assert.equal(remote.received().position.x, 3);
+  remote.follow(0.1, true);
+  assert.ok(Array.isArray(remote.pose()));
+  assert.equal(typeof remote.actionAge(), 'number');
+  remote.dispose();
+  assert.equal(remote.disposed, true);
+
+  // NPC（参加者のいない身体）は participantId が null
+  const npc = new AvatarEntity({ name: '案内人' });
+  assert.equal(npc.participantId, null);
+  npc.dispose();
+  assert.throws(() => new AvatarEntity({ participantId: 42 }), /participantId は文字列/);
+});

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { AvatarEntity } from 'metaroom/player/avatar-entity.js';
 import { createBody } from '../plugins/ai-companion/body.js';
 import { addressed, cleanCompanionName } from '../plugins/ai-companion/net.js';
 import { cleanReachMotion } from '../plugins/night-hotel/interaction-motion.js';
@@ -10,6 +11,17 @@ const bodyOf = () => createBody({ id: 'ai', scene: new THREE.Scene(), player: { 
 const world = { boxes: () => [], bounds: { minX: -20, maxX: 20, minZ: -20, maxZ: 20 } };
 const reach = { position: [1.23456789, 1.1, -38.7654321], mode: 'unlock', prop: 'K', normal: [0.123456789, 0, 0.992361234] };
 const hotel = { room: 'night-hotel', hotelHidden: false, hotelHeld: 'K', hotelLight: true, hotelLightDraw: 1, hotelBeam: false, hotelFear: 0.75, hotelGaze: 1 };
+
+test('the companion body is an AvatarEntity with no participant', () => {
+  const body = bodyOf();
+  assert.ok(body.entity instanceof AvatarEntity);
+  assert.equal(body.avatarEntity, body.entity);
+  assert.equal(body.record.entity, body.entity);
+  assert.equal(body.entity.participantId, null);
+  assert.equal(body.entity.character.actor.position, body.record.position);
+  body.dispose();
+  assert.equal(body.entity.disposed, true);
+});
 
 test('the companion state survives the same wire format as a player', () => {
   const record = { position: { x: 12.3456789, y: 0, z: -345.678901 }, heading: 1.23456789, action: { ...hotel, id: 'hotel-reach', params: reach, expression: 'joy', look: [0.1, 0.2], blink: true, steps: 12345, t: 0.4567, blend: 1, tuck: 0, floor: false } };

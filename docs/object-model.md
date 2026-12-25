@@ -141,7 +141,7 @@ WorldObject
 
 身体。プレイヤー・NPC・遠隔参加者は別クラスにしない。身体は同じ AvatarEntity で、違いは制御入力だけ（ローカル入力／AI／ネットワーク受信）。参加者（Participant）は接続の識別で身体とは別。プレイヤーは「参加者が操作する AvatarEntity」、NPCは「参加者のいない AvatarEntity」、遠隔は「相手の参加者を映す AvatarEntity」。
 
-階層と同期経路は別である。AvatarEntity が EntityObject の子でも、プレイヤーと遠隔は共有Entity（EntityWorld）には登録しない。姿勢は参加者と同じ経路で共有し、共有Entityとして二重に権威化しない。
+階層と同期経路は別である。AvatarEntity が EntityObject の子でも、プレイヤーと遠隔は共有Entity（EntityWorld）には登録しない。姿勢は参加者と同じ経路で共有し、共有Entityとして二重に権威化しない。実装もこの形である：プレイヤー（`src/player/player.js`）、遠隔参加者（`src/plugins/multiplayer/multiplayer.js`、`participantId` で識別）、ai-companion の仲間（`sample/plugins/ai-companion/body.js`、参加者のいないNPC）の身体はすべて AvatarEntity で、ネットワーク受信は `entity.receive(state)` / `entity.follow(dt)` を通る。
 
 ## 5. Trait / Component / System の境界
 
