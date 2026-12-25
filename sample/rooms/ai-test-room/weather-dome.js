@@ -256,18 +256,20 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
   const weatherActive = () => group.visible && isNearby(domePosition);
   hooks.on('frame', dt => {
     if (!weatherActive()) return;
-    weatherTime += dt;
+    // Clamp resumed/background-tab frames so weather particles do not jump across the dome.
+    const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.05);
+    weatherTime += step;
     foliage.rotation.z = Math.sin(weatherTime * 1.3) * 0.025 * (1 + wind * 2);
     const rainbowTarget = weather === 1 && precipitating ? 0.72 : 0;
     for (const rainbowMaterial of rainbowMaterials) {
-      rainbowMaterial.opacity += (rainbowTarget - rainbowMaterial.opacity) * Math.min(1, dt * 1.5);
+      rainbowMaterial.opacity += (rainbowTarget - rainbowMaterial.opacity) * Math.min(1, step * 1.5);
     }
     if (!precipitating) return;
     const current = weathers[weather];
     for (let i = 0; i < particleCount; i++) {
-      particlePositions[i * 3 + 1] -= current.fall * particleSeeds[i] * dt;
+      particlePositions[i * 3 + 1] -= current.fall * particleSeeds[i] * step;
       particlePositions[i * 3] +=
-        (Math.sin(weatherTime * 2 + i) * current.sway + winds[wind]) * dt;
+        (Math.sin(weatherTime * 2 + i) * current.sway + winds[wind]) * step;
       if (particlePositions[i * 3] > 0.98) particlePositions[i * 3] -= 1.96;
       if (particlePositions[i * 3 + 1] < 0.02) scatter(i, true);
     }
