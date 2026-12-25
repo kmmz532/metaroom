@@ -9,6 +9,7 @@ test('SPI問題バンクは100問あり、各問題に4択と正答・解説が�
     assert.ok(question.category);
     assert.ok(question.question);
     assert.equal(question.choices.length, 4, question.id);
+    assert.equal(new Set(question.choices).size, 4, question.id);
     assert.ok(Number.isInteger(question.answer), question.id);
     assert.ok(question.answer >= 0 && question.answer < 4, question.id);
     assert.ok(question.explanation, question.id);
