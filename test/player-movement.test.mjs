@@ -165,6 +165,41 @@ test('低い段は歩いたまま上り下りし、高い段には上らない',
   assert.ok(Math.abs(player.position.z - 5.75) < 1e-6);
 });
 
+test('階段は歩行・走行の速さのまま上り下りでき、持ち上げ遅れで止まらない', () => {
+  // カジノの階段と同じ寸法（33段・1段約11.8cm・踏み面30cm）
+  const rise = 3.9 / 33;
+  const tread = 0.3;
+  const steps = Array.from({ length: 33 }, (_, i) => ({
+    minX: -5, maxX: 5,
+    minZ: i * tread - 0.08, maxZ: (i + 1) * tread + 0.08,
+    minY: i * rise, topY: (i + 1) * rise, height: (i + 1) * rise
+  }));
+  const landing = { minX: -5, maxX: 5, minZ: 33 * tread, maxZ: 33 * tread + 5, topY: 3.9, height: 3.9 };
+  const ground = { minX: -5, maxX: 5, minZ: -5, maxZ: 0, topY: 0, height: 0 };
+  const all = [ground, ...steps, landing];
+  const traverse = (speed, forward) => {
+    const { player, movement } = setup({ colliders: all, supports: all });
+    player.position.set(0, forward > 0 ? 0 : 3.9, forward > 0 ? -0.5 : 33 * tread + 0.5);
+    const done = () => (forward > 0 ? player.position.z >= 33 * tread + 0.5 : player.position.z <= -0.5);
+    let frames = 0;
+    while (!done() && frames < 60 * 30) {
+      movement.updateCrouchJump(1 / 60);
+      movement.updatePlayerMovement(1 / 60, { forward, right: 0, speed });
+      assert.equal(movement.jump.active, false);
+      frames++;
+    }
+    assert.ok(done(), `speed=${speed} forward=${forward} z=${player.position.z}`);
+    assert.ok(Math.abs(player.position.y - (forward > 0 ? 3.9 : 0)) < 1e-6);
+    return frames / 60;
+  };
+  for (const speed of [2.15, 4.2]) {
+    const ideal = (33 * tread + 1) / speed;
+    // 平らな床を同じ距離進む時間とほぼ同じで上り下りできる（以前は歩行で約1.4倍、走行で約2.2倍かかった）
+    assert.ok(traverse(speed, 1) < ideal * 1.15, `up speed=${speed}`);
+    assert.ok(traverse(speed, -1) < ideal * 1.15, `down speed=${speed}`);
+  }
+});
+
 test('縁だけの円は、内側と外側のどちらからも縁で止まる', () => {
   const rim = { minX: -1.75, maxX: 1.75, minZ: -1.75, maxZ: 1.75, round: true, inner: 1.5 };
   const pushed = (x) => {

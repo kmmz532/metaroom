@@ -31,7 +31,12 @@ const JUMP_SPEED = 4.4;
 const GRAVITY = 9.8;
 const STEP_HEIGHT = 0.12; // 歩いたまま上り下りできる段の高さ（m）
 const STEP_REACH = 0.12; // 低い段に足が掛かる、体の中心からの距離（m）
-const STEP_SPEED = 0.8; // 段で体を上げ下げする速さ（m/s）
+const STEP_SPEED = 0.8; // 立ち止まっているときに段で体を上げ下げする速さ（m/s）
+// 歩きながら段を上り下りするとき、横の速さに対して体を上げ下げする割合。
+// 固定の速さだと、歩行・走行の速さに持ち上げが追いつかず、段が壁になって
+// 横移動まで止まる（階段だけ遅くなる）。踏み面の浅い段でも追いつくよう、
+// 横の速さに比例させる。0.75 は、段高 0.12m・踏み面 0.16m の急な段の勾配。
+const STEP_SLOPE = 0.75;
 export const JUMP_SECONDS = (2 * JUMP_SPEED) / GRAVITY; // 平らな床で跳んでから着くまで
 
 export function createMovement(ctx) {
@@ -52,6 +57,10 @@ export function createMovement(ctx) {
   let wasCrouchKeyHeld = false;
   let deepCrouch = false; // しゃがむキーとタッチボタンでは押すたびに深いしゃがみを切り替える
   let prone = false;
+  // 直前の横移動で段の上げ下げを済ませたか。高さの更新（updateCrouchJump）は
+  // 横移動より先に呼ばれるため、段への踏み込みは横移動の直後に処理し、
+  // 次の高さ更新では二重に上げ下げしない。
+  let steppedHorizontally = false;
 
   const SPEED_LEVELS = SPEEDS.map((speed, i) => ({ label: t(`metaroom.speed.${i}`), speed }));
   const WALK_SPEED = SPEEDS[2];
@@ -108,7 +117,7 @@ export function createMovement(ctx) {
 
   // Teleports / new attempts must not retain a previous movement pose.
   function resetPosture() {
-    prone=false;deepCrouch=false;crouching=false;wasCrouchKeyHeld=false;
+    prone=false;deepCrouch=false;crouching=false;wasCrouchKeyHeld=false;steppedHorizontally=false;
     Object.assign(state,{crouchBlend:0,deepCrouchBlend:0,proneBlend:0});
     Object.assign(jump,{active:false,vy:0,t:0});
     input.showProne(false);input.showCrouch(false);input.setSprintHeld(false);
@@ -167,6 +176,18 @@ export function createMovement(ctx) {
     return spatial.getSupportHeight(pos, step, step > 0 ? Math.min(radius, STEP_REACH) : 0);
   }
 
+  // 段の上へ体を上げ下げする。horizontalSpeed は今の横移動の速さ（m/s）で、
+  // 歩く・走る速さに比例して持ち上げるので、階段で横移動が止まらない。
+  // 上れる段差を超えているときは何もせず false を返す（落下の判定は呼び出し側）。
+  function applyStepLift(dt, horizontalSpeed = 0) {
+    const pos = player.position;
+    const floorY = supportHeight(pos, STEP_HEIGHT);
+    if (Math.abs(pos.y - floorY) > STEP_HEIGHT + 1e-6) return false;
+    const liftSpeed = Math.max(STEP_SPEED, horizontalSpeed * STEP_SLOPE);
+    pos.y += THREE.MathUtils.clamp(floorY - pos.y, -liftSpeed * dt, liftSpeed * dt);
+    return true;
+  }
+
   function startJump() {
     // 伏せている間（起き上がる途中を含む）は跳ばずに起きる
     if (isProne()) {
@@ -212,9 +233,12 @@ export function createMovement(ctx) {
     const floorY = supportHeight(pos, jump.active ? 0 : STEP_HEIGHT);
     if (!jump.active) {
       if (Math.abs(pos.y - floorY) <= STEP_HEIGHT + 1e-6) {
-        pos.y += THREE.MathUtils.clamp(floorY - pos.y, -STEP_SPEED * dt, STEP_SPEED * dt);
+        // 横移動の直後に段の上げ下げを済ませたフレームでは、ここでは繰り返さない
+        if (!steppedHorizontally) applyStepLift(dt);
+        steppedHorizontally = false;
         return;
       }
+      steppedHorizontally = false;
       jump.active = true;
       jump.vy = 0;
       jump.t = 0;
@@ -307,6 +331,9 @@ export function createMovement(ctx) {
     const speed = (move.speed ?? currentMoveSpeed(dt)) * Math.min(moveLen, 1);
     player.position.addScaledVector(tmpMove, speed * dt);
     resolveCollisions(player.position, player.position.y, null, false, false, jump.active ? 0 : STEP_HEIGHT);
+    // 段に踏み込んだその場で、横の速さに比例して体を持ち上げる／下ろす。
+    // 次フレームの高さ更新まで待つと、その間は段が壁になって横移動が止まる。
+    if (!jump.active && applyStepLift(dt, speed)) steppedHorizontally = true;
     // 向きを移動方向へ滑らかに回す（1人称はカメラの向きに合わせる）
     const targetRot = view.firstPerson() ? yaw : Math.atan2(tmpMove.x, tmpMove.z);
     player.rotation.y = dampHeading(player.rotation.y, targetRot, dt, move.turnRate ?? 12);
