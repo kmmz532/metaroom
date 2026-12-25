@@ -152,8 +152,9 @@ export function createStairs({
     const topY = (i + 1) * plan.stepHeight;
     const cz = -tread / 2 - i * tread;
     bodyParts.push({
-      geometry: new THREE.BoxGeometry(width, topY, tread),
-      position: [0, topY / 2, cz]
+      geometry: new THREE.BoxGeometry(width, Math.max(0.001, topY - 0.024), tread),
+      // 段鼻が踏み面を覆う。胴体の天面を段鼻の下面まで下げ、同一平面の重なりによるZ-fightingを防ぐ。
+      position: [0, (topY - 0.024) / 2, cz]
     });
     // 段鼻（踏み面の手前端の張り出し）
     nosingParts.push({
