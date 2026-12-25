@@ -267,5 +267,22 @@ export function buildLayout({ x, z, box, material }) {
     box(loggia.x + i * 1.8, 3.25, loggia.z - 4.15, 0.14, 0.14, 2.6, timber);
   }
   box(loggia.x, 3.25, loggia.z - 2.85, 9.2, 0.18, 0.16, timber);
+  // Suspended planting troughs turn the loggia into a planted retreat.
+  // Keep the entire installation above the existing wall and walking space.
+  const planter = material(0x78644e);
+  const soil = material(0x493d30);
+  const foliage = [material(0x496e48), material(0x73945a), material(0x355b43)];
+  for (const side of [-1, 1]) {
+    const px = loggia.x + side * 3.6;
+    const pz = loggia.z - 4.15;
+    box(px, 3.48, pz, 0.48, 0.30, 2.2, planter);
+    box(px, 3.64, pz, 0.40, 0.025, 2.08, soil);
+    for (let i = 0; i < 5; i++) {
+      const dz = pz + (i - 2) * 0.4;
+      const leaf = box(px + side * 0.10, 3.79, dz,
+        0.38, 0.32, 0.34, foliage[i % foliage.length]);
+      leaf.rotation.z = side * (i % 2 === 0 ? 0.45 : -0.35);
+    }
+  }
   return { partitions, cameraCutaways };
 }
