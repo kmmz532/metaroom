@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 import { createHologram } from 'metaroom/plugins/hologram/index.js';
+import { SPI_QUESTIONS } from './spi-questions.js';
 
 // SPI Quiz: a floating hologram board in room G southwest. Choices are clicked
 // directly on the hologram. Everyone answers each question once; the host
@@ -9,7 +10,6 @@ import { createHologram } from 'metaroom/plugins/hologram/index.js';
 // questions (language and non-language). Reveal shows a large ○ or ×
 // for your own answer with an explanation. Complex game
 // state, so it keeps its own sync instead of shared-exhibits.
-const ANSWERS = [2, 0, 3, 1, 2, 1, 3, 0, 2, 1];
 const ROUND = 10;
 const TIME_LIMIT = 30;
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -32,6 +32,7 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
   let state = { phase: 'idle', level: 1, order: [], index: 0, players: [],
     scores: {}, streaks: {}, answers: {}, timeLeft: TIME_LIMIT };
   const questionId = () => state.order[state.index];
+  const question = () => SPI_QUESTIONS[questionId()];
 
   const hologram = createHologram({
     group, hooks, width: 3.4, height: 2.4, reach: 4.5, accent: '#f4bd68',
@@ -42,17 +43,49 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
     }
   });
 
+  // 回答直後に、本人の視界へ○／×をポップ表示して縮小・フェードさせる。
+  let feedbackSprite = null;
+  let feedbackElapsed = 0;
+  const showFeedback = correct => {
+    if (feedbackSprite) {
+      group.remove(feedbackSprite);
+      feedbackSprite.material.map?.dispose();
+      feedbackSprite.material.dispose();
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    const color = correct ? '#43d69b' : '#ff6078';
+    ctx.fillStyle = correct ? 'rgba(18, 91, 67, 0.9)' : 'rgba(112, 28, 48, 0.9)';
+    ctx.beginPath(); ctx.arc(128, 128, 112, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 20; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (correct) {
+      ctx.beginPath(); ctx.arc(128, 128, 72, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.moveTo(78, 78); ctx.lineTo(178, 178);
+      ctx.moveTo(178, 78); ctx.lineTo(78, 178); ctx.stroke();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false });
+    feedbackSprite = new THREE.Sprite(material);
+    feedbackSprite.position.set(bx, 1.82, bz + 0.12);
+    feedbackSprite.scale.set(1.25, 1.25, 1);
+    feedbackSprite.renderOrder = 100;
+    group.add(feedbackSprite);
+    feedbackElapsed = 0;
+  };
   const draw = () => {
-    const q = questionId();
+    const q = question();
     const inQuestion = state.phase === 'question' || state.phase === 'reveal';
     const answered = state.answers[selfId()] !== undefined;
     const choiceButton = i => {
       const selected = state.answers[selfId()] === i;
       return {
         type: 'button', onClick: () => choose(i),
-        label: `${LETTERS[i]}. ${text('spi.q' + q + '.' + i)}`,
+        label: `${LETTERS[i]}. ${q.choices[i]}`,
         accent: COLORS[i], height: 0.13,
-        tone: state.phase === 'reveal' && ANSWERS[q] === i ? 'success'
+        tone: state.phase === 'reveal' && q.answer === i ? 'success'
           : selected ? 'warning' : 'normal',
         // 選択済みの回答は無効化後も文字を明るく保ち、選択状態を見失わないようにする。
         style: { color: selected ? '#ffffff' : answered ? '#b8cbd8' : '#ffffff' },
@@ -62,13 +95,13 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
     hologram.setContent({ elements: [
       { type: 'text', text: text('spi.title'), size: 'title', align: 'center' },
       { type: 'text', size: 'small', align: 'center', color: '#38e0d0',
-        text: text('spi.status', { index: Math.min(state.index + 1, ROUND), total: ROUND }) },
+        text: text('spi.status', { index: Math.min(state.index + 1, ROUND), total: ROUND }) + (state.phase === 'idle' || state.phase === 'finished' ? '' : ' ・' + question().category) },
       { type: 'text', align: 'center', height: state.phase === 'finished' ? 0.34 : 0.15,
         text: state.phase === 'idle' ? text('spi.howto')
           : state.phase === 'finished' ? text('spi.finished') + '\n' +
               state.players.slice().sort((a, b) => state.scores[b] - state.scores[a])
                 .map((id, i) => `${i + 1}. ${label(id)}  ${state.scores[id]}`).join('\n')
-          : text('spi.q' + q) },
+          : q.question },
       ...(inQuestion ? [
         { type: 'text', size: 'small', align: 'center',
           text: (state.phase === 'reveal' ? text('spi.reveal')
@@ -77,9 +110,8 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
             '   ' + state.players.map(id => `${label(id)} ${state.scores[id]}`).join('   ') },
         ...(state.phase === 'reveal' ? [{
           type: 'text', size: 'title', align: 'center', height: 0.16,
-          color: state.answers[selfId()] === ANSWERS[q] ? '#53c98b' : '#e85d75',
-          text: (state.answers[selfId()] === ANSWERS[q] ? '○ ' : '× ')
-            + text('spi.explain' + q)
+          color: state.answers[selfId()] === q.answer ? '#53c98b' : '#e85d75',
+          text: (state.answers[selfId()] === q.answer ? '○ ' : '× ') + q.explanation
         }] : []),
         { type: 'row', children: [choiceButton(0), choiceButton(1)] },
         { type: 'row', children: [choiceButton(2), choiceButton(3)] }
@@ -102,7 +134,7 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
   };
 
   const pool = () => {
-    const ids = ANSWERS.map((_, i) => i);
+    const ids = SPI_QUESTIONS.map((_, i) => i);
     for (let i = ids.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [ids[i], ids[j]] = [ids[j], ids[i]];
@@ -119,9 +151,9 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
     broadcast();
   };
   const reveal = () => {
-    const q = questionId();
+    const q = question();
     for (const id of state.players) {
-      if (state.answers[id] === ANSWERS[q]) {
+      if (state.answers[id] === q.answer) {
         state.scores[id] += 100 + state.streaks[id] * 20;
         state.streaks[id]++;
       } else state.streaks[id] = 0;
@@ -138,6 +170,7 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
   };
   function choose(i) {
     if (state.phase !== 'question') { next(); return; }
+    showFeedback(question().answer === i);
     if (isHost()) answer(selfId(), i);
     else hooks.emit?.('multiplayer:send', 'spi-quiz:request-answer', { choice: i });
   }
@@ -151,8 +184,21 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
     broadcast();
   }
   hooks.on('frame', dt => {
-    if (!group.visible) return;
-    if (!isHost() || state.phase !== 'question') return;
+    if (feedbackSprite) {
+      feedbackElapsed += dt;
+      const progress = Math.min(1, feedbackElapsed / 0.58);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const scale = 1.25 - eased * 0.98;
+      feedbackSprite.scale.set(scale, scale, 1);
+      feedbackSprite.material.opacity = 1 - progress;
+      if (progress >= 1) {
+        group.remove(feedbackSprite);
+        feedbackSprite.material.map?.dispose();
+        feedbackSprite.material.dispose();
+        feedbackSprite = null;
+      }
+    }
+    if (!group.visible || !isHost() || state.phase !== 'question') return;
     state.timeLeft -= dt;
     if (state.timeLeft <= 0) reveal();
     else if (Math.ceil(state.timeLeft) !== Math.ceil(state.timeLeft + dt)) broadcast();
