@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
 import stairsPlugin, { createStairs, planStairs } from '../src/plugins/stairs/index.js';
 
 test('planStairs auto-steps within climbable height', () => {
@@ -26,16 +27,21 @@ test('createStairs builds steps, railing and colliders', () => {
 
 
 test('both handrails share one draw-call mesh and stairs can be disposed safely', () => {
-  const parent = new (await import('three')).Group();
+  const parent = new THREE.Group();
   const s = createStairs({ height: 2.8, width: 1, railing: 'both', runner: true });
   parent.add(s.group);
   const rails = s.group.children.filter((c) => c.name === 'stairs-rails');
   assert.equal(rails.length, 1, 'left and right handrails share one mesh');
   assert.ok(s.group.children.length <= 7, `batched stairs should use at most 7 meshes, got ${s.group.children.length}`);
   const geometries = s.group.children.map((c) => c.geometry);
+  const disposed = geometries.map(() => 0);
+  geometries.forEach((geometry, index) => {
+    const originalDispose = geometry.dispose.bind(geometry);
+    geometry.dispose = () => { disposed[index]++; originalDispose(); };
+  });
   s.dispose();
   assert.equal(s.group.parent, null);
-  for (const geometry of geometries) assert.equal(geometry.dispose, geometry.dispose);
+  assert.ok(disposed.every((count) => count === 1), 'each merged geometry is disposed exactly once');
   assert.doesNotThrow(() => s.dispose(), 'dispose is idempotent');
 });
 
