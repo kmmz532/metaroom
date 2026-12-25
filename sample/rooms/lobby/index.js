@@ -376,9 +376,8 @@ export function createLobby(room, half, ceiling) {
   });
   group.add(stairs.group);
   colliders.push(...stairs.colliders);
-  const railX = STAIR.centerX - STAIR.width / 2;
-  rod(railX, 0.5, STAIR.southEdge + 0.08, 0.05, 0.06, 1.0, dark, 12);
-  add(new THREE.SphereGeometry(0.075, 16, 12), railX, 1.05, STAIR.southEdge + 0.08, bronze);
+  // 手すり・支柱・端部装飾は階段プラグインに一本化する。
+  // 以前のロビー独自支柱はプラグインの支柱と重複していた。
   // 2階の床スラブ（下面は梁付き）
   for (const f of [MEZZANINE, LANDING]) {
     const w = f.maxX - f.minX, d = f.maxZ - f.minZ;
