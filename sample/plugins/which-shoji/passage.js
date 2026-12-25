@@ -10,7 +10,8 @@ export function createPassage({ walkTo, reach, sound }) {
   let phase = '', time = 0;
   const enter = next => { phase = next; time = 0; };
   return {
-    walking: () => phase === 'approach' || phase === 'through' || phase === 'arrive',
+    // Keep the frame loop alive during reach/open too; otherwise the door animation never advances in idle rendering.
+    walking: () => Boolean(phase),
     leave: (entrance, approach, through) => dt => {
       const door = entrance();
       if (!door) { enter(''); return true; }
