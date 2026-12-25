@@ -26,6 +26,7 @@ test('the entrance opens before anyone walks through it and closes behind them',
   let steps = 0;
   while (!leave(1 / 60)) {
     outer.update(1 / 60);
+    assert.equal(passage.walking(), true, 'the portal must keep frames running during reach/open as well as walking');
     if (at.z < .9) assert.ok(outer.leaf.position.x < -.6, 'the door is open while walking through');
     assert.ok(++steps < 400);
   }
