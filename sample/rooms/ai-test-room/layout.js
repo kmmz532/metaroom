@@ -259,5 +259,13 @@ export function buildLayout({ x, z, box, material }) {
       box(room.x, 3.10, room.z + side * 5.43, 10.86, 0.08, 0.025, brass);
     }
   }
+  // Room L becomes a sheltered loggia: open the view above the solid
+  // perimeter with a timber trellis, while leaving the walking area clear.
+  const timber = material(0x79583e);
+  const loggia = ROOMS.L;
+  for (let i = -2; i <= 2; i++) {
+    box(loggia.x + i * 1.8, 3.25, loggia.z - 4.15, 0.14, 0.14, 2.6, timber);
+  }
+  box(loggia.x, 3.25, loggia.z - 2.85, 9.2, 0.18, 0.16, timber);
   return { partitions, cameraCutaways };
 }
