@@ -327,9 +327,9 @@ host.menu.add('tools', () => [
 // キー操作は createPlayer が行う。部屋のパネルやチャットを開いている間は渡さず、Enter でチャットを開く
 hooks.guard('input:keydown', (e) => {
   if (roomDialog.open || isChatOpen()) return false;
-  if (e.code !== 'Enter' || e.repeat || dialog.isDialogOpen() || e.target.closest?.('input, textarea')) return true;
+  if (e.code !== 'Enter' || e.repeat || dialog.isDialogOpen() || e.target.closest?.('input, textarea') || typeof chatUi?.overlay?.open !== 'function') return true;
   e.preventDefault();
-  chatUi?.overlay?.open?.();
+  chatUi.overlay.open();
   return false;
 });
 
