@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
 import { createHologram } from 'metaroom/plugins/hologram/index.js';
-import { SPI_QUESTIONS } from './spi-questions.js';
+import { SPI_QUESTIONS, createSpiQuestionOrder } from './spi-questions.js';
 
 // SPI Quiz: a floating hologram board in room G southwest. Choices are clicked
 // directly on the hologram. Everyone answers each question once; the host
@@ -133,14 +133,7 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
     if (connected() && isHost()) hooks.emit?.('multiplayer:send', 'spi-quiz:state', state);
   };
 
-  const pool = () => {
-    const ids = SPI_QUESTIONS.map((_, i) => i);
-    for (let i = ids.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [ids[i], ids[j]] = [ids[j], ids[i]];
-    }
-    return ids;
-  };
+  const pool = () => createSpiQuestionOrder();
   const start = level => {
     if (!isHost()) { hooks.emit?.('multiplayer:send', 'spi-quiz:request-start', { level }); return; }
     const players = [...new Set([selfId(), ...(connected() ? mp().members() : [])])];
