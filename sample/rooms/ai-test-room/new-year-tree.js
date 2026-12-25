@@ -739,14 +739,14 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
     }
     if (snowfall) {
       for (let i = 0; i < SNOW_COUNT; i++) {
-        snowPositions[i * 3 + 1] -= dt * (0.35 + (i % 5) * 0.07);
-        snowPositions[i * 3] += Math.sin(time * 1.3 + i) * dt * 0.12;
+        snowPositions[i * 3 + 1] -= frameDelta * (0.35 + (i % 5) * 0.07);
+        snowPositions[i * 3] += Math.sin(time * 1.3 + i) * frameDelta * 0.12;
         if (snowPositions[i * 3 + 1] < 0) snowPositions[i * 3 + 1] = 5.5;
       }
       snowGeometry.attributes.position.needsUpdate = true;
     }
     if (opening > 0) {
-      opening = Math.max(0, opening - dt / 3.2);
+      opening = Math.max(0, opening - frameDelta / 3.2);
       const lift = Math.sin(Math.min(1, (1 - opening) * 2.2) * Math.PI / 2);
       golden.lid.position.y = 0.42 + lift * 0.55;
       golden.lid.rotation.z = lift * 0.7;
@@ -757,12 +757,12 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
     }
     if (bigBell.rotation.z !== 0) bigBell.rotation.z *= Math.max(0, 1 - dt * 2.4);
     if (burstLife > 0) {
-      burstLife -= dt;
+      burstLife -= frameDelta;
       for (let i = 0; i < BURST_COUNT; i++) {
-        burstVelocity[i * 3 + 1] -= dt * 3.4;
-        burstPositions[i * 3] += burstVelocity[i * 3] * dt;
-        burstPositions[i * 3 + 1] += burstVelocity[i * 3 + 1] * dt;
-        burstPositions[i * 3 + 2] += burstVelocity[i * 3 + 2] * dt;
+        burstVelocity[i * 3 + 1] -= frameDelta * 3.4;
+        burstPositions[i * 3] += burstVelocity[i * 3] * frameDelta;
+        burstPositions[i * 3 + 1] += burstVelocity[i * 3 + 1] * frameDelta;
+        burstPositions[i * 3 + 2] += burstVelocity[i * 3 + 2] * frameDelta;
       }
       burstGeometry.attributes.position.needsUpdate = true;
       burst.material.opacity = Math.max(0, Math.min(1, burstLife));
