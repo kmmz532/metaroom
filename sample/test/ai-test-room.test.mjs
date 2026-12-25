@@ -799,7 +799,7 @@ test('AIルームの壁は三人称カメラ用のカット情報を持つ', () 
 });
 
 test('present omikuji draws every tier with category grades', async () => {
-  const { drawFortune, isValidFortune } = await import('../rooms/ai-test-room/new-year-tree.js');
+  const { drawFortune, isValidFortune, normalizeCollection, getSeasonCountdown } = await import('../rooms/ai-test-room/new-year-tree.js');
   assert.equal(drawFortune(() => 0).id, 'daikichi');
   assert.equal(drawFortune(() => 0.999).id, 'kyo');
   const sample = drawFortune(() => 0.2);
@@ -808,6 +808,14 @@ test('present omikuji draws every tier with category grades', async () => {
   assert.equal(isValidFortune({ ...sample, luckyItem: 6 }), false);
   assert.equal(isValidFortune({ ...sample, message: -1 }), false);
   assert.equal(isValidFortune(null), false);
+  assert.deepEqual(normalizeCollection({ drawn: 12, daikichi: 4, tiers: ['kyo', 'kyo', 'unknown', 'daikichi'] }), {
+    drawn: 12, daikichi: 4, tiers: ['daikichi', 'kyo']
+  });
+  assert.deepEqual(normalizeCollection({ drawn: -1, daikichi: 99, tiers: 'invalid' }), {
+    drawn: 0, daikichi: 0, tiers: []
+  });
+  assert.deepEqual(getSeasonCountdown(new Date(2026, 11, 25)), { christmas: 0, newYear: 7 });
+  assert.deepEqual(getSeasonCountdown(new Date(2027, 0, 1)), { christmas: 358, newYear: 0 });
   const seen = new Set();
   for (let i = 0; i < 2000; i++) {
     const fortune = drawFortune();
