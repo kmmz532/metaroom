@@ -59,7 +59,7 @@ export function createCharacter({
     player: actor,
     playFootstep: onStep,
     sitting: { state: sitState, standUp: () => sitting.standUp() },
-    advanceGait: (dt, speed) => gait.advance(dt, speed),
+    advanceGait: (dt, speed, slope) => gait.advance(dt, speed, slope),
     ...movementOptions
   });
   const sitting = createSitting({
@@ -121,6 +121,7 @@ export function createCharacter({
   let received = null; // 最後に届いた状態 { position, heading, pose, action, at, time }
   let shown = null; // 表示している状態 { pose, action, age }。届いたものより少し遅れる
   let shownAt = now();
+  let remoteSlope = 0; // 届いた位置の上下から推定した勾配（slope が届かない相手用）
   let realtimeFollow = false;
   const playback = createPlayback({ now });
   const footsteps = {};
@@ -138,7 +139,9 @@ export function createCharacter({
     actor.position.copy(from.position).lerp(to.position, k);
     actor.rotation.y = from.heading + wrapAngle(to.heading - from.heading) * k;
     const pose = from.pose && to.pose ? from.pose.map((v, i) => (i === 7 ? v + phaseStep(v, to.pose[7]) * k : v + (to.pose[i] - v) * k)) : from.pose;
-    shown = { pose, action: from.action, age };
+    const horizontal = Math.hypot(to.position.x - from.position.x, to.position.z - from.position.z);
+    const segmentSlope = jump || horizontal < 0.02 ? 0 : THREE.MathUtils.clamp((to.position.y - from.position.y) / horizontal, -1, 1);
+    shown = { pose, action: from.action, age, slope: segmentSlope };
     shownAt = now();
   }
   // 歩行の位相は進む方へ変える。半周を超えて進んだ分を、逆向きの動きにしない
@@ -151,6 +154,7 @@ export function createCharacter({
     const current = realtime ? playback.advanceTo() : playback.advance(dt);
     if (!current) return;
     show(current.from, current.to, current.mix, current.age);
+    remoteSlope = THREE.MathUtils.damp(remoteSlope, shown?.slope ?? 0, 7, dt);
     for (const { action, pose, time } of current.advanced) {
       const side = nextRemoteFootstep(footsteps, action?.steps, time);
       if (side !== null) onStep(pose?.[5] ?? 0, side);
@@ -166,8 +170,10 @@ export function createCharacter({
     return gait.pose(sitState.blend, crouchBlend, deepCrouchBlend, proneBlend);
   }
   function action() {
-    if (shown) return shown.action;
+    // slope は階段の動き用。届いていればそれを、なければ位置から推定した勾配を使う
+    if (shown) return { ...shown.action, slope: Number.isFinite(shown.action?.slope) ? shown.action.slope : remoteSlope };
     return {
+      slope: gait.state.slope,
       steps: Math.floor(gait.state.cycle / Math.PI) >>> 0,
       id: emote.id,
       params: emote.params,

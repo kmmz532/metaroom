@@ -419,6 +419,7 @@ export function createPlayer(
       deep: movement.state.deepCrouchBlend,
       prone: movement.state.proneBlend,
       tuck: movement.jumpTuck(),
+      slope: gait.state.slope,
       floor: !!sitState.seat?.floor,
       hipY: hipY(),
       height: avatar.height,

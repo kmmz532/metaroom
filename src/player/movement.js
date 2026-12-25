@@ -14,7 +14,7 @@
 //   sitting: { state, standUp() }  state は { active, phase, seat, seatPos, front }
 //   canChangePosture(): 姿勢を変えられるか / canLieDown(): うつ伏せになれるか
 //   canStandFromProne(): 省略可。ジャンプのキーでうつ伏せから起きられるか
-//   advanceGait(dt, speed) / playFootstep(volume, side) / showToast(text) / t(key, values)
+//   advanceGait(dt, speed, slope) / playFootstep(volume, side) / showToast(text) / t(key, values)
 //   hooks: フック（player:speed） / controllers: movement の登録先（移動を引き受ける動き）
 import * as THREE from 'three';
 import { resolveColliderXZ } from '../physics/collision.js';
@@ -329,6 +329,7 @@ export function createMovement(ctx) {
     }
     tmpMove.divideScalar(Math.max(moveLen, 1));
     const speed = (move.speed ?? currentMoveSpeed(dt)) * Math.min(moveLen, 1);
+    const beforeY = player.position.y;
     player.position.addScaledVector(tmpMove, speed * dt);
     resolveCollisions(player.position, player.position.y, null, false, false, jump.active ? 0 : STEP_HEIGHT);
     // 段に踏み込んだその場で、横の速さに比例して体を持ち上げる／下ろす。
@@ -337,7 +338,9 @@ export function createMovement(ctx) {
     // 向きを移動方向へ滑らかに回す（1人称はカメラの向きに合わせる）
     const targetRot = view.firstPerson() ? yaw : Math.atan2(tmpMove.x, tmpMove.z);
     player.rotation.y = dampHeading(player.rotation.y, targetRot, dt, move.turnRate ?? 12);
-    if (!jump.active) ctx.advanceGait(dt, speed);
+    // 勾配（横に進んだ距離に対する高さの変化）を姿勢側へ渡し、階段の動きにする
+    const slope = jump.active || speed * dt <= 0 ? 0 : THREE.MathUtils.clamp((player.position.y - beforeY) / (speed * dt), -1, 1);
+    if (!jump.active) ctx.advanceGait(dt, speed, slope);
     return true;
   }
 

@@ -69,20 +69,39 @@ function sampleGait(keysList, u, peak) {
   }
   return keysList[keysList.length - 1][1];
 }
+// 勾配（進んだ距離に対する高さの変化。上りが正）を、階段の動きの強さ 0〜1 にする。
+// カジノの階段（1段約11.8cm・踏み面30cm）は勾配約0.39で、強さ約0.65になる
+export const slopeAmount = (slope) => THREE.MathUtils.clamp(Math.abs(Number(slope) || 0) / 0.6, 0, 1);
 // runAmt: 0 で歩行、1 で走行。sprintAmt: 走行の強さ（小走り 0 〜 全力 1）
-export function legAngles(u, runAmt, sprintAmt) {
+// slope: 勾配。上りでは遊脚期に股関節と膝を大きく振り上げて段を越え、
+// 下りでは立脚期に膝を曲げて衝撃を受け、遊脚の振り上げは控えめにする
+export function legAngles(u, runAmt, sprintAmt, slope = 0) {
   const hipPeak = THREE.MathUtils.lerp(42, 60, sprintAmt);
   const kneePeak = THREE.MathUtils.lerp(90, 110, sprintAmt);
-  const hip = THREE.MathUtils.lerp(
+  let hip = THREE.MathUtils.lerp(
     sampleGait(GAIT_KEYS.walk.hip, u, 0),
     sampleGait(GAIT_KEYS.run.hip, u, hipPeak),
     runAmt
   );
-  const knee = THREE.MathUtils.lerp(
+  let knee = THREE.MathUtils.lerp(
     sampleGait(GAIT_KEYS.walk.knee, u, 0),
     sampleGait(GAIT_KEYS.run.knee, u, kneePeak),
     runAmt
   );
+  const amt = slopeAmount(slope);
+  if (amt > 0) {
+    // 遊脚期（u 0.5〜1）の山。着地（u=1）では 0 に戻る
+    const swing = Math.max(0, Math.sin(Math.PI * (u - 0.5) * 2)) ** 1.5;
+    // 立脚期（u 0〜0.5）の山
+    const stance = Math.max(0, Math.sin(Math.PI * u * 2)) ** 1.5;
+    if (slope > 0) {
+      hip += 26 * amt * swing;
+      knee += 48 * amt * swing;
+    } else {
+      hip += 8 * amt * stance;
+      knee += 22 * amt * stance + 10 * amt * swing;
+    }
+  }
   return { hip: hip * DEG, knee: knee * DEG };
 }
 // 右脚でボールを蹴る動き（phase は0〜1）。脚を後ろへ引き、KICK_CONTACT で足がボールに当たり、前へ振り抜いて戻す
@@ -126,18 +145,20 @@ export const SIT_POSE = {
 // ---- 歩行の位相と、歩く・走る・全力の混ぜ具合 ----
 // onStep(runBlend, side) は片足が着くたびに呼ぶ（足音に使う）
 export function createGait({ onStep = () => {} } = {}) {
-  const state = { cycle: 0, walk: 0, run: 0, sprint: 0, speed: 0 };
+  const state = { cycle: 0, walk: 0, run: 0, sprint: 0, speed: 0, slope: 0 };
   return {
     state,
     pose(sit = 0, crouch = 0, deep = 0, prone = 0) {
       return [sit, crouch, deep, prone, state.walk, state.run, state.sprint, state.cycle];
     },
     reset() {
-      Object.assign(state, { cycle: 0, walk: 0, run: 0, sprint: 0, speed: 0 });
+      Object.assign(state, { cycle: 0, walk: 0, run: 0, sprint: 0, speed: 0, slope: 0 });
     },
     // 1周期（2歩）で進む距離は速いほど長くなる
-    advance(dt, speed) {
+    // slope は今の勾配（上りが正）。段に踏み込んだ瞬間に跳ねないよう滑らかに追う
+    advance(dt, speed, slope = 0) {
       state.speed = speed;
+      state.slope = THREE.MathUtils.damp(state.slope, THREE.MathUtils.clamp(Number(slope) || 0, -1, 1), 7, dt);
       const stride = 0.9 + 0.4 * speed;
       const before = Math.floor(state.cycle / Math.PI);
       state.cycle += dt * speed * ((Math.PI * 2) / stride);
@@ -146,6 +167,7 @@ export function createGait({ onStep = () => {} } = {}) {
     },
     // 歩いているか（walking）と今の速さ（speed、m/s）から、それぞれの混ぜ具合を滑らかに変える
     blend(dt, walking, speed) {
+      if (!walking) state.slope = THREE.MathUtils.damp(state.slope, 0, 7, dt);
       state.walk = THREE.MathUtils.damp(state.walk, walking ? 1 : 0, 10, dt);
       state.run = THREE.MathUtils.damp(state.run, THREE.MathUtils.smoothstep(speed, 2.4, 2.9), 6, dt);
       state.sprint = THREE.MathUtils.damp(state.sprint, THREE.MathUtils.smoothstep(speed, 3.0, 4.2), 6, dt);
@@ -480,11 +502,12 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   if (!rig) return;
   resetExtremities(rig);
   const u = (((phase / (Math.PI * 2)) % 1) + 1) % 1;
-  const l = legAngles(u, runAmt, sprintAmt);
-  const r = legAngles((u + 0.5) % 1, runAmt, sprintAmt);
+  const slope = THREE.MathUtils.clamp(Number(context.slope) || 0, -1, 1) * walkAmt * (1 - sitAmt);
+  const l = legAngles(u, runAmt, sprintAmt, slope);
+  const r = legAngles((u + 0.5) % 1, runAmt, sprintAmt, slope);
   // 腕は反対側の脚と同じ向きに振る（左脚が後ろへ蹴り出すときに左腕が前）
   // 小走りでは歩くときに近い腕の振り方にし、全力に近づくほど大きく振る
-  const armAmp = THREE.MathUtils.lerp(14, THREE.MathUtils.lerp(14, 42, sprintAmt), runAmt) * DEG;
+  const armAmp = THREE.MathUtils.lerp(14 + (slope > 0 ? 10 * slopeAmount(slope) : 0), THREE.MathUtils.lerp(14, 42, sprintAmt), runAmt) * DEG;
   const armL = armAmp * Math.cos(Math.PI * 2 * (u - 0.45));
   const armR = -armL;
   const elbow = THREE.MathUtils.lerp(12, THREE.MathUtils.lerp(30, 90, sprintAmt), runAmt) * DEG;
@@ -576,14 +599,16 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   // 走るときは上体を前へ傾ける（小走り約5°、全力約20°）。
   // 背骨と胸のボーンに分けて背中を丸め、体全体は少しだけ傾ける。ボーンがなければ体全体を傾ける
   const runLean = THREE.MathUtils.lerp(5, 20, sprintAmt) * DEG * runAmt * walkAmt * (1 - sitAmt);
+  // 階段では上りで前へ傾け、下りでは少し起こす
+  const stairLean = (slope > 0 ? 13 * slopeAmount(slope) : -4 * slopeAmount(slope)) * DEG;
   // 床に座ったときは、手を膝に置くように上体を少し前へ傾ける
-  const lean = (runLean + (sit.lean || 0) * sitAmt + body.lean) * (1 - proneAmt) * (1 - recline);
+  const lean = (runLean + stairLean + (sit.lean || 0) * sitAmt + body.lean) * (1 - proneAmt) * (1 - recline);
   const spineShare = rig.chest ? 0.45 : 0.8;
   // 背骨は脚と回転の向きが逆で、正の回転で前へ曲がる
   if (rig.spine) setJoint(rig.spine, lean * spineShare);
   if (rig.chest) setJoint(rig.chest, lean * 0.35);
   if (rig.torsoPivot) rig.torsoPivot.rotation.set(lean, 0, 0);
-  const standingTilt = rig.spine ? runLean * 0.2 : runLean * 0.8;
+  const standingTilt = rig.spine ? (runLean + stairLean) * 0.2 : (runLean + stairLean) * 0.8;
   const tilt = proneMix(standingTilt, 88, -88);
   root.rotation.x = tilt;
   // 腰を支点にして体を倒し、頭と足を前後に伸ばす
