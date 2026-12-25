@@ -5,7 +5,7 @@ import { createHotelTouchUi } from '../sample/plugins/night-hotel/api/touch-ui.j
 
 function makeNode() {
   return {
-    children: [], listeners: new Map(), attributes: {},
+    children: [], listeners: new Map(), attributes: {}, dataset: {},
     append(...nodes) { this.children.push(...nodes); },
     addEventListener(type, listener) { this.listeners.set(type, listener); },
     setAttribute(name, value) { this.attributes[name] = value; },
