@@ -329,3 +329,21 @@ test('loading machine inputs rejects unavailable or unsupported items without co
   assert.equal(loadMachineInputFromInventory(state, 'press', 'metal-ingot', 0), false);
   assert.equal(state.inventory['metal-ingot'], 1);
 });
+
+
+test('mining rejects unsafe inventory values without changing them', () => {
+  const state = createFactoryState();
+  state.inventory['raw-ore'] = Number.MAX_SAFE_INTEGER;
+  assert.equal(mineOre(state), false);
+  assert.equal(state.inventory['raw-ore'], Number.MAX_SAFE_INTEGER);
+  state.inventory['raw-ore'] = Number.MAX_SAFE_INTEGER - 1;
+  assert.equal(mineOre(state), true);
+  assert.equal(state.inventory['raw-ore'], Number.MAX_SAFE_INTEGER);
+});
+
+test('conveyor loading rejects corrupted inventory counts without consuming them', () => {
+  const state = createFactoryState();
+  state.inventory['raw-ore'] = Number.MAX_SAFE_INTEGER + 1;
+  assert.equal(loadOreOntoConveyor(state, 0), false);
+  assert.equal(state.inventory['raw-ore'], Number.MAX_SAFE_INTEGER + 1);
+});
