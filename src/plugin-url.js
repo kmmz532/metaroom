@@ -99,11 +99,16 @@ export function normalizePluginsOption(plugins = []) {
   const exclude = plugins.exclude ?? [];
   if (!Array.isArray(exclude) || exclude.some((id) => typeof id !== 'string' || !id.trim()))
     throw new Error('createMetaroom: plugins.exclude はプラグインid（文字列）の配列で指定してください');
+  if (plugins.defaults !== undefined && typeof plugins.defaults !== 'boolean')
+    throw new Error('createMetaroom: plugins.defaults は true か false で指定してください');
+  const options = plugins.options ?? {};
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw new Error('createMetaroom: plugins.options は { プラグインid: 設定 } のオブジェクトで指定してください');
   return {
     load,
     exclude: [...new Set(exclude.map((id) => id.trim()))],
     defaults: plugins.defaults ?? true,
-    options: plugins.options ?? {}
+    options
   };
 }
 

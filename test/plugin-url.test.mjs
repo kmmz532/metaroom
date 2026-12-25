@@ -175,6 +175,10 @@ test('plugins指定は配列形と { load, exclude } 形の両方を受け付け
   assert.throws(() => normalizePluginsOption({ excludes: [] }), /不明な項目/);
   assert.throws(() => normalizePluginsOption({ exclude: [1] }), /plugins\.exclude/);
   assert.throws(() => normalizePluginsOption('chat'), /plugins は/);
+  // 文字列の 'false' は truthy なので、黙って既定プラグインが入らないよう弾く
+  assert.throws(() => normalizePluginsOption({ defaults: 'false' }), /plugins\.defaults/);
+  assert.throws(() => normalizePluginsOption({ options: [] }), /plugins\.options/);
+  assert.throws(() => normalizePluginsOption({ options: 'chat' }), /plugins\.options/);
 });
 
 test('excludeしたプラグインは登録できず、既定一覧からは黙って外れる', async () => {
