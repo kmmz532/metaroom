@@ -113,11 +113,11 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       ctx.fillStyle = '#e1f5ff'; ctx.textAlign = 'center';
       ctx.font = 'bold 48px sans-serif'; ctx.fillText('Shadow Relay', w / 2, 58);
       ctx.font = '28px sans-serif';
-      ctx.fillText('Record 8 seconds on one pad.', w / 2, 116);
-      ctx.fillText('Stand on the other during replay.', w / 2, 158);
-      ctx.fillText('Hold 1s / Amber: you / Blue: echo', w / 2, 200);
+      ctx.fillText('片方の床で8秒間記録', w / 2, 116);
+      ctx.fillText('再生中にもう片方の床へ', w / 2, 158);
+      ctx.fillText('1秒維持 / 橙：自分 / 青：分身', w / 2, 200);
       ctx.font = '22px sans-serif';
-      ctx.fillText('Gold: rewind / Violet: speed', w / 2, 235);
+      ctx.fillText('金：巻き戻し / 紫：速度', w / 2, 235);
     }) }));
   sign.position.set(x + 17.85, 1.65, origin.z);
   sign.rotation.y = -Math.PI / 2;
@@ -129,7 +129,8 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     ctx.fillStyle = '#142c40'; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = label === 'SOLVED' ? '#80ffb0' : '#e1f5ff';
     ctx.font = 'bold 48px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(label, w / 2, 82);
+    const display = label.replace('READY', '準備完了').replace('PAUSED', '一時停止').replace('RECORD ', '記録 ').replace('REPLAY', '再生').replace('HOLD ', '維持 ').replace('SOLVED', '成功');
+    ctx.fillText(display, w / 2, 82);
   })]));
   const status = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45),
     new THREE.MeshBasicMaterial({ map: faces.get('READY') }));
@@ -140,8 +141,8 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   const showStatus = label => { status.material.map = faces.get(label); };
   exhibit('ai-test-shadow-relay', () => ({
     target: origin, reach: 1.4, name: 'Shadow Relay',
-    verb: phase === 'record' ? 'Recording ' + Math.ceil(duration - elapsed) + 's / Restart' :
-      phase === 'won' ? 'Solved! Play again' : phase === 'replay' ? 'Restart recording' : 'Record 8s',
+    verb: phase === 'record' ? '記録中：残り ' + Math.ceil(duration - elapsed) + '秒 / 再記録' :
+      phase === 'won' ? '成功！もう一度' : phase === 'replay' ? '再記録' : '8秒間記録',
     run: start
   }));
   // Let visitors rehearse the timing without recording the same route again.
@@ -149,7 +150,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     if (phase !== 'replay' && phase !== 'won') return null;
     return {
       target: { x: origin.x + 1.5, z: origin.z },
-      reach: 0.65, name: 'Shadow Relay / Replay', verb: 'Rewind echo',
+      reach: 0.65, name: 'Shadow Relay / Replay', verb: '分身を巻き戻す',
       run: () => {
         if ((phase !== 'replay' && phase !== 'won') || !inside(localPlayer?.group?.position)) return;
         phase = 'replay'; elapsed = 0; cursor = 0; held = 0;
@@ -170,7 +171,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     if (phase !== 'replay' && phase !== 'won') return null;
     return {
       target: { x: origin.x - 1.5, z: origin.z }, reach: 0.65,
-      name: 'Echo speed: ' + rates[rateIndex] + 'x', verb: 'Change speed',
+      name: '分身の速度：' + rates[rateIndex] + 'x', verb: '速度変更',
       run: () => {
         if ((phase !== 'replay' && phase !== 'won') || !inside(localPlayer?.group?.position)) return;
         rateIndex = (rateIndex + 1) % rates.length;
