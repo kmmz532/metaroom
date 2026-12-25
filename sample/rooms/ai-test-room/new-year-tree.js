@@ -22,6 +22,15 @@ const GRADES = ['◎', '○', '△', '×'];
 const LIGHT_MODES = 4;
 const BELL_GOAL = 108;
 
+export function isValidFortune(fortune) {
+  return Boolean(fortune && FORTUNES.some(entry => entry.id === fortune.id)
+    && Array.isArray(fortune.grades) && fortune.grades.length === CATEGORIES.length
+    && fortune.grades.every(grade => GRADES.includes(grade))
+    && Number.isInteger(fortune.luckyItem) && fortune.luckyItem >= 0 && fortune.luckyItem < 6
+    && Number.isInteger(fortune.luckyColor) && fortune.luckyColor >= 0 && fortune.luckyColor < 6
+    && Number.isInteger(fortune.message) && fortune.message >= 0 && fortune.message < 4);
+}
+
 export function drawFortune(random = Math.random) {
   const total = FORTUNES.reduce((sum, fortune) => sum + fortune.weight, 0);
   let roll = random() * total;
@@ -524,6 +533,20 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   burst.visible = false;
   tree.add(burst);
   let burstLife = 0;
+  const scheduledTimeouts = new Set();
+  const schedule = (callback, delay) => {
+    const timer = setTimeout(() => {
+      scheduledTimeouts.delete(timer);
+      callback();
+    }, delay);
+    scheduledTimeouts.add(timer);
+    return timer;
+  };
+  const cancelSchedule = timer => {
+    clearTimeout(timer);
+    scheduledTimeouts.delete(timer);
+  };
+
   const celebrate = (originY = 1.2, palette = baubleColors) => {
     for (let i = 0; i < BURST_COUNT; i++) {
       burstPositions[i * 3] = 0; burstPositions[i * 3 + 1] = originY; burstPositions[i * 3 + 2] = 1.2;
@@ -543,18 +566,6 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
 
   // Light colour modes, shared with everyone in the room.
   let lightMode = 0, snowfall = true, goldenTree = false;
-  const lightColor = (index, time) => {
-    if (goldenTree) return new THREE.Color().setHSL(0.12, 0.9, 0.55 + 0.2 * Math.sin(time * 3 + index));
-    if (lightMode === 1) return new THREE.Color().setHSL((index / LIGHT_COUNT + time * 0.08) % 1, 0.85, 0.6);
-    if (lightMode === 2) return new THREE.Color(index % 2 ? 0xffffff : 0xe23b4e);
-    if (lightMode === 3) {
-      const flicker = 0.45 + 0.3 * Math.sin(time * 7 + lightSpots[index].phase * 5);
-      return new THREE.Color(1, 0.72, 0.38).multiplyScalar(flicker);
-    }
-    const palette = [0xffd95e, 0xff9e5e, 0xfff2c8, 0xff7a6b];
-    return new THREE.Color(palette[index % palette.length])
-      .multiplyScalar(0.75 + 0.45 * Math.sin(time * 2.4 + lightSpots[index].phase));
-  };
   shared.bind('new-year-tree', state => {
     lightMode = state.lightMode % LIGHT_MODES;
     snowfall = state.snowfall;
@@ -565,9 +576,10 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   let opening = 0;
   const fanfare = big => {
     const notes = big ? [523, 659, 784, 1047, 1319, 1568] : [659, 784, 988];
-    notes.forEach((frequency, i) => setTimeout(() => tone(frequency, 0.4, 0.08, 'triangle'), i * 130));
+    notes.forEach((frequency, i) => schedule(() => tone(frequency, 0.4, 0.08, 'triangle'), i * 130));
   };
   const applyFortune = fortune => {
+    if (!isValidFortune(fortune)) return false;
     latest = fortune;
     opening = 1;
     slip.visible = true;
@@ -582,8 +594,9 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
     if (fortune.id === 'daikichi') celebrate(1.1);
     if (collection.tiers.length >= FORTUNES.length && !goldenTree) {
       goldenTree = true;
-      setTimeout(() => celebrate(4.6, [0xffd95e, 0xe8b93c, 0xfff2c8]), 700);
+      schedule(() => celebrate(4.6, [0xffd95e, 0xe8b93c, 0xfff2c8]), 700);
     }
+    return true;
   };
   const openPresent = () => {
     if (opening > 0) return;
@@ -605,31 +618,43 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   const makeWish = (wishIndex, fromRemote = false) => {
     addEma(wishIndex);
     tone(880, 0.3, 0.06, 'triangle');
-    setTimeout(() => tone(1175, 0.35, 0.06, 'triangle'), 140);
+    schedule(() => tone(1175, 0.35, 0.06, 'triangle'), 140);
     if (!fromRemote && connected())
       hooks.emit?.('multiplayer:send', 'new-year-tree:wish', { wish: wishIndex });
   };
 
   hooks.on('multiplayer:event', (name, data, { id }) => {
     if (!connected()) return;
-    if (isHost()) {
-      if (!mp().members().includes(id)) return;
-      if (name === 'new-year-tree:request-draw') openPresent();
-    } else if (id === mp().hostId() && name === 'new-year-tree:fortune'
-      && data && FORTUNES.some(f => f.id === data.id) && Array.isArray(data.grades)) {
-      applyFortune(data);
+    const multiplayer = mp();
+    const senderIsHost = id === multiplayer.hostId();
+    const senderIsMember = multiplayer.members().includes(id);
+    if (name === 'new-year-tree:request-draw') {
+      if (isHost() && senderIsMember) openPresent();
+      return;
     }
-    if (name === 'new-year-tree:bell' && Number.isInteger(data?.count)) {
-      bellCount = Math.max(0, Math.min(BELL_GOAL, data.count)) - 1;
+    if (name === 'new-year-tree:fortune') {
+      if (!isHost() && senderIsHost && isValidFortune(data)) applyFortune(data);
+      return;
+    }
+    if (!senderIsHost && !senderIsMember) return;
+    if (name === 'new-year-tree:bell' && Number.isInteger(data?.count)
+      && data.count >= 1 && data.count <= BELL_GOAL) {
+      bellCount = data.count - 1;
       ringBell(true);
+    } else if (name === 'new-year-tree:wish'
+      && Number.isInteger(data?.wish) && data.wish >= 0 && data.wish < 6) {
+      makeWish(data.wish, true);
     }
-    if (name === 'new-year-tree:wish' && Number.isInteger(data?.wish)) makeWish(data.wish, true);
   });
 
   // Jingle Bells on the audio plugin's tone voice.
-  let musicTimer = null;
+  let musicTimers = [];
   const playMusic = () => {
-    if (musicTimer) { clearTimeout(musicTimer); musicTimer = null; return; }
+    if (musicTimers.length) {
+      musicTimers.forEach(cancelSchedule);
+      musicTimers = [];
+      return;
+    }
     const melody = [
       [659, 1], [659, 1], [659, 2], [659, 1], [659, 1], [659, 2],
       [659, 1], [784, 1], [523, 1.5], [587, 0.5], [659, 4],
@@ -638,11 +663,11 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
     ];
     let at = 0;
     for (const [frequency, beats] of melody) {
-      const delay = at;
-      musicTimer = setTimeout(() => tone(frequency, 0.32, 0.07, 'triangle'), delay);
+      const timer = schedule(() => tone(frequency, 0.32, 0.07, 'triangle'), at);
+      musicTimers.push(timer);
       at += beats * 300;
     }
-    musicTimer = setTimeout(() => { musicTimer = null; }, at);
+    musicTimers.push(schedule(() => { musicTimers = []; }, at));
   };
 
   const front = { x: bx, z: bz + 2.6 };
@@ -679,19 +704,39 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   exhibit('ai-test-new-year-tree-music', () => ({
     target: { x: bx, z: bz + 2.6 }, reach: 1.7,
     name: text('newYearTree.music'),
-    verb: text(musicTimer ? 'newYearTree.musicStop' : 'newYearTree.musicPlay'),
+    verb: text(musicTimers.length ? 'newYearTree.musicStop' : 'newYearTree.musicPlay'),
     run: playMusic
   }));
 
   let time = 0;
+  let lightUpdateTime = 0;
+  const animatedLightColor = new THREE.Color();
+  const lightPalette = [0xffd95e, 0xff9e5e, 0xfff2c8, 0xff7a6b];
   hooks.on('frame', dt => {
     if (!group.visible || !isNearby({ x: bx, z: bz }, 16)) return;
-    time += dt;
+    const frameDelta = Math.min(dt, 0.05);
+    time += frameDelta;
     star.rotation.y = time * 0.9;
     star.material.emissiveIntensity = 1.4 + Math.sin(time * 2.6) * 0.5;
     warmLight.intensity = 13 + Math.sin(time * 2.2) * 2.5;
-    for (let i = 0; i < LIGHT_COUNT; i++) lights.setColorAt(i, lightColor(i, time));
-    if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
+    lightUpdateTime += frameDelta;
+    if (lightUpdateTime >= 1 / 30) {
+      lightUpdateTime %= 1 / 30;
+      for (let i = 0; i < LIGHT_COUNT; i++) {
+        if (goldenTree) animatedLightColor.setHSL(0.12, 0.9, 0.55 + 0.2 * Math.sin(time * 3 + i));
+        else if (lightMode === 1) animatedLightColor.setHSL((i / LIGHT_COUNT + time * 0.08) % 1, 0.85, 0.6);
+        else if (lightMode === 2) animatedLightColor.setHex(i % 2 ? 0xffffff : 0xe23b4e);
+        else if (lightMode === 3) {
+          const flicker = 0.45 + 0.3 * Math.sin(time * 7 + lightSpots[i].phase * 5);
+          animatedLightColor.setRGB(flicker, flicker * 0.72, flicker * 0.38);
+        } else {
+          animatedLightColor.setHex(lightPalette[i % lightPalette.length])
+            .multiplyScalar(0.75 + 0.45 * Math.sin(time * 2.4 + lightSpots[i].phase));
+        }
+        lights.setColorAt(i, animatedLightColor);
+      }
+      if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
+    }
     if (snowfall) {
       for (let i = 0; i < SNOW_COUNT; i++) {
         snowPositions[i * 3 + 1] -= dt * (0.35 + (i % 5) * 0.07);
