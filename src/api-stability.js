@@ -46,7 +46,9 @@ export const API_STABILITY = Object.freeze({
   createAttachment: 'stable',
   colliderFromObject: 'stable',
   createCreatorApi: 'experimental', // addBox 等の制作者向け入口（app / context 経由が正）
-  CreatorObject: 'experimental', // クラス形の制作者API（推奨。app / context を第1引数に渡す）
+  StaticObject: 'experimental', // 原則固定の物（BoxObject 等の土台）。階層は WorldObject > StaticObject / EntityObject > AvatarEntity で確定
+  AvatarEntity: 'experimental', // 身体（プレイヤー・NPC・遠隔）。EntityObject の子
+  CreatorObject: 'experimental', // StaticObject の互換名。次の版（0.1.0）で消す
   ShapeObject: 'experimental',
   BoxObject: 'experimental',
   SphereObject: 'experimental',

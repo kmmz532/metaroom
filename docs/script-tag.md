@@ -367,13 +367,41 @@ app.objects.add(myBench);
 myBench.dispose(); // 座席・操作・当たり判定も一緒に外れる
 ```
 
+オブジェクト階層は確定である。例外の土台を作らない。
+
+```text
+WorldObject
+├── StaticObject
+└── EntityObject
+    └── AvatarEntity
+```
+
 形のクラスは `BoxObject`・`SphereObject`・`CylinderObject`・`FloorObject`、
-看板は `TextObject`、明かりは `LightObject` である。共通の土台は
-`CreatorObject`（形は `ShapeObject`）で、`object`（THREE 側の実体）・
+看板は `TextObject`、明かりは `LightObject` で、すべて `StaticObject`
+（原則固定配置の物。形は `ShapeObject` 経由）の子である。
+分類軸は原則固定かどうかであり、共有するかどうかではない。
+StaticObject は「絶対に動かない」という意味でもなく、例外的に表示内容
+などを共有しても分類は変わらない。座標が動く・共有される部分は
+Entity 的であり、家具移動プラグインなどでそうなった時点で
+`EntityObject`（[共有する物](plugin-api.md#共有する物)）へ昇格しうる。
+スクリーン／ホログラムは表示面であり StaticObject で、内容の共有では
+再分類しない。座標が動く・共有されるようになれば昇格の対象になる。
+`CreatorObject` は `StaticObject` の互換名で、次の版（0.1.0）で消す。
+共通の土台 `StaticObject` は `object`（THREE 側の実体）・
 `position`・`name`・`visible`・`added`・`disposed`・`remove()`・`dispose()` を持つ。形は
 `mesh`・`collider`・`interactable`・`seat`・`setColor()`、看板は
 `text`・`setText()`、明かりは `light`・`intensity`・`setIntensity()`・
 `setColor()` も持つ。
+
+NPC（参加者のいない身体）は `AvatarEntity`（`EntityObject` の子）で置く。
+プレイヤーも同じ AvatarEntity で、違いは制御入力だけである。
+
+```js
+const npc = new Metaroom.AvatarEntity({ name: '案内人', position: [2, 0, -3] });
+app.objects.add(npc);
+npc.say('ようこそ');
+app.objects.remove(npc);
+```
 
 `app.addBox(...)`・`context.objects.addBox(...)` の直下の関数形もそのまま使える。
 名前空間形・クラス形・直下の関数形はどれも同じ仕組みで、戻り値と

@@ -1,6 +1,10 @@
 import { pointOf } from '../point.js';
+import { WorldObject } from '../world-object.js';
 
-// 物（EntityObject）と部品（Component）の基底クラス。描画・入力・通信に依存しない。
+// 状態と操作を参加者で共有する物（EntityObject）と部品（Component）の基底クラス。
+// 階層は確定: WorldObject > EntityObject > AvatarEntity。描画・入力・通信に依存しない。
+// 個体として状態・位置を管理する物。分類軸は原則固定かどうかで、共有するかどうかではない。
+// 家具移動プラグインなどで座標が動く・共有されるようになった StaticObject は、こちらへ昇格しうる。
 //
 //   static state   : 最初の状態。共有・保存される。JSON にできる値だけを入れる。継承した分と合わせる
 //   static secret  : Host だけが持つ状態の最初の値。ほかの参加者へ送らない。操作・tick・playerLeft・reveal の中でだけ
@@ -50,13 +54,14 @@ export class Component {
   }
 }
 
-export class EntityObject {
+export class EntityObject extends WorldObject {
   // 物に付ける部品。class ではなく、作った部品を並べる: components = [new 部品()]
   components = [];
   #world = null;
-  #id = null;
 
-  get id() { return this.#id; }
+  constructor() {
+    super(null, undefined);
+  }
   get world() { return this.#world; }
   get #home() {
     if (!this.#world) throw new Error(`${this.constructor.name} は置かれていないか、取り除かれています`);
@@ -95,6 +100,8 @@ export class EntityObject {
   attach(world, id) {
     if (world && this.#world) throw new Error(`${this.constructor.name} はすでに置かれています`);
     this.#world = world;
-    this.#id = world ? id : null;
+    this.id = world ? id : null;
+    if (world) this.activate();
+    else this.deactivate();
   }
 }

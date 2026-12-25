@@ -80,7 +80,7 @@ Avatarは共通Runtime、識別契約、Format Loader、管理UIを分ける。
 | Plugin | Avatar管理UI、VRM / MMD / FBX / glTF等のFormat Provider、特殊Rig / Renderer、Face / Hand / Body Tracking |
 | Library | Archive解析、Rig・Bone・Expression処理など、アプリを問わず使える機能 |
 
-AvatarEntityの共通契約を維持し、形式未対応やProvider不在でもParticipantの識別・同期を継続できるようにする。Format Providerは形式・Version・Runtime Scope・入力制限・対応能力・エラー・解放方法を宣言する。
+身体は AvatarEntity（確定した階層 `WorldObject > EntityObject > AvatarEntity` の子）である。その共通契約を維持し、形式未対応やProvider不在でもParticipantの識別・同期を継続できるようにする。プレイヤーと遠隔は共有Entity（EntityWorld）には登録しない。Format Providerは形式・Version・Runtime Scope・入力制限・対応能力・エラー・解放方法を宣言する。
 
 ### 現行実装
 

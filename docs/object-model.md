@@ -2,7 +2,16 @@
 
 ## この文書の位置付け
 
-この文書は、現在のコードを踏まえて将来のオブジェクトモデルを検討するための設計文書である。共有する物の `EntityObject` / `Component` は `src/world/entity/` に実装済みである（[プラグインAPI](plugin-api.md#共有する物)）。以下は導入前の分析と検討の記録である。
+オブジェクト階層は**確定**である。例外の土台を作らない。
+
+```text
+WorldObject
+├── StaticObject
+└── EntityObject
+    └── AvatarEntity
+```
+
+共有する物の `EntityObject` / `Component` は `src/world/entity/`、身体の `AvatarEntity` は `src/player/avatar-entity.js`、原則固定の物の `StaticObject` は `src/world/world-object.js` に実装済みである（[プラグインAPI](plugin-api.md#共有する物)）。以下は分析と判断基準の記録である。
 
 現在の全体構成は [architecture.md](architecture.md)、将来の実行環境とサーバー境界は [world-runtime.md](world-runtime.md)、Git 履歴に基づく具体的な設計レビューは [design-review-and-history.md](design-review-and-history.md) を参照。
 
@@ -10,7 +19,7 @@
 
 ### 1.1 物の定義と生成
 
-`src/world/objects.js` は配置時に `WorldObject` 個体を作り、座席・collider等の資源を個体へ結び付ける。主な仕組みは次のとおり。
+`src/world/objects.js` は配置時に `StaticObject` 個体を作り、座席・collider等の資源を個体へ結び付ける。主な仕組みは次のとおり。
 
 | 登録先 | 現在の役割 |
 | --- | --- |
@@ -101,39 +110,38 @@ Component は、オブジェクトに組み合わせて持たせる価値のあ�
 
 Component を実行時に追加・削除できることも前提にしない。構成の変更が必要なユースケース、ライフサイクル、依存関係、保存形式を確認してから決める。
 
-## 4. オブジェクト分類の候補
+## 4. オブジェクト分類（確定）
 
-検討時の階層案である。現在の分類は [v2のObject Model](v2/object-model.md) を参照する。
+階層は確定である。新しい土台クラスを作らず、必ずこの階層のどこかに置く。
 
 ```text
 WorldObject
 ├── StaticObject
-└── Entity
-    ├── EntityObject
+└── EntityObject
     └── AvatarEntity
 ```
 
 ### WorldObject
 
-ワールドに属するオブジェクトの基底候補。ID、Type ID、所属 Room など、本当に全ての Object に必要な情報だけを持たせる。描画用 Object3D や Three.js Vector3 を基底に含めない。
+基底。ID、Type ID、所属 Room、座席、当たり判定、ライフサイクル（placing → active → disposed）だけを持つ。
 
 ### StaticObject
 
-壁、床、地形、固定された建築物など、ワールド定義の一部として配置され、個体 Entity として独立管理する必要がないものの候補。ドアの開閉など状態変化があるだけで、自動的に Entity に分類するわけではない。
+原則固定配置の物。壁、床、家具、看板、明かり、スクリーン／ホログラムの表示面がここ。制作者APIの `BoxObject` 等と、部屋定義で置く物はこの枝。
 
-### Entity
+分類軸は原則固定かどうかであり、共有するかどうかではない。StaticObject は「絶対に動かない」という意味でもない。例外的に表示内容などを共有しても分類は変わらない。座標が動く・共有される部分は Entity 的であり、家具移動プラグインなどで動かせる・座標を共有するようになった時点で StaticObject から EntityObject へ昇格しうる。
 
-個体として ID・状態・生成／破棄・必要なシミュレーションを管理する価値がある存在。Entity は常に移動するもの、という定義にはしない。
+スクリーン／ホログラムは表示面であり StaticObject である。内容の共有（開いているURL等。現行は `SharedPage extends EntityObject` が別に持つ）では再分類しない。表示面の座標が動く・共有されるようになれば、その部分は Entity 的で昇格の対象になる。
 
 ### EntityObject
 
-家具、持ち運べる物品など、Avatar ではない Entity の候補。持ち運べる椅子やケーブルが例。固定された壁や床は通常 StaticObject 側で検討する。
+個体として状態・位置を管理する物。状態と操作は参加者で共有する。持ち運べる椅子やケーブルなど、座標が動く・共有される家具もここ。StaticObject だった物が家具移動プラグインなどでそうなった時点で、こちらへ昇格しうる。
 
 ### AvatarEntity
 
-プレイヤーや NPC など、キャラクター／アバターとして扱う Entity の候補。ローカル操作、AI、ネットワーク受信は制御入力の違いとして扱い、共通するキャラクター状態・振る舞いを共有できるか検討する。
+身体。プレイヤー・NPC・遠隔参加者は別クラスにしない。身体は同じ AvatarEntity で、違いは制御入力だけ（ローカル入力／AI／ネットワーク受信）。参加者（Participant）は接続の識別で身体とは別。プレイヤーは「参加者が操作する AvatarEntity」、NPCは「参加者のいない AvatarEntity」、遠隔は「相手の参加者を映す AvatarEntity」。
 
-この階層は仮説である。特に StaticObject と Entity の境界は、保存、同期、移動、所有権、更新頻度などの実ユースケースを確認して確定する。
+階層と同期経路は別である。AvatarEntity が EntityObject の子でも、プレイヤーと遠隔は共有Entity（EntityWorld）には登録しない。姿勢は参加者と同じ経路で共有し、共有Entityとして二重に権威化しない。
 
 ## 5. Trait / Component / System の境界
 
@@ -234,7 +242,7 @@ RoomGroup はワールド空間の構成に関わる。一方 ObjectGroup は Ro
 
 ### ネストのモデル
 
-候補となる階層：
+階層の例：
 
 ```text
 Room

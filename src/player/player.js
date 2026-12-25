@@ -37,6 +37,7 @@ import { createJoystick } from '../input/touch.js';
 import { ensureTouchControls } from '../input/touch-controls.js';
 import { createAppearanceProvider } from '../avatar/appearance-model.js';
 import { loadPref, savePref } from '../prefs.js';
+import { AvatarEntity } from './avatar-entity.js';
 import { createCharacter } from './character.js';
 import { createSpatialQuery, withColliderSupports } from './spatial.js';
 import { createPhotoMode } from './photo.js';
@@ -596,6 +597,12 @@ export function createPlayer(
     sitting: characterSitting
   });
   const { movement, sitting, sitState, gait, emote } = character;
+  // 身体は AvatarEntity（WorldObject > EntityObject > AvatarEntity）。
+  // プレイヤーは「参加者が操作する AvatarEntity」で、視点・入力・操作UIは
+  // player-control 側の責務として、この実体に付ける。context.player は同じ実体。
+  const entity = new AvatarEntity({
+    name: 'player', character, position: group.position.toArray(), yaw: group.rotation.y
+  })._markAdded();
 
   // ---- 写真モード ----
   const photo = createPhotoMode({
@@ -980,9 +987,11 @@ export function createPlayer(
     return { camera: renderCamera, rendered: true };
   }
 
-  const api = {
+  const api = Object.assign(entity, {
     group,
     character,
+    entity,
+    avatarEntity: entity,
     rooms,
     avatar,
     keyboard,
@@ -1068,7 +1077,7 @@ export function createPlayer(
       if (failures.length) throw new AggregateError(failures, 'Player disposal was incomplete');
       return true;
     }
-  };
+  });
   if (autoUpdate) {
     if (typeof app.onUpdate !== 'function')
       throw new Error('createPlayer: autoUpdate needs app.onUpdate (use createMetaroom app)');

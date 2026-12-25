@@ -863,6 +863,17 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 
 ## 共有する物
 
+オブジェクト階層は確定である。例外の土台を作らない。
+
+```text
+WorldObject
+├── StaticObject
+└── EntityObject
+    └── AvatarEntity
+```
+
+`StaticObject` は原則固定配置の物（`BoxObject` 等、部屋定義で置く物、スクリーン／ホログラムの表示面）。分類軸は原則固定かどうかであり、共有するかどうかではない。例外的に表示内容などを共有しても分類は変わらない。ホログラムは表示面であり、内容の共有では再分類しない。座標が動く・共有される部分は Entity 的で、家具移動プラグインなどでそうなった時点で `EntityObject` へ昇格しうる。`EntityObject` は個体として状態・位置を管理する物である。身体は `AvatarEntity`（プレイヤー・NPC・遠隔参加者は制御入力の違いだけ。NPCは `context.objects.add(new AvatarEntity({ name: '案内人', position: [2, 0, -3] }))` で置ける）。
+
 参加者全員で共有する物は、`context.entities` に置く。規則と見た目を分けて書く。通信を扱うコードは不要である。
 
 ```js

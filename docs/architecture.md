@@ -4,7 +4,7 @@
 
 この文書は **現在の実装** を説明する。将来の World Runtime 構想は [world-runtime.md](world-runtime.md)、オブジェクトの分類と抽象化の判断基準は [object-model.md](object-model.md)、状態の所有者・空間境界・Git 履歴に基づく改善点は [design-review-and-history.md](design-review-and-history.md) を参照。
 
-`WorldObject` / `Entity` の階層は実装済みだが、`Component` / `LocalWorldServer` など未導入の概念を実装済みであるかのように当てはめない。
+オブジェクト階層は確定で実装済みである: `WorldObject > StaticObject / EntityObject > AvatarEntity`。例外の土台を作らない。`LocalWorldServer` など未導入の概念を実装済みであるかのように当てはめない。
 
 ## プロジェクトの構成
 
@@ -40,7 +40,7 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 
 ## 現在の Object / Room モデル
 
-現在の `src/world/objects.js` は配置個体を `WorldObject` として管理し、座席・colliderを個体へ結び付ける。
+現在の `src/world/objects.js` は配置個体を `StaticObject`（`WorldObject` の子、原則固定配置）として管理し、座席・colliderを個体へ結び付ける。分類軸は原則固定かどうかであり、共有するかどうかではない。例外的に表示内容などを共有しても分類は変わらず、座標が動く・共有されるようになった時点で `EntityObject` へ昇格しうる。
 
 現状は主に次の登録データと生成処理で構成される。
 
@@ -60,7 +60,7 @@ metaroom は Three.js を使ったブラウザー向けの 3D 空間基盤であ
 
 現在の `createCharacter()` は、ローカルプレイヤー、リモート参加者、AI の仲間で共通する「1人分のキャラクター処理」を生成する関数である。Three.js の Actor を受け取り、移動・着席・姿勢・歩行・エモート・受信状態の再生をまとめる。
 
-アバターは `EntityObject` の個体としては管理していない。現状はアバターの論理的な個体モデルと描画モデルが完全に分離された Entity Runtime ではなく、プレイヤー制御・Three.js 表現・通信状態が近い層で連携している。
+身体は `AvatarEntity`（`EntityObject` の子）である。プレイヤーは「参加者が操作する AvatarEntity」で、`createPlayer` の戻り値そのものが AvatarEntity 実体であり、`context.player` は同じ実体を指す。NPCは `app.objects.add(new AvatarEntity({...}))` で置ける。階層と同期経路は別で、プレイヤーと遠隔は共有Entity（EntityWorld）には登録しない。
 
 ## プラグイン基盤
 
@@ -114,6 +114,6 @@ Three.js の Scene / Object3D は現在のワールド構築と表示の中心�
 ## 将来の設計文書
 
 - [world-runtime.md](world-runtime.md)：Local / Remote の実行境界、P2P の位置付け、プロトコルと移行方針。
-- [object-model.md](object-model.md)：WorldObject / Entity の分類候補、Interface・Component の導入基準。
+- [object-model.md](object-model.md)：確定したオブジェクト階層（WorldObject > StaticObject / EntityObject > AvatarEntity）、Interface・Component の導入基準。
 
 将来構想と現状実装を混同せず、既存機能を壊さない段階的な移行を前提とする。

@@ -21,7 +21,7 @@ Coreとコンテンツは、同一の配布先を使う場合も更新単位を�
 
 ## 3. アバターライブラリ
 
-Avatarの共通Runtime・AvatarEntityの識別契約と、Avatar Management UI、Format Loaderは別の責務として扱う。VRM / MMD等の形式対応は必要な利用者だけが追加できるFormat Provider Pluginとする案を検討する。詳細は [core-boundaries.md](core-boundaries.md) を参照。
+身体は AvatarEntity（確定した階層 `WorldObject > EntityObject > AvatarEntity` の子）である。Avatarの共通Runtime・AvatarEntityの識別契約と、Avatar Management UI、Format Loaderは別の責務として扱う。VRM / MMD等の形式対応は必要な利用者だけが追加できるFormat Provider Pluginとする案を検討する。詳細は [core-boundaries.md](core-boundaries.md) を参照。
 
 
 アバターを Core の avatars/ に無制限に同梱しない。

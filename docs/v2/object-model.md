@@ -80,12 +80,25 @@ World、Room、Entity、Avatar、Door、Chairなどは、責務と振る舞い�
 
 内部実装のクラスと、保存・通信に使うデータ契約を分ける。ProtocolはID、型ID、Schema Version、Transform、WorldAction、Event、Snapshotなどを言語非依存で定義する。
 
-## 3. Objectの分類
+## 3. Objectの分類（確定）
 
-- **EntityObject**（`src/world/entity/entity-object.js`）：状態と操作を持ち、参加者全員で共有する物。「〜の一種」は継承、「〜できる」は `Component` で表す。書き方は[プラグインAPI](../plugin-api.md#共有する物)を参照する。
-- **WorldObject**（`src/world/world-object.js`）：Roomに配置した固定の物。ID、型ID、座席、当たり判定を持つ。`createObjects` が生成・破棄を管理する。
+階層は確定である。例外の土台を作らない。
 
-動くかどうかでは分けない。固定された扉でも、状態を共有する場合はEntityObjectとする。アバターは `src/player/character.js` が扱い、EntityObjectには含めない。
+~~~text
+WorldObject
+├── StaticObject
+└── EntityObject
+    └── AvatarEntity
+~~~
+
+- **WorldObject**（`src/world/world-object.js`）：基底。ID、型ID、所属Room、座席、当たり判定、ライフサイクルを持つ。
+- **StaticObject**（`src/world/world-object.js`）：原則固定配置の物。壁・床・家具・看板・明かり、制作者APIの `BoxObject` 等、部屋定義で置く物（`createObjects` が生成・破棄を管理する）。スクリーン／ホログラムは表示面でありここ。例外的に表示内容などを共有しても分類は変わらない（共有URLは現行 `SharedPage extends EntityObject` が別に持つ）。
+- **EntityObject**（`src/world/entity/entity-object.js`）：個体として状態・位置を管理する物。状態と操作は参加者で共有する。「〜の一種」は継承、「〜できる」は `Component` で表す。書き方は[プラグインAPI](../plugin-api.md#共有する物)を参照する。
+- **AvatarEntity**（`src/player/avatar-entity.js`）：身体。プレイヤー・NPC・遠隔参加者は別クラスにせず、制御入力の違いだけにする。
+
+分類軸は原則固定かどうかであり、共有するかどうかではない。StaticObject は原則固定配置の物で、例外的に表示内容などを共有しても分類は変わらない。座標が動く・共有される部分は Entity 的であり、家具移動プラグインなどで動かせる・座標を共有するようになった時点で StaticObject から EntityObject へ昇格しうる。EntityObject は個体として状態・位置を管理する物である。 ホログラムは表示面であり、内容の共有では再分類しない。座標が動く・共有されるようになれば昇格の対象になる。
+
+階層と同期経路は別である。AvatarEntity が EntityObject の子でも、プレイヤーと遠隔は共有Entity（EntityWorld）には登録しない。
 
 ## 4. ObjectGroup
 
@@ -94,7 +107,7 @@ ObjectGroupは、建物、階、内装、家具セット、機械などをまと
 ~~~text
 Room
 └── Casino (ObjectGroup)
-    ├── Foundation (WorldObject)
+    ├── Foundation (StaticObject)
     ├── FirstFloor (ObjectGroup)
     │   ├── Furniture (ObjectGroup)
     │   │   ├── Table (EntityObject)
@@ -102,7 +115,7 @@ Room
     │   └── Entrance (ObjectGroup)
     │       └── Door (EntityObject)
     └── SecondFloor (ObjectGroup)
-        ├── Floor (WorldObject)
+        ├── Floor (StaticObject)
         └── Stair (EntityObject)
 ~~~
 
@@ -151,7 +164,7 @@ Componentは複数型で再利用され、独立した状態・設定・ライ�
 
 論理的なObjectGroupやEntityをThree.js Group / Object3Dそのものとして保存・通信しない。Client Runtimeが論理データから表示階層を構築する。静的階層はロード時に解決し、変更されたTransformを必要な範囲で反映する。
 
-アバターは識別・所属・基本状態を持つが、EntityObjectには含めない。モデル、Rig、アニメーション、表情はClient側のAvatar Runtimeが扱う。同期方式は [replication-and-presentation.md](replication-and-presentation.md)、共通RuntimeとFormat Providerの境界は [core-boundaries.md](core-boundaries.md) を参照。
+アバターの身体は AvatarEntity（EntityObject の子）である。モデル、Rig、アニメーション、表情はClient側のAvatar Runtimeが扱い、身体の姿勢・着席・歩行・エモートは `src/player/character.js` が扱う。プレイヤーと遠隔は共有Entity（EntityWorld）には登録せず、姿勢は参加者と同じ経路で共有する。同期方式は [replication-and-presentation.md](replication-and-presentation.md)、共通RuntimeとFormat Providerの境界は [core-boundaries.md](core-boundaries.md) を参照。
 
 ## 8. 検証項目
 

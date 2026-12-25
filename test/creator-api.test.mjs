@@ -240,8 +240,8 @@ test('class form: construct without app, objects.add activates, remove and re-ad
   assert.deepEqual(colliders(), []);
   assert.equal(bench.dispose(), false);
   assert.throws(() => api.objects.add(bench), /dispose\(\) 済み/);
-  assert.throws(() => api.objects.add({}), /BoxObject 等/);
-  assert.throws(() => api.objects.remove({}), /BoxObject 等/);
+  assert.throws(() => api.objects.add({}), /BoxObject \/ AvatarEntity 等/);
+  assert.throws(() => api.objects.remove({}), /BoxObject \/ AvatarEntity 等/);
 
   for (const Klass of [SphereObject, CylinderObject, FloorObject]) {
     const obj = new Klass();

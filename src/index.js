@@ -25,9 +25,11 @@ export {
   Seat,
   ShapeObject,
   SphereObject,
+  StaticObject,
   TextObject,
   createCreatorApi
 } from './creator-api.js';
+export { AvatarEntity } from './player/avatar-entity.js';
 export { fetchJson, loadPluginConfig, mergeConfig } from './config.js';
 export { createTranslator, DEFAULT_LOCALE, localeFromLanguage } from './i18n.js';
 export { lang } from './lang/index.js';

@@ -50,6 +50,11 @@
 // 細かい見た目が要る場合は今までどおり THREE を直接使ってよい。ここは入口を短くするためのもの。
 import * as THREE from 'three';
 import { colliderFromObject } from './world/collider.js';
+import { StaticObject, WorldObject } from './world/world-object.js';
+
+export { StaticObject };
+// 互換名。階層の正は StaticObject。次の版（0.1.0）で CreatorObject は消す
+export const CreatorObject = StaticObject;
 
 const SHAPE_KEYS = new Set([
   'size', 'width', 'height', 'depth', 'radius', 'radiusTop', 'radiusBottom',
@@ -313,110 +318,24 @@ function attachLegacy(target, host, label) {
 }
 
 function unwrapTarget(target) {
-  return target instanceof CreatorObject ? target.object : target;
+  return target instanceof StaticObject ? target.object : target;
 }
 
-// ---- クラス形の土台 ----
-// 作っただけでは部屋に入っていない。objects.add() で表示・当たり判定・
-// 座席・操作が有効になり、remove() で外れてまた add でき、dispose() で破棄する。
-export class CreatorObject {
-  constructor(built, label = 'CreatorObject') {
-    if (!built?.object)
-      throw new Error(`${label}: 物の指定が必要です（例: new ${label}({ position: [0, 0.5, -3] })）`);
-    this._built = built;
-    this._object = built.object;
-    this._label = label;
-    this._env = null;
-    this._handles = null;
-    this._disposed = false;
-    // 関数形の戻り値（メッシュ）から dispose() しても状態がずれないようにする
-    this._object.dispose = () => this.dispose();
-    if (built.legacyHost) attachLegacy(this, built.legacyHost, label);
-  }
-
-  // THREE 側の実体。細かい見た目を触る場合の逃げ道。
-  get object() { return this._object; }
-  get position() { return this._object.position; }
-  get name() { return this._object.name; }
-  set name(value) { this._object.name = String(value); }
-  get visible() { return this._object.visible; }
-  set visible(value) { this._object.visible = Boolean(value); }
-  get added() { return this._env !== null; }
-  get disposed() { return this._disposed; }
-
-  _attach(env) {
-    if (this._disposed)
-      throw new Error(`${this._label}: dispose() 済みの物は追加できません。新しく作ってください`);
-    if (this._env === env) return false;
-    if (this._env)
-      throw new Error(`${this._label}: すでに別の部屋に追加されています。先に remove() してください`);
-    const built = this._built;
-    if ((built.interactSpecs || built.seatSpec) && !env.registries?.register)
-      throw new Error(`${this._label}: 操作・座席の登録先がありません（createMetaroom 経由で使ってください）`);
-    const parent = built.parent ?? env.scene;
-    if (!parent?.add)
-      throw new Error(`${this._label}: parent は THREE の Group / Scene で指定してください`);
-    parent.add(this._object);
-    const handles = { collider: null, interact: null, seat: null };
-    try {
-      // 当たり判定は置いた後の姿勢で測る
-      if (built.colliderSpec) handles.collider = env.registerCollider(this._object, built.colliderSpec);
-      if (built.interactSpecs)
-        handles.interact = env.registerInteractable(this._interactOwner ?? this, this._object, built.interactSpecs);
-      if (built.seatSpec) handles.seat = env.registerSeat(this._object, built.seatSpec);
-    } catch (error) {
-      handles.seat?.remove();
-      handles.interact?.remove();
-      handles.collider?.remove();
-      this._object.removeFromParent();
-      throw error;
-    }
-    this._env = env;
-    this._handles = handles;
-    if ('collider' in this._object) this._object.collider = handles.collider?.collider ?? null;
-    if ('interactable' in this._object) this._object.interactable = handles.interact;
-    if ('seat' in this._object) this._object.seat = handles.seat;
-    if (built.invalidate !== undefined) built.invalidate = env.invalidate;
-    env.invalidate();
-    return true;
-  }
-
-  // 部屋から外す。素材は破棄しないので、また add できる。
-  remove() {
-    if (!this._env) return false;
-    const env = this._env;
-    this._handles?.seat?.remove();
-    this._handles?.interact?.remove();
-    this._handles?.collider?.remove();
-    this._object.removeFromParent();
-    if ('collider' in this._object) this._object.collider = null;
-    if ('interactable' in this._object) this._object.interactable = null;
-    if ('seat' in this._object) this._object.seat = null;
-    if (this._built.invalidate !== undefined) this._built.invalidate = () => {};
-    this._env = null;
-    this._handles = null;
-    env.invalidate();
-    return true;
-  }
-
-  dispose() {
-    if (this._disposed) return false;
-    this.remove();
-    this._built.disposeResources();
-    this._disposed = true;
-    return true;
-  }
-}
+// ---- クラス形の土台は StaticObject（world/world-object.js） ----
+// 階層は確定: WorldObject > StaticObject（BoxObject 等）/ EntityObject > AvatarEntity。
+// 分類軸は原則固定かどうか。StaticObject は原則固定配置で、例外的に
+// 表示内容などを共有しても分類は変わらない。座標が動く・共有される
+// ようになった時点で EntityObject へ昇格しうる。
 
 const SHAPE_BUILDERS = { box: buildBox, sphere: buildSphere, cylinder: buildCylinder, floor: buildFloor };
 
-export class ShapeObject extends CreatorObject {
+export class ShapeObject extends StaticObject {
   constructor(kind, args, label) {
     const builder = SHAPE_BUILDERS[kind];
     if (!builder) throw new Error(`ShapeObject: 知らない形 ${kind}`);
     const [first, second] = args;
     const built = isHost(first)
-      ? { ...builder(second ?? {}), legacyHost: first }
+      ? { ...builder(second ?? {}), legacyHost: first, attachLegacy }
       : builder(first ?? {});
     super(built, label);
   }
@@ -450,11 +369,11 @@ export class FloorObject extends ShapeObject {
   constructor(...args) { super('floor', args, 'FloorObject'); }
 }
 
-export class TextObject extends CreatorObject {
+export class TextObject extends StaticObject {
   constructor(...args) {
     const [first, second, third] = args;
     const built = isHost(first)
-      ? { ...buildText(second, third ?? {}), legacyHost: first }
+      ? { ...buildText(second, third ?? {}), legacyHost: first, attachLegacy }
       : buildText(first, second ?? {});
     super(built, 'TextObject');
   }
@@ -470,11 +389,11 @@ export class TextObject extends CreatorObject {
   }
 }
 
-export class LightObject extends CreatorObject {
+export class LightObject extends StaticObject {
   constructor(...args) {
     const [first, second] = args;
     const built = isHost(first)
-      ? { ...buildLight(second ?? {}), legacyHost: first }
+      ? { ...buildLight(second ?? {}), legacyHost: first, attachLegacy }
       : buildLight(first ?? {});
     super(built, 'LightObject');
   }
@@ -675,16 +594,16 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
 
   // 作った物を部屋に入れる。表示・当たり判定・座席・操作が有効になる。
   function add(target) {
-    if (!(target instanceof CreatorObject) && !(target instanceof CreatorAttachment))
-      throw new Error('objects.add: BoxObject 等のクラスで作った物を渡してください（例: app.objects.add(new BoxObject({ position: [0, 0.5, -3] }))）');
+    if (!(target instanceof WorldObject && typeof target._attach === 'function') && !(target instanceof CreatorAttachment))
+      throw new Error('objects.add: BoxObject / AvatarEntity 等のクラスで作った物を渡してください（例: app.objects.add(new BoxObject({ position: [0, 0.5, -3] }))）。共有する物（EntityObject）は entities に置いてください');
     target._attach(env);
     return target;
   }
 
   // 部屋から外す。素材は破棄しないので、また add できる。
   function remove(target) {
-    if (!(target instanceof CreatorObject) && !(target instanceof CreatorAttachment))
-      throw new Error('objects.remove: BoxObject 等のクラスで作った物を渡してください');
+    if (!(target instanceof WorldObject && typeof target._attach === 'function') && !(target instanceof CreatorAttachment))
+      throw new Error('objects.remove: BoxObject / AvatarEntity 等のクラスで作った物を渡してください');
     if (target._env && target._env !== env)
       throw new Error('objects.remove: 別の部屋に追加されている物です。追加した側で remove() してください');
     return target.remove();

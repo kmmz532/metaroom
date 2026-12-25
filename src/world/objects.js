@@ -17,7 +17,7 @@
 // 「調べる」「画面を映す」などの性質は、プラグインが object-trait に登録して追加する
 import * as THREE from 'three';
 import { runDisposers } from '../plugins.js';
-import { WorldObject } from './world-object.js';
+import { StaticObject } from './world-object.js';
 import { followingShape } from './collider.js';
 import { footprintOf, outerVertices, verticesOf } from './footprint.js';
 
@@ -105,7 +105,7 @@ export function createObjects(host, { parent }) {
     const type = registries.of('object-type').get(def.type);
     if (!type) throw new Error(`物の種類 ${def.type} はありません`);
     const object = type.create(def.params ?? {}, def);
-    const instance = new WorldObject(id, def.type);
+    const instance = new StaticObject(id, def.type);
     instance.bind(object);
     const [x, a, b] = def.position ?? [0, 0];
     if (b === undefined) object.position.set(x, 0, a);
