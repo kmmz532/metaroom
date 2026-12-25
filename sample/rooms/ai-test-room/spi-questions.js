@@ -30,10 +30,9 @@ const vocabulary = [
   ['是正','悪い点を改め正しくすること','放置','修正','悪化','維持',1,'是正は誤りや不適切な点を正すこと。']
 ];
 vocabulary.forEach(([word, meaning, ...rest], i) => {
-  const options = rest.slice(0, 4);
-  const answer = rest[4];
+  const options = [meaning, ...rest.slice(0, 3)];
   const explanation = rest[5];
-  add('vocab-' + i, '語句の意味', '「' + word + '」の意味として最も適切なものはどれか。', options, answer, explanation);
+  add('vocab-' + i, '語句の意味', '「' + word + '」の意味として最も適切なものはどれか。', options, 0, explanation);
 });
 
 const antonyms = [
@@ -60,7 +59,7 @@ const relations = [
   ['編集者','本','指揮者','演奏','楽器','音楽',1]
 ];
 relations.forEach(([a,b,c,d,e,f,answer], i) =>
-  add('relation-' + i, '二語の関係', '「' + a + ：' + b + '」と同じ関係になる組み合わせはどれか。', [c + '：' + d, c + '：' + e, f + '：' + d, d + '：' + c], 0, a + 'が' + b + 'を使う／関係するように、' + c + 'と' + d + 'の関係を考える。')
+  add('relation-' + i, '二語の関係', '「' + a + '：' + b + '」と同じ関係になる組み合わせはどれか。', [c + '：' + d, c + '：' + e, f + '：' + d, d + '：' + c], 0, a + 'が' + b + 'を使う／関係するように、' + c + 'と' + d + 'の関係を考える。')
 );
 
 const arithmetic = [[17,8],[24,9],[36,7],[48,6],[125,25],[72,18],[96,12],[144,16],[225,15],[84,7]];
