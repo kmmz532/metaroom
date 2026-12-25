@@ -132,8 +132,13 @@ export function createStairs({
   if (!['both', 'left', 'right', false].includes(railing))
     throw new Error(`addStairs: railing は 'both' / 'left' / 'right' / false で指定してください（受け取った値: ${railing}）`);
   const plan = planStairs({ height, steps, tread });
-  const mat = (key, fallback) => materials[key]
-    ?? new THREE.MeshStandardMaterial({ color: fallback, roughness: 0.75 });
+  const ownedMaterials = new Set();
+  const mat = (key, fallback) => {
+    if (materials[key]) return materials[key];
+    const created = new THREE.MeshStandardMaterial({ color: fallback, roughness: 0.75 });
+    ownedMaterials.add(created);
+    return created;
+  };
   const bodyMat = mat('body', color), treadMat = mat('tread', treadColor), railMat = mat('rail', railColor);
   const group = new THREE.Group();
   group.position.set(position[0], position[1] ?? 0, position[2]);
@@ -174,8 +179,8 @@ export function createStairs({
   addMergedParts(group, bodyParts, bodyMat, 'stairs-body', { castShadow: true, receiveShadow: true });
   addMergedParts(group, nosingParts, treadMat, 'stairs-nosing', { receiveShadow: true });
   if (runner) {
-    const runnerMat = materials.runner
-      ?? new THREE.MeshStandardMaterial({ color: 0x792b36, roughness: 0.95 });
+    const runnerMat = materials.runner ?? new THREE.MeshStandardMaterial({ color: 0x792b36, roughness: 0.95 });
+    if (!materials.runner) ownedMaterials.add(runnerMat);
     addMergedParts(group, runnerParts, runnerMat, 'stairs-runner', { receiveShadow: true });
   }
 
@@ -190,16 +195,15 @@ export function createStairs({
   if (stringerMesh) stringerMesh.userData.slopeAngle = slopeAngle;
 
   const sides = railing === 'both' ? [-1, 1] : railing === 'left' ? [-1] : railing === 'right' ? [1] : [];
-  const postParts = [], finialParts = [];
+  const railParts = [], postParts = [], finialParts = [];
   for (const side of sides) {
     const x = side * width / 2;
     const railLen = Math.hypot(height, plan.run) + 0.3;
-    const railMesh = addMergedParts(group, [{
+    railParts.push({
       geometry: new THREE.CylinderGeometry(0.035, 0.035, railLen, 12),
       position: [x, height / 2 + 0.95, -plan.run / 2],
       rotation: [slopeAngle - Math.PI / 2, 0, 0]
-    }], railMat, 'stairs-rail', { castShadow: true });
-    railMesh.userData.slopeAngle = slopeAngle;
+    });
     for (const end of [-1, 1]) {
       finialParts.push({
         geometry: new THREE.SphereGeometry(0.045, 14, 10),
@@ -225,9 +229,20 @@ export function createStairs({
         { minY: seg[0].topY - plan.stepHeight, topY: seg.at(-1).topY + 0.95 }));
     }
   }
+  const railMesh = addMergedParts(group, railParts, railMat, 'stairs-rails', { castShadow: true });
+  if (railMesh) railMesh.userData.slopeAngle = slopeAngle;
   addMergedParts(group, postParts, railMat, 'stairs-rail-posts', { castShadow: true });
   addMergedParts(group, finialParts, railMat, 'stairs-rail-ends');
-  return { group, colliders, plan, steps: stepList, slope: plan.slope, topY: baseY + height };
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    group.removeFromParent();
+    group.traverse((object) => object.geometry?.dispose());
+    for (const material of ownedMaterials) material.dispose();
+    ownedMaterials.clear();
+  };
+  return { group, colliders, plan, steps: stepList, slope: plan.slope, topY: baseY + height, dispose };
 }
 
 export default function stairsPlugin() {
