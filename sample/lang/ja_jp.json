@@ -522,6 +522,8 @@
   "sample.factory.collectedPlate": "鉄板を回収した。",
   "sample.factory.furnaceBuffer": "溶鉱炉の投入待ち: {count}",
   "sample.factory.pressBuffer": "プレス投入待ち: {count}",
+  "sample.factory.machineInputs": "投入待ち: {items}",
+  "sample.factory.emptyInputs": "なし",
   "sample.factory.beltQueue": "ベルト上の鉱石: {count}",
   "sample.factory.conveyor": "搬送ベルト",
   "sample.factory.loadBelt": "鉱石をベルトに載せる",
