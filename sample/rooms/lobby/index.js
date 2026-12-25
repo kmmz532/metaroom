@@ -4,7 +4,7 @@ import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 import { HOTEL_ENTRANCE } from './doorway.js';
 import { DOOR_OPENING, wallSpans } from '../doorway.js';
 import { createHotelChandelier } from '../hotel-chandelier.js';
-import { LOBBY_FLOOR_Y, MEZZANINE, LANDING, STAIR, secondFloorColliders } from './second-floor.js';
+import { LOBBY_FLOOR_Y, MEZZANINE, LANDING, STAIR, STAIRWELL_RAIL, secondFloorColliders } from './second-floor.js';
 import { createStairs } from 'metaroom/plugins/stairs';
 
 function canvasTexture(paint, repeat = 1) {
@@ -380,10 +380,11 @@ export function createLobby(room, half, ceiling) {
       ctx.fill();
     }
   }) });
-  box(0, 1.82, -3.96, 1.98, 1.17, 0.07, cream);
-  frame(0, 1.82, -3.94, 1.94, 1.13, 0.09, 0.12, walnut);
-  frame(0, 1.82, -3.92, 1.81, 1.00, 0.02, 0.03, bronze);
-  box(0, 1.82, -3.92, 1.81, 1.00, 0.02, art);
+  // 絵はドアの東側（受付の上）へ。北壁中央はHOTELドアの正面になる。
+  box(1.9, 1.82, -3.96, 1.98, 1.17, 0.07, cream);
+  frame(1.9, 1.82, -3.94, 1.94, 1.13, 0.09, 0.12, walnut);
+  frame(1.9, 1.82, -3.92, 1.81, 1.00, 0.02, 0.03, bronze);
+  box(1.9, 1.82, -3.92, 1.81, 1.00, 0.02, art);
   // Sconces on the two middle posts.
   for (const x of [-1.25, 1.25]) {
     box(x, 1.8, 3.8, 0.09, 0.34, 0.03, bronze, false, false, northWall);
@@ -414,12 +415,11 @@ export function createLobby(room, half, ceiling) {
   const stairs = createStairs({
     height: FY, steps: STAIR.steps, tread: STAIR.tread, width: STAIR.width,
     position: [STAIR.centerX, 0, STAIR.southEdge], railing: 'left',
-    runner: true, materials: { body: walnut, tread: dark, rail: bronze, runner: runnerMat }
+    runner: true, materials: { body: walnut, tread: dark, railTop: walnut, rail: bronze, runner: runnerMat }
   });
   group.add(stairs.group);
   colliders.push(...stairs.colliders);
-  // 手すり・支柱・端部装飾は階段プラグインに一本化する。
-  // 以前のロビー独自支柱はプラグインの支柱と重複していた。
+  // 手すりは階段プラグイン側（木の上桟＋真鍮中桟・縦棒）で、メザニンと同系。
   // 2階の床スラブ（下面は梁付き）
   for (const f of [MEZZANINE, LANDING]) {
     const w = f.maxX - f.minX, d = f.maxZ - f.minZ;
@@ -429,6 +429,8 @@ export function createLobby(room, half, ceiling) {
     box(cx, FY - 0.22, cz, w, 0.08, d, dark);
     // 下面の梁
     for (let bx = f.minX + 0.4; bx < f.maxX - 0.2; bx += 0.8) {
+      // HOTELドアの枠上部（高さ約2.46m）とぶつかる梁は抜く
+      if (f === MEZZANINE && Math.abs(bx - entryX) < width / 2 + 0.2) continue;
       box(bx, FY - 0.31, cz, 0.14, 0.1, d, dark);
     }
   }
@@ -439,6 +441,15 @@ export function createLobby(room, half, ceiling) {
     MEZZANINE.maxX - MEZZANINE.minX, 0.03, 0.05, bronze);
   for (let x = MEZZANINE.minX + 0.15; x < MEZZANINE.maxX; x += 0.42) {
     rod(x, FY + 0.47, MEZZANINE.maxZ, 0.016, 0.016, 0.94, bronze, 8);
+  }
+  // 吹き抜け西縁の手すり: メザニン南縁の角から階段手すりの上端までを
+  // 同じ意匠で繋ぐ。踊り場からメザニンへの口（z < -3.36）は塞がない。
+  const railLenZ = STAIRWELL_RAIL.maxZ - STAIRWELL_RAIL.minZ;
+  const railCenterZ = (STAIRWELL_RAIL.minZ + STAIRWELL_RAIL.maxZ) / 2;
+  box(STAIRWELL_RAIL.x, FY + 0.95, railCenterZ, 0.1, 0.06, railLenZ, walnut);
+  box(STAIRWELL_RAIL.x, FY + 0.5, railCenterZ, 0.05, 0.03, railLenZ, bronze);
+  for (let z = STAIRWELL_RAIL.minZ; z <= STAIRWELL_RAIL.maxZ + 1e-9; z += 0.32) {
+    rod(STAIRWELL_RAIL.x, FY + 0.47, z, 0.016, 0.016, 0.94, bronze, 8);
   }
   // 2階のしつらえ: 本棚・読書テーブル・椅子・ラグ・ランプ
   box(-2.6, FY + 0.02, -3.2, 2.6, 0.02, 1.3, rug);

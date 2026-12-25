@@ -25,6 +25,9 @@ export function stairSteps() {
 // 踊り場だけ最上段の北側に張る。
 export const MEZZANINE = { minX: -4, maxX: 2.94, minZ: -4, maxZ: -2.4, topY: LOBBY_FLOOR_Y };
 export const LANDING = { minX: 2.94, maxX: 3.9, minZ: -4, maxZ: -3.36, topY: LOBBY_FLOOR_Y };
+// 階段吹き抜け西縁の手すり。メザニン南縁の角から階段手すりの上端までを繋ぐ区間。
+// 踊り場からメザニンへの通行口（z < LANDING.maxZ）は含まない。
+export const STAIRWELL_RAIL = { x: MEZZANINE.maxX, minZ: LANDING.maxZ, maxZ: MEZZANINE.maxZ };
 
 // 階段本体のコライダーは stairs プラグイン（createStairs）が返す。ここは床と手すりだけ。
 export function secondFloorColliders() {
@@ -37,6 +40,13 @@ export function secondFloorColliders() {
     id: 'lobby-mezzanine-rail',
     minX: MEZZANINE.minX, maxX: MEZZANINE.maxX,
     minZ: MEZZANINE.maxZ - 0.05, maxZ: MEZZANINE.maxZ + 0.05,
+    minY: LOBBY_FLOOR_Y, topY: LOBBY_FLOOR_Y + 0.95
+  });
+  // 吹き抜け西縁の手すり（階段を上る側は階段手すりの判定と重なる範囲だけ）
+  colliders.push({
+    id: 'lobby-stairwell-rail',
+    minX: STAIRWELL_RAIL.x - 0.04, maxX: STAIRWELL_RAIL.x + 0.04,
+    minZ: STAIRWELL_RAIL.minZ, maxZ: STAIRWELL_RAIL.maxZ,
     minY: LOBBY_FLOOR_Y, topY: LOBBY_FLOOR_Y + 0.95
   });
   return colliders;

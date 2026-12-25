@@ -545,12 +545,13 @@ const s = host.plugins.get('stairs').addStairs(roomGroup, {
   steps: 24,             // 省略すると段高12cm以下になる最小段数
   position: [3.4, 0, 3.4], yaw: 0,
   railing: 'both',       // 'both' / 'left' / 'right' / false
-  runner: true           // 中央のカーペットランナー（省略時なし）。materials.runner で素材指定可
+  runner: true,          // 中央のカーペットランナー（省略時なし）。materials.runner で素材指定可
+  materials: { railTop: woodMat, rail: brassMat } // 手すりの上桟／中桟・縦棒（省略時は本体色／railColor）
 });
 colliders.push(...s.colliders); // 部屋のコライダーへ登録する
 ```
 
-プラグインとして登録せず `createStairs(options)` を直接呼んでも同じ物が返る（`group` を自分で追加する。ただし階段アニメーションはプラグイン登録時のみ付く）。段数が少なすぎて段高が上限を超える指定は、必要な段数を示す理由付きエラーになる。
+手すりは木の矩形上桟＋中桟＋約0.42m間隔の縦棒で、長さは勾配長ちょうど（階段の手前端と上端から突き出さない）。上端は上階床+0.95mで終わるため、踊り場側の手すりへそのまま繋げられる。プラグインとして登録せず `createStairs(options)` を直接呼んでも同じ物が返る（`group` を自分で追加する。ただし階段アニメーションはプラグイン登録時のみ付く）。段数が少なすぎて段高が上限を超える指定は、必要な段数を示す理由付きエラーになる。
 
 ## code-lab プラグイン
 

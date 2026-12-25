@@ -140,6 +140,8 @@ export function createStairs({
     return created;
   };
   const bodyMat = mat('body', color), treadMat = mat('tread', treadColor), railMat = mat('rail', railColor);
+  // 手すりの上桟は本体と同じ木、中桟と縦棒は rail 素材。materials.railTop で上桟だけ替えられる。
+  const railTopMat = materials.railTop ?? bodyMat;
   const group = new THREE.Group();
   group.position.set(position[0], position[1] ?? 0, position[2]);
   group.rotation.y = yaw;
@@ -196,30 +198,32 @@ export function createStairs({
   if (stringerMesh) stringerMesh.userData.slopeAngle = slopeAngle;
 
   const sides = railing === 'both' ? [-1, 1] : railing === 'left' ? [-1] : railing === 'right' ? [1] : [];
-  const railParts = [], postParts = [], finialParts = [];
+  // 手すりは木の矩形上桟＋中桟＋縦棒。長さは勾配長ちょうどで、階段の
+  // 手前端（z=0）と上端（z=-run）から突き出さない。上端は踊り場側の
+  // 手すりへそのまま繋げられる高さ（床+0.95m）で終わる。
+  const railParts = [], metalParts = [];
+  const railLen = Math.hypot(height, plan.run);
   for (const side of sides) {
     const x = side * width / 2;
-    const railLen = Math.hypot(height, plan.run) + 0.3;
     railParts.push({
-      geometry: new THREE.CylinderGeometry(0.035, 0.035, railLen, 12),
+      geometry: new THREE.BoxGeometry(0.1, 0.06, railLen),
       position: [x, height / 2 + 0.95, -plan.run / 2],
-      rotation: [slopeAngle - Math.PI / 2, 0, 0]
+      rotation: [slopeAngle, 0, 0]
     });
-    for (const end of [-1, 1]) {
-      finialParts.push({
-        geometry: new THREE.SphereGeometry(0.045, 14, 10),
-        position: [
-          x,
-          height / 2 + 0.95 + end * Math.sin(slopeAngle) * railLen / 2,
-          -plan.run / 2 - end * Math.cos(slopeAngle) * railLen / 2
-        ]
-      });
-    }
-    for (let i = 0; i < plan.steps; i += 2) {
-      const topY = (i + 1) * plan.stepHeight;
-      postParts.push({
-        geometry: new THREE.CylinderGeometry(0.016, 0.016, 0.9, 8),
-        position: [x, topY + 0.45, -tread / 2 - i * tread]
+    metalParts.push({
+      geometry: new THREE.BoxGeometry(0.05, 0.03, railLen),
+      position: [x, height / 2 + 0.5, -plan.run / 2],
+      rotation: [slopeAngle, 0, 0]
+    });
+    // 縦棒は約0.42m間隔で、両端にも立てる。下端は段鼻の勾配線上、上端は上桟の下面まで。
+    const spans = Math.max(1, Math.ceil(plan.run / 0.42));
+    for (let i = 0; i <= spans; i++) {
+      const d = (i / spans) * plan.run;
+      const baseY = (d / plan.run) * height;
+      const endPost = i === 0 || i === spans;
+      metalParts.push({
+        geometry: new THREE.CylinderGeometry(endPost ? 0.028 : 0.016, endPost ? 0.028 : 0.016, 0.92, 8),
+        position: [x, baseY + 0.46, -d]
       });
     }
     for (let i = 0; i < plan.steps; i += 4) {
@@ -230,10 +234,9 @@ export function createStairs({
         { minY: seg[0].topY - plan.stepHeight, topY: seg.at(-1).topY + 0.95 }));
     }
   }
-  const railMesh = addMergedParts(group, railParts, railMat, 'stairs-rails', { castShadow: true });
+  const railMesh = addMergedParts(group, railParts, railTopMat, 'stairs-rails', { castShadow: true });
   if (railMesh) railMesh.userData.slopeAngle = slopeAngle;
-  addMergedParts(group, postParts, railMat, 'stairs-rail-posts', { castShadow: true });
-  addMergedParts(group, finialParts, railMat, 'stairs-rail-ends');
+  addMergedParts(group, metalParts, railMat, 'stairs-rail-posts', { castShadow: true });
   let disposed = false;
   const dispose = () => {
     if (disposed) return;

@@ -68,3 +68,18 @@ test('handrail rises toward -Z, matching the stair slope', () => {
   assert.ok(s.group.children.some((c) => c.name === 'stairs-runner'), 'runner strips exist');
   assert.ok(s.group.children.some((c) => c.name === 'stairs-nosing'), 'nosing exists');
 });
+
+test('handrail ends flush with the stair run and has no finials', () => {
+  const s = createStairs({ height: 2.8, width: 0.96, railing: 'left', runner: true });
+  assert.ok(!s.group.children.some((c) => c.name === 'stairs-rail-ends'), 'no finial spheres');
+  for (const name of ['stairs-rails', 'stairs-rail-posts']) {
+    const mesh = s.group.children.find((c) => c.name === name);
+    assert.ok(mesh, `${name} exists`);
+    mesh.geometry.computeBoundingBox();
+    const box = mesh.geometry.boundingBox;
+    // 勾配長ちょうど: 手前端 z=0 と上端 z=-run の外へは断面分しか出ない
+    assert.ok(box.max.z <= 0.03, `${name} protrudes past the bottom step: maxZ=${box.max.z}`);
+    assert.ok(box.min.z >= -s.plan.run - 0.03, `${name} protrudes past the top step: minZ=${box.min.z}`);
+    assert.ok(box.max.y <= 2.8 + 0.95 + 0.03, `${name} top end above landing rail height: maxY=${box.max.y}`);
+  }
+});
