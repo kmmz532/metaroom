@@ -522,6 +522,8 @@
   "sample.factory.collectedPlate": "Collected a metal plate.",
   "sample.factory.furnaceBuffer": "Furnace input: {count}",
   "sample.factory.pressBuffer": "Press input: {count}",
+  "sample.factory.machineInputs": "Inputs: {items}",
+  "sample.factory.emptyInputs": "Empty",
   "sample.factory.beltQueue": "Ore on belt: {count}",
   "sample.factory.conveyor": "Conveyor belt",
   "sample.factory.loadBelt": "Load ore onto belt",
