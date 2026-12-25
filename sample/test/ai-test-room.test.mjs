@@ -799,9 +799,15 @@ test('AIルームの壁は三人称カメラ用のカット情報を持つ', () 
 });
 
 test('present omikuji draws every tier with category grades', async () => {
-  const { drawFortune } = await import('../rooms/ai-test-room/new-year-tree.js');
+  const { drawFortune, isValidFortune } = await import('../rooms/ai-test-room/new-year-tree.js');
   assert.equal(drawFortune(() => 0).id, 'daikichi');
   assert.equal(drawFortune(() => 0.999).id, 'kyo');
+  const sample = drawFortune(() => 0.2);
+  assert.equal(isValidFortune(sample), true);
+  assert.equal(isValidFortune({ ...sample, grades: ['◎'] }), false);
+  assert.equal(isValidFortune({ ...sample, luckyItem: 6 }), false);
+  assert.equal(isValidFortune({ ...sample, message: -1 }), false);
+  assert.equal(isValidFortune(null), false);
   const seen = new Set();
   for (let i = 0; i < 2000; i++) {
     const fortune = drawFortune();
