@@ -386,10 +386,10 @@ export function createLobby(room, half, ceiling) {
   box(0, 1.82, -3.92, 1.81, 1.00, 0.02, art);
   // Sconces on the two middle posts.
   for (const x of [-1.25, 1.25]) {
-    box(x, 1.8, 3.8, 0.09, 0.34, 0.03, bronze);
-    rod(x, 1.72, 3.73, 0.05, 0.02, 0.05, bronze);
-    box(x, 1.71, 3.77, 0.02, 0.02, 0.08, bronze);
-    rod(x, 1.83, 3.73, 0.075, 0.05, 0.17, lamp, 20);
+    box(x, 1.8, 3.8, 0.09, 0.34, 0.03, bronze, false, false, northWall);
+    rod(x, 1.72, 3.73, 0.05, 0.02, 0.05, bronze, 16, northWall);
+    box(x, 1.71, 3.77, 0.02, 0.02, 0.08, bronze, false, false, northWall);
+    rod(x, 1.83, 3.73, 0.075, 0.05, 0.17, lamp, 20, northWall);
   }
   // Night windows with sills and curtains.
   for (const x of [-2.2, 2.2]) {
@@ -473,13 +473,13 @@ export function createLobby(room, half, ceiling) {
   rod(0.6, FY + 0.75, -3.7, 0.03, 0.05, 1.5, bronze, 10);
   rod(0.6, FY + 1.58, -3.7, 0.13, 0.2, 0.24, lamp, 20);
   colliders.push({ minX: 0.45, maxX: 0.75, minZ: -3.85, maxZ: -3.55, minY: FY, topY: FY + 1.7 });
-  // 上階の窓（南壁）
+  // 上階の窓（北側の壁面に沿って配置）。
   for (const x of [-2.2, 2.2]) {
     const glass = material(0x1e3945, { emissive: 0x315568, emissiveIntensity: 0.38, roughness: 0.2 });
-    box(x, FY + 1.55, 3.95, 1.46, 1.25, 0.06, glass);
-    frame(x, FY + 1.55, 3.93, 1.46, 1.25, 0.09, 0.14, walnut);
-    box(x, FY + 1.55, 3.91, 0.035, 1.25, 0.04, walnut);
-    box(x, FY + 0.87, 3.87, 1.74, 0.045, 0.24, walnut);
+    box(x, FY + 1.55, 3.95, 1.46, 1.25, 0.06, glass, false, false, northWall);
+    frame(x, FY + 1.55, 3.93, 1.46, 1.25, 0.09, 0.14, walnut, northWall);
+    box(x, FY + 1.55, 3.91, 0.035, 1.25, 0.04, walnut, false, false, northWall);
+    box(x, FY + 0.87, 3.87, 1.74, 0.045, 0.24, walnut, false, false, northWall);
   }
   // 動かないため、素材ごとにまとめて描画の回数を減らす
   freezeStatic([group]);
