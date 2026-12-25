@@ -15,7 +15,7 @@ import {
   TextObject,
   createCreatorApi
 } from '../src/creator-api.js';
-import { createHooks, createRegistries } from '../src/plugins.js';
+import { createHooks, createPluginHost, createRegistries } from '../src/plugins.js';
 import { createActionFinder } from '../src/interaction/actions.js';
 
 function setup() {
@@ -256,4 +256,71 @@ test('class form covers text, light and attachments for hand-made meshes', () =>
   assert.equal(collider.remove(), true);
   assert.deepEqual(colliders(), []);
   assert.equal(collider.remove(), false);
+});
+
+test('objects namespace groups the same functions; direct form stays usable', () => {
+  const { scene, api, colliders } = setup();
+  // 名前空間形と直下形は同じ関数（どちらで書いても同じ、移行の強制なし）
+  for (const name of ['addBox', 'addSphere', 'addCylinder', 'addFloor', 'addCollider', 'addInteractable', 'addSeat', 'addText', 'addLight'])
+    assert.equal(api.objects[name], api[name], name);
+  const viaNamespace = api.objects.addBox({ position: [0, 0.5, -3] });
+  const viaDirect = api.addBox({ position: [2, 0.5, -3] });
+  assert.equal(scene.children.includes(viaNamespace), true);
+  assert.equal(scene.children.includes(viaDirect), true);
+  assert.equal(colliders().length, 2);
+  viaNamespace.dispose();
+  viaDirect.dispose();
+  assert.deepEqual(colliders(), []);
+  // クラス形の第1引数に名前空間自体を渡してもよい
+  const viaClass = new BoxObject(api.objects, { position: [-2, 0.5, -3] });
+  assert.equal(scene.children.includes(viaClass.mesh), true);
+  viaClass.dispose();
+
+  // app.js と同じく services へ広げると、プラグインの context.objects として届く
+  const host = createPluginHost({ ...api });
+  let seen = null;
+  host.use({
+    id: 'objects-probe',
+    setup(context) {
+      seen = context;
+      context.objects.addBox({ position: [4, 0.5, -3] });
+      const bench = new BoxObject(context, { position: [6, 0.225, -3], size: [1.8, 0.45, 0.6], seat: true });
+      bench.dispose();
+    }
+  });
+  assert.equal(seen.objects.addBox, api.addBox);
+  assert.equal(seen.addBox, api.addBox);
+  assert.equal(colliders().length, 1);
+});
+
+test('a creator subclass inherits seat, interact and dispose', () => {
+  const { scene, api, colliders, registries } = setup();
+  let operated = null;
+  class MyBench extends BoxObject {
+    constructor(app) {
+      super(app, {
+        size: [1.8, 0.45, 0.6],
+        position: [-2, 0.225, -3],
+        color: 0x8a5a2b,
+        seat: true,
+        interact: { verb: '調べる', run: (bench) => { operated = bench; } }
+      });
+    }
+    sitSpot() { return this.seat.seat; }
+  }
+  const bench = new MyBench(api);
+  assert.ok(bench instanceof MyBench);
+  assert.ok(bench instanceof BoxObject);
+  assert.equal(scene.children.includes(bench.mesh), true);
+  assert.equal(colliders().length, 1);
+  assert.deepEqual(bench.sitSpot(), { x: -2, wz: -3, seatY: 0.45, faceYaw: 0 });
+  const finder = createActionFinder({ registries, distanceTo: () => 0.5, reach: 2 });
+  finder.find().run();
+  // interact の run には継承した自分のクラスそのものが渡る
+  assert.equal(operated, bench);
+  assert.equal(bench.dispose(), true);
+  assert.equal(scene.children.includes(bench.mesh), false);
+  assert.deepEqual(colliders(), []);
+  assert.equal([...registries.of('seat').values()].length, 0);
+  assert.equal(finder.find(), null);
 });

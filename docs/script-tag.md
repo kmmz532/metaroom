@@ -72,7 +72,7 @@ function pluginCafe() {
     id: 'cafe',
     setup(context) {
       context.addFloor({ size: [8, 8], color: 0x9a7350 });
-      context.addBox({ position: [0, 0.5, -3], color: 0x39d5ff }); // 当たり判定付き
+      context.objects.addBox({ position: [0, 0.5, -3], color: 0x39d5ff }); // 当たり判定付き
     }
   };
 }
@@ -306,27 +306,58 @@ const screen = Metaroom.createScreen({ group: app.scene, hooks: app.hooks, posit
 
 ## 物を置く・音を鳴らす（Three.js を直接触らない入口）
 
-よくある物はクラスで置くのが推奨である。当たり判定も既定で付くので、
-フックを書かなくてよい。置いた物が手元に残り、`dispose()` で消せる
-（当たり判定も一緒に外れる）。第1引数は `app` でも、プラグインの
-`context` でもよい。
+よくある物は `app.objects` にまとめた入口から置くのが推奨である。
+当たり判定も既定で付くので、フックを書かなくてよい。置いた物は
+`dispose()` で消せる（当たり判定も一緒に外れる）。プラグインの中では
+`context.objects` が同じ入口になる。
 
 ```js
-const { BoxObject, SphereObject, CylinderObject, FloorObject, TextObject, LightObject } = Metaroom;
-new BoxObject(app, { position: [0, 0.5, -3], color: 0x39d5ff }); // 箱（上に乗れる）
-new BoxObject(app, { size: [2, 1, 1], position: [3, 0.5, -3], color: '#ff8800' });
-new SphereObject(app, { radius: 0.5, position: [-2, 0.5, -3] }); // 球
-new CylinderObject(app, { radius: 0.4, height: 1.2, position: [0, 0.6, -6] }); // 柱
-new FloorObject(app, { size: [10, 10], position: [0, 0, 0], color: 0x334155 }); // 床の板。[幅, 奥行き]（判定なし）
-const block = new BoxObject(app, { collider: false });           // 判定なしもできる
+app.objects.addBox({ position: [0, 0.5, -3], color: 0x39d5ff }); // 箱（上に乗れる）
+app.objects.addBox({ size: [2, 1, 1], position: [3, 0.5, -3], color: '#ff8800' });
+app.objects.addSphere({ radius: 0.5, position: [-2, 0.5, -3] }); // 球
+app.objects.addCylinder({ radius: 0.4, height: 1.2, position: [0, 0.6, -6] }); // 柱
+app.objects.addFloor({ size: [10, 10], position: [0, 0, 0], color: 0x334155 }); // 床の板。[幅, 奥行き]（判定なし）
+const block = app.objects.addBox({ collider: false });           // 判定なしもできる
 block.dispose();                                                  // 消す
 // 近づくと案内が出る操作も付けられる（操作キーで run が呼ばれ、物そのものが渡る）
-new BoxObject(app, { position: [2, 0.5, -3], interact: { verb: '開ける', run: (box) => {} } });
+app.objects.addBox({ position: [2, 0.5, -3], interact: { verb: '開ける', run: (box) => {} } });
 // 座れるベンチ（上面が座面になる）
-new BoxObject(app, { size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true });
-const sign = new TextObject(app, 'ようこそ', { position: [0, 2, -3], background: 'rgba(0,0,0,0.55)' });
+app.objects.addBox({ size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true });
+const sign = app.objects.addText('ようこそ', { position: [0, 2, -3], background: 'rgba(0,0,0,0.55)' });
 sign.setText('またね');                                            // 看板の書き換え
-new LightObject(app, { position: [0, 3, -3], color: 0xffd9a0 });  // 明かり（点光源）
+app.objects.addLight({ position: [0, 3, -3], color: 0xffd9a0 });  // 明かり（点光源）
+```
+
+クラス形も同じ仕組みで使える。置いた物そのものが手元に残り、
+`dispose()` や `setText()` をその物へ呼べる。第1引数は `app` でも
+プラグインの `context` でもよい（`app.objects` 自体を渡してもよい）。
+
+```js
+const { BoxObject, TextObject, LightObject } = Metaroom;
+const bench = new BoxObject(app, { size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true });
+const sign2 = new TextObject(app, 'ようこそ', { position: [0, 2, -3] });
+sign2.setText('またね');
+new LightObject(app, { position: [0, 3, -3], color: 0xffd9a0 });
+bench.dispose();
+```
+
+自分で設計した物は、クラスを継承して作れる。座席・操作・`dispose()` は
+継承したまま使えるので、部屋固有の物を自分のクラスとしてまとめられる。
+
+```js
+class MyBench extends Metaroom.BoxObject {
+  constructor(app) {
+    super(app, {
+      size: [1.8, 0.45, 0.6],
+      position: [-2, 0.225, -3],
+      color: 0x8a5a2b,
+      seat: true,
+      interact: { verb: '調べる', run: (bench) => {} } // bench は MyBench そのもの
+    });
+  }
+}
+const myBench = new MyBench(app);
+myBench.dispose(); // 座席・操作・当たり判定も一緒に外れる
 ```
 
 形のクラスは `BoxObject`・`SphereObject`・`CylinderObject`・`FloorObject`、
@@ -337,34 +368,39 @@ new LightObject(app, { position: [0, 3, -3], color: 0xffd9a0 });  // 明かり�
 `text`・`setText()`、明かりは `light`・`intensity`・`setIntensity()`・
 `setColor()` も持つ。
 
-`app.addBox(...)`・`context.addBox(...)` 等の関数形も互換・短い書き方として
-残る。戻り値は THREE のメッシュ（明かりは光源）で、オプションはクラス形と
-同じである。既存のコードを移行する必要はないが、新しく書く場合はクラス形を
-使う。
+`app.addBox(...)`・`context.objects.addBox(...)` の直下の関数形もそのまま使える。
+名前空間形・クラス形・直下の関数形はどれも同じ仕組みで、戻り値と
+オプションも同じである。既存のコードを移行する必要はなく、書きやすい形を
+選んでよい。新しく書く場合は、API群の入口として `app.objects` /
+`context.objects` にまとめる形を推奨する。
 
 - `position` は `[x, y, z]`（省略すると目の前・床の上に置く）。`color` は
   `0x39d5ff` でも `'#39d5ff'` でもよい。`rotationY`（向き）・`opacity`（透明度）・
   `name` も指定できる。知らないオプションは理由付きエラーになる
 - どの形も障害物になり、上に乗れる。乗れないようにする場合は `collider: { top: false }`、
   判定を付けない場合は `collider: false` とする
-- 自分で作ったメッシュに判定だけ付ける場合は `new Metaroom.Collider(app, mesh)`。
+- 自分で作ったメッシュに判定だけ付ける場合は `app.objects.addCollider(mesh)`
+  （クラス形 `new Metaroom.Collider(app, mesh)`、直下形 `app.addCollider(mesh)` も同じ）。
   `remove()` で外せる。`{ top: false }` で乗れない壁、`{ margin: 0.05 }`
-  で少し広く、`{ follow: true }` で動く物（足場・扉）に追従する。
-  関数形 `app.addCollider(mesh)` も同じ
+  で少し広く、`{ follow: true }` で動く物（足場・扉）に追従する
 - 判定は真上から見た外形に合う。円柱と球は円、回転した箱や三角柱はその形のままになる。
   高さ方向はまっすぐな柱として扱い、凹んだ形はへこみを埋めた外形になる
 - `interact` で近くの操作を宣言できる。`{ verb, name?, run, reach? }` か関数の略記、
   複数の操作は配列で並べる。自分で作った物には
-  `new Metaroom.Interactable(app, mesh, { verb, run })`（`remove()` で外せる。
-  関数形 `app.addInteractable(mesh, { verb, run })` も同じ）。
+  `app.objects.addInteractable(mesh, { verb, run })`（`remove()` で外せる。
+  クラス形 `new Metaroom.Interactable(app, mesh, { verb, run })`、直下形
+  `app.addInteractable(mesh, { verb, run })` も同じ）。
   `dispose()` すると操作も一緒に外れる
 - `seat: true` で上面に座れる。向きは `seat: { yaw: Math.PI }`（`faceYaw` も同じ意味）、
   座面の高さは `height`、位置のずれは `offset: [x, z]`。自分で作った物には
-  `new Metaroom.Seat(app, mesh)`（`remove()` で外せる。関数形 `app.addSeat(mesh)` も同じ）。
+  `app.objects.addSeat(mesh)`（`remove()` で外せる。クラス形
+  `new Metaroom.Seat(app, mesh)`、直下形 `app.addSeat(mesh)` も同じ）。
   `dispose()` すると座席も一緒に外れる
-- `new TextObject(app, '文字', { position, width, height, color, background })` で看板が出る。
+- `app.objects.addText('文字', { position, width, height, color, background })`
+  （クラス形 `new TextObject(app, '文字', ...)`）で看板が出る。
   改行も可。`setText()` で書き換え、`dispose()` で消せる。`interact` も付けられる
-- `new LightObject(app, { position, color, intensity, distance })` で点光源が出る。
+- `app.objects.addLight({ position, color, intensity, distance })`
+  （クラス形 `new LightObject(app, ...)`）で点光源が出る。
   `type: 'directional'`（平行光）・`'ambient'`（全体光）も可。`dispose()` で消せる
 - 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
 
@@ -388,9 +424,10 @@ audio.playSfx('./bell.mp3', { shared: true, at: [0, 1, -3], volume: 0.8 });
 - 戻り値の `stop()` で止められる。全体の音量は設定の「サウンド」で変えられる
 - 外したい場合は `plugins: { exclude: ['audio'] }`
 
-プラグインの中では、クラスの第1引数に `context` を渡す
-（例: `new Metaroom.BoxObject(context, { position: [0, 0.5, -3] })`）。
-`context.addBox` 等の関数形も同じように使える。
+プラグインの中では `context.objects.addBox(...)` が同じ入口になる。
+クラス形は第1引数に `context` を渡す
+（例: `new Metaroom.BoxObject(context, { position: [0, 0.5, -3] })`。
+継承した自分のクラスでも同じ）。`context.addBox` の直下形も使える。
 音は `context.plugin('audio', { optional: true })?.playSfx(...)` と取る。
 
 ## topbar（標準HUD）の見た目

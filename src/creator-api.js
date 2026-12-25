@@ -1,15 +1,27 @@
 // 制作者向けの小さなAPI。Three.js を直接触らなくても、物を置ける。
 //
-// 推奨はクラス形。置いた物そのものが手元に残り、dispose() や setText() を
-// その物へ呼べる。第1引数は app でもプラグインの context でもよい。
+// API群の入口は objects にまとめるのが推奨（app.objects / context.objects）。
+// クラス形も関数形も同じ仕組みで、どちらを使ってもよい。移行の強制はない。
 //
-//   const box = new BoxObject(app, { position: [0, 0.5, -3], color: 0x39d5ff });
-//   const bench = new BoxObject(context, { size: [1.8, 0.45, 0.6], seat: true });
-//   const sign = new TextObject(app, 'ようこそ', { position: [0, 2, -3] });
-//   const lamp = new LightObject(app, { position: [0, 3, -3] });
+//   const box = app.objects.addBox({ position: [0, 0.5, -3], color: 0x39d5ff });
+//   const bench = context.objects.addBox({ size: [1.8, 0.45, 0.6], seat: true });
 //   box.dispose();
 //
-// app.addBox 等の関数形も互換・短い書き方として残す。
+// クラス形では置いた物そのものが手元に残り、dispose() や setText() を
+// その物へ呼べる。第1引数は app でもプラグインの context でもよい
+// （app.objects / context.objects 自体を渡してもよい）。
+// 自分で設計した物は継承して作れる（座席・操作・dispose はそのまま使える）。
+//
+//   class MyBench extends BoxObject {
+//     constructor(app) {
+//       super(app, { size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true });
+//     }
+//   }
+//   const myBench = new MyBench(app);
+//   const sign = new TextObject(app, 'ようこそ', { position: [0, 2, -3] });
+//   const lamp = new LightObject(app, { position: [0, 3, -3] });
+//
+// app.addBox / context.addBox の直下の関数形もそのまま使える。
 //
 //   app.addBox({ position: [0, 0.5, -3], color: 0x39d5ff })
 //     箱を置く。既定で当たり判定付き（上に乗れる）。戻り値は THREE.Mesh で、
@@ -34,7 +46,7 @@
 //     明かり（点光源）。type: 'directional' / 'ambient' も可。dispose() で消せる
 //
 // 音は audio プラグインの playSfx に一本化した（host.plugins.get('audio').playSfx(name, { volume, shared, at })）。
-// プラグインの context からも同じものが使える（context.addBox 等）。
+// プラグインの context からも同じものが使える（context.objects.addBox / context.addBox 等）。
 // 細かい見た目が要る場合は今までどおり THREE を直接使ってよい。ここは入口を短くするためのもの。
 import * as THREE from 'three';
 import { colliderFromObject } from './world/collider.js';
@@ -382,16 +394,24 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
     return light;
   }
 
-  return { addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight };
+  // API群をまとめた名前空間。app.objects / context.objects として出る。
+  // 直下の関数形（app.addBox 等）と同じ関数なので、どちらで書いても同じ。
+  const objects = Object.freeze({
+    addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight
+  });
+  return { ...objects, objects };
 }
 
-// ---- クラス形（推奨） ----
+// ---- クラス形 ----
 // 関数形と同じ配置・当たり判定・操作・座席の仕組みを使い、置いた物を
-// クラスとして手元に残す。既存の app.addBox 等は互換・短い書き方として残す。
+// クラスとして手元に残す。継承して自分で設計した物も作れる。
+// app.objects 等の関数形・直下の関数形もそのまま使える（移行の強制はない）。
 function createFromHost(label, host, method, ...args) {
-  if (typeof host?.[method] !== 'function')
+  // app / context でも、その objects 名前空間自体でもよい
+  const fn = typeof host?.[method] === 'function' ? host[method] : host?.objects?.[method];
+  if (typeof fn !== 'function')
     throw new Error(`${label}: 第1引数に app かプラグインの context を渡してください`);
-  return host[method](...args);
+  return fn(...args);
 }
 
 // interact の run には、内部のメッシュではなくクラス側の物を渡す。
