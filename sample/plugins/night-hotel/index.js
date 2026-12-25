@@ -538,6 +538,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         return areaRooms;
       }
       context.register('room', HOTEL_ROOM, {
+        // 狭い客室・廊下では身体同士ですり抜ける（身体の当たり判定なし）
+        avatarCollision: 'none',
         preview: previewRoom,
         get bounds() {
           const active = activeRooms();

@@ -45,6 +45,8 @@ export function installGarden(context, group) {
   }), { active: inGarden });
 
   context.register('room', GARDEN_ROOM, {
+    // 庭園は身体同士が柔らかく押し合う
+    avatarCollision: 'soft',
     group, build: garden.build, prepare: garden.prepare,
     bounds: GARDEN_BOUNDS, viewDistance: VIEW_DISTANCE,
     // Garden is open air: do not inherit the sample lobby's 2.8 m ceiling.

@@ -49,6 +49,8 @@ export default function sampleWorld() {
         supports: () => fambiaFactoryWorld.supports
       });
       context.register('room', 'room', {
+        // ロビーは身体同士が柔らかく押し合う
+        avatarCollision: 'soft',
         bounds: { minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF },
         group: roomGroup,
         camera: { bounds: { minX: -HALF, maxX: HALF, minZ: -HALF - 0.65, maxZ: HALF } },

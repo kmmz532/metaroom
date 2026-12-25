@@ -242,6 +242,8 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installShadowRelay(context);
   installGallerySigns(context);
   host.registries.register('room', AI_TEST_ROOM, {
+    // AIルームは身体同士が柔らかく押し合う
+    avatarCollision: 'soft',
     group, bounds: AI_TEST_BOUNDS,
     cameraCutaway: { parts: cameraCutaways },
     colliders: () => colliders, supports: () => colliders,

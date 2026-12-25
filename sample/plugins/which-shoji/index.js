@@ -227,6 +227,8 @@ export default function whichShoji() {
       const canReachDoor = (position, door) => shortApproach(position, door.target, doorReach) &&
         clearApproach(position, door.target, world.colliders());
       context.register('room', SHOJI_ROOM, {
+        // 障子の部屋では身体同士ですり抜ける（身体の当たり判定なし）
+        avatarCollision: 'none',
         group, build: world.build, bounds: world.bounds,
         colliders: () => world.colliders(!player.movement.jump.active && (player.movement.state.deepCrouchBlend > .75 || player.movement.state.proneBlend > .90)), supports: world.supports
       });

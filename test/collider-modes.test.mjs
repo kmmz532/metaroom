@@ -147,3 +147,19 @@ test('StaticObject collider stays hard', () => {
   placed.dispose();
   assert.throws(() => api.objects.addBox({ collider: { mode: 'soft' } }), /硬い（hard）が原則/);
 });
+
+test('sample rooms set avatarCollision per room', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const expected = [
+    ['../sample/plugins/night-hotel/index.js', 'none'],
+    ['../sample/plugins/which-shoji/index.js', 'none'],
+    ['../sample/plugins/sample-world/index.js', 'soft'],
+    ['../sample/rooms/garden/install.js', 'soft'],
+    ['../sample/rooms/ai-test-room/index.js', 'soft'],
+    ['../sample/rooms/code-lab-room/index.js', 'hard']
+  ];
+  for (const [path, mode] of expected) {
+    const source = await readFile(new URL(path, import.meta.url), 'utf8');
+    assert.match(source, new RegExp(`avatarCollision: '${mode}'`), `${path} should be ${mode}`);
+  }
+});

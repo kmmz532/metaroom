@@ -59,6 +59,8 @@ export function installCodeLabRoom(app, aiTestGroup, auto = true, localPlayer = 
   });
 
   host.registries.register('room', CODE_LAB_ROOM, {
+    // Code Lab は身体同士が硬くぶつかる（すり抜けられない）
+    avatarCollision: 'hard',
     group, bounds: CODE_LAB_BOUNDS,
     cameraCutaway: { parts: cameraCutaways },
     colliders: () => colliders, supports: () => colliders,
