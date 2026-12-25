@@ -2,14 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { createCreatorApi } from '../src/creator-api.js';
-import { createHooks } from '../src/plugins.js';
+import { createHooks, createRegistries } from '../src/plugins.js';
+import { createActionFinder } from '../src/interaction/actions.js';
 
 function setup() {
   const scene = new THREE.Scene();
   const hooks = createHooks();
-  const api = createCreatorApi({ scene, hooks });
+  const registries = createRegistries(hooks);
+  const api = createCreatorApi({ scene, hooks, registries });
   const colliders = () => hooks.applyFilters('player:colliders', []);
-  return { scene, hooks, api, colliders };
+  return { scene, hooks, registries, api, colliders };
 }
 
 test('addBox places a mesh with a standable collider in one call', () => {
@@ -75,4 +77,47 @@ test('addFloor は [幅, 奥行き] でも [幅, 高さ, 奥行き] でも同じ
     const { width, height } = api.addFloor({ size }).geometry.parameters;
     assert.deepEqual([width, height], [8, 6]);
   }
+});
+
+test('addBox interact declares a nearby action without registry boilerplate', () => {
+  const { api, registries } = setup();
+  let opened = 0;
+  const box = api.addBox({
+    position: [0, 0.5, -3],
+    interact: [
+      { verb: '開ける', name: '箱', run: (target) => { assert.equal(target, box); opened++; } },
+      { verb: '叩く', run: () => { opened += 10; } }
+    ]
+  });
+  const finder = createActionFinder({
+    registries,
+    distanceTo: (target) => Math.hypot(target.x, target.z + 2),
+    reach: 2
+  });
+  const selection = finder.findSelection();
+  assert.equal(selection.action.verb, '開ける');
+  assert.deepEqual(selection.choices.map((choice) => choice.verb), ['開ける', '叩く']);
+  selection.action.run();
+  assert.equal(opened, 1);
+  // 消すと操作も外れる（見えない案内を残さない）
+  box.dispose();
+  assert.equal(finder.find(), null);
+});
+
+test('addInteractable accepts a function shorthand and rejects bad specs with reasons', () => {
+  const { scene, api, registries } = setup();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial());
+  mesh.position.set(0, 0.5, -1);
+  scene.add(mesh);
+  let runs = 0;
+  const handle = api.addInteractable(mesh, () => { runs++; });
+  const finder = createActionFinder({ registries, distanceTo: () => 0.5, reach: 2 });
+  assert.equal(finder.find().verb, '調べる');
+  finder.find().run();
+  assert.equal(runs, 1);
+  assert.equal(handle.remove(), true);
+  assert.equal(finder.find(), null);
+  assert.throws(() => api.addInteractable(mesh, { verb: '開ける' }), /run/);
+  assert.throws(() => api.addBox({ interact: { run: () => {}, bogus: 1 } }), /知らないオプション bogus/);
+  assert.equal(scene.children.filter((child) => child !== mesh).length, 0);
 });

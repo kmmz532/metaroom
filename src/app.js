@@ -24,7 +24,7 @@
 //     update は描画済みなら true、別のカメラを使うなら { camera, rendered } を返す
 //     update が描画を自分で行う場合は true を返す
 //     起動時と、表示する部屋が変わったときは、シェーダーが揃うまで前の画面のまま待つ（shader-readiness.js）
-//   app.addBox/addSphere/addCylinder/addFloor/addCollider: 制作者向けの小さなAPI（creator-api.js）
+//   app.addBox/addSphere/addCylinder/addFloor/addCollider/addInteractable: 制作者向けの小さなAPI（creator-api.js）
 //   app.performance: 重さの計測（?debug のときだけ。performance-monitor.js）
 //   app.hitches(): 画面が引っかかったフレームの記録（hitch-log.js）
 import * as THREE from 'three';
@@ -588,7 +588,7 @@ export function createMetaroom({
   });
   // 制作者向けの小さなAPI（addBox 等。creator-api.js。音は audio プラグインの playSfx）。
   // app にもプラグインの context にも同じものを出す
-  const creator = createCreatorApi({ scene, hooks, invalidate });
+  const creator = createCreatorApi({ scene, hooks, registries: host.registries, invalidate });
   // 参加者全員で共有する物（world/entity/）
   const entities = createEntityService({
     hooks, registries: host.registries, scene, t, invalidate, notify: showToast, player: () => services.player

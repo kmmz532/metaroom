@@ -10,6 +10,10 @@
 //   app.addCollider(mesh, { top: true, margin: 0, follow: false })
 //     自分で作った物に当たり判定を付ける。戻り値の remove() で外せる。
 //     フック player:colliders を毎回書かなくてよい
+//   app.addBox({ interact: { verb: '開ける', run: (box) => {} } })
+//     近づくと案内が出て、操作キーで run が呼ばれる。interact は関数の略記や、
+//     複数の操作の配列（[{ verb: '開ける', run }, { verb: '叩く', run }]）も可。
+//     自分で作った物には app.addInteractable(mesh, { verb, run })。remove() で外せる
 //
 // 音は audio プラグインの playSfx に一本化した（host.plugins.get('audio').playSfx(name, { volume, shared, at })）。
 // プラグインの context からも同じものが使える（context.addBox 等）。
@@ -20,7 +24,7 @@ import { colliderFromObject } from './world/collider.js';
 const SHAPE_KEYS = new Set([
   'size', 'width', 'height', 'depth', 'radius', 'radiusTop', 'radiusBottom',
   'position', 'rotationY', 'color', 'opacity', 'name', 'parent', 'collider',
-  'castShadow', 'receiveShadow'
+  'castShadow', 'receiveShadow', 'interact'
 ]);
 
 function checkKeys(api, options, allowed) {
@@ -60,7 +64,7 @@ function sizeOf(api, options, fallback) {
   return values.map((value, i) => positive(api, 'size', value ?? fallback[i]));
 }
 
-export function createCreatorApi({ scene, hooks, invalidate = () => {} } = {}) {
+export function createCreatorApi({ scene, hooks, registries, invalidate = () => {} } = {}) {
   if (!scene?.add) throw new Error('createCreatorApi: scene が必要です');
   if (!hooks?.filter || !hooks?.on || !hooks?.emit) throw new Error('createCreatorApi: hooks が必要です');
 
@@ -71,6 +75,52 @@ export function createCreatorApi({ scene, hooks, invalidate = () => {} } = {}) {
     let removed = false;
     return {
       collider,
+      remove() {
+        if (removed) return false;
+        removed = true;
+        off();
+        invalidate();
+        return true;
+      }
+    };
+  }
+
+  // ---- 近くの操作 ----
+  const INTERACT_KEYS = new Set(['verb', 'name', 'run', 'reach', 'approach', 'available']);
+  let interactableCount = 0;
+  function addInteractable(target, interact) {
+    if (!registries?.register)
+      throw new Error('addInteractable: 操作の登録先がありません（createMetaroom 経由で使ってください）');
+    if (!target || (typeof target !== 'object' && typeof target !== 'function'))
+      throw new Error('addInteractable: 対象の物を指定してください');
+    const specs = (Array.isArray(interact) ? interact : [interact]).map((spec, i) => {
+      const value = typeof spec === 'function' ? { run: spec } : spec;
+      checkKeys('addInteractable', value, INTERACT_KEYS);
+      const { verb = '調べる', name, run, reach, approach, available } = value;
+      if (typeof run !== 'function')
+        throw new Error('addInteractable: run（操作したときに呼ぶ関数）が必要です');
+      if (reach !== undefined) positive('addInteractable', 'reach', reach);
+      if (available !== undefined && typeof available !== 'function')
+        throw new Error('addInteractable: available は関数で指定してください');
+      return { verb: String(verb), name: name === undefined ? undefined : String(name), run, reach, approach, available, key: i };
+    });
+    if (!specs.length) throw new Error('addInteractable: 操作を1つ以上指定してください');
+    const id = `creator-interactable-${++interactableCount}`;
+    const off = registries.register('interactable', id, {
+      action: () => specs.map((spec) => ({
+        target: target.position ?? target,
+        verb: spec.verb,
+        name: spec.name,
+        reach: spec.reach,
+        approach: spec.approach,
+        available: spec.available,
+        ...(specs.length > 1 ? { group: id, key: spec.key } : {}),
+        run: () => spec.run(target)
+      }))
+    });
+    let removed = false;
+    return {
+      id,
       remove() {
         if (removed) return false;
         removed = true;
@@ -105,10 +155,23 @@ export function createCreatorApi({ scene, hooks, invalidate = () => {} } = {}) {
     // 当たり判定は置いた後の姿勢で測る。collider: { top: false, margin, follow } でも指定できる
     const handle = collider ? addCollider(mesh, collider === true ? {} : collider) : null;
     mesh.collider = handle?.collider ?? null;
+    let interactable = null;
+    try {
+      interactable = options.interact ? addInteractable(mesh, options.interact) : null;
+    } catch (error) {
+      interactable?.remove();
+      handle?.remove();
+      mesh.removeFromParent();
+      geometry.dispose();
+      material.dispose();
+      throw error;
+    }
+    mesh.interactable = interactable;
     let disposed = false;
     mesh.dispose = () => {
       if (disposed) return false;
       disposed = true;
+      interactable?.remove();
       handle?.remove();
       mesh.removeFromParent();
       geometry.dispose();
@@ -157,5 +220,5 @@ export function createCreatorApi({ scene, hooks, invalidate = () => {} } = {}) {
     return mesh;
   };
 
-  return { addBox, addSphere, addCylinder, addFloor, addCollider };
+  return { addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable };
 }
