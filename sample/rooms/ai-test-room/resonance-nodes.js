@@ -512,6 +512,9 @@ export function createResonanceNodes(THREE, options = {}) {
       for (const node of nodes) {
         node.memory = 0;
         node.energy = 0;
+        // Clearing starts a fresh score, including the interaction cooldown.
+        // Keep occupancy so standing on a node does not immediately record it again.
+        node.cooldown = 0;
       }
       for (const ripple of ripples) ripple.mesh.visible = false;
       stopVoices();
