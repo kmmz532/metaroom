@@ -347,7 +347,7 @@ export default function whichShoji() {
       });
       hooks.filter('player:walking', walking => walking || passage.walking() || Boolean(hiding?.closetFrame?.walking || pending?.walk));
       hooks.guard('action:find', () => !active() || !pending && !hiding);
-      hooks.filter('render:rate', rate => outer()?.moving() || active() && (pending || hiding || world.entrance()?.moving() || world.doorsMoving()) ? Math.max(rate, 60) : rate);
+      hooks.filter('render:rate', rate => outer()?.moving() || passage.walking() || active() && (pending || hiding || world.entrance()?.moving() || world.doorsMoving()) ? Math.max(rate, 60) : rate);
       const inward = portal.add({
         id: 'which-shoji-entrance', rooms: ['garden', SHOJI_ROOM], anchor: GATE,
         reach: 1.3, teleport: true, name: 'Which Shoji', verb: () => t('sample.shoji.enter'),
