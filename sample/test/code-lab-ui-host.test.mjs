@@ -4,14 +4,18 @@ import { createCodeLabUIHost } from '../plugins/code-lab/ui-host.js';
 
 test('UIパネルの破棄失敗時は状態を保持し、他パネルの破棄も続行する', () => {
   const panels = [];
+  const sceneRoot = { traverse() {} };
+  const group = { parent: sceneRoot };
+  const hologramOptions = [];
   const uiHost = createCodeLabUIHost({
-    group: {},
+    group,
     hooks: {},
     camera: {},
     localPlayer: { group: { position: { x: 0, z: 0 } } },
     bx: 0,
     bz: 0,
-    createHologram: () => {
+    createHologram: options => {
+      hologramOptions.push(options);
       const panel = {
         disposeCalls: 0,
         shouldFail: false,
@@ -28,6 +32,10 @@ test('UIパネルの破棄失敗時は状態を保持し、他パネルの破棄
 
   uiHost.createPanel('first');
   uiHost.createPanel('second');
+  for (const options of hologramOptions) {
+    assert.equal(options.includeTransparentOccluders, true);
+    assert.deepEqual(options.occlusionRoots, [sceneRoot]);
+  }
   panels[0].shouldFail = true;
 
   assert.throws(() => uiHost.removePanel('first'), /dispose failed/);
