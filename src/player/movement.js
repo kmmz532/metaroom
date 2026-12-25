@@ -86,6 +86,10 @@ export function createMovement(ctx) {
     const r = radius;
     if (!world.clampToRoom(pos, r)) return;
     for (const c of colliders ?? world.colliders()) {
+      // Cheap AABB broad phase: most stairs/furniture are nowhere near the
+      // player. Avoid vertical checks and polygon/circle narrow-phase work.
+      if (pos.x < c.minX - r || pos.x > c.maxX + r ||
+          pos.z < c.minZ - r || pos.z > c.maxZ + r) continue;
       if (crawling && c.pronePass) continue;
       if (seated && c.seatedPass && ctx.avatarHeight() * 0.70 <= c.clearance) continue;
       // Elevated floors must not block an actor who fits entirely underneath.
