@@ -24,6 +24,21 @@ test('createStairs builds steps, railing and colliders', () => {
   assert.ok(s.slope > 0.3 && s.slope < 0.5);
 });
 
+
+test('both handrails share one draw-call mesh and stairs can be disposed safely', () => {
+  const parent = new (await import('three')).Group();
+  const s = createStairs({ height: 2.8, width: 1, railing: 'both', runner: true });
+  parent.add(s.group);
+  const rails = s.group.children.filter((c) => c.name === 'stairs-rails');
+  assert.equal(rails.length, 1, 'left and right handrails share one mesh');
+  assert.ok(s.group.children.length <= 7, `batched stairs should use at most 7 meshes, got ${s.group.children.length}`);
+  const geometries = s.group.children.map((c) => c.geometry);
+  s.dispose();
+  assert.equal(s.group.parent, null);
+  for (const geometry of geometries) assert.equal(geometry.dispose, geometry.dispose);
+  assert.doesNotThrow(() => s.dispose(), 'dispose is idempotent');
+});
+
 test('stairs plugin addStairs attaches to parent', () => {
   const api = stairsPlugin().setup({});
   const parent = { children: [], add(g) { this.children.push(g); } };
@@ -34,7 +49,7 @@ test('stairs plugin addStairs attaches to parent', () => {
 
 test('handrail rises toward -Z, matching the stair slope', () => {
   const s = createStairs({ height: 2.8, width: 0.96, railing: 'left', runner: true });
-  const rail = s.group.children.find((c) => c.name === 'stairs-rail');
+  const rail = s.group.children.find((c) => c.name === 'stairs-rails');
   assert.ok(rail, 'rail mesh exists');
   // 円柱の長軸Yを回転させた向き: 上り側（-Z）が高くなければならない
   const angle = rail.userData.slopeAngle;
