@@ -841,7 +841,16 @@ export function createScreen(options = {}) {
     ].join(';');
     const changed = key !== htmlProjectionKey;
     if (changed) htmlProjectionKey = key;
-    const viewport = { width: globalThis.innerWidth ?? 0, height: globalThis.innerHeight ?? 0 };
+    // DOM射影はレイアウト viewport ではなく、実際に見えている visual viewport に合わせる。
+    // モバイルでソフトウェアキーボードが開いたときや、拡大表示で visual viewport が
+    // 縮小・移動したときも、3D面とDOM入力欄の座標を同じ表示領域に揃える。
+    const visualViewport = globalThis.visualViewport;
+    const viewport = {
+      width: visualViewport?.width ?? globalThis.innerWidth ?? 0,
+      height: visualViewport?.height ?? globalThis.innerHeight ?? 0,
+      offsetLeft: visualViewport?.offsetLeft ?? 0,
+      offsetTop: visualViewport?.offsetTop ?? 0
+    };
     root.updateWorldMatrix?.(true, false);
     for (const { element, rect } of entries) {
       const resource = resourceOf(element);
@@ -859,7 +868,10 @@ export function createScreen(options = {}) {
         .map(([u, v]) => {
           const point = new THREE.Vector3((u - 0.5) * width, (0.5 - v) * height, 0.001)
             .applyMatrix4(root.matrixWorld).project(currentCamera);
-          return [((point.x + 1) / 2) * viewport.width, ((1 - point.y) / 2) * viewport.height];
+          return [
+            ((point.x + 1) / 2) * viewport.width - viewport.offsetLeft,
+            ((1 - point.y) / 2) * viewport.height - viewport.offsetTop
+          ];
         });
       resource.wrapper.style.transform = quadTransform(pw, ph, corners);
     }
