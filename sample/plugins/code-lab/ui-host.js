@@ -16,6 +16,8 @@ export function createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz,
         const title = String(options.title ?? 'Code Lab').slice(0, 50);
         const hologramPanel = createHologramFactory({
           group, hooks, camera, width, height, reach: 5,
+          includeTransparentOccluders: true,
+          occlusionRoots: [group.parent ?? localPlayer.group],
           position: new THREE.Vector3(bx + px, py, bz + pz),
           rotationY: 0, accent: '#5de3c1',
           canClick: () => (localPlayer.group.position.x - (bx + px)) ** 2 + (localPlayer.group.position.z - (bz + pz)) ** 2 < 25
