@@ -41,7 +41,7 @@ const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 // Sound is created on the first interaction, because browsers only allow audio after a user gesture.
 function createSound() {
-  let ctx = null, master = null, drone = [];
+  let ctx = null, master = null, drone = [], resumePending = false;
   const ensure = () => {
     if (ctx) return ctx;
     if (typeof globalThis.AudioContext !== 'function') return null;
@@ -99,7 +99,10 @@ function createSound() {
         if (ctx.state === 'running') ctx.suspend().catch(() => {});
         return;
       }
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      if (ctx.state === 'suspended' && !resumePending) {
+        resumePending = true;
+        ctx.resume().catch(() => {}).finally(() => { resumePending = false; });
+      }
       const now = ctx.currentTime;
       master.gain.setTargetAtTime(0.5, now, 0.4);
       drone.forEach((osc, i) => osc.frequency.setTargetAtTime((i === 0 ? 110 : 165) * (1 + spread * 0.08), now, 0.5));
