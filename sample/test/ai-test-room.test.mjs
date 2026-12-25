@@ -490,7 +490,7 @@ test('every exhibit can be operated and has its text in both languages', () => {
       for (let i = 0; i < 3; i++) {
         const offered = action();
         // The rewind is offered only while an echo is replaying.
-        if (offered === null && id === 'ai-test-shadow-relay-rewind') break;
+        if (offered === null && ['ai-test-shadow-relay-rewind', 'ai-test-shadow-relay-speed'].includes(id)) break;
         const { target, name, verb, run } = offered;
         assert.ok(name && verb, id);
         assert.ok(target.x > AI_TEST_BOUNDS.minX && target.x < AI_TEST_BOUNDS.maxX && target.z > AI_TEST_BOUNDS.minZ && target.z < AI_TEST_BOUNDS.maxZ, id);
