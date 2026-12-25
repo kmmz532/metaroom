@@ -2,7 +2,7 @@ import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 import { ROOMS, ROOM_SIZE, roomPoint } from './layout.js';
 
-export function createGalleryCredits({ x, z, group, wood, canvasTexture }) {
+export function createGalleryCredits({ x, z, group, wood }) {
   // A little wooden nameplate for exhibits Muse built in this room, so
   // visitors can tell whose work they are looking at.
   const nameplate = (dx, y, dz, rotationY = 0, label = 'Muse 作') => {
@@ -57,20 +57,25 @@ export function createGalleryCredits({ x, z, group, wood, canvasTexture }) {
     group.add(plaque);
   };
   // Shared GPT credit material; each plaque is placed on its exhibit or nearby wall.
-  const gptCredit = new THREE.MeshBasicMaterial({
-    map: canvasTexture(384, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#20313b';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#8ab8c1';
-      ctx.lineWidth = 5;
-      ctx.strokeRect(5, 5, w - 10, h - 10);
-      ctx.fillStyle = '#e7f5f5';
-      ctx.font = 'bold 54px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('by GPT', w / 2, h / 2);
-    })
-  });
+  const canvas = document.createElement('canvas');
+  canvas.width = 384;
+  canvas.height = 128;
+  const paintCredit = (ctx, w, h) => {
+    ctx.fillStyle = '#20313b';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#8ab8c1';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.fillStyle = '#e7f5f5';
+    ctx.font = 'bold 54px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('by GPT', w / 2, h / 2);
+  };
+  paintCredit(canvas.getContext('2d', { willReadFrequently: true }), canvas.width, canvas.height);
+  const texture = staticCanvasTexture(canvas);
+  texture.anisotropy = 4;
+  const gptCredit = new THREE.MeshBasicMaterial({ map: texture });
   const creditGeometry = new THREE.PlaneGeometry(0.66, 0.22);
   const credit = (dx, y, dz, yaw = 0) => {
     const plaque = new THREE.Mesh(creditGeometry, gptCredit);
