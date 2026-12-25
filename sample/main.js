@@ -216,6 +216,7 @@ host.use(command());
 host.use(chatMarkdown());
 host.use(chat({ t, toolbar: frame }));
 const chatUi = host.plugins.get('chat');
+const isChatOpen = () => chatUi?.overlay?.isOpen?.() === true;
 // ---- マルチプレイ（multiplayer プラグイン。パネルとボタンはプラグインが作り、プレイヤーとチャットにもつなぐ） ----
 host.use(
   multiplayer({
@@ -254,7 +255,7 @@ const roomDialog = {
 // ---- 設定（画質・キー設定は createMetaroom、表示・アバターは createPlayer、サウンドは audio プラグインが加える） ----
 // ---- アクションメニュー（R） ----
 // 部屋のパネルやチャットを開いている間は開かない
-hooks.guard('menu:open', () => !roomDialog.open && !chatUi.overlay.isOpen());
+hooks.guard('menu:open', () => !roomDialog.open && !isChatOpen());
 // 視点切り替えは右下の専用ボタンに集約し、メニューには場所移動を置く。
 const portalApi = host.plugins.get('portal');
 const canTravel = () => !portalApi.isUsing() && player.position.y === 0 &&
@@ -325,10 +326,10 @@ host.menu.add('tools', () => [
 // 右下のバーのメニューのボタンは createMetaroom、視点と写真のボタンは createPlayer が扱う
 // キー操作は createPlayer が行う。部屋のパネルやチャットを開いている間は渡さず、Enter でチャットを開く
 hooks.guard('input:keydown', (e) => {
-  if (roomDialog.open || chatUi.overlay.isOpen()) return false;
+  if (roomDialog.open || isChatOpen()) return false;
   if (e.code !== 'Enter' || e.repeat || dialog.isDialogOpen() || e.target.closest?.('input, textarea')) return true;
   e.preventDefault();
-  chatUi.overlay.open();
+  chatUi?.overlay?.open?.();
   return false;
 });
 
