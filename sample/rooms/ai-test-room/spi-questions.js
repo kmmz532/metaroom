@@ -43,7 +43,7 @@ const antonyms = [
   ['肯定','否定','賛成','容認','同意',0],['優勢','劣勢','有利','優位','強力',0]
 ];
 antonyms.forEach(([word, answer, ...opts], i) => {
-  add('antonym-' + i, '反意語', '「' + word + '」の反対の意味に最も近いものはどれか。', [answer, ...opts], 0, '「' + word + '」と「' + answer + '」は反対の意味。');
+  add('antonym-' + i, '反意語', '「' + word + '」の反対の意味に最も近いものはどれか。', [answer, ...opts.slice(0, 3)], 0, '「' + word + '」と「' + answer + '」は反対の意味。');
 });
 
 const relations = [
@@ -111,3 +111,12 @@ sets.forEach(([total,a,b,both],i) => {
 export const SPI_QUESTIONS = Object.freeze(questions.map(q => Object.freeze({
   ...q, choices: Object.freeze(q.choices)
 })));
+
+export function createSpiQuestionOrder(random = Math.random) {
+  const ids = SPI_QUESTIONS.map((_, index) => index);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return ids;
+}
