@@ -81,7 +81,18 @@ export function createGalleryCredits({ x, z, group, wood, canvasTexture }) {
   return { nameplate, credit };
 }
 
-export function installGallerySigns({ x, z, group, box, frame, canvasTexture, exhibit, text }) {
+export function installGallerySigns({ x, z, group, box, frame, exhibit, text }) {
+  // Gallery signs and atlas variants are immutable raster artwork. Keep their
+  // pixels available when a mobile browser discards its canvas context.
+  const canvasTexture = (width, height, paint) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    paint(canvas.getContext('2d', { willReadFrequently: true }), width, height);
+    const texture = staticCanvasTexture(canvas);
+    texture.anisotropy = 4;
+    return texture;
+  };
   // G: a quiet star atlas on the east wall, opposite the garden approach.
   // The curves are a stylised orbital artwork, not an astronomical map.
   {
