@@ -12,17 +12,17 @@
 | workshop-exhibits.js | モザイク、石庭、記憶ゲーム、劇場、休憩所 |
 | globe-browser.js | 地球儀ブラウザ |
 | weather-dome.js | 天気ドーム |
-| shared-exhibits.js | 単純な切り替え展示（天気・水族館・地球儀・潮汐・読書灯・日記・科学・石庭・劇場）の共有状態（`context.entities` で共有する。展示側はbindとcycle/toggleだけ） |
+| shared-exhibits.js | 単純な切り替え展示（天気・水族館・地球儀・潮汐・読書灯・日記・科学・石庭・劇場・新年ツリー）の共有状態（`context.entities` で共有する。展示側はbindとcycle/toggleだけ） |
 | dream-aquarium.js | 夢の水槽 |
 | meteor-strike.js | 流星ストライク（対戦同期を含む） |
 | resonance-nodes.js | Logic & Gravity Sandbox |
 | reaction-table.js | 反応拡散のテーブル、波紋、音（部屋E、作成: Claude Haiku 5.5） |
 | flock-lantern.js | 群れて動く吊り灯籠（部屋H、作成: Claude Haiku 5.5） |
-| peg-drop.js | ピンボード形式の番制番制ゲーム。対戦とAIに対応。対戦とAIに対応（部屋H、作成: Claude Haiku 5.5） |
+| peg-drop.js | ピンボード形式の番制ゲーム。対戦とAIに対応（部屋H、作成: Claude Haiku 5.5） |
 | modular-sandbox.js | モジュラー・サンドボックス（部屋D。ブロックを直接選択し、ラベル付き操作で移動・回転・色変更・リセット。作成: plamo-3.1-prime） |
 | tidal-orrery.js | 潮汐の天球儀（部屋A、作者プレート: Sakana AI / Fugu Max 1.0） |
 | spi-quiz.js | SPI対策クイズ（部屋I中央の開放スペース。言語・非言語10問、ホログラム盤クリック、正解○・不正解×＋解説、ホスト権限同期、Muse 作） |
-| new-year-tree.js | あけましてクリスマスツリー（部屋A北西。みかん・餅・しめ縄・門松・鏡餅を飾った大ツリー、金のプレゼントを開けるおみくじ（大吉で花火、全種コンプリートで金色化）、除夜の鐘108回、絵馬、イルミネーション4種と雪は共有状態、Muse 作） |
+| new-year-tree.js | あけましてクリスマスツリー（部屋A北西。みかん・餅・しめ縄・門松・鏡餅を飾った大ツリー、金のプレゼントを開けるおみくじ（大吉で花火、全種コンプリートで金色化）、除夜の鐘108回、絵馬（表示は最大24枚）、イルミネーション4種と雪は共有状態、Muse 作） |
 | study-quiz.js | 勉強クイズ（部屋F北西。hologramプラグインの浮遊盤の選択肢を直接クリックして答える4択、ホスト権限同期・スコア・レベル進行、Muse 作） |
 | texture-utils.js | 展示で共有する描画テクスチャ（木目、星空、フェルト） |
 | gallery-signs.js | 星のアトラス、案内板、作者名札 |
