@@ -393,8 +393,10 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
   // ---- Frame ----------------------------------------------------------------
   hooks.on('frame', dt => {
     if (!group.visible) return;
+    // Clamp resumed/background-tab frames so physics and turn timers advance smoothly.
+    const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.05);
     // Physics runs in fixed ticks, so every client lands marbles in the same slot.
-    tickAccumulator += Math.min(dt, 0.1);
+    tickAccumulator += step;
     while (tickAccumulator >= TICK) {
       tickAccumulator -= TICK;
       for (let i = marbles.length - 1; i >= 0; i--) {
@@ -410,10 +412,10 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
     // The AI takes its turn on the host once it is standing at the board.
     if (match && match.seq < match.total && isHost() && currentId() === AI_ID) {
       if (aiPresence.present()) {
-        aiWait += dt;
+        aiWait += step;
         aiAbsent = 0;
       } else {
-        aiAbsent += dt;
+        aiAbsent += step;
         if (aiAbsent >= AI_GIVE_UP) endMatch();
       }
       if (aiWait >= AI_DELAY) {
@@ -428,7 +430,7 @@ export function installPegDrop({ host, x, z, group, box, material, wood, exhibit
     const myTurn = currentId() === selfId();
     markerMat.color.setHex(myTurn ? 0x7fe0b0 : currentId() === AI_ID ? 0xb58cff : 0x888888);
     flashes.forEach((f, i) => {
-      flashes[i] = Math.max(0, f - dt * 1.5);
+      flashes[i] = Math.max(0, f - step * 1.5);
       slotLights[i].material.emissiveIntensity = flashes[i] * 2.5;
     });
   }, { active: () => group.visible && (marbles.length > 0 || flashes.some(Boolean) || Boolean(match && match.seq < match.total && isHost() && currentId() === AI_ID)) });
