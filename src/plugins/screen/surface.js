@@ -806,45 +806,48 @@ export function createScreen(options = {}) {
     if (now - lastOcclusionCheck < 110) return;
     lastOcclusionCheck = now;
     const roots = [group, ...occlusionRoots];
-    currentCamera.updateMatrixWorld?.();
+    currentCamera.updateWorldMatrix?.(true, false);
     root.updateWorldMatrix?.(true, false);
     for (const sceneRoot of roots) sceneRoot.updateWorldMatrix?.(true, true);
     const blockers = collectHtmlOcclusionBlockers(roots, root, includeTransparentOccluders);
     const normal = occlusionNormal.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
     occlusionPlane.setFromNormalAndCoplanarPoint(normal, root.localToWorld(new THREE.Vector3(0, 0, 0)));
     occlusionOrigin.setFromMatrixPosition(currentCamera.matrixWorld);
+
+    // 室内側から壁の裏面へ向かうレイも遮蔽として扱う。
+    // 判定中だけ DoubleSide にし、描画用マテリアルの設定は処理後に復元する。
     withHtmlOcclusionMaterialsDoubleSided(blockers, () => {
       for (const { element, rect } of htmlEntries) {
         const wrapper = resourceOf(element)?.wrapper;
-      if (!wrapper || wrapper.style.visibility !== 'visible') continue;
-      const pw = 640;
-      const ph = Math.max(1, Math.round((pw * rect.height * height) / (rect.width * width)));
-      // 画面全体を細かく分割しすぎると、各セルのレイキャストが重くなる。
-      // 12×7でも壁の遮蔽形状を十分に保ちつつ、従来の180回から84回へ減らせる。
-      const columns = 12, rows = 7;
-      const commands = [];
-      for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
-        const u = rect.x + (x + 0.5) / columns * rect.width;
-        const v = rect.y + (y + 0.5) / rows * rect.height;
-        occlusionTarget.set((u - 0.5) * width, (0.5 - v) * height, 0.001).applyMatrix4(root.matrixWorld);
-        occlusionDirection.copy(occlusionTarget).sub(occlusionOrigin).normalize();
-        occlusionRay.set(occlusionOrigin, occlusionDirection);
-        const panelDistance = occlusionRay.ray.intersectPlane(occlusionPlane, occlusionIntersection)?.distanceTo(occlusionOrigin) ?? occlusionOrigin.distanceTo(occlusionTarget);
-        const hit = occlusionRay.intersectObjects(blockers, false).find((entry) => entry.distance < panelDistance - 0.025);
-        if (!hit) {
-          const x0 = x * pw / columns, x1 = (x + 1) * pw / columns;
-          const y0 = y * ph / rows, y1 = (y + 1) * ph / rows;
-          commands.push(`M${x0} ${y0}H${x1}V${y1}H${x0}Z`);
+        if (!wrapper || wrapper.style.visibility !== 'visible') continue;
+        const pw = 640;
+        const ph = Math.max(1, Math.round((pw * rect.height * height) / (rect.width * width)));
+        // 12×7のサンプルで壁の遮蔽形状を保ちつつ、レイキャスト負荷を抑える。
+        const columns = 12, rows = 7;
+        const commands = [];
+        for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
+          const u = rect.x + (x + 0.5) / columns * rect.width;
+          const v = rect.y + (y + 0.5) / rows * rect.height;
+          occlusionTarget.set((u - 0.5) * width, (0.5 - v) * height, 0.001).applyMatrix4(root.matrixWorld);
+          occlusionDirection.copy(occlusionTarget).sub(occlusionOrigin).normalize();
+          occlusionRay.set(occlusionOrigin, occlusionDirection);
+          const panelDistance = occlusionRay.ray.intersectPlane(occlusionPlane, occlusionIntersection)?.distanceTo(occlusionOrigin)
+            ?? occlusionOrigin.distanceTo(occlusionTarget);
+          const hit = occlusionRay.intersectObjects(blockers, false)
+            .find((entry) => entry.distance < panelDistance - 0.025);
+          if (!hit) {
+            const x0 = x * pw / columns, x1 = (x + 1) * pw / columns;
+            const y0 = y * ph / rows, y1 = (y + 1) * ph / rows;
+            commands.push(`M${x0} ${y0}H${x1}V${y1}H${x0}Z`);
+          }
         }
-      }
-      if (globalThis.CSS?.supports?.('clip-path', 'path("M0 0H1V1Z")')) {
-        wrapper.style.clipPath = commands.length ? `path("${commands.join(' ')}")` : 'inset(100%)';
-      } else if (commands.length !== columns * rows) {
-        // 部分マスク非対応環境では、隠した状態を維持して壁越し表示を防ぐ。
-        // visibility は projectHtml() が毎フレーム更新するため、ここでは変更しない。
-        wrapper.style.clipPath = 'inset(100%)';
-      } else {
-        wrapper.style.clipPath = 'none';
+        if (globalThis.CSS?.supports?.('clip-path', 'path("M0 0H1V1Z")')) {
+          wrapper.style.clipPath = commands.length ? `path("${commands.join(' ')}")` : 'inset(100%)';
+        } else if (commands.length !== columns * rows) {
+          // 部分マスク非対応環境では、壁越し表示を防ぐため全体を隠す。
+          wrapper.style.clipPath = 'inset(100%)';
+        } else {
+          wrapper.style.clipPath = 'none';
         }
       }
     });
