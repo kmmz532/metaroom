@@ -86,6 +86,26 @@ export function collectHtmlOcclusionBlockers(roots, excludedRoot, includeTranspa
   return blockers;
 }
 
+// 室内から壁の裏面へ向かうレイも遮蔽として扱う。
+// Three.js の通常の Raycaster は FrontSide マテリアルの裏面を拾わないため、
+// 遮蔽判定中だけ DoubleSide にし、描画用マテリアルの設定は必ず元へ戻す。
+export function withHtmlOcclusionMaterialsDoubleSided(blockers, callback) {
+  const originalSides = new Map();
+  for (const object of blockers) {
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      if (!material || originalSides.has(material) || !('side' in material)) continue;
+      originalSides.set(material, material.side);
+      material.side = THREE.DoubleSide;
+    }
+  }
+  try {
+    return callback();
+  } finally {
+    for (const [material, side] of originalSides) material.side = side;
+  }
+}
+
 function rejectUnknownKeys(object, allowed, what) {
   for (const key of Object.keys(object))
     if (!allowed.includes(key))
@@ -793,8 +813,9 @@ export function createScreen(options = {}) {
     const normal = occlusionNormal.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
     occlusionPlane.setFromNormalAndCoplanarPoint(normal, root.localToWorld(new THREE.Vector3(0, 0, 0)));
     occlusionOrigin.setFromMatrixPosition(currentCamera.matrixWorld);
-    for (const { element, rect } of htmlEntries) {
-      const wrapper = resourceOf(element)?.wrapper;
+    withHtmlOcclusionMaterialsDoubleSided(blockers, () => {
+      for (const { element, rect } of htmlEntries) {
+        const wrapper = resourceOf(element)?.wrapper;
       if (!wrapper || wrapper.style.visibility !== 'visible') continue;
       const pw = 640;
       const ph = Math.max(1, Math.round((pw * rect.height * height) / (rect.width * width)));
@@ -824,8 +845,9 @@ export function createScreen(options = {}) {
         wrapper.style.clipPath = 'inset(100%)';
       } else {
         wrapper.style.clipPath = 'none';
+        }
       }
-    }
+    });
   }
   function projectHtml() {
     const entries = htmlEntries;
