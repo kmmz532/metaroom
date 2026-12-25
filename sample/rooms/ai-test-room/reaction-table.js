@@ -91,8 +91,17 @@ function createSound() {
     // Called every frame: fades the drone in while visible and pitches it by how much ink is spread.
     update(visible, spread) {
       if (!ctx) return;
+      if (!visible) {
+        // The frame hook runs once after the room is hidden; suspend the idle drone
+        // instead of keeping two oscillators and an AudioContext running in the background.
+        master.gain.cancelScheduledValues(ctx.currentTime);
+        master.gain.setValueAtTime(0, ctx.currentTime);
+        if (ctx.state === 'running') ctx.suspend().catch(() => {});
+        return;
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       const now = ctx.currentTime;
-      master.gain.setTargetAtTime(visible ? 0.5 : 0, now, 0.4);
+      master.gain.setTargetAtTime(0.5, now, 0.4);
       drone.forEach((osc, i) => osc.frequency.setTargetAtTime((i === 0 ? 110 : 165) * (1 + spread * 0.08), now, 0.5));
     },
   };
