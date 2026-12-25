@@ -534,7 +534,7 @@ const me = host.plugins.get('player-control');
 
 ## stairs プラグイン
 
-`stairs` は階段を生成する標準プラグイン（`metaroom/plugins/stairs`）。段高は歩いて上れる上限12cm以下に自動で刻まれ、手すりとコライダー（段ごとの `topY`）も一緒に返る。階段アニメーションもこのプラグインが持ち、移動側が測る地面の勾配（pose context の `slope`）から足の振り上げと前傾を段の急さに合わせて変える `gaitModifier` を `player:pose-context` / `player:remote-pose-context` へ足す。Core の姿勢計算は地形を知らず、`gaitModifier`（`leg(u)` の股関節・膝の追加角度・腕振り・前傾）を受け取るだけとする。script版の全部入り版では既定プラグインとして入り（`exclude: ['stairs']` で外せる）、外すと階段の動きは付かず平地の歩行になる。`position` は最下段の手前端の中心、`yaw=0` で -Z 方向へ上る。
+`stairs` は階段を生成する標準プラグイン（`metaroom/plugins/stairs`）。段高は歩いて上れる上限12cm以下に自動で刻まれ、手すりとコライダー（段ごとの `topY`）も一緒に返る。階段アニメーションもこのプラグインが持ち、移動側が測る地面の勾配（pose context の `slope`）から足の振り上げと前傾を段の急さに合わせて変える `gaitModifier` を `player:pose-context` / `player:remote-pose-context` へ足す。Core の姿勢計算は地形を知らず、`gaitModifier`（`leg(u)` の股関節・膝の追加角度・腕振り・前傾）を受け取るだけとする。script版の全部入り版では既定プラグインとして入り（`exclude: ['stairs']` で外せる）、外すと階段の動きは付かず平地の歩行になる。全部入り版では下の `host.use(stairsPlugin())` は不要で、書いても既定分が使われて再登録は無視される（起動エラーにはならない）。`position` は最下段の手前端の中心、`yaw=0` で -Z 方向へ上る。
 
 ```js
 import stairsPlugin, { createStairs } from 'metaroom/plugins/stairs';

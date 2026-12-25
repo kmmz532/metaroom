@@ -75,6 +75,28 @@ test('既定でないidへのoptions・defaults:falseとの併用・excludeと�
   assert.throws(() => validateDefaultPluginOptions({ options: { chat: [] } }), /オブジェクト/);
 });
 
+test('既定で入ったプラグインの再登録は起動を止めず、既定分が残る', () => {
+  const app = fakeApp();
+  let setups = 0;
+  installDefaultPlugins(app, [
+    { id: 'stairs', create: () => ({ id: 'stairs', setup: () => { setups++; return { from: 'default' }; } }) },
+    definition('multiplayer', { afterPlayer: true })
+  ]);
+  // 文書どおり改めて登録するページでもエラーにならない（setupは二度走らない）
+  assert.doesNotThrow(() =>
+    app.host.use({ id: 'stairs', setup: () => { setups++; return { from: 'manual' }; } })
+  );
+  assert.equal(setups, 1);
+  assert.equal(app.host.plugins.get('stairs').from, 'default');
+  // 既定でないプラグインの二重登録は今までどおり理由付きエラー
+  app.host.use({ id: 'mine', setup: () => ({}) });
+  assert.throws(() => app.host.use({ id: 'mine', setup: () => ({}) }), /すでに登録/);
+  // 既定分を外した後なら自分の物を登録し直せる
+  app.host.unload('stairs');
+  app.host.use({ id: 'stairs', setup: () => ({ from: 'manual' }) });
+  assert.equal(app.host.plugins.get('stairs').from, 'manual');
+});
+
 test('既定の接続先はページのパスで決まり、別ページと混ざらない', () => {
   assert.equal(defaultRoomScope('/room/'), defaultRoomScope('/room/'));
   assert.notEqual(defaultRoomScope('/room/'), defaultRoomScope('/other/'));

@@ -81,6 +81,7 @@ export function installDefaultPlugins(app, definitions, { exclude = [], options 
   const pending = new Set(active.filter(({ afterPlayer }) => afterPlayer).map(({ id }) => id));
 
   const errors = [];
+  const originalUse = app.host.use.bind(app.host);
   const install = ({ id, create, lang }) => {
     if (app.host.plugins.has(id)) {
       pending.delete(id);
@@ -90,7 +91,7 @@ export function installDefaultPlugins(app, definitions, { exclude = [], options 
       const plugin = create(options[id] ?? {}, app);
       if (plugin?.id !== id)
         throw new Error(`既定プラグイン ${id} の生成結果の id が ${plugin?.id} になっています`);
-      app.host.use(lang && !plugin.lang ? { ...plugin, lang } : plugin, options[id] ?? {});
+      originalUse(lang && !plugin.lang ? { ...plugin, lang } : plugin, options[id] ?? {});
     } catch (error) {
       // 既定プラグイン1つの失敗で部屋全体が起動しない・真っ暗になるのを防ぐ。
       // 理由はコンソールと errors に残し、残りの既定プラグインは入れる。
@@ -104,6 +105,22 @@ export function installDefaultPlugins(app, definitions, { exclude = [], options 
   };
 
   for (const definition of active.filter(({ afterPlayer }) => !afterPlayer)) install(definition);
+
+  // 既定で入ったプラグインを、作る側が改めて host.use しても起動を止めない。
+  // （例: script版で stairs が既定に入った後、文書どおり stairsPlugin() を
+  // 登録するページ。既定分がそのまま使われ、後からの登録は無視される）
+  // 既定でないプラグインの二重登録は、今までどおり理由付きエラー。
+  // 既定分を unload した後なら、自分の物を登録し直せる。
+  const activeIds = new Set(ids);
+  app.host.use = (plugin, pluginOptions) => {
+    if (plugin?.id && activeIds.has(plugin.id) && app.host.plugins.has(plugin.id)) {
+      console.warn(
+        `[metaroom] プラグイン ${plugin.id} は既定プラグインとして登録済みのため、再登録を無視しました`
+      );
+      return app.host;
+    }
+    return originalUse(plugin, pluginOptions);
+  };
 
   return {
     ids,
