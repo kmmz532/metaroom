@@ -32,7 +32,7 @@ export default function sampleWorld() {
       scene.add(roomGroup, gardenGroup, fambiaFactoryRoot);
       const HALF = 4;
       const CEILING = 5.6;
-      const { colliders, seats, surfaceAt } = createLobby(roomGroup, HALF, CEILING);
+      const { colliders, seats, surfaceAt, cameraCutaway } = createLobby(roomGroup, HALF, CEILING);
 
       // ---- 庭（部屋から離れた場所にある、もう1つの部屋。幅 48 m × 奥行き 48 m） ----
       const garden = installGarden(context, gardenGroup);
@@ -53,7 +53,10 @@ export default function sampleWorld() {
         avatarCollision: 'soft',
         bounds: { minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF },
         group: roomGroup,
-        camera: { bounds: { minX: -HALF, maxX: HALF, minZ: -HALF - 0.65, maxZ: HALF } },
+        // The orbit camera may pass outside the lobby shell; cameraCutaway
+        // hides only the wall surfaces crossed between camera and avatar.
+        camera: { margin: 2.5, bounds: { minX: -HALF, maxX: HALF, minZ: -HALF - 0.65, maxZ: HALF } },
+        cameraCutaway,
         colliders: () => colliders,
         supports: () => colliders.filter((box) => box.topY !== undefined)
       });
