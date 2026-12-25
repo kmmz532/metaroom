@@ -18,9 +18,9 @@ test('SPI問題バンクは100問あり、各問題に4択と正答・解説が�
 
 test('SPIクイズは問題バンクから重複なしの10問を抽選できる', () => {
   const order = createSpiQuestionOrder(() => 0.37);
-  assert.equal(order.length, 100);
-  assert.equal(new Set(order).size, 100);
-  const round = order.slice(0, 10);
+  assert.equal(order.length, 10);
+  assert.equal(new Set(order).size, 10);
+  const round = order;
   assert.equal(round.length, 10);
   assert.equal(new Set(round).size, 10);
   assert.ok(round.every(index => index >= 0 && index < SPI_QUESTIONS.length));
