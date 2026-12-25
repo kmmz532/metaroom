@@ -31,3 +31,18 @@ test('stairs plugin addStairs attaches to parent', () => {
   assert.equal(parent.children[0], s.group);
   assert.equal(s.plan.steps, 10);
 });
+
+test('handrail rises toward -Z, matching the stair slope', () => {
+  const s = createStairs({ height: 2.8, width: 0.96, railing: 'left', runner: true });
+  const rail = s.group.children.find((c) => c.name === 'stairs-rail');
+  assert.ok(rail, 'rail mesh exists');
+  // 円柱の長軸Yを回転させた向き: 上り側（-Z）が高くなければならない
+  const axis = { y: Math.cos(rail.rotation.x), z: Math.sin(rail.rotation.x) };
+  assert.ok(axis.y > 0, `rail axis should point up, got y=${axis.y}`);
+  assert.ok(axis.z < 0, `rail axis should point toward -Z (uphill), got z=${axis.z}`);
+  assert.ok(Math.abs(axis.y / -axis.z - s.slope) < 1e-9, 'rail slope matches stair slope');
+  const stringer = s.group.children.find((c) => c.name === 'stairs-stringer');
+  assert.ok(stringer && stringer.rotation.x > 0, 'stringer tilts uphill toward -Z');
+  assert.ok(s.group.children.some((c) => c.name === 'stairs-runner'), 'runner strips exist');
+  assert.ok(s.group.children.some((c) => c.name === 'stairs-nosing'), 'nosing exists');
+});

@@ -544,7 +544,8 @@ const s = host.plugins.get('stairs').addStairs(roomGroup, {
   width: 1, tread: 0.28, // 幅・踏み面（省略可）
   steps: 24,             // 省略すると段高12cm以下になる最小段数
   position: [3.4, 0, 3.4], yaw: 0,
-  railing: 'both'        // 'both' / 'left' / 'right' / false
+  railing: 'both',       // 'both' / 'left' / 'right' / false
+  runner: true           // 中央のカーペットランナー（省略時なし）。materials.runner で素材指定可
 });
 colliders.push(...s.colliders); // 部屋のコライダーへ登録する
 ```

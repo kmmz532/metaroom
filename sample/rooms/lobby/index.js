@@ -22,10 +22,117 @@ export function createLobby(room, half, ceiling) {
   const group = new THREE.Group();
   room.add(group);
   const material = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...options });
-  const walnut = material(0x73503b);
-  const dark = material(0x312721);
+
+  // 描き込みテクスチャ（木目・絨毯・漆喰・本の背）。乱数は種固定で毎回同じ絵にする
+  const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  function woodTexture(base, streak, light, seed = 7) {
+    return canvasTexture((ctx) => {
+      const rnd = seeded(seed);
+      ctx.fillStyle = base; ctx.fillRect(0, 0, 512, 512);
+      for (let plank = 0; plank < 4; plank++) {
+        const y0 = plank * 128;
+        ctx.fillStyle = plank % 2 ? '#00000014' : '#ffffff10';
+        ctx.fillRect(0, y0, 512, 128);
+        for (let n = 0; n < 46; n++) {
+          ctx.strokeStyle = n % 3 ? streak : light;
+          ctx.globalAlpha = 0.12 + rnd() * 0.3;
+          ctx.lineWidth = 0.6 + rnd() * 2.2;
+          const y = y0 + rnd() * 128, amp = 2 + rnd() * 7, ph = rnd() * 9;
+          ctx.beginPath(); ctx.moveTo(0, y);
+          for (let x = 0; x <= 512; x += 32) ctx.lineTo(x, y + Math.sin(x * 0.02 + ph) * amp);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        // 節
+        for (let k = 0; k < 2; k++) {
+          const kx = rnd() * 512, ky = y0 + 20 + rnd() * 88;
+          for (let r = 9; r > 1; r -= 2) {
+            ctx.strokeStyle = streak; ctx.globalAlpha = 0.35;
+            ctx.beginPath(); ctx.ellipse(kx, ky, r * 1.7, r, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#00000055'; ctx.fillRect(0, y0, 512, 3);
+        ctx.fillRect((plank * 197) % 512, y0, 3, 128);
+      }
+    });
+  }
+  const carpetTexture = () => canvasTexture((ctx) => {
+    const rnd = seeded(31);
+    ctx.fillStyle = '#6e2733'; ctx.fillRect(0, 0, 512, 512);
+    for (let n = 0; n < 9000; n++) {
+      ctx.fillStyle = rnd() > 0.5 ? '#7d3140' : '#5d1f2a';
+      ctx.fillRect(rnd() * 512, rnd() * 512, 2, 2);
+    }
+    ctx.strokeStyle = '#c6a36a'; ctx.lineWidth = 6;
+    ctx.strokeRect(26, 26, 460, 460);
+    ctx.lineWidth = 2; ctx.strokeRect(48, 48, 416, 416);
+    ctx.save(); ctx.translate(256, 256);
+    for (const [dx, dy] of [[0, 0], [-150, -150], [150, -150], [-150, 150], [150, 150]]) {
+      ctx.beginPath();
+      ctx.moveTo(dx, dy - 52); ctx.lineTo(dx + 38, dy); ctx.lineTo(dx, dy + 52); ctx.lineTo(dx - 38, dy);
+      ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(dx, dy, 9, 0, Math.PI * 2); ctx.fillStyle = '#c6a36a'; ctx.fill();
+    }
+    ctx.restore();
+  });
+  const plasterTexture = () => canvasTexture((ctx) => {
+    const rnd = seeded(53);
+    ctx.fillStyle = '#e8e0ce'; ctx.fillRect(0, 0, 512, 512);
+    for (let n = 0; n < 2600; n++) {
+      ctx.fillStyle = rnd() > 0.5 ? '#ded2ba' : '#f2ead8';
+      ctx.globalAlpha = 0.25 + rnd() * 0.4;
+      ctx.beginPath(); ctx.arc(rnd() * 512, rnd() * 512, 1 + rnd() * 5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 0.08; ctx.strokeStyle = '#8b8172';
+    for (let n = 0; n < 14; n++) {
+      ctx.beginPath();
+      const y = rnd() * 512; ctx.moveTo(0, y);
+      ctx.bezierCurveTo(170, y + 24 - rnd() * 48, 340, y - 24 + rnd() * 48, 512, y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }, 3);
+  const parquetTexture = () => canvasTexture((ctx) => {
+    const rnd = seeded(97);
+    const tones = ['#8a6242', '#7a5436', '#966e4a', '#6e4a30'];
+    for (let row = 0; row < 8; row++) for (let col = 0; col < 4; col++) {
+      const x = col * 128 + (row % 2) * 64 - 64, y = row * 64;
+      ctx.fillStyle = tones[(row * 4 + col) % 4];
+      ctx.fillRect(x, y, 128, 64);
+      for (let n = 0; n < 16; n++) {
+        ctx.strokeStyle = n % 3 ? '#5d3d24' : '#b08256';
+        ctx.globalAlpha = 0.15 + rnd() * 0.3; ctx.lineWidth = 0.7 + rnd() * 1.6;
+        const gy = y + rnd() * 64;
+        ctx.beginPath(); ctx.moveTo(x, gy);
+        ctx.bezierCurveTo(x + 40, gy + 3 - rnd() * 6, x + 90, gy - 3 + rnd() * 6, x + 128, gy);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#3d2817'; ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, 128, 64);
+    }
+  }, 2);
+  const spineCache = new Map();
+  function spineMaterial(color) {
+    if (!spineCache.has(color)) {
+      const hex = `#${color.toString(16).padStart(6, '0')}`;
+      spineCache.set(color, material(0xffffff, { map: canvasTexture((ctx) => {
+        ctx.fillStyle = hex; ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = '#00000030'; ctx.fillRect(0, 0, 46, 512); ctx.fillRect(466, 0, 46, 512);
+        ctx.strokeStyle = '#c6a36a'; ctx.lineWidth = 7;
+        for (const y of [70, 110, 402, 442]) { ctx.beginPath(); ctx.moveTo(60, y); ctx.lineTo(452, y); ctx.stroke(); }
+        ctx.fillStyle = '#e8e0ce';
+        for (let n = 0; n < 4; n++) ctx.fillRect(150 + (n % 2) * 30, 170 + n * 46, 212 - (n % 2) * 60, 17);
+      }) }));
+    }
+    return spineCache.get(color);
+  }
+  const walnut = material(0xffffff, { map: woodTexture('#73503b', '#4e3421', '#9a7350', 7) });
+  const dark = material(0xffffff, { map: woodTexture('#312721', '#1c1410', '#57463a', 13) });
   const bronze = material(0xc6a36a, { metalness: 0.72, roughness: 0.34 });
-  const cream = material(0xe8e0ce);
+  const cream = material(0xffffff, { map: plasterTexture() });
+  const parquet = material(0xffffff, { map: parquetTexture(), roughness: 0.55 });
+  const runnerMat = material(0xffffff, { map: carpetTexture(), roughness: 0.98 });
   const fabric = material(0x344c46);
   const curtain = material(0x6d2c32, { roughness: 0.95 });
   const lamp = material(0xfce1b2, { emissive: 0xffbc73, emissiveIntensity: 0.7 });
@@ -258,14 +365,14 @@ export function createLobby(room, half, ceiling) {
       for (let i = 0; i < 5; i++) rod(x + side * (0.87 - i * 0.052), 1.715, 3.8 + (i % 2) * 0.018, 0.032, 0.036, 1.43, curtain, 10);
     }
   }
-  // ---- 2階（東壁沿いの階段＋北側メザニン） Muse 作 ----
+  // ---- 2階（東壁沿いの階段＋北側メザニン） ----
   colliders.push(...secondFloorColliders());
   const FY = LOBBY_FLOOR_Y;
   // 階段は標準 stairs プラグインで作る（段高は自動で12cm以下）
   const stairs = createStairs({
     height: FY, steps: STAIR.steps, tread: STAIR.tread, width: STAIR.width,
     position: [STAIR.centerX, 0, STAIR.southEdge], railing: 'left',
-    materials: { body: walnut, tread: dark, rail: bronze }
+    runner: true, materials: { body: walnut, tread: dark, rail: bronze, runner: runnerMat }
   });
   group.add(stairs.group);
   colliders.push(...stairs.colliders);
@@ -277,8 +384,12 @@ export function createLobby(room, half, ceiling) {
     const w = f.maxX - f.minX, d = f.maxZ - f.minZ;
     const cx = (f.minX + f.maxX) / 2, cz = (f.minZ + f.maxZ) / 2;
     box(cx, FY - 0.09, cz, w, 0.18, d, walnut);
-    box(cx, FY - 0.005, cz, w, 0.03, d, material(0xffffff, { map: stone }));
+    box(cx, FY - 0.005, cz, w, 0.03, d, parquet);
     box(cx, FY - 0.22, cz, w, 0.08, d, dark);
+    // 下面の梁
+    for (let bx = f.minX + 0.4; bx < f.maxX - 0.2; bx += 0.8) {
+      box(bx, FY - 0.31, cz, 0.14, 0.1, d, dark);
+    }
   }
   // メザニン南縁の手すり
   box((MEZZANINE.minX + MEZZANINE.maxX) / 2, FY + 0.95, MEZZANINE.maxZ,
@@ -299,7 +410,7 @@ export function createLobby(room, half, ceiling) {
     for (let i = 0; i < 16; i++) {
       if ((i * 7 + shelf * 3) % 11 === 5) continue;
       box(-3.75 + i * 0.125, y, -3.66, 0.085, 0.26 + ((i + shelf) % 3) * 0.03, 0.17,
-        material(bookColors[(i + shelf * 2) % bookColors.length]));
+        spineMaterial(bookColors[(i + shelf * 2) % bookColors.length]));
     }
   }
   colliders.push({ minX: -3.05, maxX: -2.15, minZ: -3.45, maxZ: -2.75, minY: FY, topY: FY + 0.46 });
@@ -329,15 +440,6 @@ export function createLobby(room, half, ceiling) {
     box(x, FY + 1.55, 3.91, 0.035, 1.25, 0.04, walnut);
     box(x, FY + 0.87, 3.87, 1.74, 0.045, 0.24, walnut);
   }
-  // 銘板
-  const plate = material(0xffffff, { map: canvasTexture((ctx) => {
-    ctx.fillStyle = '#312721'; ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = '#c6a36a'; ctx.lineWidth = 8; ctx.strokeRect(24, 150, 464, 212);
-    ctx.fillStyle = '#e8e0ce'; ctx.font = 'bold 92px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('Muse 作', 256, 256);
-  }) });
-  box(railX - 0.02, 1.45, STAIR.southEdge + 0.08, 0.04, 0.34, 0.52, plate);
   // 動かないため、素材ごとにまとめて描画の回数を減らす
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
