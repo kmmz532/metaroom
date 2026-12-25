@@ -45,6 +45,7 @@ import help from './plugins/help/index.js';
 import menu from './plugins/menu/index.js';
 import audio from './plugins/audio/index.js';
 import avatarLoader from './plugins/avatar-loader/index.js';
+import stairs from './plugins/stairs/index.js';
 
 export * from './index.js';
 export * as THREE from 'three';
@@ -75,6 +76,7 @@ function defaultDefinitions() {
     { id: 'help', create: (options) => help(options) },
     { id: 'menu', create: (options) => menu(options) },
     { id: 'audio', create: (options) => audio(options) },
+    { id: 'stairs', create: (options) => stairs(options) },
     { id: 'photo', afterPlayer: true, create: (options) => photo(options) },
     { id: 'avatar-loader', afterPlayer: true, create: (options) => avatarLoader(options) },
     {

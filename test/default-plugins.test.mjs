@@ -19,7 +19,7 @@ const definition = (id, extra = {}) => ({
 
 test('既定の組はチャット・マルチプレイ等で、multiplayerはplayer後に入る', () => {
   assert.deepEqual(DEFAULT_PLUGIN_IDS, [
-    'debug', 'emotes', 'gamepad', 'command', 'chat-markdown', 'chat', 'settings', 'help', 'menu', 'audio', 'photo', 'avatar-loader', 'multiplayer'
+    'debug', 'emotes', 'gamepad', 'command', 'chat-markdown', 'chat', 'settings', 'help', 'menu', 'audio', 'stairs', 'photo', 'avatar-loader', 'multiplayer'
   ]);
   const app = fakeApp();
   const installer = installDefaultPlugins(app, [

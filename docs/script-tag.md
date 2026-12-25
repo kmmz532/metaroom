@@ -124,6 +124,7 @@ Core自体はプラグイン0個でも動く土台のままで、npm版・sample
 | `help` | 操作ガイド（中身＋topbarの「操作」ボタン） | `createMetaroom` |
 | `menu` | アクションメニューへの入口（右下の「メニュー」ボタン・キー・標準項目） | `createMetaroom` |
 | `audio` | 音（`playSfx`・音量設定・字幕。足音は素材がある部屋のみ） | `createMetaroom` |
+| `stairs` | 階段の生成API（`addStairs`）と階段アニメーション（勾配で足の振り上げ・前傾） | `createMetaroom` |
 | `photo` | 写真モードへの入口（右下の「写真」ボタン） | `createPlayer` の直後 |
 | `avatar-loader` | アバター読み込み（モデル読込・フォルダ・衣装切替・標準に戻す・名前・ドロップ読み込み） | `createPlayer` の直後 |
 | `multiplayer` | ルーム作成・参加、参加者表示、共有する物の配信（topbarにボタン） | `createPlayer` の直後 |

@@ -38,6 +38,7 @@ import menuPlugin from 'metaroom/plugins/menu';
 import avatarLoaderPlugin from 'metaroom/plugins/avatar-loader';
 import portal from 'metaroom/plugins/portal';
 import playerControl from 'metaroom/plugins/player-control';
+import stairsPlugin from 'metaroom/plugins/stairs';
 import shaderStyles from 'metaroom/plugins/shaders';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
 import nightHotel, { lang as hotelLang } from './plugins/night-hotel/index.js';
@@ -100,6 +101,8 @@ for (const element of document.querySelectorAll('[data-t]')) element.textContent
 for (const element of document.querySelectorAll('[data-t-placeholder]'))
   element.placeholder = t(element.dataset.tPlaceholder);
 
+// 階段の生成APIと階段アニメーション（勾配で足の振り上げ・前傾を変える）
+host.use(stairsPlugin());
 host.use(sampleWorld());
 const { roomGroup, gardenGroup, garden, gates, destinations, seats, surfaceAt, CEILING } = host.plugins.get('sample-world');
 host.use(trolley({ group: gardenGroup }));

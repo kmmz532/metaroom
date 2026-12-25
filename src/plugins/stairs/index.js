@@ -5,9 +5,55 @@ import * as THREE from 'three';
 //   const s = stairs.addStairs(roomGroup, { height: 2.8, width: 1, position: [3.4, 0, 3.4] });
 //   colliders.push(...s.colliders);
 // position は最下段の手前端の中心。yaw=0 で -Z 方向へ上る。
-// 段の topY コライダーが移動側の勾配計算に渡り、姿勢側（pose の slope）で
-// 足の振り上げと前傾が段の急さに合わせて変わる（階段アニメーション）。
+// 階段アニメーションもこのプラグインが持つ。移動側が測る地面の勾配
+// （pose context の slope）を受けて、足の振り上げと前傾を段の急さに
+// 合わせる gaitModifier を player:pose-context / player:remote-pose-context
+// へ足す。プラグインを外すと階段の動きは付かず、平地の歩行になる。
 export const MAX_STEP_HEIGHT = 0.12;
+const DEG = Math.PI / 180;
+
+// 勾配（進んだ距離に対する高さの変化。上りが正）を、階段の動きの強さ 0〜1 にする。
+// カジノの階段（1段約11.8cm・踏み面30cm）は勾配約0.39で、強さ約0.65になる
+export const slopeAmount = (slope) =>
+  Math.min(1, Math.max(0, Math.abs(Number(slope) || 0) / 0.6));
+
+// 勾配から歩行の調整を作る。Core の姿勢計算へ渡す gaitModifier の形:
+//   leg(u): 歩行周期 u（0=接地、0.5〜1=遊脚期）での股関節・膝の追加角度（度）
+//   arm: 腕振りの追加（度）/ lean: 前傾の追加（ラジアン）
+// 上りでは遊脚期に大きく振り上げて段を越え、下りでは立脚期に膝を曲げて
+// 衝撃を受け、遊脚の振り上げは控えめにする。着地の瞬間は平地と同じに戻る。
+export function stairGaitModifier(slope) {
+  const value = Math.min(1, Math.max(-1, Number(slope) || 0));
+  const amt = slopeAmount(value);
+  if (!amt) return null;
+  return {
+    leg(u) {
+      const swing = Math.max(0, Math.sin(Math.PI * (u - 0.5) * 2)) ** 1.5;
+      const stance = Math.max(0, Math.sin(Math.PI * u * 2)) ** 1.5;
+      return value > 0
+        ? { hip: 26 * amt * swing, knee: 48 * amt * swing }
+        : { hip: 8 * amt * stance, knee: 22 * amt * stance + 10 * amt * swing };
+    },
+    arm: value > 0 ? 10 * amt : 0,
+    lean: (value > 0 ? 13 * amt : -4 * amt) * DEG
+  };
+}
+
+// 既に別の gaitModifier があれば重ねる（両方の調整を足す）
+function composeGaitModifier(existing, slope) {
+  const stair = stairGaitModifier(slope);
+  if (!stair) return existing;
+  if (!existing) return stair;
+  return {
+    leg(u) {
+      const a = existing.leg?.(u) ?? {};
+      const b = stair.leg(u);
+      return { hip: (Number(a.hip) || 0) + b.hip, knee: (Number(a.knee) || 0) + b.knee };
+    },
+    arm: (Number(existing.arm) || 0) + stair.arm,
+    lean: (Number(existing.lean) || 0) + stair.lean
+  };
+}
 
 export function planStairs({ height, steps, tread = 0.28, maxStepHeight = MAX_STEP_HEIGHT } = {}) {
   if (!Number.isFinite(height) || height <= 0)
@@ -113,8 +159,19 @@ export function createStairs({
 export default function stairsPlugin() {
   return {
     id: 'stairs',
-    setup() {
+    setup(context) {
+      // 自分と参加者の両方に階段の動きを付ける。勾配は移動側が測った
+      // slope（参加者は届いた action.slope、なければ位置から推定した値）
+      context?.hooks?.filter('player:pose-context', (pose) => ({
+        ...pose,
+        gaitModifier: composeGaitModifier(pose.gaitModifier, pose.slope)
+      }));
+      context?.hooks?.filter('player:remote-pose-context', (pose, action) => ({
+        ...pose,
+        gaitModifier: composeGaitModifier(pose.gaitModifier, action?.slope ?? pose.slope)
+      }));
       return {
+        stairGaitModifier,
         planStairs,
         createStairs,
         addStairs(parent, options) {
