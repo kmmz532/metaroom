@@ -55,8 +55,8 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 256;
     const ctx = canvas.getContext('2d');
-    const color = correct ? '#43d69b' : '#ff6078';
-    ctx.fillStyle = correct ? 'rgba(18, 91, 67, 0.9)' : 'rgba(112, 28, 48, 0.9)';
+    const color = correct ? '#ff4d5a' : '#4da3ff';
+    ctx.fillStyle = correct ? 'rgba(125, 24, 38, 0.94)' : 'rgba(20, 75, 135, 0.94)';
     ctx.beginPath(); ctx.arc(128, 128, 112, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = color; ctx.lineWidth = 20; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (correct) {
@@ -81,14 +81,19 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
     const answered = state.answers[selfId()] !== undefined;
     const choiceButton = i => {
       const selected = state.answers[selfId()] === i;
+      const revealedCorrect = state.phase === 'reveal' && q.answer === i;
+      const revealedIncorrect = state.phase === 'reveal' && selected && !revealedCorrect;
+      const resultColor = revealedCorrect ? '#ff4d5a' : revealedIncorrect ? '#4da3ff' : null;
       return {
         type: 'button', onClick: () => choose(i),
         label: `${LETTERS[i]}. ${q.choices[i]}`,
         accent: COLORS[i], height: 0.13,
-        tone: state.phase === 'reveal' && q.answer === i ? 'success'
-          : selected ? 'warning' : 'normal',
+        tone: 'normal',
         // 選択済みの回答は無効化後も文字を明るく保ち、選択状態を見失わないようにする。
-        style: { color: selected ? '#ffffff' : answered ? '#b8cbd8' : '#ffffff' },
+        style: resultColor ? {
+          fill: revealedCorrect ? 'rgba(125, 24, 38, 0.92)' : 'rgba(20, 75, 135, 0.92)',
+          stroke: resultColor, color: '#ffffff'
+        } : { color: selected ? '#ffffff' : answered ? '#b8cbd8' : '#ffffff' },
         disabled: state.phase === 'reveal' || answered
       };
     };
@@ -110,7 +115,7 @@ export function installSpiQuiz({ host, x, z, group, box, material, exhibit, hook
             '   ' + state.players.map(id => `${label(id)} ${state.scores[id]}`).join('   ') },
         ...(state.phase === 'reveal' ? [{
           type: 'text', size: 'title', align: 'center', height: 0.16,
-          color: state.answers[selfId()] === q.answer ? '#53c98b' : '#e85d75',
+          color: state.answers[selfId()] === q.answer ? '#ff4d5a' : '#4da3ff',
           text: (state.answers[selfId()] === q.answer ? '○ ' : '× ') + q.explanation
         }] : []),
         { type: 'row', children: [choiceButton(0), choiceButton(1)] },
