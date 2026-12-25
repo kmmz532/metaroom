@@ -250,5 +250,14 @@ export function buildLayout({ x, z, box, material }) {
       box(room.x, 3.10, room.z + side * 5.55, 11.2, 0.20, 0.22, canopy);
     }
   }
+  // Shallow brass reveals turn the learning wing's open frames into
+  // recognizable skylight apertures without adding a roof or floor obstacles.
+  for (const id of ['I', 'J', 'K', 'L']) {
+    const room = ROOMS[id];
+    for (const side of [-1, 1]) {
+      box(room.x + side * 5.43, 3.10, room.z, 0.025, 0.08, 10.86, brass);
+      box(room.x, 3.10, room.z + side * 5.43, 10.86, 0.08, 0.025, brass);
+    }
+  }
   return { partitions, cameraCutaways };
 }
