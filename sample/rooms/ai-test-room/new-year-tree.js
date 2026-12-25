@@ -755,7 +755,7 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
       slip.rotation.y = Math.sin(time * 2) * 0.18;
       if (opening === 0) { slip.visible = false; golden.lid.position.y = 0.42; golden.lid.rotation.z = 0; }
     }
-    if (bigBell.rotation.z !== 0) bigBell.rotation.z *= Math.max(0, 1 - dt * 2.4);
+    if (bigBell.rotation.z !== 0) bigBell.rotation.z *= Math.max(0, 1 - frameDelta * 2.4);
     if (burstLife > 0) {
       burstLife -= frameDelta;
       for (let i = 0; i < BURST_COUNT; i++) {
