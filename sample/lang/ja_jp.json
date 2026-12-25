@@ -681,6 +681,7 @@
   "sample.aiTest.newYearTree.title": "あけましてクリスマスツリー",
   "sample.aiTest.newYearTree.countdown": "クリスマスまで{christmas}日　お正月まで{newYear}日",
   "sample.aiTest.newYearTree.omikuji": "プレゼントおみくじ",
+  "sample.aiTest.newYearTree.collectionStats": "おみくじ {drawn}回 / 大吉 {daikichi}回",
   "sample.aiTest.newYearTree.howto": "金のプレゼントを開けよう",
   "sample.aiTest.newYearTree.howto2": "大吉が出たら花火が上がるよ",
   "sample.aiTest.newYearTree.openPresent": "プレゼントを開けておみくじを引く",
