@@ -797,3 +797,17 @@ test('AIルームの壁は三人称カメラ用のカット情報を持つ', () 
     assert.ok(part.bounds.min.y === 0 && part.bounds.max.y === 3);
   }
 });
+
+test('present omikuji draws every tier with category grades', async () => {
+  const { drawFortune } = await import('../rooms/ai-test-room/new-year-tree.js');
+  assert.equal(drawFortune(() => 0).id, 'daikichi');
+  assert.equal(drawFortune(() => 0.999).id, 'kyo');
+  const seen = new Set();
+  for (let i = 0; i < 2000; i++) {
+    const fortune = drawFortune();
+    seen.add(fortune.id);
+    assert.equal(fortune.grades.length, 5);
+    assert.ok(fortune.grades.every(grade => ['◎', '○', '△', '×'].includes(grade)));
+  }
+  assert.equal(seen.size, 6);
+});

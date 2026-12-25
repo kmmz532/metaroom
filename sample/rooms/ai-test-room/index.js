@@ -18,6 +18,7 @@ import { installPegDrop } from './peg-drop.js';
 import { installModularSandbox } from './modular-sandbox.js';
 import { installTidalOrrery } from './tidal-orrery.js';
 import { installStudyQuiz } from './study-quiz.js';
+import { installNewYearTree } from './new-year-tree.js';
 import { installSpiQuiz } from './spi-quiz.js';
 import { installCasino } from './casino.js';
 import { installNetworkLab } from './network-lab.js';
@@ -223,6 +224,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installModularSandbox(context);
   installTidalOrrery(context);
   installStudyQuiz(context);
+  installNewYearTree(context);
   installSpiQuiz(context);
   installNetworkCampus(context);
   const casinoShift = -35;
