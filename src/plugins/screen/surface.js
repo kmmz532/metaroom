@@ -868,9 +868,11 @@ export function createScreen(options = {}) {
         .map(([u, v]) => {
           const point = new THREE.Vector3((u - 0.5) * width, (0.5 - v) * height, 0.001)
             .applyMatrix4(root.matrixWorld).project(currentCamera);
+          // position: fixed の原点はレイアウト viewport 側なので、
+          // 可視 viewport の原点オフセットを加えて配置する。
           return [
-            ((point.x + 1) / 2) * viewport.width - viewport.offsetLeft,
-            ((1 - point.y) / 2) * viewport.height - viewport.offsetTop
+            ((point.x + 1) / 2) * viewport.width + viewport.offsetLeft,
+            ((1 - point.y) / 2) * viewport.height + viewport.offsetTop
           ];
         });
       resource.wrapper.style.transform = quadTransform(pw, ph, corners);
