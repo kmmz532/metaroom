@@ -17,6 +17,10 @@
 //   app.addBox({ size: [1.8, 0.45, 0.6], seat: true })
 //     上面に座れる。seat: { yaw, height, offset } で向き・座面の高さ・位置を調整できる。
 //     自分で作った物には app.addSeat(mesh)。remove() で外せる
+//   app.addText('ようこそ', { position: [0, 2, -3] })
+//     文字の看板。戻り値の setText() で書き換え、dispose() で消せる
+//   app.addLight({ position: [0, 3, -3], color: 0xffd9a0, intensity: 20 })
+//     明かり（点光源）。type: 'directional' / 'ambient' も可。dispose() で消せる
 //
 // 音は audio プラグインの playSfx に一本化した（host.plugins.get('audio').playSfx(name, { volume, shared, at })）。
 // プラグインの context からも同じものが使える（context.addBox 等）。
@@ -278,5 +282,94 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
     return mesh;
   };
 
-  return { addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat };
+
+  // ---- 文字の看板 ----
+  const TEXT_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'color', 'background', 'fontSize', 'name', 'parent', 'interact', 'doubleSide']);
+  function addText(text, options = {}) {
+    checkKeys('addText', options, TEXT_KEYS);
+    const width = positive('addText', 'width', options.width ?? 2);
+    const height = positive('addText', 'height', options.height ?? 0.6);
+    const parent = options.parent ?? scene;
+    if (!parent?.add) throw new Error('addText: parent は THREE の Group / Scene で指定してください');
+    if (typeof document === 'undefined')
+      throw new Error('addText: ブラウザ環境で使ってください（文字を描く canvas がありません）');
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024; canvas.height = Math.max(64, Math.round(1024 * height / width));
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: options.doubleSide === false ? THREE.FrontSide : THREE.DoubleSide });
+    const geometry = new THREE.PlaneGeometry(width, height);
+    const mesh = new THREE.Mesh(geometry, material);
+    if (options.name !== undefined) mesh.name = String(options.name);
+    mesh.position.set(...positionOf('addText', options.position, [0, 1.8, -3]));
+    mesh.rotation.y = options.rotationY ?? 0;
+    if (!Number.isFinite(mesh.rotation.y)) throw new Error('addText: rotationY は数で指定してください');
+    const draw = (value) => {
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (options.background) { ctx.fillStyle = options.background; ctx.beginPath(); ctx.roundRect(8, 8, canvas.width - 16, canvas.height - 16, 32); ctx.fill(); }
+      const lines = String(value ?? '').split('\n');
+      const size = options.fontSize ?? Math.min(canvas.height / (lines.length + 0.6), 160);
+      ctx.font = `bold ${size}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = options.color ?? '#ffffff';
+      lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * size * 1.25, canvas.width - 48));
+      texture.needsUpdate = true;
+      mesh.text = String(value ?? '');
+      invalidate();
+    };
+    draw(text);
+    parent.add(mesh);
+    let interactable = null;
+    try { interactable = options.interact ? addInteractable(mesh, options.interact) : null; }
+    catch (error) { mesh.removeFromParent(); geometry.dispose(); material.dispose(); texture.dispose(); throw error; }
+    mesh.interactable = interactable;
+    mesh.setText = draw;
+    let disposed = false;
+    mesh.dispose = () => {
+      if (disposed) return false;
+      disposed = true;
+      interactable?.remove();
+      mesh.removeFromParent();
+      geometry.dispose(); material.dispose(); texture.dispose();
+      invalidate();
+      return true;
+    };
+    invalidate();
+    return mesh;
+  }
+
+  // ---- 明かり ----
+  const LIGHT_KEYS = new Set(['type', 'position', 'color', 'intensity', 'distance', 'name', 'parent']);
+  function addLight(options = {}) {
+    checkKeys('addLight', options, LIGHT_KEYS);
+    const type = options.type ?? 'point';
+    const parent = options.parent ?? scene;
+    if (!parent?.add) throw new Error('addLight: parent は THREE の Group / Scene で指定してください');
+    const intensity = options.intensity ?? (type === 'ambient' ? 0.6 : type === 'directional' ? 2 : 20);
+    if (!Number.isFinite(intensity) || intensity < 0) throw new Error('addLight: intensity は 0 以上の数で指定してください');
+    let light;
+    if (type === 'point') light = new THREE.PointLight(options.color ?? 0xffffff, intensity, options.distance ?? 0);
+    else if (type === 'directional') light = new THREE.DirectionalLight(options.color ?? 0xffffff, intensity);
+    else if (type === 'ambient') light = new THREE.AmbientLight(options.color ?? 0xffffff, intensity);
+    else throw new Error(`addLight: type は 'point'・'directional'・'ambient' のどれかです（${type}）`);
+    if (options.name !== undefined) light.name = String(options.name);
+    light.position.set(...positionOf('addLight', options.position, [0, 3, -3]));
+    parent.add(light);
+    let disposed = false;
+    const disposeLight = light.dispose?.bind(light);
+    light.dispose = () => {
+      if (disposed) return false;
+      disposed = true;
+      light.removeFromParent();
+      disposeLight?.();
+      invalidate();
+      return true;
+    };
+    invalidate();
+    return light;
+  }
+
+  return { addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight };
 }

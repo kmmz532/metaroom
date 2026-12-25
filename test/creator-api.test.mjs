@@ -149,3 +149,23 @@ test('addSeat derives the seat from a hand-made mesh and validates options', () 
   // 失敗した指定では物も置かれない
   assert.equal(scene.children.length, 1);
 });
+
+test('addLight places point/directional/ambient lights and disposes', () => {
+  const { scene, api } = setup();
+  const lamp = api.addLight({ position: [0, 3, -3], color: 0xffd9a0 });
+  assert.equal(lamp.isPointLight, true);
+  assert.equal(scene.children.includes(lamp), true);
+  assert.equal(api.addLight({ type: 'directional' }).isDirectionalLight, true);
+  assert.equal(api.addLight({ type: 'ambient' }).isAmbientLight, true);
+  assert.throws(() => api.addLight({ type: 'spot' }), /type/);
+  assert.throws(() => api.addLight({ intensity: -1 }), /intensity/);
+  assert.equal(lamp.dispose(), true);
+  assert.equal(scene.children.includes(lamp), false);
+  assert.equal(lamp.dispose(), false);
+});
+
+test('addText needs a browser canvas and rejects unknown options first', () => {
+  const { api } = setup();
+  assert.throws(() => api.addText('hi', { colour: 'red' }), /知らないオプション colour/);
+  assert.throws(() => api.addText('hi'), /canvas/);
+});

@@ -143,7 +143,7 @@ const { id, api } = await app.loadPlugin('https://example.com/other.js', { /* op
 | `menu.add(group, item)`・`menu.toggle()`・`menu.open()`・`menu.close()`・`menu.state` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る。`range: { min, max, step?, value(), onChange(value), format?(value) }` を指定すると、選択後に円周のドラッグで数値を調整できる。`value()` は現在値を返し、`onChange` は範囲内に丸めて刻みに揃えた値を受け取る。矢印キー・Home・Endでも操作できる |
 | `entities` | 参加者全員で共有する物を置く。「[共有する物](#共有する物)」を参照 |
 | `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ。既存の節を消す・書き換えるのはフック `settings:sections`（節の配列の書き換え）で行う |
-| `addBox`・`addSphere`・`addCylinder`・`addFloor` | 物を置く（既定で当たり判定付き。戻り値はメッシュで `dispose()` で消せる）。`interact: { verb, run }` で近くの操作、`seat: true` で座席も宣言できる。Three.js を直接触る代わりの入口。書き方は [script-tag.md](script-tag.md) の「物を置く・音を鳴らす」 |
+| `addBox`・`addSphere`・`addCylinder`・`addFloor`・`addText`・`addLight` | 物を置く（既定で当たり判定付き。戻り値はメッシュで `dispose()` で消せる）。`interact: { verb, run }` で近くの操作、`seat: true` で座席も宣言できる。Three.js を直接触る代わりの入口。書き方は [script-tag.md](script-tag.md) の「物を置く・音を鳴らす」 |
 | `addInteractable` | 自分で作った物に近くの操作を付ける（`addInteractable(mesh, { verb, run })`、戻り値の `remove()` で外せる） |
 | `addSeat(mesh, { yaw, height, offset })` | 自分で作った物に座席を付ける（上面・中心から座面を決める。戻り値の `remove()` で外せる） |
 | `addCollider(mesh, { top, margin, follow })` | 自分で作った物に当たり判定を付ける。戻り値の `remove()` で外せる |

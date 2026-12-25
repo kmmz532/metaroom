@@ -322,6 +322,9 @@ block.dispose();                                                  // 消す
 app.addBox({ position: [2, 0.5, -3], interact: { verb: '開ける', run: () => {} } });
 // 座れるベンチ（上面が座面になる）
 app.addBox({ size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true });
+const sign = app.addText('ようこそ', { position: [0, 2, -3], background: 'rgba(0,0,0,0.55)' });
+sign.setText('またね');                                            // 看板の書き換え
+app.addLight({ position: [0, 3, -3], color: 0xffd9a0 });           // 明かり（点光源）
 ```
 
 - `position` は `[x, y, z]`（省略すると目の前・床の上に置く）。`color` は
@@ -340,6 +343,10 @@ app.addBox({ size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true });
 - `seat: true` で上面に座れる。向きは `seat: { yaw: Math.PI }`（`faceYaw` も同じ意味）、
   座面の高さは `height`、位置のずれは `offset: [x, z]`。自分で作った物には
   `app.addSeat(mesh)`（戻り値の `remove()` で外せる）。`dispose()` すると座席も一緒に外れる
+- `addText('文字', { position, width, height, color, background })` で看板が出る。
+  改行も可。戻り値の `setText()` で書き換え、`dispose()` で消せる。`interact` も付けられる
+- `addLight({ position, color, intensity, distance })` で点光源が出る。
+  `type: 'directional'`（平行光）・`'ambient'`（全体光）も可。`dispose()` で消せる
 - 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
 
 音は `audio` プラグインの `playSfx` で鳴らす（全部入り版では既定で入る。
