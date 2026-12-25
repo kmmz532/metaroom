@@ -133,13 +133,15 @@ export function collectMachineOutputs(state, machineId) {
 export function mineOre(state) {
   const input = recipeFor(state, 'smelt-ore')?.inputs?.[0];
   if (!input || !(input.item in state.inventory)) return false;
-  state.inventory[input.item]++;
+  const nextAmount = state.inventory[input.item] + 1;
+  if (!Number.isSafeInteger(state.inventory[input.item]) || !Number.isSafeInteger(nextAmount)) return false;
+  state.inventory[input.item] = nextAmount;
   return true;
 }
 export function loadOreOntoConveyor(state, queuedCount) {
   const input = recipeFor(state, 'smelt-ore')?.inputs?.[0];
-  if (!input || !Number.isInteger(queuedCount) || queuedCount < 0 || queuedCount >= CONVEYOR_CAPACITY ||
-      (state.inventory[input.item] ?? 0) < 1) return false;
+  if (!input || !Number.isSafeInteger(queuedCount) || queuedCount < 0 || queuedCount >= CONVEYOR_CAPACITY ||
+      !Number.isSafeInteger(state.inventory[input.item]) || state.inventory[input.item] < 1) return false;
   state.inventory[input.item]--;
   return true;
 }
