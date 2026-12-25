@@ -1,10 +1,24 @@
 // プラグインの設定。プラグインの既定値（config.json）に、利用する側の上書き（config/<id>.json）を重ねる。
 // 配列はそのまま置き換え、オブジェクトは中身ごとに重ねる
-const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isPlainObject = (v) => {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+};
+
+// プレーンオブジェクトと配列は複製する。返った設定を変更しても、
+// 既定値（config.json の内容）や上書き側が書き換わらないようにするため
+const cloneValue = (v) => {
+  if (Array.isArray(v)) return v.map(cloneValue);
+  if (isPlainObject(v)) return mergeConfig(v, {});
+  return v;
+};
 
 export function mergeConfig(base, override) {
-  if (!isPlainObject(base) || !isPlainObject(override)) return override === undefined ? base : override;
-  const out = { ...base };
+  if (!isPlainObject(base) || !isPlainObject(override))
+    return cloneValue(override === undefined ? base : override);
+  const out = {};
+  for (const [key, value] of Object.entries(base)) out[key] = cloneValue(value);
   for (const [key, value] of Object.entries(override)) out[key] = mergeConfig(base[key], value);
   return out;
 }

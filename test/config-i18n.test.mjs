@@ -10,6 +10,17 @@ test('設定はオブジェクトの中身ごとに重ね、配列は置き換�
   assert.deepEqual(base.sound, { volume: 0.5, enabled: true });
 });
 
+test('返った設定を変更しても既定値と上書き側は変わらない', () => {
+  const defaults = { sound: { volume: 0.5 }, colors: [{ name: 'red' }] };
+  const override = { sound: { enabled: true } };
+  const merged = mergeConfig(defaults, override);
+  merged.sound.volume = 0;
+  merged.sound.enabled = false;
+  merged.colors[0].name = 'blue';
+  assert.deepEqual(defaults, { sound: { volume: 0.5 }, colors: [{ name: 'red' }] });
+  assert.deepEqual(override, { sound: { enabled: true } });
+});
+
 test('上書き用の設定ファイルがなければ既定値を使う', async () => {
   const defaults = { limit: 3 };
   const urls = [];
