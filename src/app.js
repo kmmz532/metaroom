@@ -24,7 +24,7 @@
 //     update は描画済みなら true、別のカメラを使うなら { camera, rendered } を返す
 //     update が描画を自分で行う場合は true を返す
 //     起動時と、表示する部屋が変わったときは、シェーダーが揃うまで前の画面のまま待つ（shader-readiness.js）
-//   app.objects.addBox/addSphere/addCylinder/addFloor/addCollider/addInteractable/addSeat/addText/addLight: 制作者向けの小さなAPI（creator-api.js）。app.addBox 等の直下形・クラス形（BoxObject 等）も同じ
+//   app.objects.add/remove と addBox/addSphere/addCylinder/addFloor/addCollider/addInteractable/addSeat/addText/addLight: 制作者向けの小さなAPI（creator-api.js）。クラス形（BoxObject 等）は作って app.objects.add() で入れ、app.addBox 等の直下形も同じ
 //   app.performance: 重さの計測（?debug のときだけ。performance-monitor.js）
 //   app.hitches(): 画面が引っかかったフレームの記録（hitch-log.js）
 import * as THREE from 'three';

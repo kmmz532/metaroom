@@ -328,16 +328,22 @@ sign.setText('またね');                                            // 看板�
 app.objects.addLight({ position: [0, 3, -3], color: 0xffd9a0 });  // 明かり（点光源）
 ```
 
-クラス形も同じ仕組みで使える。置いた物そのものが手元に残り、
-`dispose()` や `setText()` をその物へ呼べる。第1引数は `app` でも
-プラグインの `context` でもよい（`app.objects` 自体を渡してもよい）。
+クラス形も同じ仕組みで使える。「作る」と「部屋に入れる」を分ける形で、
+コンストラクタに `app` は渡さない。作っただけでは表示も当たり判定も
+座席も操作も無く、`app.objects.add(...)` で有効になる（プラグインの中では
+`context.objects.add(...)`）。`app.objects.remove(...)` で外すとまた
+追加でき、`dispose()` で外して素材も破棄する。
 
 ```js
 const { BoxObject, TextObject, LightObject } = Metaroom;
-const bench = new BoxObject(app, { size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true });
-const sign2 = new TextObject(app, 'ようこそ', { position: [0, 2, -3] });
+const bench = new BoxObject({ size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true });
+const sign2 = new TextObject('ようこそ', { position: [0, 2, -3] });
 sign2.setText('またね');
-new LightObject(app, { position: [0, 3, -3], color: 0xffd9a0 });
+const lamp = new LightObject({ position: [0, 3, -3], color: 0xffd9a0 });
+app.objects.add(bench);
+app.objects.add(sign2);
+app.objects.add(lamp);
+app.objects.remove(bench); // 外すだけなら remove（また add できる）
 bench.dispose();
 ```
 
@@ -346,8 +352,8 @@ bench.dispose();
 
 ```js
 class MyBench extends Metaroom.BoxObject {
-  constructor(app) {
-    super(app, {
+  constructor() {
+    super({
       size: [1.8, 0.45, 0.6],
       position: [-2, 0.225, -3],
       color: 0x8a5a2b,
@@ -356,14 +362,15 @@ class MyBench extends Metaroom.BoxObject {
     });
   }
 }
-const myBench = new MyBench(app);
+const myBench = new MyBench();
+app.objects.add(myBench);
 myBench.dispose(); // 座席・操作・当たり判定も一緒に外れる
 ```
 
 形のクラスは `BoxObject`・`SphereObject`・`CylinderObject`・`FloorObject`、
 看板は `TextObject`、明かりは `LightObject` である。共通の土台は
 `CreatorObject`（形は `ShapeObject`）で、`object`（THREE 側の実体）・
-`position`・`name`・`visible`・`disposed`・`dispose()` を持つ。形は
+`position`・`name`・`visible`・`added`・`disposed`・`remove()`・`dispose()` を持つ。形は
 `mesh`・`collider`・`interactable`・`seat`・`setColor()`、看板は
 `text`・`setText()`、明かりは `light`・`intensity`・`setIntensity()`・
 `setColor()` も持つ。
@@ -380,7 +387,7 @@ myBench.dispose(); // 座席・操作・当たり判定も一緒に外れる
 - どの形も障害物になり、上に乗れる。乗れないようにする場合は `collider: { top: false }`、
   判定を付けない場合は `collider: false` とする
 - 自分で作ったメッシュに判定だけ付ける場合は `app.objects.addCollider(mesh)`
-  （クラス形 `new Metaroom.Collider(app, mesh)`、直下形 `app.addCollider(mesh)` も同じ）。
+  （クラス形は `const c = new Metaroom.Collider(mesh); app.objects.add(c);`、直下形 `app.addCollider(mesh)` も同じ）。
   `remove()` で外せる。`{ top: false }` で乗れない壁、`{ margin: 0.05 }`
   で少し広く、`{ follow: true }` で動く物（足場・扉）に追従する
 - 判定は真上から見た外形に合う。円柱と球は円、回転した箱や三角柱はその形のままになる。
@@ -388,19 +395,19 @@ myBench.dispose(); // 座席・操作・当たり判定も一緒に外れる
 - `interact` で近くの操作を宣言できる。`{ verb, name?, run, reach? }` か関数の略記、
   複数の操作は配列で並べる。自分で作った物には
   `app.objects.addInteractable(mesh, { verb, run })`（`remove()` で外せる。
-  クラス形 `new Metaroom.Interactable(app, mesh, { verb, run })`、直下形
+  クラス形 `new Metaroom.Interactable(mesh, { verb, run })` を作って `app.objects.add(...)`、直下形
   `app.addInteractable(mesh, { verb, run })` も同じ）。
   `dispose()` すると操作も一緒に外れる
 - `seat: true` で上面に座れる。向きは `seat: { yaw: Math.PI }`（`faceYaw` も同じ意味）、
   座面の高さは `height`、位置のずれは `offset: [x, z]`。自分で作った物には
   `app.objects.addSeat(mesh)`（`remove()` で外せる。クラス形
-  `new Metaroom.Seat(app, mesh)`、直下形 `app.addSeat(mesh)` も同じ）。
+  `new Metaroom.Seat(mesh)` を作って `app.objects.add(...)`、直下形 `app.addSeat(mesh)` も同じ）。
   `dispose()` すると座席も一緒に外れる
 - `app.objects.addText('文字', { position, width, height, color, background })`
-  （クラス形 `new TextObject(app, '文字', ...)`）で看板が出る。
+  （クラス形 `new TextObject('文字', ...)` を作って `app.objects.add(...)`）で看板が出る。
   改行も可。`setText()` で書き換え、`dispose()` で消せる。`interact` も付けられる
 - `app.objects.addLight({ position, color, intensity, distance })`
-  （クラス形 `new LightObject(app, ...)`）で点光源が出る。
+  （クラス形 `new LightObject(...)` を作って `app.objects.add(...)`）で点光源が出る。
   `type: 'directional'`（平行光）・`'ambient'`（全体光）も可。`dispose()` で消せる
 - 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
 
@@ -425,9 +432,11 @@ audio.playSfx('./bell.mp3', { shared: true, at: [0, 1, -3], volume: 0.8 });
 - 外したい場合は `plugins: { exclude: ['audio'] }`
 
 プラグインの中では `context.objects.addBox(...)` が同じ入口になる。
-クラス形は第1引数に `context` を渡す
-（例: `new Metaroom.BoxObject(context, { position: [0, 0.5, -3] })`。
+クラス形はコンストラクタに何も渡さず作り、`context.objects.add(...)` で入れる
+（例: `context.objects.add(new Metaroom.BoxObject({ position: [0, 0.5, -3] }))`。
 継承した自分のクラスでも同じ）。`context.addBox` の直下形も使える。
+旧クラス形（第1引数に `app` / `context` を渡す形）も互換として動くが、
+新しく書く場合は作って `objects.add(...)` する形を使う。
 音は `context.plugin('audio', { optional: true })?.playSfx(...)` と取る。
 
 ## topbar（標準HUD）の見た目

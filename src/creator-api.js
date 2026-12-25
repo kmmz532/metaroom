@@ -3,50 +3,50 @@
 // API群の入口は objects にまとめるのが推奨（app.objects / context.objects）。
 // クラス形も関数形も同じ仕組みで、どちらを使ってもよい。移行の強制はない。
 //
-//   const box = app.objects.addBox({ position: [0, 0.5, -3], color: 0x39d5ff });
-//   const bench = context.objects.addBox({ size: [1.8, 0.45, 0.6], seat: true });
-//   box.dispose();
-//
-// クラス形では置いた物そのものが手元に残り、dispose() や setText() を
-// その物へ呼べる。第1引数は app でもプラグインの context でもよい
-// （app.objects / context.objects 自体を渡してもよい）。
-// 自分で設計した物は継承して作れる（座席・操作・dispose はそのまま使える）。
+// クラス形は「作る」と「部屋に入れる」を分ける。コンストラクタに app は渡さない。
+// 作っただけでは表示も当たり判定も座席も操作も無く、objects.add() で有効になる。
+// 自分で設計した物は継承して作れる。
 //
 //   class MyBench extends BoxObject {
-//     constructor(app) {
-//       super(app, { size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true });
+//     constructor() {
+//       super({ size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true,
+//               interact: { verb: '調べる', run: (bench) => {} } }); // bench は MyBench そのもの
 //     }
 //   }
-//   const myBench = new MyBench(app);
-//   const sign = new TextObject(app, 'ようこそ', { position: [0, 2, -3] });
-//   const lamp = new LightObject(app, { position: [0, 3, -3] });
+//   const bench = new MyBench();
+//   app.objects.add(bench);        // プラグインの中では context.objects.add(bench)
+//   app.objects.remove(bench);     // 部屋から外す（また add できる）
+//   bench.dispose();               // 外して素材も破棄する
+//
+//   const sign = new TextObject('ようこそ', { position: [0, 2, -3] });
+//   const lamp = new LightObject({ position: [0, 3, -3] });
+//   app.objects.add(sign);
+//   app.objects.add(lamp);
+//
+// 関数形は作って追加まで一気に行う短い書き方。戻り値はメッシュ（明かりは光源）。
+//
+//   const box = app.objects.addBox({ position: [0, 0.5, -3], color: 0x39d5ff });
+//   box.dispose();
+//   app.objects.addBox({ interact: { verb: '開ける', run: (box) => {} } });
+//   app.objects.addBox({ size: [1.8, 0.45, 0.6], seat: true });
+//   app.objects.addSphere({ radius: 0.5, position: [2, 0.5, -3] });
+//   app.objects.addCylinder({ radius: 0.4, height: 1.2, position: [-2, 0.6, -3] });
+//   app.objects.addFloor({ size: [10, 10], color: 0x334155 });
+//   app.objects.addText('ようこそ', { position: [0, 2, -3] }); // setText() で書き換え
+//   app.objects.addLight({ position: [0, 3, -3], color: 0xffd9a0 });
+//
+// 自分で作った物への付属も同じ形。作って objects.add() で有効になる。
+//
+//   const collider = new Collider(mesh, { top: false });
+//   app.objects.add(collider);
+//   collider.remove();
+//   // 関数形は一気に付ける: app.objects.addCollider(mesh, { top: false })
+//   // 操作は Interactable / addInteractable、座席は Seat / addSeat も同じ
 //
 // app.addBox / context.addBox の直下の関数形もそのまま使える。
-//
-//   app.addBox({ position: [0, 0.5, -3], color: 0x39d5ff })
-//     箱を置く。既定で当たり判定付き（上に乗れる）。戻り値は THREE.Mesh で、
-//     mesh.dispose() で消せる（当たり判定も一緒に外れる）
-//   app.addSphere({ radius: 0.5, position: [2, 0.5, -3], color: '#ff8800' })
-//   app.addCylinder({ radius: 0.4, height: 1.2, position: [-2, 0.6, -3] })
-//   app.addFloor({ size: [10, 10], color: 0x334155 })
-//     床の板（当たり判定なし。地面そのものは y=0 にある）
-//   app.addCollider(mesh, { top: true, margin: 0, follow: false })
-//     自分で作った物に当たり判定を付ける。戻り値の remove() で外せる。
-//     フック player:colliders を毎回書かなくてよい
-//   app.addBox({ interact: { verb: '開ける', run: (box) => {} } })
-//     近づくと案内が出て、操作キーで run が呼ばれる。interact は関数の略記や、
-//     複数の操作の配列（[{ verb: '開ける', run }, { verb: '叩く', run }]）も可。
-//     自分で作った物には app.addInteractable(mesh, { verb, run })。remove() で外せる
-//   app.addBox({ size: [1.8, 0.45, 0.6], seat: true })
-//     上面に座れる。seat: { yaw, height, offset } で向き・座面の高さ・位置を調整できる。
-//     自分で作った物には app.addSeat(mesh)。remove() で外せる
-//   app.addText('ようこそ', { position: [0, 2, -3] })
-//     文字の看板。戻り値の setText() で書き換え、dispose() で消せる
-//   app.addLight({ position: [0, 3, -3], color: 0xffd9a0, intensity: 20 })
-//     明かり（点光源）。type: 'directional' / 'ambient' も可。dispose() で消せる
+// 旧クラス形（第1引数に app / context を渡す形）も互換として残すが、新規は上の形。
 //
 // 音は audio プラグインの playSfx に一本化した（host.plugins.get('audio').playSfx(name, { volume, shared, at })）。
-// プラグインの context からも同じものが使える（context.objects.addBox / context.addBox 等）。
 // 細かい見た目が要る場合は今までどおり THREE を直接使ってよい。ここは入口を短くするためのもの。
 import * as THREE from 'three';
 import { colliderFromObject } from './world/collider.js';
@@ -94,379 +94,337 @@ function sizeOf(api, options, fallback) {
   return values.map((value, i) => positive(api, 'size', value ?? fallback[i]));
 }
 
-export function createCreatorApi({ scene, hooks, registries, invalidate = () => {} } = {}) {
-  if (!scene?.add) throw new Error('createCreatorApi: scene が必要です');
-  if (!hooks?.filter || !hooks?.on || !hooks?.emit) throw new Error('createCreatorApi: hooks が必要です');
+// ---- 宣言の検査（作る時点で理由付きエラーにする） ----
+const INTERACT_KEYS = new Set(['verb', 'name', 'run', 'reach', 'approach', 'available']);
+function normalizeInteract(interact) {
+  const specs = (Array.isArray(interact) ? interact : [interact]).map((spec, i) => {
+    const value = typeof spec === 'function' ? { run: spec } : spec;
+    checkKeys('addInteractable', value, INTERACT_KEYS);
+    const { verb = '調べる', name, run, reach, approach, available } = value;
+    if (typeof run !== 'function')
+      throw new Error('addInteractable: run（操作したときに呼ぶ関数）が必要です');
+    if (reach !== undefined) positive('addInteractable', 'reach', reach);
+    if (available !== undefined && typeof available !== 'function')
+      throw new Error('addInteractable: available は関数で指定してください');
+    return { verb: String(verb), name: name === undefined ? undefined : String(name), run, reach, approach, available, key: i };
+  });
+  if (!specs.length) throw new Error('addInteractable: 操作を1つ以上指定してください');
+  return specs;
+}
 
-  // ---- 当たり判定 ----
-  function addCollider(object, { top = true, margin = 0, follow = false } = {}) {
-    const collider = colliderFromObject(object, { top, margin, follow });
-    const off = hooks.filter('player:colliders', (list) => [...list, collider]);
-    let removed = false;
-    return {
-      collider,
-      remove() {
-        if (removed) return false;
-        removed = true;
-        off();
-        invalidate();
-        return true;
-      }
-    };
-  }
+const SEAT_KEYS = new Set(['yaw', 'faceYaw', 'height', 'seatY', 'offset', 'approachYaw']);
+function normalizeSeat(options = true) {
+  const value = options === true ? {} : options;
+  checkKeys('addSeat', value, SEAT_KEYS);
+  const { yaw, faceYaw, height, seatY, offset = [0, 0], approachYaw } = value;
+  if (yaw !== undefined && faceYaw !== undefined && yaw !== faceYaw)
+    throw new Error('addSeat: yaw と faceYaw は同じ意味なので、どちらか一方で指定してください');
+  if (height !== undefined && seatY !== undefined && height !== seatY)
+    throw new Error('addSeat: height と seatY は同じ意味なので、どちらか一方で指定してください');
+  const facing = faceYaw ?? yaw;
+  const top = seatY ?? height;
+  for (const [name, v] of [['yaw', facing], ['height', top], ['approachYaw', approachYaw]])
+    if (v !== undefined && !Number.isFinite(v)) throw new Error(`addSeat: ${name} は数で指定してください`);
+  if (top !== undefined && top <= 0) throw new Error('addSeat: height は正の数で指定してください');
+  const off = Array.isArray(offset) ? offset : [offset?.x, offset?.z];
+  if (off.length !== 2 || off.some((v) => !Number.isFinite(v)))
+    throw new Error('addSeat: offset は [x, z] の数で指定してください');
+  return { facing, top, offset: off, approachYaw };
+}
 
-  // ---- 近くの操作 ----
-  const INTERACT_KEYS = new Set(['verb', 'name', 'run', 'reach', 'approach', 'available']);
-  let interactableCount = 0;
-  function addInteractable(target, interact) {
-    if (!registries?.register)
-      throw new Error('addInteractable: 操作の登録先がありません（createMetaroom 経由で使ってください）');
-    if (!target || (typeof target !== 'object' && typeof target !== 'function'))
-      throw new Error('addInteractable: 対象の物を指定してください');
-    const specs = (Array.isArray(interact) ? interact : [interact]).map((spec, i) => {
-      const value = typeof spec === 'function' ? { run: spec } : spec;
-      checkKeys('addInteractable', value, INTERACT_KEYS);
-      const { verb = '調べる', name, run, reach, approach, available } = value;
-      if (typeof run !== 'function')
-        throw new Error('addInteractable: run（操作したときに呼ぶ関数）が必要です');
-      if (reach !== undefined) positive('addInteractable', 'reach', reach);
-      if (available !== undefined && typeof available !== 'function')
-        throw new Error('addInteractable: available は関数で指定してください');
-      return { verb: String(verb), name: name === undefined ? undefined : String(name), run, reach, approach, available, key: i };
-    });
-    if (!specs.length) throw new Error('addInteractable: 操作を1つ以上指定してください');
-    const id = `creator-interactable-${++interactableCount}`;
-    const off = registries.register('interactable', id, {
-      action: () => specs.map((spec) => ({
-        target: target.position ?? target,
-        verb: spec.verb,
-        name: spec.name,
-        reach: spec.reach,
-        approach: spec.approach,
-        available: spec.available,
-        ...(specs.length > 1 ? { group: id, key: spec.key } : {}),
-        run: () => spec.run(target)
-      }))
-    });
-    let removed = false;
-    return {
-      id,
-      remove() {
-        if (removed) return false;
-        removed = true;
-        off();
-        invalidate();
-        return true;
-      }
-    };
-  }
+const COLLIDER_KEYS = new Set(['top', 'margin', 'follow']);
+function normalizeCollider(options = {}) {
+  const value = options === true ? {} : options;
+  checkKeys('addCollider', value, COLLIDER_KEYS);
+  const { top = true, margin = 0, follow = false } = value;
+  if (!Number.isFinite(margin) || margin < 0)
+    throw new Error(`addCollider: margin は 0 以上の数で指定してください（${margin}）`);
+  return { top: Boolean(top), margin, follow: Boolean(follow) };
+}
 
-  // ---- 座席 ----
-  const SEAT_KEYS = new Set(['yaw', 'faceYaw', 'height', 'seatY', 'offset', 'approachYaw']);
-  let seatCount = 0;
-  function addSeat(target, options = true) {
-    if (!registries?.register)
-      throw new Error('addSeat: 座席の登録先がありません（createMetaroom 経由で使ってください）');
-    if (!target?.position || !target?.geometry)
-      throw new Error('addSeat: 対象の物（THREE.Mesh）を指定してください');
-    const value = options === true ? {} : options;
-    checkKeys('addSeat', value, SEAT_KEYS);
-    const { yaw, faceYaw, height, seatY, offset = [0, 0], approachYaw } = value;
-    if (yaw !== undefined && faceYaw !== undefined && yaw !== faceYaw)
-      throw new Error('addSeat: yaw と faceYaw は同じ意味なので、どちらか一方で指定してください');
-    if (height !== undefined && seatY !== undefined && height !== seatY)
-      throw new Error('addSeat: height と seatY は同じ意味なので、どちらか一方で指定してください');
-    const facing = faceYaw ?? yaw ?? target.rotation?.y ?? 0;
-    const top = seatY ?? height;
-    for (const [name, v] of [['yaw', facing], ['height', top], ['approachYaw', approachYaw]])
-      if (v !== undefined && !Number.isFinite(v)) throw new Error(`addSeat: ${name} は数で指定してください`);
-    if (top !== undefined && top <= 0) throw new Error('addSeat: height は正の数で指定してください');
-    const off = Array.isArray(offset) ? offset : [offset?.x, offset?.z];
-    if (off.length !== 2 || off.some((v) => !Number.isFinite(v)))
-      throw new Error('addSeat: offset は [x, z] の数で指定してください');
-    // 座面は物の上面・中心から決める。手で座標を計算しなくてよい
-    target.updateWorldMatrix?.(true, false);
-    const bounds = new THREE.Box3().setFromObject(target);
-    const center = bounds.getCenter(new THREE.Vector3());
-    const round = (v) => Math.round(v * 1e6) / 1e6;
-    const seat = {
-      x: round(center.x + off[0]),
-      wz: round(center.z + off[1]),
-      seatY: top ?? round(bounds.max.y),
-      faceYaw: facing,
-      ...(approachYaw !== undefined ? { approachYaw } : {})
-    };
-    const id = `creator-seat-${++seatCount}`;
-    const offRegister = registries.register('seat', id, { seat });
-    let removed = false;
-    return {
-      id, seat,
-      remove() {
-        if (removed) return false;
-        removed = true;
-        offRegister();
-        invalidate();
-        return true;
-      }
-    };
-  }
-
-  // ---- 物を置く ----
-  function place(api, geometry, options, defaultPosition, defaultCollider = true) {
+// ---- 物を作る（まだ部屋には入っていない） ----
+function buildShape(api, geometry, options, defaultPosition, defaultCollider = true) {
+  try {
     checkKeys(api, options, SHAPE_KEYS);
     const {
-      rotationY = 0, color = 0x9ca3af, opacity = 1, name, parent = scene,
+      rotationY = 0, color = 0x9ca3af, opacity = 1, name, parent,
       collider = defaultCollider, castShadow = true, receiveShadow = true
     } = options;
-    if (!parent?.add) throw new Error(`${api}: parent は THREE の Group / Scene で指定してください`);
+    if (parent !== undefined && !parent?.add)
+      throw new Error(`${api}: parent は THREE の Group / Scene で指定してください`);
     if (!Number.isFinite(rotationY)) throw new Error(`${api}: rotationY は数で指定してください`);
     if (!(opacity >= 0 && opacity <= 1)) throw new Error(`${api}: opacity は 0〜1 で指定してください`);
+    const position = positionOf(api, options.position, defaultPosition);
+    const colliderSpec = collider ? normalizeCollider(collider) : null;
+    const interactSpecs = options.interact ? normalizeInteract(options.interact) : null;
+    const seatSpec = options.seat ? normalizeSeat(options.seat) : null;
     const material = new THREE.MeshStandardMaterial({
       color, roughness: 0.8, metalness: 0,
       ...(opacity < 1 ? { transparent: true, opacity } : {})
     });
     const mesh = new THREE.Mesh(geometry, material);
     if (name !== undefined) mesh.name = String(name);
-    mesh.position.set(...positionOf(api, options.position, defaultPosition));
+    mesh.position.set(...position);
     mesh.rotation.y = rotationY;
     mesh.castShadow = castShadow;
     mesh.receiveShadow = receiveShadow;
-    parent.add(mesh);
-    // 当たり判定は置いた後の姿勢で測る。collider: { top: false, margin, follow } でも指定できる
-    const handle = collider ? addCollider(mesh, collider === true ? {} : collider) : null;
-    mesh.collider = handle?.collider ?? null;
-    let interactable = null;
-    let seat = null;
-    try {
-      interactable = options.interact ? addInteractable(mesh, options.interact) : null;
-      seat = options.seat ? addSeat(mesh, options.seat) : null;
-    } catch (error) {
-      seat?.remove();
-      interactable?.remove();
-      handle?.remove();
-      mesh.removeFromParent();
-      geometry.dispose();
-      material.dispose();
-      throw error;
-    }
-    mesh.interactable = interactable;
-    mesh.seat = seat;
-    let disposed = false;
-    mesh.dispose = () => {
-      if (disposed) return false;
-      disposed = true;
-      seat?.remove();
-      interactable?.remove();
-      handle?.remove();
-      mesh.removeFromParent();
-      geometry.dispose();
-      material.dispose();
-      invalidate();
-      return true;
+    mesh.collider = null;
+    mesh.interactable = null;
+    mesh.seat = null;
+    return {
+      object: mesh, parent, colliderSpec, interactSpecs, seatSpec,
+      disposeResources: () => { geometry.dispose(); material.dispose(); }
     };
-    invalidate();
-    return mesh;
+  } catch (error) {
+    geometry.dispose();
+    throw error;
   }
-
-  const addBox = (options = {}) => {
-    const [width, height, depth] = sizeOf('addBox', options, [1, 1, 1]);
-    return place('addBox', new THREE.BoxGeometry(width, height, depth), options, [0, height / 2, -3]);
-  };
-
-  const addSphere = (options = {}) => {
-    checkKeys('addSphere', options, SHAPE_KEYS);
-    const radius = positive('addSphere', 'radius', options.radius ?? 0.5);
-    return place('addSphere', new THREE.SphereGeometry(radius, 32, 24), options, [0, radius, -3]);
-  };
-
-  const addCylinder = (options = {}) => {
-    checkKeys('addCylinder', options, SHAPE_KEYS);
-    const radius = options.radius ?? 0.5;
-    const radiusTop = positive('addCylinder', 'radiusTop', options.radiusTop ?? radius);
-    const radiusBottom = positive('addCylinder', 'radiusBottom', options.radiusBottom ?? radius);
-    const height = positive('addCylinder', 'height', options.height ?? 1);
-    return place(
-      'addCylinder',
-      new THREE.CylinderGeometry(radiusTop, radiusBottom, height, 32),
-      options,
-      [0, height / 2, -3]
-    );
-  };
-
-  const addFloor = (options = {}) => {
-    checkKeys('addFloor', options, SHAPE_KEYS);
-    // 床に高さはないため、[幅, 奥行き] でも指定できる
-    const { size } = options;
-    const flat = Array.isArray(size) && size.length === 2 ? { size: [size[0], 1, size[1]] } : options;
-    const [width, , depth] = sizeOf('addFloor', flat, [10, 1, 10]);
-    const mesh = place('addFloor', new THREE.PlaneGeometry(width, depth), options, [0, 0, 0], false);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.castShadow = false;
-    return mesh;
-  };
-
-
-  // ---- 文字の看板 ----
-  const TEXT_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'color', 'background', 'fontSize', 'name', 'parent', 'interact', 'doubleSide']);
-  function addText(text, options = {}) {
-    checkKeys('addText', options, TEXT_KEYS);
-    const width = positive('addText', 'width', options.width ?? 2);
-    const height = positive('addText', 'height', options.height ?? 0.6);
-    const parent = options.parent ?? scene;
-    if (!parent?.add) throw new Error('addText: parent は THREE の Group / Scene で指定してください');
-    if (typeof document === 'undefined')
-      throw new Error('addText: ブラウザ環境で使ってください（文字を描く canvas がありません）');
-    const canvas = document.createElement('canvas');
-    canvas.width = 1024; canvas.height = Math.max(64, Math.round(1024 * height / width));
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
-    const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: options.doubleSide === false ? THREE.FrontSide : THREE.DoubleSide });
-    const geometry = new THREE.PlaneGeometry(width, height);
-    const mesh = new THREE.Mesh(geometry, material);
-    if (options.name !== undefined) mesh.name = String(options.name);
-    mesh.position.set(...positionOf('addText', options.position, [0, 1.8, -3]));
-    mesh.rotation.y = options.rotationY ?? 0;
-    if (!Number.isFinite(mesh.rotation.y)) throw new Error('addText: rotationY は数で指定してください');
-    const draw = (value) => {
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (options.background) { ctx.fillStyle = options.background; ctx.beginPath(); ctx.roundRect(8, 8, canvas.width - 16, canvas.height - 16, 32); ctx.fill(); }
-      const lines = String(value ?? '').split('\n');
-      const size = options.fontSize ?? Math.min(canvas.height / (lines.length + 0.6), 160);
-      ctx.font = `bold ${size}px sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = options.color ?? '#ffffff';
-      lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * size * 1.25, canvas.width - 48));
-      texture.needsUpdate = true;
-      mesh.text = String(value ?? '');
-      invalidate();
-    };
-    draw(text);
-    parent.add(mesh);
-    let interactable = null;
-    try { interactable = options.interact ? addInteractable(mesh, options.interact) : null; }
-    catch (error) { mesh.removeFromParent(); geometry.dispose(); material.dispose(); texture.dispose(); throw error; }
-    mesh.interactable = interactable;
-    mesh.setText = draw;
-    let disposed = false;
-    mesh.dispose = () => {
-      if (disposed) return false;
-      disposed = true;
-      interactable?.remove();
-      mesh.removeFromParent();
-      geometry.dispose(); material.dispose(); texture.dispose();
-      invalidate();
-      return true;
-    };
-    invalidate();
-    return mesh;
-  }
-
-  // ---- 明かり ----
-  const LIGHT_KEYS = new Set(['type', 'position', 'color', 'intensity', 'distance', 'name', 'parent']);
-  function addLight(options = {}) {
-    checkKeys('addLight', options, LIGHT_KEYS);
-    const type = options.type ?? 'point';
-    const parent = options.parent ?? scene;
-    if (!parent?.add) throw new Error('addLight: parent は THREE の Group / Scene で指定してください');
-    const intensity = options.intensity ?? (type === 'ambient' ? 0.6 : type === 'directional' ? 2 : 20);
-    if (!Number.isFinite(intensity) || intensity < 0) throw new Error('addLight: intensity は 0 以上の数で指定してください');
-    let light;
-    if (type === 'point') light = new THREE.PointLight(options.color ?? 0xffffff, intensity, options.distance ?? 0);
-    else if (type === 'directional') light = new THREE.DirectionalLight(options.color ?? 0xffffff, intensity);
-    else if (type === 'ambient') light = new THREE.AmbientLight(options.color ?? 0xffffff, intensity);
-    else throw new Error(`addLight: type は 'point'・'directional'・'ambient' のどれかです（${type}）`);
-    if (options.name !== undefined) light.name = String(options.name);
-    light.position.set(...positionOf('addLight', options.position, [0, 3, -3]));
-    parent.add(light);
-    let disposed = false;
-    const disposeLight = light.dispose?.bind(light);
-    light.dispose = () => {
-      if (disposed) return false;
-      disposed = true;
-      light.removeFromParent();
-      disposeLight?.();
-      invalidate();
-      return true;
-    };
-    invalidate();
-    return light;
-  }
-
-  // API群をまとめた名前空間。app.objects / context.objects として出る。
-  // 直下の関数形（app.addBox 等）と同じ関数なので、どちらで書いても同じ。
-  const objects = Object.freeze({
-    addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight
-  });
-  return { ...objects, objects };
 }
 
-// ---- クラス形 ----
-// 関数形と同じ配置・当たり判定・操作・座席の仕組みを使い、置いた物を
-// クラスとして手元に残す。継承して自分で設計した物も作れる。
-// app.objects 等の関数形・直下の関数形もそのまま使える（移行の強制はない）。
-function createFromHost(label, host, method, ...args) {
-  // app / context でも、その objects 名前空間自体でもよい
-  const fn = typeof host?.[method] === 'function' ? host[method] : host?.objects?.[method];
-  if (typeof fn !== 'function')
-    throw new Error(`${label}: 第1引数に app かプラグインの context を渡してください`);
-  return fn(...args);
+function buildBox(options = {}) {
+  checkKeys('addBox', options, SHAPE_KEYS);
+  const [width, height, depth] = sizeOf('addBox', options, [1, 1, 1]);
+  return buildShape('addBox', new THREE.BoxGeometry(width, height, depth), options, [0, height / 2, -3]);
 }
 
-// interact の run には、内部のメッシュではなくクラス側の物を渡す。
-function withClassInteract(options, ref) {
-  if (!options || typeof options !== 'object' || Array.isArray(options) || !('interact' in options))
-    return options;
-  const wrap = (spec) => {
-    if (typeof spec === 'function') return (target) => spec(ref.current ?? target);
-    if (!spec || typeof spec !== 'object' || typeof spec.run !== 'function') return spec;
-    return { ...spec, run: (target) => spec.run(ref.current ?? target) };
+function buildSphere(options = {}) {
+  checkKeys('addSphere', options, SHAPE_KEYS);
+  const radius = positive('addSphere', 'radius', options.radius ?? 0.5);
+  return buildShape('addSphere', new THREE.SphereGeometry(radius, 32, 24), options, [0, radius, -3]);
+}
+
+function buildCylinder(options = {}) {
+  checkKeys('addCylinder', options, SHAPE_KEYS);
+  const radius = options.radius ?? 0.5;
+  const radiusTop = positive('addCylinder', 'radiusTop', options.radiusTop ?? radius);
+  const radiusBottom = positive('addCylinder', 'radiusBottom', options.radiusBottom ?? radius);
+  const height = positive('addCylinder', 'height', options.height ?? 1);
+  return buildShape(
+    'addCylinder',
+    new THREE.CylinderGeometry(radiusTop, radiusBottom, height, 32),
+    options,
+    [0, height / 2, -3]
+  );
+}
+
+function buildFloor(options = {}) {
+  checkKeys('addFloor', options, SHAPE_KEYS);
+  // 床に高さはないため、[幅, 奥行き] でも指定できる
+  const { size } = options;
+  const flat = Array.isArray(size) && size.length === 2 ? { size: [size[0], 1, size[1]] } : options;
+  const [width, , depth] = sizeOf('addFloor', flat, [10, 1, 10]);
+  const built = buildShape('addFloor', new THREE.PlaneGeometry(width, depth), options, [0, 0, 0], false);
+  built.object.rotation.x = -Math.PI / 2;
+  built.object.castShadow = false;
+  return built;
+}
+
+const TEXT_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'color', 'background', 'fontSize', 'name', 'parent', 'interact', 'doubleSide']);
+function buildText(text, options = {}) {
+  checkKeys('addText', options, TEXT_KEYS);
+  const width = positive('addText', 'width', options.width ?? 2);
+  const height = positive('addText', 'height', options.height ?? 0.6);
+  if (options.parent !== undefined && !options.parent?.add)
+    throw new Error('addText: parent は THREE の Group / Scene で指定してください');
+  const position = positionOf('addText', options.position, [0, 1.8, -3]);
+  const rotationY = options.rotationY ?? 0;
+  if (!Number.isFinite(rotationY)) throw new Error('addText: rotationY は数で指定してください');
+  const interactSpecs = options.interact ? normalizeInteract(options.interact) : null;
+  if (typeof document === 'undefined')
+    throw new Error('addText: ブラウザ環境で使ってください（文字を描く canvas がありません）');
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024; canvas.height = Math.max(64, Math.round(1024 * height / width));
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: options.doubleSide === false ? THREE.FrontSide : THREE.DoubleSide });
+  const geometry = new THREE.PlaneGeometry(width, height);
+  const mesh = new THREE.Mesh(geometry, material);
+  if (options.name !== undefined) mesh.name = String(options.name);
+  mesh.position.set(...position);
+  mesh.rotation.y = rotationY;
+  mesh.interactable = null;
+  const built = {
+    object: mesh, parent: options.parent, colliderSpec: null, interactSpecs, seatSpec: null,
+    invalidate: () => {},
+    disposeResources: () => { geometry.dispose(); material.dispose(); texture.dispose(); }
   };
+  const draw = (value) => {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (options.background) { ctx.fillStyle = options.background; ctx.beginPath(); ctx.roundRect(8, 8, canvas.width - 16, canvas.height - 16, 32); ctx.fill(); }
+    const lines = String(value ?? '').split('\n');
+    const size = options.fontSize ?? Math.min(canvas.height / (lines.length + 0.6), 160);
+    ctx.font = `bold ${size}px sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = options.color ?? '#ffffff';
+    lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * size * 1.25, canvas.width - 48));
+    texture.needsUpdate = true;
+    mesh.text = String(value ?? '');
+    built.invalidate();
+  };
+  mesh.setText = draw;
+  draw(text);
+  return built;
+}
+
+const LIGHT_KEYS = new Set(['type', 'position', 'color', 'intensity', 'distance', 'name', 'parent']);
+function buildLight(options = {}) {
+  checkKeys('addLight', options, LIGHT_KEYS);
+  const type = options.type ?? 'point';
+  if (options.parent !== undefined && !options.parent?.add)
+    throw new Error('addLight: parent は THREE の Group / Scene で指定してください');
+  const intensity = options.intensity ?? (type === 'ambient' ? 0.6 : type === 'directional' ? 2 : 20);
+  if (!Number.isFinite(intensity) || intensity < 0) throw new Error('addLight: intensity は 0 以上の数で指定してください');
+  const position = positionOf('addLight', options.position, [0, 3, -3]);
+  let light;
+  if (type === 'point') light = new THREE.PointLight(options.color ?? 0xffffff, intensity, options.distance ?? 0);
+  else if (type === 'directional') light = new THREE.DirectionalLight(options.color ?? 0xffffff, intensity);
+  else if (type === 'ambient') light = new THREE.AmbientLight(options.color ?? 0xffffff, intensity);
+  else throw new Error(`addLight: type は 'point'・'directional'・'ambient' のどれかです（${type}）`);
+  if (options.name !== undefined) light.name = String(options.name);
+  light.position.set(...position);
+  const nativeDispose = light.dispose?.bind(light);
   return {
-    ...options,
-    interact: Array.isArray(options.interact) ? options.interact.map(wrap) : wrap(options.interact)
+    object: light, parent: options.parent, colliderSpec: null, interactSpecs: null, seatSpec: null,
+    disposeResources: () => nativeDispose?.()
   };
 }
 
-export class CreatorObject {
-  #object;
-  #disposed = false;
+// 旧クラス形の第1引数（app / context / objects 名前空間）を見分ける。
+// 新形のオプションや対象メッシュとは形が違うので、互換として受けられる。
+function isHost(value) {
+  return Boolean(value && typeof value === 'object' && (
+    typeof value.objects?.add === 'function' ||
+    typeof value.addBox === 'function' ||
+    typeof value.addText === 'function'
+  ));
+}
 
-  constructor(object, label = 'CreatorObject') {
-    if (!object || typeof object.dispose !== 'function')
-      throw new Error(`${label}: 配置された物が必要です（app か context を第1引数に渡してください）`);
-    this.#object = object;
+function attachLegacy(target, host, label) {
+  const add = typeof host.objects?.add === 'function'
+    ? (obj) => host.objects.add(obj)
+    : typeof host.add === 'function'
+      ? (obj) => host.add(obj)
+      : null;
+  if (!add)
+    throw new Error(`${label}: app か context を渡す旧形は使えません。new ${label}({...}) で作って app.objects.add(...) してください`);
+  add(target);
+}
+
+function unwrapTarget(target) {
+  return target instanceof CreatorObject ? target.object : target;
+}
+
+// ---- クラス形の土台 ----
+// 作っただけでは部屋に入っていない。objects.add() で表示・当たり判定・
+// 座席・操作が有効になり、remove() で外れてまた add でき、dispose() で破棄する。
+export class CreatorObject {
+  constructor(built, label = 'CreatorObject') {
+    if (!built?.object)
+      throw new Error(`${label}: 物の指定が必要です（例: new ${label}({ position: [0, 0.5, -3] })）`);
+    this._built = built;
+    this._object = built.object;
+    this._label = label;
+    this._env = null;
+    this._handles = null;
+    this._disposed = false;
+    // 関数形の戻り値（メッシュ）から dispose() しても状態がずれないようにする
+    this._object.dispose = () => this.dispose();
+    if (built.legacyHost) attachLegacy(this, built.legacyHost, label);
   }
 
   // THREE 側の実体。細かい見た目を触る場合の逃げ道。
-  get object() { return this.#object; }
-  get position() { return this.#object.position; }
-  get name() { return this.#object.name; }
-  set name(value) { this.#object.name = String(value); }
-  get visible() { return this.#object.visible; }
-  set visible(value) { this.#object.visible = Boolean(value); }
-  get disposed() { return this.#disposed; }
+  get object() { return this._object; }
+  get position() { return this._object.position; }
+  get name() { return this._object.name; }
+  set name(value) { this._object.name = String(value); }
+  get visible() { return this._object.visible; }
+  set visible(value) { this._object.visible = Boolean(value); }
+  get added() { return this._env !== null; }
+  get disposed() { return this._disposed; }
+
+  _attach(env) {
+    if (this._disposed)
+      throw new Error(`${this._label}: dispose() 済みの物は追加できません。新しく作ってください`);
+    if (this._env === env) return false;
+    if (this._env)
+      throw new Error(`${this._label}: すでに別の部屋に追加されています。先に remove() してください`);
+    const built = this._built;
+    if ((built.interactSpecs || built.seatSpec) && !env.registries?.register)
+      throw new Error(`${this._label}: 操作・座席の登録先がありません（createMetaroom 経由で使ってください）`);
+    const parent = built.parent ?? env.scene;
+    if (!parent?.add)
+      throw new Error(`${this._label}: parent は THREE の Group / Scene で指定してください`);
+    parent.add(this._object);
+    const handles = { collider: null, interact: null, seat: null };
+    try {
+      // 当たり判定は置いた後の姿勢で測る
+      if (built.colliderSpec) handles.collider = env.registerCollider(this._object, built.colliderSpec);
+      if (built.interactSpecs)
+        handles.interact = env.registerInteractable(this._interactOwner ?? this, this._object, built.interactSpecs);
+      if (built.seatSpec) handles.seat = env.registerSeat(this._object, built.seatSpec);
+    } catch (error) {
+      handles.seat?.remove();
+      handles.interact?.remove();
+      handles.collider?.remove();
+      this._object.removeFromParent();
+      throw error;
+    }
+    this._env = env;
+    this._handles = handles;
+    if ('collider' in this._object) this._object.collider = handles.collider?.collider ?? null;
+    if ('interactable' in this._object) this._object.interactable = handles.interact;
+    if ('seat' in this._object) this._object.seat = handles.seat;
+    if (built.invalidate !== undefined) built.invalidate = env.invalidate;
+    env.invalidate();
+    return true;
+  }
+
+  // 部屋から外す。素材は破棄しないので、また add できる。
+  remove() {
+    if (!this._env) return false;
+    const env = this._env;
+    this._handles?.seat?.remove();
+    this._handles?.interact?.remove();
+    this._handles?.collider?.remove();
+    this._object.removeFromParent();
+    if ('collider' in this._object) this._object.collider = null;
+    if ('interactable' in this._object) this._object.interactable = null;
+    if ('seat' in this._object) this._object.seat = null;
+    if (this._built.invalidate !== undefined) this._built.invalidate = () => {};
+    this._env = null;
+    this._handles = null;
+    env.invalidate();
+    return true;
+  }
 
   dispose() {
-    if (this.#disposed) return false;
-    const result = this.#object.dispose();
-    this.#disposed = true;
-    return result;
+    if (this._disposed) return false;
+    this.remove();
+    this._built.disposeResources();
+    this._disposed = true;
+    return true;
   }
 }
 
+const SHAPE_BUILDERS = { box: buildBox, sphere: buildSphere, cylinder: buildCylinder, floor: buildFloor };
+
 export class ShapeObject extends CreatorObject {
-  constructor(host, method, options, label) {
-    const ref = { current: null };
-    super(createFromHost(label, host, method, withClassInteract(options, ref)), label);
-    ref.current = this;
+  constructor(kind, args, label) {
+    const builder = SHAPE_BUILDERS[kind];
+    if (!builder) throw new Error(`ShapeObject: 知らない形 ${kind}`);
+    const [first, second] = args;
+    const built = isHost(first)
+      ? { ...builder(second ?? {}), legacyHost: first }
+      : builder(first ?? {});
+    super(built, label);
   }
 
   get mesh() { return this.object; }
-  get collider() { return this.object.collider ?? null; }
-  get interactable() { return this.object.interactable ?? null; }
-  get seat() { return this.object.seat ?? null; }
+  get collider() { return this._handles?.collider?.collider ?? null; }
+  get interactable() { return this._handles?.interact ?? null; }
+  get seat() { return this._handles?.seat ?? null; }
 
   setColor(color) {
     if (!this.object.material?.color?.set)
@@ -477,44 +435,48 @@ export class ShapeObject extends CreatorObject {
 }
 
 export class BoxObject extends ShapeObject {
-  constructor(host, options) { super(host, 'addBox', options, 'BoxObject'); }
+  constructor(...args) { super('box', args, 'BoxObject'); }
 }
 
 export class SphereObject extends ShapeObject {
-  constructor(host, options) { super(host, 'addSphere', options, 'SphereObject'); }
+  constructor(...args) { super('sphere', args, 'SphereObject'); }
 }
 
 export class CylinderObject extends ShapeObject {
-  constructor(host, options) { super(host, 'addCylinder', options, 'CylinderObject'); }
+  constructor(...args) { super('cylinder', args, 'CylinderObject'); }
 }
 
 export class FloorObject extends ShapeObject {
-  constructor(host, options) { super(host, 'addFloor', options, 'FloorObject'); }
+  constructor(...args) { super('floor', args, 'FloorObject'); }
 }
 
 export class TextObject extends CreatorObject {
-  constructor(host, text, options) {
-    const ref = { current: null };
-    super(
-      createFromHost('TextObject', host, 'addText', text, withClassInteract(options, ref)),
-      'TextObject'
-    );
-    ref.current = this;
+  constructor(...args) {
+    const [first, second, third] = args;
+    const built = isHost(first)
+      ? { ...buildText(second, third ?? {}), legacyHost: first }
+      : buildText(first, second ?? {});
+    super(built, 'TextObject');
   }
 
   get mesh() { return this.object; }
-  get interactable() { return this.object.interactable ?? null; }
+  get interactable() { return this._handles?.interact ?? null; }
   get text() { return this.object.text ?? ''; }
 
   setText(text) {
+    if (this.disposed) throw new Error('TextObject: dispose() 済みの看板は書き換えられません');
     this.object.setText(text);
     return this;
   }
 }
 
 export class LightObject extends CreatorObject {
-  constructor(host, options) {
-    super(createFromHost('LightObject', host, 'addLight', options), 'LightObject');
+  constructor(...args) {
+    const [first, second] = args;
+    const built = isHost(first)
+      ? { ...buildLight(second ?? {}), legacyHost: first }
+      : buildLight(first ?? {});
+    super(built, 'LightObject');
   }
 
   get light() { return this.object; }
@@ -535,59 +497,240 @@ export class LightObject extends CreatorObject {
   }
 }
 
+// 自分で作った物への付属（当たり判定・操作・座席）。
+// 物と同じく、作って objects.add() で有効になり、remove() で外れる。
 class CreatorAttachment {
-  #handle;
-  #removed = false;
-
-  constructor(handle, label) {
-    if (!handle || typeof handle.remove !== 'function')
-      throw new Error(`${label}: 登録できませんでした（app か context を第1引数に渡してください）`);
-    this.#handle = handle;
+  constructor(kind, target, spec, label, legacyHost) {
+    this._kind = kind;
+    this._target = target;
+    this._mesh = unwrapTarget(target);
+    this._spec = spec;
+    this._label = label;
+    this._env = null;
+    this._handle = null;
+    this._disposed = false;
+    if (legacyHost) attachLegacy(this, legacyHost, label);
   }
 
-  get handle() { return this.#handle; }
-  get removed() { return this.#removed; }
+  get added() { return this._env !== null; }
+  get removed() { return this._env === null; }
+  get disposed() { return this._disposed; }
+  get handle() { return this._handle; }
+
+  _attach(env) {
+    if (this._disposed)
+      throw new Error(`${this._label}: dispose() 済みの付属は追加できません。新しく作ってください`);
+    if (this._env === env) return false;
+    if (this._env)
+      throw new Error(`${this._label}: すでに別の部屋に追加されています。先に remove() してください`);
+    if (this._kind !== 'collider' && !env.registries?.register)
+      throw new Error(`${this._label}: 登録先がありません（createMetaroom 経由で使ってください）`);
+    if (this._kind === 'collider') this._handle = env.registerCollider(this._mesh, this._spec);
+    else if (this._kind === 'interactable') this._handle = env.registerInteractable(this._target, this._mesh, this._spec);
+    else this._handle = env.registerSeat(this._mesh, this._spec);
+    this._env = env;
+    env.invalidate();
+    return true;
+  }
 
   remove() {
-    if (this.#removed) return false;
-    const result = this.#handle.remove();
-    this.#removed = true;
-    return result;
+    if (!this._env) return false;
+    const env = this._env;
+    this._handle?.remove();
+    this._handle = null;
+    this._env = null;
+    env.invalidate();
+    return true;
   }
 
-  dispose() { return this.remove(); }
+  dispose() {
+    if (this._disposed) return false;
+    this.remove();
+    this._disposed = true;
+    return true;
+  }
 }
 
-function unwrapTarget(target) {
-  return target instanceof CreatorObject ? target.object : target;
+function parseAttachmentArgs(args) {
+  const [first, second, third] = args;
+  return isHost(first)
+    ? { legacyHost: first, target: second, options: third }
+    : { legacyHost: null, target: first, options: second };
 }
 
 export class Collider extends CreatorAttachment {
-  constructor(host, target, options) {
-    super(createFromHost('Collider', host, 'addCollider', unwrapTarget(target), options), 'Collider');
+  constructor(...args) {
+    const { legacyHost, target, options } = parseAttachmentArgs(args);
+    if (!target || typeof unwrapTarget(target)?.updateWorldMatrix !== 'function')
+      throw new Error('Collider: 対象の物（THREE.Mesh / Group）を指定してください');
+    super('collider', target, normalizeCollider(options ?? {}), 'Collider', legacyHost);
   }
 
-  get collider() { return this.handle.collider; }
+  get collider() { return this._handle?.collider ?? null; }
 }
 
 export class Interactable extends CreatorAttachment {
-  constructor(host, target, interact) {
-    const ref = { current: target };
-    const wrapped = withClassInteract({ interact }, ref).interact;
-    super(
-      createFromHost('Interactable', host, 'addInteractable', unwrapTarget(target), wrapped),
-      'Interactable'
-    );
+  constructor(...args) {
+    const { legacyHost, target, options } = parseAttachmentArgs(args);
+    if (!target || (typeof target !== 'object' && typeof target !== 'function'))
+      throw new Error('Interactable: 対象の物を指定してください');
+    super('interactable', target, normalizeInteract(options), 'Interactable', legacyHost);
   }
 
-  get id() { return this.handle.id; }
+  get id() { return this._handle?.id ?? null; }
 }
 
 export class Seat extends CreatorAttachment {
-  constructor(host, target, options) {
-    super(createFromHost('Seat', host, 'addSeat', unwrapTarget(target), options), 'Seat');
+  constructor(...args) {
+    const { legacyHost, target, options } = parseAttachmentArgs(args);
+    const mesh = unwrapTarget(target);
+    if (!mesh?.position || !mesh?.geometry)
+      throw new Error('Seat: 対象の物（THREE.Mesh）を指定してください');
+    super('seat', target, normalizeSeat(options ?? true), 'Seat', legacyHost);
   }
 
-  get id() { return this.handle.id; }
-  get seat() { return this.handle.seat; }
+  get id() { return this._handle?.id ?? null; }
+  get seat() { return this._handle?.seat ?? null; }
+}
+
+// ---- 部屋への登録（app / context 側） ----
+export function createCreatorApi({ scene, hooks, registries, invalidate = () => {} } = {}) {
+  if (!scene?.add) throw new Error('createCreatorApi: scene が必要です');
+  if (!hooks?.filter || !hooks?.on || !hooks?.emit) throw new Error('createCreatorApi: hooks が必要です');
+
+  let interactableCount = 0;
+  let seatCount = 0;
+
+  const env = {
+    scene, registries, invalidate,
+    registerCollider(mesh, spec) {
+      const collider = colliderFromObject(mesh, spec);
+      const off = hooks.filter('player:colliders', (list) => [...list, collider]);
+      let removed = false;
+      return {
+        collider,
+        remove() {
+          if (removed) return false;
+          removed = true;
+          off();
+          invalidate();
+          return true;
+        }
+      };
+    },
+    registerInteractable(owner, mesh, specs) {
+      const id = `creator-interactable-${++interactableCount}`;
+      const off = registries.register('interactable', id, {
+        action: () => specs.map((spec) => ({
+          target: mesh.position ?? mesh,
+          verb: spec.verb,
+          name: spec.name,
+          reach: spec.reach,
+          approach: spec.approach,
+          available: spec.available,
+          ...(specs.length > 1 ? { group: id, key: spec.key } : {}),
+          run: () => spec.run(owner)
+        }))
+      });
+      let removed = false;
+      return {
+        id,
+        remove() {
+          if (removed) return false;
+          removed = true;
+          off();
+          invalidate();
+          return true;
+        }
+      };
+    },
+    registerSeat(mesh, spec) {
+      // 座面は物の上面・中心から決める。手で座標を計算しなくてよい
+      mesh.updateWorldMatrix?.(true, false);
+      const bounds = new THREE.Box3().setFromObject(mesh);
+      const center = bounds.getCenter(new THREE.Vector3());
+      const round = (v) => Math.round(v * 1e6) / 1e6;
+      const seat = {
+        x: round(center.x + spec.offset[0]),
+        wz: round(center.z + spec.offset[1]),
+        seatY: spec.top ?? round(bounds.max.y),
+        faceYaw: spec.facing ?? mesh.rotation?.y ?? 0,
+        ...(spec.approachYaw !== undefined ? { approachYaw: spec.approachYaw } : {})
+      };
+      const id = `creator-seat-${++seatCount}`;
+      const off = registries.register('seat', id, { seat });
+      let removed = false;
+      return {
+        id, seat,
+        remove() {
+          if (removed) return false;
+          removed = true;
+          off();
+          invalidate();
+          return true;
+        }
+      };
+    }
+  };
+
+  // 作った物を部屋に入れる。表示・当たり判定・座席・操作が有効になる。
+  function add(target) {
+    if (!(target instanceof CreatorObject) && !(target instanceof CreatorAttachment))
+      throw new Error('objects.add: BoxObject 等のクラスで作った物を渡してください（例: app.objects.add(new BoxObject({ position: [0, 0.5, -3] }))）');
+    target._attach(env);
+    return target;
+  }
+
+  // 部屋から外す。素材は破棄しないので、また add できる。
+  function remove(target) {
+    if (!(target instanceof CreatorObject) && !(target instanceof CreatorAttachment))
+      throw new Error('objects.remove: BoxObject 等のクラスで作った物を渡してください');
+    if (target._env && target._env !== env)
+      throw new Error('objects.remove: 別の部屋に追加されている物です。追加した側で remove() してください');
+    return target.remove();
+  }
+
+  // 関数形は作って追加まで一気に行い、メッシュ（明かりは光源）を返す。
+  // interact の run には戻り値のメッシュそのものが渡る。
+  const place = (object) => {
+    object._interactOwner = object.object;
+    try {
+      add(object);
+    } catch (error) {
+      object.dispose();
+      throw error;
+    }
+    return object.object;
+  };
+
+  const addBox = (options = {}) => place(new BoxObject(options));
+  const addSphere = (options = {}) => place(new SphereObject(options));
+  const addCylinder = (options = {}) => place(new CylinderObject(options));
+  const addFloor = (options = {}) => place(new FloorObject(options));
+  const addText = (text, options = {}) => place(new TextObject(text, options));
+  const addLight = (options = {}) => place(new LightObject(options));
+
+  const attach = (attachment) => {
+    try {
+      add(attachment);
+    } catch (error) {
+      attachment.dispose();
+      throw error;
+    }
+    return attachment;
+  };
+  const addCollider = (target, options) => attach(new Collider(target, options));
+  const addInteractable = (target, interact) => attach(new Interactable(target, interact));
+  const addSeat = (target, options) => attach(new Seat(target, options));
+
+  // API群をまとめた名前空間。app.objects / context.objects として出る。
+  // addBox 等は直下の関数形（app.addBox 等）と同じ関数。
+  const objects = Object.freeze({
+    add, remove,
+    addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight
+  });
+  return {
+    addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight,
+    objects
+  };
 }

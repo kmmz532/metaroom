@@ -183,10 +183,10 @@ test('addText needs a browser canvas and rejects unknown options first', () => {
   assert.throws(() => api.addText('hi'), /canvas/);
 });
 
-test('class form places shapes and keeps the placed object in hand', () => {
+test('class form: construct without app, objects.add activates, remove and re-add', () => {
   const { scene, api, colliders, registries } = setup();
   let opened = null;
-  const bench = new BoxObject(api, {
+  const bench = new BoxObject({
     size: [1.8, 0.45, 0.6],
     position: [2, 0.225, -3],
     seat: true,
@@ -195,6 +195,16 @@ test('class form places shapes and keeps the placed object in hand', () => {
   assert.ok(bench instanceof BoxObject);
   assert.ok(bench instanceof ShapeObject);
   assert.ok(bench instanceof CreatorObject);
+  // 作っただけでは部屋に入っていない（表示・判定・座席・操作なし）
+  assert.equal(bench.added, false);
+  assert.equal(scene.children.includes(bench.mesh), false);
+  assert.deepEqual(colliders(), []);
+  assert.equal([...registries.of('seat').values()].length, 0);
+  const finder = createActionFinder({ registries, distanceTo: () => 0.5, reach: 2 });
+  assert.equal(finder.find(), null);
+
+  assert.equal(api.objects.add(bench), bench);
+  assert.equal(bench.added, true);
   assert.equal(scene.children.includes(bench.mesh), true);
   assert.equal(bench.object, bench.mesh);
   assert.deepEqual(bench.position.toArray(), [2, 0.225, -3]);
@@ -202,57 +212,90 @@ test('class form places shapes and keeps the placed object in hand', () => {
   assert.equal(bench.collider, colliders()[0]);
   assert.equal([...registries.of('seat').values()].length, 1);
   assert.equal(bench.seat.seat.seatY, 0.45);
-
-  const finder = createActionFinder({ registries, distanceTo: () => 0.5, reach: 2 });
   finder.find().run();
   assert.equal(opened, bench);
+  // 同じ部屋への再 add は何もしない
+  api.objects.add(bench);
+  assert.equal(colliders().length, 1);
 
   bench.setColor('#ff8800');
   assert.equal(bench.mesh.material.color.getHex(), 0xff8800);
   bench.visible = false;
   assert.equal(bench.mesh.visible, false);
+
+  // remove は素材を破棄しないので、また add できる
+  assert.equal(api.objects.remove(bench), true);
+  assert.equal(bench.added, false);
+  assert.equal(scene.children.includes(bench.mesh), false);
+  assert.deepEqual(colliders(), []);
+  assert.equal([...registries.of('seat').values()].length, 0);
+  assert.equal(finder.find(), null);
+  assert.equal(api.objects.remove(bench), false);
+  api.objects.add(bench);
+  assert.equal(colliders().length, 1);
+
   assert.equal(bench.dispose(), true);
   assert.equal(bench.disposed, true);
   assert.equal(scene.children.includes(bench.mesh), false);
   assert.deepEqual(colliders(), []);
-  assert.equal([...registries.of('seat').values()].length, 0);
   assert.equal(bench.dispose(), false);
+  assert.throws(() => api.objects.add(bench), /dispose\(\) 済み/);
+  assert.throws(() => api.objects.add({}), /BoxObject 等/);
+  assert.throws(() => api.objects.remove({}), /BoxObject 等/);
 
-  assert.ok(new SphereObject(api) instanceof SphereObject);
-  assert.ok(new CylinderObject(api) instanceof CylinderObject);
-  assert.ok(new FloorObject(api) instanceof FloorObject);
-  assert.throws(() => new BoxObject(null), /app かプラグインの context/);
-  assert.throws(() => new BoxObject(api, { colour: 'red' }), /知らないオプション colour/);
+  for (const Klass of [SphereObject, CylinderObject, FloorObject]) {
+    const obj = new Klass();
+    assert.equal(obj.added, false);
+    api.objects.add(obj);
+    assert.equal(scene.children.includes(obj.mesh), true);
+    obj.dispose();
+  }
+  assert.throws(() => new BoxObject({ colour: 'red' }), /知らないオプション colour/);
 });
 
 test('class form covers text, light and attachments for hand-made meshes', () => {
   const { scene, api, colliders, registries } = setup();
-  const lamp = new LightObject(api, { position: [0, 3, -3], color: 0xffd9a0 });
+  const lamp = new LightObject({ position: [0, 3, -3], color: 0xffd9a0 });
   assert.equal(lamp.light.isPointLight, true);
+  assert.equal(scene.children.includes(lamp.light), false);
+  api.objects.add(lamp);
+  assert.equal(scene.children.includes(lamp.light), true);
   lamp.setIntensity(5).setColor('#ffffff');
   assert.equal(lamp.intensity, 5);
   assert.throws(() => lamp.setIntensity(-1), /intensity/);
+  assert.equal(api.objects.remove(lamp), true);
+  assert.equal(scene.children.includes(lamp.light), false);
+  api.objects.add(lamp);
   assert.equal(lamp.dispose(), true);
   assert.equal(scene.children.includes(lamp.light), false);
 
-  assert.throws(() => new TextObject(api, 'hi', { colour: 'red' }), /知らないオプション colour/);
-  assert.throws(() => new TextObject(api, 'hi'), /canvas/);
+  assert.throws(() => new TextObject('hi', { colour: 'red' }), /知らないオプション colour/);
+  assert.throws(() => new TextObject('hi'), /canvas/);
 
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 1), new THREE.MeshStandardMaterial());
   mesh.position.set(-2, 0.25, -4);
   scene.add(mesh);
-  const collider = new Collider(api, mesh, { top: false });
+  const collider = new Collider(mesh, { top: false });
+  assert.equal(collider.added, false);
+  assert.deepEqual(colliders(), []);
+  api.objects.add(collider);
   assert.equal(colliders().length, 1);
   assert.equal(collider.collider.topY, undefined);
   let operated = null;
-  const interactable = new Interactable(api, mesh, (target) => { operated = target; });
+  const interactable = new Interactable(mesh, (target) => { operated = target; });
   const finder = createActionFinder({ registries, distanceTo: () => 0.5, reach: 2 });
+  assert.equal(finder.find(), null);
+  api.objects.add(interactable);
   finder.find().run();
   assert.equal(operated, mesh);
-  const seat = new Seat(api, mesh);
+  const seat = new Seat(mesh);
+  assert.equal(seat.seat, null);
+  api.objects.add(seat);
   assert.equal(seat.seat.seatY, 0.5);
   assert.equal(interactable.dispose(), true);
   assert.equal(seat.remove(), true);
+  api.objects.add(seat);
+  assert.equal(seat.seat.seatY, 0.5);
   assert.equal(collider.remove(), true);
   assert.deepEqual(colliders(), []);
   assert.equal(collider.remove(), false);
@@ -271,10 +314,17 @@ test('objects namespace groups the same functions; direct form stays usable', ()
   viaNamespace.dispose();
   viaDirect.dispose();
   assert.deepEqual(colliders(), []);
-  // クラス形の第1引数に名前空間自体を渡してもよい
-  const viaClass = new BoxObject(api.objects, { position: [-2, 0.5, -3] });
+  // クラス形は作って objects.add で入れる
+  const viaClass = new BoxObject({ position: [-2, 0.5, -3] });
+  assert.equal(scene.children.includes(viaClass.mesh), false);
+  api.objects.add(viaClass);
   assert.equal(scene.children.includes(viaClass.mesh), true);
   viaClass.dispose();
+  // 旧クラス形（第1引数に app / context / objects）も互換として動く
+  const legacy = new BoxObject(api.objects, { position: [-4, 0.5, -3] });
+  assert.equal(legacy.added, true);
+  assert.equal(scene.children.includes(legacy.mesh), true);
+  legacy.dispose();
 
   // app.js と同じく services へ広げると、プラグインの context.objects として届く
   const host = createPluginHost({ ...api });
@@ -284,7 +334,8 @@ test('objects namespace groups the same functions; direct form stays usable', ()
     setup(context) {
       seen = context;
       context.objects.addBox({ position: [4, 0.5, -3] });
-      const bench = new BoxObject(context, { position: [6, 0.225, -3], size: [1.8, 0.45, 0.6], seat: true });
+      const bench = new BoxObject({ position: [6, 0.225, -3], size: [1.8, 0.45, 0.6], seat: true });
+      context.objects.add(bench);
       bench.dispose();
     }
   });
@@ -297,8 +348,8 @@ test('a creator subclass inherits seat, interact and dispose', () => {
   const { scene, api, colliders, registries } = setup();
   let operated = null;
   class MyBench extends BoxObject {
-    constructor(app) {
-      super(app, {
+    constructor() {
+      super({
         size: [1.8, 0.45, 0.6],
         position: [-2, 0.225, -3],
         color: 0x8a5a2b,
@@ -308,7 +359,10 @@ test('a creator subclass inherits seat, interact and dispose', () => {
     }
     sitSpot() { return this.seat.seat; }
   }
-  const bench = new MyBench(api);
+  const bench = new MyBench();
+  assert.equal(bench.added, false);
+  assert.equal(scene.children.includes(bench.mesh), false);
+  api.objects.add(bench);
   assert.ok(bench instanceof MyBench);
   assert.ok(bench instanceof BoxObject);
   assert.equal(scene.children.includes(bench.mesh), true);
