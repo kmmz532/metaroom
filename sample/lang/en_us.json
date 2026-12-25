@@ -681,6 +681,7 @@
   "sample.aiTest.newYearTree.title": "Merry New Year Tree",
   "sample.aiTest.newYearTree.countdown": "{christmas} days to Christmas, {newYear} to New Year",
   "sample.aiTest.newYearTree.omikuji": "Present Omikuji",
+  "sample.aiTest.newYearTree.collectionStats": "Draws: {drawn} / Great luck: {daikichi}",
   "sample.aiTest.newYearTree.howto": "Open the golden present",
   "sample.aiTest.newYearTree.howto2": "Draw great luck for fireworks",
   "sample.aiTest.newYearTree.openPresent": "Open a present and draw a fortune",
