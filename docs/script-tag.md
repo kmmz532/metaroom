@@ -320,6 +320,8 @@ const block = app.addBox({ collider: false });                    // 判定な�
 block.dispose();                                                  // 消す
 // 近づくと案内が出る操作も付けられる（操作キーで run が呼ばれる）
 app.addBox({ position: [2, 0.5, -3], interact: { verb: '開ける', run: () => {} } });
+// 座れるベンチ（上面が座面になる）
+app.addBox({ size: [1.8, 0.45, 0.6], position: [-2, 0.225, -3], seat: true });
 ```
 
 - `position` は `[x, y, z]`（省略すると目の前・床の上に置く）。`color` は
@@ -335,6 +337,9 @@ app.addBox({ position: [2, 0.5, -3], interact: { verb: '開ける', run: () => {
 - `interact` で近くの操作を宣言できる。`{ verb, name?, run, reach? }` か関数の略記、
   複数の操作は配列で並べる。自分で作った物には `app.addInteractable(mesh, { verb, run })`
   （戻り値の `remove()` で外せる）。`dispose()` すると操作も一緒に外れる
+- `seat: true` で上面に座れる。向きは `seat: { yaw: Math.PI }`（`faceYaw` も同じ意味）、
+  座面の高さは `height`、位置のずれは `offset: [x, z]`。自分で作った物には
+  `app.addSeat(mesh)`（戻り値の `remove()` で外せる）。`dispose()` すると座席も一緒に外れる
 - 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
 
 音は `audio` プラグインの `playSfx` で鳴らす（全部入り版では既定で入る。

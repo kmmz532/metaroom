@@ -121,3 +121,31 @@ test('addInteractable accepts a function shorthand and rejects bad specs with re
   assert.throws(() => api.addBox({ interact: { run: () => {}, bogus: 1 } }), /知らないオプション bogus/);
   assert.equal(scene.children.filter((child) => child !== mesh).length, 0);
 });
+
+test('seat: true makes a placed box sittable and dispose removes the seat', () => {
+  const { scene, api, registries } = setup();
+  const bench = api.addBox({ size: [1.8, 0.45, 0.6], position: [2, 0.225, -3], seat: true });
+  const seats = [...registries.of('seat').values()].map((entry) => entry.seat);
+  assert.deepEqual(seats, [{ x: 2, wz: -3, seatY: 0.45, faceYaw: 0 }]);
+  bench.dispose();
+  assert.equal(registries.of('seat').values().length, 0);
+  assert.equal(scene.children.includes(bench), false);
+});
+
+test('addSeat derives the seat from a hand-made mesh and validates options', () => {
+  const { scene, api, registries } = setup();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 1), new THREE.MeshStandardMaterial());
+  mesh.position.set(-2, 0.25, -4);
+  mesh.rotation.y = Math.PI;
+  scene.add(mesh);
+  const handle = api.addSeat(mesh, { offset: [0.2, 0] });
+  assert.deepEqual(handle.seat, { x: -1.8, wz: -4, seatY: 0.5, faceYaw: Math.PI });
+  assert.equal(handle.remove(), true);
+  assert.equal(handle.remove(), false);
+  assert.equal(registries.of('seat').values().length, 0);
+  assert.throws(() => api.addSeat(mesh, { yaw: 0, faceYaw: 1 }), /どちらか一方/);
+  assert.throws(() => api.addBox({ seat: { height: 0 } }), /height は正の数/);
+  assert.throws(() => api.addBox({ seat: { colour: 1 } }), /知らないオプション colour/);
+  // 失敗した指定では物も置かれない
+  assert.equal(scene.children.length, 1);
+});

@@ -14,6 +14,9 @@
 //     近づくと案内が出て、操作キーで run が呼ばれる。interact は関数の略記や、
 //     複数の操作の配列（[{ verb: '開ける', run }, { verb: '叩く', run }]）も可。
 //     自分で作った物には app.addInteractable(mesh, { verb, run })。remove() で外せる
+//   app.addBox({ size: [1.8, 0.45, 0.6], seat: true })
+//     上面に座れる。seat: { yaw, height, offset } で向き・座面の高さ・位置を調整できる。
+//     自分で作った物には app.addSeat(mesh)。remove() で外せる
 //
 // 音は audio プラグインの playSfx に一本化した（host.plugins.get('audio').playSfx(name, { volume, shared, at })）。
 // プラグインの context からも同じものが使える（context.addBox 等）。
@@ -24,7 +27,7 @@ import { colliderFromObject } from './world/collider.js';
 const SHAPE_KEYS = new Set([
   'size', 'width', 'height', 'depth', 'radius', 'radiusTop', 'radiusBottom',
   'position', 'rotationY', 'color', 'opacity', 'name', 'parent', 'collider',
-  'castShadow', 'receiveShadow', 'interact'
+  'castShadow', 'receiveShadow', 'interact', 'seat'
 ]);
 
 function checkKeys(api, options, allowed) {
@@ -131,6 +134,56 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
     };
   }
 
+  // ---- 座席 ----
+  const SEAT_KEYS = new Set(['yaw', 'faceYaw', 'height', 'seatY', 'offset', 'approachYaw']);
+  let seatCount = 0;
+  function addSeat(target, options = true) {
+    if (!registries?.register)
+      throw new Error('addSeat: 座席の登録先がありません（createMetaroom 経由で使ってください）');
+    if (!target?.position || !target?.geometry)
+      throw new Error('addSeat: 対象の物（THREE.Mesh）を指定してください');
+    const value = options === true ? {} : options;
+    checkKeys('addSeat', value, SEAT_KEYS);
+    const { yaw, faceYaw, height, seatY, offset = [0, 0], approachYaw } = value;
+    if (yaw !== undefined && faceYaw !== undefined && yaw !== faceYaw)
+      throw new Error('addSeat: yaw と faceYaw は同じ意味なので、どちらか一方で指定してください');
+    if (height !== undefined && seatY !== undefined && height !== seatY)
+      throw new Error('addSeat: height と seatY は同じ意味なので、どちらか一方で指定してください');
+    const facing = faceYaw ?? yaw ?? target.rotation?.y ?? 0;
+    const top = seatY ?? height;
+    for (const [name, v] of [['yaw', facing], ['height', top], ['approachYaw', approachYaw]])
+      if (v !== undefined && !Number.isFinite(v)) throw new Error(`addSeat: ${name} は数で指定してください`);
+    if (top !== undefined && top <= 0) throw new Error('addSeat: height は正の数で指定してください');
+    const off = Array.isArray(offset) ? offset : [offset?.x, offset?.z];
+    if (off.length !== 2 || off.some((v) => !Number.isFinite(v)))
+      throw new Error('addSeat: offset は [x, z] の数で指定してください');
+    // 座面は物の上面・中心から決める。手で座標を計算しなくてよい
+    target.updateWorldMatrix?.(true, false);
+    const bounds = new THREE.Box3().setFromObject(target);
+    const center = bounds.getCenter(new THREE.Vector3());
+    const round = (v) => Math.round(v * 1e6) / 1e6;
+    const seat = {
+      x: round(center.x + off[0]),
+      wz: round(center.z + off[1]),
+      seatY: top ?? round(bounds.max.y),
+      faceYaw: facing,
+      ...(approachYaw !== undefined ? { approachYaw } : {})
+    };
+    const id = `creator-seat-${++seatCount}`;
+    const offRegister = registries.register('seat', id, { seat });
+    let removed = false;
+    return {
+      id, seat,
+      remove() {
+        if (removed) return false;
+        removed = true;
+        offRegister();
+        invalidate();
+        return true;
+      }
+    };
+  }
+
   // ---- 物を置く ----
   function place(api, geometry, options, defaultPosition, defaultCollider = true) {
     checkKeys(api, options, SHAPE_KEYS);
@@ -156,9 +209,12 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
     const handle = collider ? addCollider(mesh, collider === true ? {} : collider) : null;
     mesh.collider = handle?.collider ?? null;
     let interactable = null;
+    let seat = null;
     try {
       interactable = options.interact ? addInteractable(mesh, options.interact) : null;
+      seat = options.seat ? addSeat(mesh, options.seat) : null;
     } catch (error) {
+      seat?.remove();
       interactable?.remove();
       handle?.remove();
       mesh.removeFromParent();
@@ -167,10 +223,12 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
       throw error;
     }
     mesh.interactable = interactable;
+    mesh.seat = seat;
     let disposed = false;
     mesh.dispose = () => {
       if (disposed) return false;
       disposed = true;
+      seat?.remove();
       interactable?.remove();
       handle?.remove();
       mesh.removeFromParent();
@@ -220,5 +278,5 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
     return mesh;
   };
 
-  return { addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable };
+  return { addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat };
 }
