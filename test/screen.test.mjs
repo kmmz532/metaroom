@@ -5,7 +5,7 @@ import { createPluginHost } from '../src/plugins.js';
 import { createEntityService } from '../src/world/entity/entity-service.js';
 import { TICK } from '../src/world/entity/entity-world.js';
 import screen, { projectQuad } from '../src/plugins/screen/index.js';
-import { isHtmlOcclusionBlocker, collectHtmlOcclusionBlockers } from '../src/plugins/screen/surface.js';
+import { isHtmlOcclusionBlocker, collectHtmlOcclusionBlockers, withHtmlOcclusionMaterialsDoubleSided } from '../src/plugins/screen/surface.js';
 
 const element = () => ({ style: {}, append() {}, setAttribute() {}, remove() {} });
 const saved = {};
@@ -91,6 +91,22 @@ test('カメラが別の物の子でも、ワールド座標で表裏を判定�
   assert.ok(projectQuad(mesh, [1, 1], camera, { width: 800, height: 600 }));
 });
 
+
+test('HTML遮蔽レイは室内側からの壁の裏面も検出し、マテリアル設定を復元する', () => {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(2, 2, 2),
+    new THREE.MeshBasicMaterial({ side: THREE.FrontSide })
+  );
+  mesh.updateMatrixWorld(true);
+  const raycaster = new THREE.Raycaster(
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(1, 0, 0)
+  );
+  assert.equal(raycaster.intersectObject(mesh).length, 0);
+  const hits = withHtmlOcclusionMaterialsDoubleSided([mesh], () => raycaster.intersectObject(mesh));
+  assert.ok(hits.length > 0);
+  assert.equal(mesh.material.side, THREE.FrontSide);
+});
 
 test('HTML遮蔽は既定で薄い透過物を無視し、Code Lab設定時は遮蔽対象に含める', () => {
   const translucent = [{ transparent: true, opacity: 0.5 }];
