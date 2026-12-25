@@ -589,10 +589,11 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   };
 
   // Light colour modes, shared with everyone in the room.
-  let lightMode = 0, snowfall = true, goldenTree = false;
+  let lightMode = 0, snowfall = true, goldenTree = collection.tiers.length === FORTUNES.length;
   shared.bind('new-year-tree', state => {
-    lightMode = state.lightMode % LIGHT_MODES;
-    snowfall = state.snowfall;
+    lightMode = Number.isInteger(state.lightMode)
+      ? (state.lightMode % LIGHT_MODES + LIGHT_MODES) % LIGHT_MODES : 0;
+    snowfall = state.snowfall !== false;
     snow.visible = snowfall;
   });
 
