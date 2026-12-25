@@ -80,7 +80,7 @@ export function registerSlotKeys({ hooks, app, enabled, press, count = 5 }) {
   return hooks.guard('input:keydown', (event) => {
     const index = Number(/^Digit([1-9])$/.exec(event.code)?.[1]) - 1;
     if (!(index >= 0 && index < count) || !enabled() || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
-        app.modal.isOpen() || app.menu.state.open || app.dialog.isDialogOpen() || event.target.closest?.('input, textarea')) return true;
+        app.ui.modal.isOpen() || app.menu.state.open || app.ui.dialog.isDialogOpen() || event.target.closest?.('input, textarea')) return true;
     event.preventDefault();
     press(index);
     return false;
