@@ -274,6 +274,20 @@ test('recipes reject unsafe ingredient and output amounts', () => {
   assert.equal(startMachineRecipe(outputState, 'furnace', 'unsafe'), false);
 });
 
+test('duplicate recipe outputs are aggregated before accepting unsafe totals', () => {
+  const definitions = {
+    items: [{ id: 'ore' }, { id: 'ingot' }],
+    recipes: [{ id: 'duplicate-output', inputs: [{ item: 'ore', amount: 1 }],
+      outputs: [{ item: 'ingot', amount: Number.MAX_SAFE_INTEGER }, { item: 'ingot', amount: 1 }],
+      duration: 1 }],
+    machines: [{ id: 'furnace', accepts: ['duplicate-output'] }]
+  };
+  const state = createFactoryState(definitions);
+  assert.equal(getMachineRecipeStatus(state, 'furnace', 'duplicate-output'), null);
+  assert.equal(startMachineRecipe(state, 'furnace', 'duplicate-output'), false);
+  assert.equal(state.machines.furnace.inputs.ore ?? 0, 0);
+});
+
 test('collecting outputs is atomic when inventory would exceed safe integer range', () => {
   const state = createFactoryState({
     items: [{ id: 'ingot' }, { id: 'plate' }],
