@@ -199,6 +199,7 @@ context.hooks.on('frame', update, {
 | `bounds` | 歩ける範囲 `{ minX, maxX, minZ, maxZ }` |
 | `camera` | 省略可。`{ margin, bounds }`。`margin` はカメラが範囲の外へ出られる距離（既定 0）、`bounds` はカメラだけの範囲（既定は歩ける範囲） |
 | `colliders()` | 省略可。この部屋にいる間の当たり判定の箱の配列 |
+| `avatarCollision` | 省略可。身体（AvatarEntity）の当たり判定の部屋ごとの既定。`'soft'`（柔らかい、既定）・`'hard'`・`'none'`・`false`。個体の `collider` 指定が勝つ |
 | `supports()` | 省略可。この部屋にいる間の乗れる箱の配列 |
 | `viewDistance` | 省略可。描画距離の設定が `standard` のときに描く距離（m）。既定は30。遠くの建物まで見せる屋外などで指定する |
 | `group` | 省略可。この部屋の three.js のグループ。今いる部屋と、出入口を通って移る先の部屋だけを表示する。ほかの部屋も見せるときは、フック `room:visible`（書き換え。表示するかと部屋の ID）で `true` を返す |
@@ -356,7 +357,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `player:posture` | 判定 | なし。`false` を返すと、しゃがむ・ジャンプなど姿勢を変えない |
 | `player:lie-down` | 判定 | なし。`false` を返すとうつ伏せにならない |
 | `player:stand-from-prone` | 判定 | なし。`false` を返すと、ジャンプのキーでうつ伏せから起きない |
-| `player:colliders` | 書き換え | 当たり判定の配列 `{ minX, maxX, minZ, maxZ, topY?, round?, inner?, polygon?, height?, minY?, blocksInteraction? }`。`round: true` は範囲に内接する円柱、`inner` はその中央に開いた穴の半径、`polygon: [[x, z], …]` は底面が凸多角形の柱（範囲は多角形を囲む値を指定する）、`topY` は乗れる高さ（0.12 m以下の段差は歩いたまま上り下りする）、`height` と `minY` は投げた物に対する上端と下端とする（`height` を省略すると `topY`、それもなければ上に限りがない壁）。`blocksInteraction: false` は移動衝突を維持したまま操作の遮蔽から外す 。メッシュからは `colliderFromObject(mesh)` で作成でき、外形に合わせて箱・円・凸多角形を選択する（`{ follow: true }` で動くメッシュに追従） |
+| `player:colliders` | 書き換え | 当たり判定の配列 `{ minX, maxX, minZ, maxZ, topY?, round?, inner?, polygon?, height?, minY?, blocksInteraction? }`。`round: true` は範囲に内接する円柱、`inner` はその中央に開いた穴の半径、`polygon: [[x, z], …]` は底面が凸多角形の柱（範囲は多角形を囲む値を指定する）、`topY` は乗れる高さ（0.12 m以下の段差は歩いたまま上り下りする）、`height` と `minY` は投げた物に対する上端と下端とする（`height` を省略すると `topY`、それもなければ上に限りがない壁）。`blocksInteraction: false` は移動衝突を維持したまま操作の遮蔽から外す。`mode: 'soft'` は柔らかい判定で、押し戻しの一部だけを受け持ち（`softness` 0〜1、既定 0.5）、相手が `push(dx, dz)` を持てば残りの分だけ反対へ押す。柔らかい判定の上には乗れず、操作も遮らない。省略時は硬い（`hard`）判定とする。メッシュからは `colliderFromObject(mesh)` で作成でき、外形に合わせて箱・円・凸多角形を選択する（`{ follow: true }` で動くメッシュに追従） |
 | `player:seats` | 書き換え | 座れる椅子の配列（`createPlayer` の `seats` と同じ形式）と `{ room }`（今いる部屋の ID） |
 | `player:supports` | 書き換え | 乗れる箱の配列。`player:colliders` のうち `topY` を持つ箱は自動で含まれるので、台座などはコライダー登録だけで乗れる |
 | `player:pose-context` | 書き換え | 自分のアバターの姿勢に渡す状態（`heldRight`・`penGrip`・`tremor` など）。`heldAim` は物を持つ腕の向き `[左右, 上下, 傾き]`（ラジアン）で、利用者がキーで変えた値が入る。ほかの参加者へは自動で送信する |
@@ -895,6 +896,7 @@ const lamp = new Lamp();
 context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(lamp), label: 'ランプ' });
 ```
 
+- 当たり判定は物ごとに設計する。`static collider` で `'soft'`（柔らかい。押し合ってすり抜けられる）・`'hard'`（硬い。完全に塞ぐ）・`'none'`（なし、既定）か `{ mode, radius, height, softness, top, size }` を宣言する。`place` / `define` の `collider` や `setCollider()` で個体ごとに上書きできる。StaticObject は硬い判定が原則、AvatarEntity（身体）は柔らかい判定が既定で、個体の `collider: false` や部屋定義の `avatarCollision: 'none'` で切れる。詳細は [object-model.md](object-model.md) の「当たり判定の設計」
 - `static state` は最初の状態とする。JSONにできる値だけを入れる。共有・保存されるのは `state` と位置・向き・速度だけである。全員に届くため、秘密の値は[`static secret`](#参加者に見せない状態)に入れる。
 - `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞。`place` の `label` と並べて「切り替える ランプ」と表示する。1つの物に案内できる操作が複数ある場合は一覧で表示し、操作 `interactNext`（既定はQキー）かタップで選択する）、`reach`（操作を実行できる距離、既定 1.6 m。`Infinity` は距離制限なし。操作案内の表示可否とは独立）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
 - 操作を断る場合は `return this.refuse('理由')` とする。理由は操作した参加者へ通知される。
@@ -907,7 +909,7 @@ context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(
 
 | 名前 | 内容 |
 |---|---|
-| `place(id, 物, { position, yaw, state, view, parent, label, prompts, onChange })` | 物を置く。`position` は世界座標とし、`[x, y, z]`・`{ x, y, z }`・`THREE.Vector3` のいずれかで指定する（省略すると原点）。`state` は最初の状態の上書き（保存した内容の復元等）とする。参加中の部屋では、届いた状態を優先する。`onChange(物)` は状態か位置が変わった場合に呼ぶ。見た目のない物（共有するURL等）で、画面を状態に合わせるために使用する。`id` は全員で同じ値とする。`prompts: false` で操作の案内を出さない。取り除く関数を返し、プラグインを外すと自動で取り除く |
+| `place(id, 物, { position, yaw, state, view, parent, label, prompts, onChange, collider })` | 物を置く。`position` は世界座標とし、`[x, y, z]`・`{ x, y, z }`・`THREE.Vector3` のいずれかで指定する（省略すると原点）。`state` は最初の状態の上書き（保存した内容の復元等）とする。参加中の部屋では、届いた状態を優先する。`onChange(物)` は状態か位置が変わった場合に呼ぶ。見た目のない物（共有するURL等）で、画面を状態に合わせるために使用する。`id` は全員で同じ値とする。`prompts: false` で操作の案内を出さない。取り除く関数を返し、プラグインを外すと自動で取り除く |
 | `perform(物または id, 操作名, 値)` | 操作を実行する。自分の画面での結果 `{ ok, reason }` を返す。ほかの参加者と競合した場合は、後から確定した状態へ戻る |
 | `point(名前, read)` | 自分の体の点を追加する。`read()` は世界座標か、使用しない間は `null` を返す。規則では `follow(player.point(名前))` で物を追従させ、`player.at(名前)` で位置を読む。`rightHand` は標準で使用できる。操作している本人の画面とHost以外では、`player.at()` は `null` になる |
 | `get(id)` / `selfId` | 置いた物 / 自分の参加者ID |

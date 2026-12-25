@@ -118,7 +118,8 @@ export class ColliderQuery {
     const delta = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
     if (Math.hypot(delta.x, delta.y, delta.z) <= EPSILON) return null;
     for (const box of this.#colliders() ?? []) {
-      if (!validCollider(box) || box.blocksInteraction === false) continue;
+      // 柔らかい判定（身体など）は操作を遮らない
+      if (!validCollider(box) || box.blocksInteraction === false || box.mode === 'soft') continue;
       if (box.minX === box.maxX || box.minZ === box.maxZ || colliderBottom(box) === colliderTop(box)) {
         if (crossesSheet(from, delta, box)) return box;
         continue;

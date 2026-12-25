@@ -17,7 +17,7 @@
 //   advanceGait(dt, speed) / playFootstep(volume, side) / showToast(text) / t(key, values)
 //   hooks: フック（player:speed） / controllers: movement の登録先（移動を引き受ける動き）
 import * as THREE from 'three';
-import { resolveBoxXZ } from '../physics/collision.js';
+import { resolveColliderXZ } from '../physics/collision.js';
 import { createSpatialQuery } from './spatial.js';
 import { wrapAngle, dampHeading } from '../util.js';
 
@@ -82,14 +82,17 @@ export function createMovement(ctx) {
       // Elevated floors must not block an actor who fits entirely underneath.
       if (c.minY !== undefined && footY + ctx.avatarHeight() <= c.minY + 1e-6) continue;
       if (footY + (c.topY === undefined ? 0 : step) >= (c.topY ?? c.height ?? Infinity) - 1e-6) continue;
-      resolveBoxXZ(pos, c, r);
+      // hard は全部押し戻し、soft（身体・柔らかい物）は一部だけ押し戻して押し合う
+      resolveColliderXZ(pos, c, r);
     }
   }
 
   const isProne = () => prone || state.proneBlend > 0;
 
   // 腰だけでなく頭と脚の先まで、立位と同じ壁・家具の判定を使う
-  function hasProneSpace(pos, yaw, colliders = world.colliders()) {
+  function hasProneSpace(pos, yaw, allColliders = world.colliders()) {
+    // 柔らかい判定（身体など）は、横になる場所を塞がない
+    const colliders = allColliders.filter((c) => c.mode !== 'soft');
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
     const height = ctx.avatarHeight();

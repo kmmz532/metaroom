@@ -1,3 +1,4 @@
+import { normalizeColliderSpec } from '../../physics/collision.js';
 import { pointOf } from '../point.js';
 import { WorldObject } from '../world-object.js';
 
@@ -9,6 +10,10 @@ import { WorldObject } from '../world-object.js';
 //   static state   : 最初の状態。共有・保存される。JSON にできる値だけを入れる。継承した分と合わせる
 //   static secret  : Host だけが持つ状態の最初の値。ほかの参加者へ送らない。操作・tick・playerLeft・reveal の中でだけ
 //                    this.secret で読める。触れた操作は Host の結果を待つ（それ以外の操作は先に動かす）
+//   static collider: 当たり判定の設計。'soft'（柔らかい）・'hard'（硬い）・'none'（なし、既定）か
+//     { mode, radius, height, softness, top, size }。物ごとに決める。置く側の指定
+//     （entities.place / define の collider）や setCollider() で個体ごとに上書きできる。
+//     StaticObject は硬い判定が原則、AvatarEntity は柔らかい判定が既定（部屋・個体で切れる）
 //   static actions : プレイヤーが実行できるメソッド。{ メソッド名: { label?, reach?, accepts?, when? } }
 //     label  : 案内に出す動詞（言語ファイルのキーか文字列）。(part) => 文字列 でもよい
 //     reach  : 操作の実行距離（m）。省略時は 1.6。距離制限なしは Infinity（案内の表示可否は entities.place の prompts で別に指定）
@@ -32,6 +37,16 @@ const inherited = (type, key) => {
 export const initialStateOf = (part) => structuredClone(inherited(part.constructor, 'state'));
 export const initialSecretOf = (part) => structuredClone(inherited(part.constructor, 'secret'));
 export const actionsOf = (part) => inherited(part.constructor, 'actions');
+
+// 当たり判定の宣言。継承した分と合わせ、近い宣言が勝つ。宣言が無ければ 'none'
+export function colliderSpecOf(part, override) {
+  let declared;
+  for (let c = part.constructor; c && c !== Function.prototype; c = Object.getPrototypeOf(c))
+    if (Object.hasOwn(c, 'collider')) { declared = c.collider; break; }
+  const base = normalizeColliderSpec(declared, `${part.constructor.name}.collider`, { mode: 'none' });
+  return override === undefined ? base
+    : normalizeColliderSpec(override, `${part.constructor.name} collider`, base);
+}
 
 // 操作を断るときの戻り値。reason は言語ファイルのキーか、表示する文
 export class Refusal {
@@ -58,6 +73,7 @@ export class EntityObject extends WorldObject {
   // 物に付ける部品。class ではなく、作った部品を並べる: components = [new 部品()]
   components = [];
   #world = null;
+  #colliderOverride = undefined;
 
   constructor() {
     super(null, undefined);
@@ -92,6 +108,16 @@ export class EntityObject extends WorldObject {
     if (target) this.attachTo(null);
     this.#home.writableDataOf(this).following = target
       ? { player: target.player, point: target.point, right, up, forward } : null;
+  }
+
+  // 当たり判定の設計（宣言＋個体の上書き）。mode は 'soft'・'hard'・'none'
+  get colliderSpec() { return colliderSpecOf(this, this.#colliderOverride); }
+  get colliderMode() { return this.colliderSpec.mode; }
+  // 個体ごとに当たり判定を変える。置く前でも後でもよい（登録側が毎回読む）
+  setCollider(spec) {
+    this.#colliderOverride = spec;
+    colliderSpecOf(this, spec); // 不正な指定はここで理由付きエラー
+    return this;
   }
 
   component(type) { return this.components.find((part) => part instanceof type); }

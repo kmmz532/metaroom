@@ -39,7 +39,8 @@ export function withColliderSupports(supports, colliders) {
   const list = [...supports];
   const seen = new Set(list);
   for (const c of colliders)
-    if (c && Number.isFinite(c.topY) && !seen.has(c)) { seen.add(c); list.push(c); }
+    // 柔らかい判定（身体など）の上には乗れない
+    if (c && c.mode !== 'soft' && Number.isFinite(c.topY) && !seen.has(c)) { seen.add(c); list.push(c); }
   return list;
 }
 

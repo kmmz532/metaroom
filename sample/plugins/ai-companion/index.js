@@ -234,6 +234,8 @@ export default function aiCompanion({ avatars = [], seats=()=>[], balls=()=>[], 
         const fearFace = createFearFace();
         const made = createBody({
           id: ID,
+          hooks: context.hooks,
+          registries: { of: (type) => context.registry(type) },
           scene: context.render.scene,
           camera: context.render.camera,
           player,

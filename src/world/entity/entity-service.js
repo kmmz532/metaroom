@@ -63,9 +63,41 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
   }
   const refused = (reason) => notify(t(reason));
 
+  // 当たり判定。設計（static collider / place・define の collider / setCollider）で
+  // 物ごとに 'soft'・'hard'・'none' を決める。位置は共有データが正本で、形は毎回読む。
+  // 柔らかい物は押し合ってすり抜けられるが、共有位置は勝手に動かさない（権威を壊さない）
+  function entityCollider(object) {
+    const spec = () => object.colliderSpec;
+    const at = () => object.position;
+    const half = () => {
+      const s = spec();
+      return s.size ? [s.size[0] / 2, s.size[1] / 2] : [s.radius ?? 0.35, s.radius ?? 0.35];
+    };
+    const shape = {
+      get mode() { return spec().mode; },
+      get softness() { return spec().softness ?? 0.5; },
+      get round() { return !spec().size; },
+      get blocksInteraction() { return spec().mode !== 'soft'; },
+      get minX() { return at().x - half()[0]; },
+      get maxX() { return at().x + half()[0]; },
+      get minZ() { return at().z - half()[1]; },
+      get maxZ() { return at().z + half()[1]; },
+      get minY() { return at().y; },
+      get height() { return at().y + (spec().height ?? 1); },
+      get topY() {
+        const s = spec();
+        return s.mode === 'hard' && s.top !== false ? at().y + (s.height ?? 1) : undefined;
+      }
+    };
+    return hooks.filter('player:colliders', (list) =>
+      object.colliderMode === 'none' ? list : [...list, shape]);
+  }
+
   // 物の表示を始める。取り除く関数を返す
-  function show(id, object, { view = null, parent = scene, label = '', prompts = true, onChange = null, type } = {}) {
+  function show(id, object, { view = null, parent = scene, label = '', prompts = true, onChange = null, type, collider } = {}) {
+    if (collider !== undefined) object.setCollider(collider);
     placed.set(id, { object, view, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
+      offCollider: entityCollider(object),
       seen: onChange && type === undefined ? stateText(object) : null });
     if (view) {
       parent.add(view);
@@ -76,7 +108,8 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     invalidate();
   }
   function hide(id) {
-    const { view } = placed.get(id);
+    const { view, offCollider } = placed.get(id);
+    offCollider?.();
     placed.delete(id);
     view?.removeFromParent();
     view?.dispose();
@@ -220,11 +253,12 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     //   label: 案内に出す名前。prompts: false か、案内を出すかを返す関数
     //   onChange(object): 状態か位置が変わったときに呼ばれる。自分の操作、ほかの参加者の操作、途中参加で
     //     届いた状態を区別しない。見た目のない物で、状態に画面を合わせるために使う
-    place(id, object, { position, yaw, state, view, parent, label, prompts, onChange, ...unknown } = {}) {
+    //   collider: 当たり判定の上書き（'soft'・'hard'・'none'・{ mode, radius, height, softness }）
+    place(id, object, { position, yaw, state, view, parent, label, prompts, onChange, collider, ...unknown } = {}) {
       checkOptions(`entities.place('${id}')`, unknown);
       syncRole();
       world.add(id, object, { position, yaw, state });
-      show(id, object, { view, parent, label, prompts, onChange });
+      show(id, object, { view, parent, label, prompts, onChange, collider });
       session.refresh?.();
       return () => {
         if (placed.get(id)?.object !== object) return;
@@ -238,9 +272,9 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     //   onChange(object): 増えたときと、状態か位置が変わったとき。onRemove(object): 取り除かれたとき
     //   canSpawn(player, { position, yaw, state }): spawn() を受け付ける条件。state を渡す場合は必須
     //   canRemove(object, player): remove() を受け付ける条件
-    define(type, create, { canSpawn, canRemove, view, parent, label, prompts, onChange, onRemove, ...unknown } = {}) {
+    define(type, create, { canSpawn, canRemove, view, parent, label, prompts, onChange, onRemove, collider, ...unknown } = {}) {
       checkOptions(`entities.define('${type}')`, unknown);
-      const options = { view, parent, label, prompts, onChange, onRemove };
+      const options = { view, parent, label, prompts, onChange, onRemove, collider };
       syncRole();
       const undefine = world.define(type, create, { canSpawn, canRemove });
       types.set(type, options);

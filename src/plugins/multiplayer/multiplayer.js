@@ -55,7 +55,7 @@ import { createHostedCharacters } from '../../multiplayer/hosted-characters.js';
 import { spatialFootstep } from '../../multiplayer/remote-footsteps.js';
 import { decodeState, encodeState, PROTOCOL_VERSION } from '../../multiplayer/state-codec.js';
 import { compactAction, createStateGate } from '../../multiplayer/state-gate.js';
-import { AvatarEntity } from '../../player/avatar-entity.js';
+import { AvatarEntity, roomAvatarCollision } from '../../player/avatar-entity.js';
 import { createCharacter } from '../../player/character.js';
 import { createChatRelay } from '../chat/chat-relay.js';
 import { carryValue } from '../../carry.js';
@@ -521,6 +521,9 @@ export function createMultiplayer({
         name: relay.nameOf(id) || id, participantId: id, character,
         position: [p[0], p[1], p[2]], yaw: p[3]
       })._markAdded();
+      // 身体の柔らかい当たり判定（既定）。部屋の avatarCollision で切れる。
+      // 遠隔は相手の権威なので押されず、押し戻しの一部だけ受ける
+      entity.registerBodyCollider(hooks, { roomCollision: roomAvatarCollision(host.registries) });
       r = { mesh, entity, character: entity.character, ready: !avatar.prepare };
       // 仮の姿も、シェーダーの準備が終わってから表示する
       const added = r;

@@ -137,10 +137,14 @@ function normalizeSeat(options = true) {
   return { facing, top, offset: off, approachYaw };
 }
 
-const COLLIDER_KEYS = new Set(['top', 'margin', 'follow']);
+const COLLIDER_KEYS = new Set(['top', 'margin', 'follow', 'mode']);
 function normalizeCollider(options = {}) {
   const value = options === true ? {} : options;
   checkKeys('addCollider', value, COLLIDER_KEYS);
+  // StaticObject の当たり判定は硬い（hard）が原則。柔らかく・無しにしたい物は
+  // EntityObject（static collider）か AvatarEntity（collider）で設計する
+  if (value.mode !== undefined && value.mode !== 'hard')
+    throw new Error(`addCollider: StaticObject の当たり判定は硬い（hard）が原則です（mode: ${value.mode}）。柔らかい・なしは EntityObject / AvatarEntity で設計してください`);
   const { top = true, margin = 0, follow = false } = value;
   if (!Number.isFinite(margin) || margin < 0)
     throw new Error(`addCollider: margin は 0 以上の数で指定してください（${margin}）`);
@@ -521,7 +525,12 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
   let seatCount = 0;
 
   const env = {
-    scene, registries, invalidate,
+    scene, registries, invalidate, hooks,
+    // 部屋ごとの身体判定の既定（部屋定義の avatarCollision）
+    roomCollision: (roomId) => {
+      try { return registries?.of?.('room')?.get?.(roomId)?.avatarCollision; }
+      catch { return undefined; }
+    },
     registerCollider(mesh, spec) {
       const collider = colliderFromObject(mesh, spec);
       const off = hooks.filter('player:colliders', (list) => [...list, collider]);

@@ -14,14 +14,29 @@
 //   app.objects.add(npc);   // NPCが部屋に立つ
 //   npc.say('ようこそ');
 //   app.objects.remove(npc);
+//
+// 身体の当たり判定は柔らかい（soft）が既定。押し合ってすり抜けられ、
+// 動ける身体（NPC・仲間）は押されて動く。個体で切る・変えるのは
+// collider: 'none' | false | 'hard' | { mode, radius, height, softness }。
+// 部屋ごとの既定は部屋定義の avatarCollision: 'soft' | 'hard' | 'none' | false
+// （個体の指定が勝つ）。自分の身体（プレイヤー）は登録しない。
 import * as THREE from 'three';
+import { normalizeColliderSpec } from '../physics/collision.js';
 import { EntityObject } from '../world/entity/entity-object.js';
 import { createCharacter } from './character.js';
 
 const AVATAR_KEYS = new Set([
   'name', 'participantId', 'position', 'yaw', 'actor', 'character', 'object', 'color',
-  'control', 'onTick', 'interact'
+  'control', 'onTick', 'interact', 'collider'
 ]);
+
+// 部屋定義の avatarCollision を読む関数を作る。registries は host のもの
+export function roomAvatarCollision(registries) {
+  return (roomId) => {
+    try { return registries?.of?.('room')?.get?.(roomId)?.avatarCollision; }
+    catch { return undefined; }
+  };
+}
 
 function positionOf(position) {
   if (position === undefined) return [0, 0, -3];
@@ -73,6 +88,11 @@ export class AvatarEntity extends EntityObject {
     this._control = control;
     this._onTick = onTick;
     this._env = null;
+    this._offBodyCollider = null;
+    // 個体の指定。無ければ部屋の既定、それも無ければ soft
+    this._colliderOption = options.collider;
+    if (options.collider !== undefined)
+      normalizeColliderSpec(options.collider, 'AvatarEntity collider', { mode: 'soft' });
     this._interactHandle = null;
     this._interactSpec = options.interact ?? null;
     this._sayText = '';
@@ -104,6 +124,64 @@ export class AvatarEntity extends EntityObject {
   }
   get added() { return this._env !== null; }
   get object() { return this.actor; }
+
+  // 身体の当たり判定の設計。個体の指定 > 部屋の avatarCollision > soft（既定）
+  colliderSpecFor(roomCollision) {
+    const room = roomCollision === undefined ? undefined
+      : normalizeColliderSpec(roomCollision, 'room avatarCollision', { mode: 'soft' });
+    const base = { mode: 'soft', radius: 0.3, height: 1.7, softness: 0.5, ...(room ?? {}) };
+    return this._colliderOption === undefined ? base
+      : normalizeColliderSpec(this._colliderOption, 'AvatarEntity collider', base);
+  }
+  get colliderSpec() { return this.colliderSpecFor(undefined); }
+  setCollider(spec) {
+    if (spec !== undefined) normalizeColliderSpec(spec, 'AvatarEntity collider', { mode: 'soft' });
+    this._colliderOption = spec;
+    return this;
+  }
+
+  // 身体の判定の形。位置は actor が正本。動ける身体（参加者でないNPC・仲間）は
+  // 押されて動く。遠隔参加者は相手の権威なので押さない（押し戻しの一部だけ受ける）
+  bodyCollider(roomCollision) {
+    const spec = () => this.colliderSpecFor(roomCollision);
+    const at = () => this.actor.position;
+    const pushable = this._participantId === null;
+    return {
+      get mode() { return spec().mode; },
+      get softness() { return spec().softness ?? 0.5; },
+      round: true,
+      blocksInteraction: false,
+      get minX() { return at().x - spec().radius; },
+      get maxX() { return at().x + spec().radius; },
+      get minZ() { return at().z - spec().radius; },
+      get maxZ() { return at().z + spec().radius; },
+      get minY() { return at().y; },
+      get height() { return at().y + spec().height; },
+      ...(pushable ? { push: (dx, dz) => { at().x += dx; at().z += dz; } } : {})
+    };
+  }
+
+  // player:colliders へ身体の判定を登録する。部屋ごとの既定は
+  // roomCollision(roomId) が部屋定義の avatarCollision を返す形で渡す。
+  // 解除は remove() / dispose() / 戻り値の関数
+  registerBodyCollider(hooks, { roomCollision = () => undefined } = {}) {
+    if (this._offBodyCollider) return this._offBodyCollider;
+    if (!hooks?.filter) throw new Error('AvatarEntity: 身体の当たり判定の登録先（hooks）が必要です');
+    const off = hooks.filter('player:colliders', (list, context) => {
+      const room = roomCollision(context?.room);
+      if (this.colliderSpecFor(room).mode === 'none') return list;
+      return [...list, this.bodyCollider(room)];
+    });
+    let removed = false;
+    this._offBodyCollider = () => {
+      if (removed) return false;
+      removed = true;
+      off();
+      if (this._offBodyCollider) this._offBodyCollider = null;
+      return true;
+    };
+    return this._offBodyCollider;
+  }
   get said() { return this._sayText; }
 
   // 制御入力の差し替え。ローカル入力／AI／ネットワーク受信のどれでもよい
@@ -185,6 +263,8 @@ export class AvatarEntity extends EntityObject {
       throw new Error('AvatarEntity: すでに別の部屋に追加されています。先に remove() してください');
     if (!env.scene?.add) throw new Error('AvatarEntity: 追加先の scene がありません');
     env.scene.add(this.actor);
+    // 身体の柔らかい当たり判定（既定）。部屋の avatarCollision で切れる
+    if (env.hooks) this.registerBodyCollider(env.hooks, { roomCollision: env.roomCollision });
     try {
       if (this._interactSpec) {
         if (!env.registries?.register)
@@ -199,6 +279,7 @@ export class AvatarEntity extends EntityObject {
         this._interactHandle = env.registerInteractable(this, this.actor, specs);
       }
     } catch (error) {
+      this._offBodyCollider?.();
       this.actor.removeFromParent();
       throw error;
     }
@@ -218,6 +299,7 @@ export class AvatarEntity extends EntityObject {
   remove() {
     if (!this._env || this._env === 'placed') return false;
     const env = this._env;
+    this._offBodyCollider?.();
     this._interactHandle?.remove();
     this._interactHandle = null;
     this.actor.removeFromParent();
@@ -229,6 +311,7 @@ export class AvatarEntity extends EntityObject {
 
   dispose() {
     if (this.disposed) return false;
+    this._offBodyCollider?.();
     this.remove();
     this.actor.traverse((node) => {
       node.geometry?.dispose?.();

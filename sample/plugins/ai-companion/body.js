@@ -13,7 +13,7 @@ import { headLookToward, rigHipY } from 'metaroom/avatar/pose.js';
 import { clearLine, findPath, freeSpotNear, START_CLEARANCE } from './path.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';
 import { seatFront } from 'metaroom/player/sitting.js';
-import { AvatarEntity } from 'metaroom/player/avatar-entity.js';
+import { AvatarEntity, roomAvatarCollision } from 'metaroom/player/avatar-entity.js';
 import { createCharacter, worldMove } from 'metaroom/player/character.js';
 
 import { SPEEDS, CROUCH_SPEED } from 'metaroom/player/movement.js';
@@ -28,7 +28,7 @@ const RADIUS = START_CLEARANCE * 0.9;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const turn = (from, to) => wrapAngle(to - from);
 
-export function createBody({ id, scene, camera, player, renderer, models, appearance, onStep, expressionFor = () => ({}) }) {
+export function createBody({ id, scene, camera, player, renderer, models, appearance, onStep, expressionFor = () => ({}), hooks = null, registries = null }) {
   const textures = createAvatarTextures({ anisotropy: () => renderer.capabilities.getMaxAnisotropy() });
   const avatars = createDefaultAvatars({
     models,
@@ -88,6 +88,8 @@ export function createBody({ id, scene, camera, player, renderer, models, appear
   const entity = new AvatarEntity({
     name: id, character, position: actor.position.toArray(), yaw: actor.rotation.y
   })._markAdded();
+  // 身体の柔らかい当たり判定（既定）。押されると動く。部屋の avatarCollision で切れる
+  if (hooks) entity.registerBodyCollider(hooks, { roomCollision: roomAvatarCollision(registries) });
   // 参加者の一覧（multiplayer:remotes）の1件と同じ形
   const record = {
     id,

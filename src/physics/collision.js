@@ -10,6 +10,11 @@ import { polygonContact } from './polygon.js';
 //   height: the physical top, for objects that can fly over (defaults to topY; omitted means endless)
 //   minY: the physical bottom, for objects that can pass below (defaults to endless)
 //   blocksInteraction: false excludes the collider from interaction occlusion, not movement
+//   mode: 'hard' (default; fully blocks) or 'soft' (yields: the actor is pushed
+//     back only partway and can squeeze past; see resolveColliderXZ)
+//   softness: for mode 'soft', 0..1, how much it yields (default 0.5).
+//     Higher is softer. push(dx, dz): optional, called with the share of the
+//     correction the collider's owner takes by moving away (a body being pushed).
 export const circleOf = (box) => ({
   x: (box.minX + box.maxX) / 2,
   z: (box.minZ + box.maxZ) / 2,
@@ -75,6 +80,57 @@ export function resolveBoxXZ(pos, box, radius) {
   else if (depth === right) pos.x = box.maxX + radius;
   else if (depth === back) pos.z = box.minZ - radius;
   else pos.z = box.maxZ + radius;
+  return true;
+}
+
+export const COLLIDER_MODES = ['soft', 'hard', 'none'];
+
+// 当たり判定の指定をそろえる。'soft' | 'hard' | 'none' | false（なし）|
+// { mode, radius, height, softness, top, size } を受け、知らない指定は理由付きエラー。
+// 戻り値は { mode, radius?, height?, softness?, top?, size? }（mode 'none' は判定なし）
+export function normalizeColliderSpec(value, label = 'collider', defaults = {}) {
+  if (value === undefined || value === null) return { ...defaults };
+  if (value === false) return { ...defaults, mode: 'none' };
+  const spec = typeof value === 'string' ? { mode: value } : value;
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec))
+    throw new Error(`${label}: 'soft'・'hard'・'none'・false・{ mode, radius, height, softness } のどれかで指定してください`);
+  const known = new Set(['mode', 'radius', 'height', 'softness', 'top', 'size']);
+  const unknown = Object.keys(spec).filter((key) => !known.has(key));
+  if (unknown.length)
+    throw new Error(`${label}: 知らない項目 ${unknown.join('・')}（使えるのは mode・radius・height・softness・top・size）`);
+  const mode = spec.mode ?? defaults.mode ?? 'hard';
+  if (!COLLIDER_MODES.includes(mode))
+    throw new Error(`${label}: mode は 'soft'・'hard'・'none' のどれかで指定してください（${mode}）`);
+  const out = { ...defaults, ...spec, mode };
+  for (const key of ['radius', 'height']) {
+    if (out[key] !== undefined && !(Number.isFinite(out[key]) && out[key] > 0))
+      throw new Error(`${label}: ${key} は 0 より大きい数で指定してください（${out[key]}）`);
+  }
+  if (out.softness !== undefined && !(Number.isFinite(out.softness) && out.softness >= 0 && out.softness <= 1))
+    throw new Error(`${label}: softness は 0〜1 の数で指定してください（${out.softness}）`);
+  if (out.size !== undefined) {
+    const size = Array.isArray(out.size) ? out.size : [out.size?.x, out.size?.z];
+    if (size.length !== 2 || !size.every((v) => Number.isFinite(v) && v > 0))
+      throw new Error(`${label}: size は [横, 奥行き] の数で指定してください`);
+    out.size = size;
+  }
+  if (out.top !== undefined) out.top = Boolean(out.top);
+  return out;
+}
+
+// 判定1つ分を解く。hard はめり込みを全部押し戻す。soft は押し戻しの一部だけを
+// 受け持ち（残りは重なったまま）、相手が push を持てば相手も反対へ動く。
+// だから柔らかい物・身体は、押し合ってすり抜けられる。
+export function resolveColliderXZ(pos, box, radius) {
+  if (box.mode !== 'soft') return resolveBoxXZ(pos, box, radius);
+  const beforeX = pos.x, beforeZ = pos.z;
+  if (!resolveBoxXZ(pos, box, radius)) return false;
+  const softness = Math.min(1, Math.max(0, box.softness ?? 0.5));
+  const correctionX = pos.x - beforeX, correctionZ = pos.z - beforeZ;
+  pos.x = beforeX + correctionX * (1 - softness);
+  pos.z = beforeZ + correctionZ * (1 - softness);
+  // 相手が動ける身体・物なら、残りの分だけ反対方向へ押される
+  box.push?.(-correctionX * softness, -correctionZ * softness);
   return true;
 }
 

@@ -6,6 +6,8 @@
 //   bounds: 歩ける範囲 { minX, maxX, minZ, maxZ }
 //   camera: 省略可。{ margin, bounds }（カメラが範囲の外へ出られる距離。既定 0。bounds はカメラだけの範囲で、既定は歩ける範囲）
 //   colliders(): 省略可。この部屋にいる間の当たり判定の箱の配列
+//   avatarCollision: 省略可。身体（AvatarEntity）の当たり判定の部屋ごとの既定
+//     'soft'（柔らかい、既定）・'hard'・'none'・false。個体の collider 指定が勝つ
 //   cameraCutaway: 省略可。三人称カメラとアバターの間にある壁を一時的に隠す設定
 //   { parts: [{ object, lower?, bounds: { min: {x,y,z}, max: {x,y,z} } }], roof?: { object, cameraHeight } }
 //   object はカットする壁、lower はカット中に残す低い壁。衝突判定や壁の実体は変えない。
