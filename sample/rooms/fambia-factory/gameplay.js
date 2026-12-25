@@ -145,6 +145,12 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   const board = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), new THREE.MeshBasicMaterial({ map: texture }));
   board.position.set(origin.x + 0.1, 2.15, origin.z + 2.2);
   group.add(board);
+  const machineInputs = machine => {
+    const entries = Object.entries(machine.inputs).filter(([, amount]) => amount > 0);
+    return entries.length
+      ? entries.map(([item, amount]) => `${itemLabel(item)} ×${amount}`).join(' / ')
+      : t('sample.factory.emptyInputs');
+  };
   const renderBoard = () => {
     ctx.fillStyle = '#17232a'; ctx.fillRect(0, 0, 640, 320);
     ctx.fillStyle = '#e8b44c'; ctx.fillRect(0, 0, 640, 12);
@@ -161,9 +167,9 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     ctx.fillStyle = '#f4f1e8';
     ctx.fillText(t('sample.factory.furnaceState', { state: furnaceState }), 340, 112);
     ctx.fillText(t('sample.factory.pressState', { state: pressState }), 340, 158);
-    ctx.fillText(t('sample.factory.furnaceBuffer', { count: furnace.buffer }), 340, 204);
+    ctx.fillText(t('sample.factory.machineInputs', { items: machineInputs(furnace) }), 340, 204);
     ctx.fillText(t('sample.factory.beltQueue', { count: beltCargo.length }), 30, 250);
-    ctx.fillText(t('sample.factory.pressBuffer', { count: press.buffer }), 340, 250);
+    ctx.fillText(t('sample.factory.machineInputs', { items: machineInputs(press) }), 340, 250);
     ctx.fillStyle = '#e8b44c'; ctx.font = '20px sans-serif';
     ctx.fillText('FAMBIA FACTORY  /  PROTOTYPE', 30, 282);
     texture.needsUpdate = true;
