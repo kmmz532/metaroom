@@ -96,15 +96,40 @@ function rectCollider(id, cx, cz, w, d, position, yaw, extra) {
   };
 }
 
+// 複数の静的パーツをローカル座標で1つのBufferGeometryへまとめる。
+// 階段は完成後に動かないため、段ごとのMeshをGPUへ送らず、材質・役割ごとに描画する。
+function addMergedParts(group, parts, material, name, { castShadow = false, receiveShadow = false } = {}) {
+  if (!parts.length) return null;
+  const geometries = parts.map(({ geometry, position, rotation = [0, 0, 0] }) => {
+    const quaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation));
+    const matrix = new THREE.Matrix4().compose(
+      new THREE.Vector3(...position),
+      quaternion,
+      new THREE.Vector3(1, 1, 1)
+    );
+    return geometry.applyMatrix4(matrix);
+  });
+  const merged = mergeGeometries(geometries, false);
+  for (const geometry of geometries) geometry.dispose();
+  if (!merged) throw new Error(\`stairs: \${name} のジオメトリを結合できませんでした\`);
+  const mesh = new THREE.Mesh(merged, material);
+  mesh.name = name;
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = receiveShadow;
+  mesh.matrixAutoUpdate = false;
+  group.add(mesh);
+  return mesh;
+}
+
 export function createStairs({
   height, steps, tread = 0.28, width = 1, position = [0, 0, 0], yaw = 0,
   railing = 'both', color = 0x73503b, treadColor = 0x312721, railColor = 0xc6a36a,
   runner = false, materials = {}
 } = {}) {
   if (!Number.isFinite(width) || width < 0.4)
-    throw new Error(`addStairs: width は0.4m以上で指定してください（受け取った値: ${width}）`);
+    throw new Error(\`addStairs: width は0.4m以上で指定してください（受け取った値: \${width}）\`);
   if (!['both', 'left', 'right', false].includes(railing))
-    throw new Error(`addStairs: railing は 'both' / 'left' / 'right' / false で指定してください（受け取った値: ${railing}）`);
+    throw new Error(\`addStairs: railing は 'both' / 'left' / 'right' / false で指定してください（受け取った値: \${railing}）\`);
   const plan = planStairs({ height, steps, tread });
   const mat = (key, fallback) => materials[key]
     ?? new THREE.MeshStandardMaterial({ color: fallback, roughness: 0.75 });
@@ -112,88 +137,93 @@ export function createStairs({
   const group = new THREE.Group();
   group.position.set(position[0], position[1] ?? 0, position[2]);
   group.rotation.y = yaw;
+  group.updateMatrix();
   const baseY = position[1] ?? 0;
   const colliders = [];
   const stepList = [];
+  const bodyParts = [], nosingParts = [], runnerParts = [];
   for (let i = 0; i < plan.steps; i++) {
     const topY = (i + 1) * plan.stepHeight;
     const cz = -tread / 2 - i * tread;
-    const step = new THREE.Mesh(new THREE.BoxGeometry(width, topY, tread), bodyMat);
-    step.position.set(0, topY / 2, cz);
-    step.castShadow = step.receiveShadow = true;
-    group.add(step);
+    bodyParts.push({
+      geometry: new THREE.BoxGeometry(width, topY, tread),
+      position: [0, topY / 2, cz]
+    });
     // 段鼻（踏み面の手前端の張り出し）
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(width + 0.02, 0.024, tread + 0.035), treadMat);
-    cap.name = 'stairs-nosing';
-    cap.position.set(0, topY - 0.012, cz + 0.017);
-    cap.castShadow = cap.receiveShadow = true;
-    group.add(cap);
+    nosingParts.push({
+      geometry: new THREE.BoxGeometry(width + 0.02, 0.024, tread + 0.035),
+      position: [0, topY - 0.012, cz + 0.017]
+    });
     if (runner) {
-      const runnerMat = materials.runner
-        ?? new THREE.MeshStandardMaterial({ color: 0x792b36, roughness: 0.95 });
       const rw = Math.min(width * 0.58, width - 0.24);
-      const flat = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.008, tread + 0.02), runnerMat);
-      flat.name = 'stairs-runner';
-      flat.position.set(0, topY + 0.004, cz + 0.01);
-      flat.receiveShadow = true;
-      group.add(flat);
-      const riser = new THREE.Mesh(
-        new THREE.BoxGeometry(rw, plan.stepHeight, 0.008), runnerMat);
-      riser.name = 'stairs-runner';
-      riser.position.set(0, topY - plan.stepHeight / 2, cz + tread / 2 + 0.004);
-      riser.receiveShadow = true;
-      group.add(riser);
+      runnerParts.push({
+        geometry: new THREE.BoxGeometry(rw, 0.008, tread + 0.02),
+        position: [0, topY + 0.004, cz + 0.01]
+      });
+      runnerParts.push({
+        geometry: new THREE.BoxGeometry(rw, plan.stepHeight, 0.008),
+        position: [0, topY - plan.stepHeight / 2, cz + tread / 2 + 0.004]
+      });
     }
     stepList.push({ index: i, topY: baseY + topY, centerZ: cz });
-    colliders.push(rectCollider(`stairs-step-${i}`, 0, cz, width, tread, position, yaw,
+    // 歩行の支持高さは段ごとに必要。描画Meshとは独立して軽量な判定データを残す。
+    colliders.push(rectCollider(\`stairs-step-\${i}\`, 0, cz, width, tread, position, yaw,
       { topY: baseY + topY }));
   }
-  // 側板（ささら桁）: 段の側面を斜めに覆う板。長軸Zの板は rotation.x=+勾配角で
-  // -Z端（上り側）が上がる
-  const slopeAngle = Math.atan2(height, plan.run);
-  for (const side of [-1, 1]) {
-    const stringer = new THREE.Mesh(
-      new THREE.BoxGeometry(0.045, 0.3, Math.hypot(height, plan.run) + 0.1), bodyMat);
-    stringer.name = 'stairs-stringer';
-    stringer.position.set(side * (width / 2 + 0.012), height / 2 - 0.06, -plan.run / 2);
-    stringer.rotation.x = slopeAngle;
-    stringer.castShadow = stringer.receiveShadow = true;
-    group.add(stringer);
+  addMergedParts(group, bodyParts, bodyMat, 'stairs-body', { castShadow: true, receiveShadow: true });
+  addMergedParts(group, nosingParts, treadMat, 'stairs-nosing', { receiveShadow: true });
+  if (runner) {
+    const runnerMat = materials.runner
+      ?? new THREE.MeshStandardMaterial({ color: 0x792b36, roughness: 0.95 });
+    addMergedParts(group, runnerParts, runnerMat, 'stairs-runner', { receiveShadow: true });
   }
+
+  // 側板（ささら桁）を左右まとめて1 draw call にする。
+  const slopeAngle = Math.atan2(height, plan.run);
+  const stringerParts = [-1, 1].map((side) => ({
+    geometry: new THREE.BoxGeometry(0.045, 0.3, Math.hypot(height, plan.run) + 0.1),
+    position: [side * (width / 2 + 0.012), height / 2 - 0.06, -plan.run / 2],
+    rotation: [slopeAngle, 0, 0]
+  }));
+  addMergedParts(group, stringerParts, bodyMat, 'stairs-stringer', { castShadow: true, receiveShadow: true });
+
   const sides = railing === 'both' ? [-1, 1] : railing === 'left' ? [-1] : railing === 'right' ? [1] : [];
+  const postParts = [], finialParts = [];
   for (const side of sides) {
     const x = side * width / 2;
     const railLen = Math.hypot(height, plan.run) + 0.3;
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, railLen, 12), railMat);
-    rail.name = 'stairs-rail';
-    rail.position.set(x, height / 2 + 0.95, -plan.run / 2);
-    // 円柱の長軸Yを、-Z側（上り側）が高くなる向きへ倒す。
-    // rotation.x = 勾配角-90° で軸は (0, sin勾配角, -cos勾配角) になる
-    rail.rotation.x = slopeAngle - Math.PI / 2;
-    rail.castShadow = true;
-    group.add(rail);
+    addMergedParts(group, [{
+      geometry: new THREE.CylinderGeometry(0.035, 0.035, railLen, 12),
+      position: [x, height / 2 + 0.95, -plan.run / 2],
+      rotation: [slopeAngle - Math.PI / 2, 0, 0]
+    }], railMat, 'stairs-rail', { castShadow: true });
     for (const end of [-1, 1]) {
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), railMat);
-      finial.name = 'stairs-rail-end';
-      finial.position.set(x,
-        height / 2 + 0.95 + end * Math.sin(slopeAngle) * railLen / 2,
-        -plan.run / 2 - end * Math.cos(slopeAngle) * railLen / 2);
-      group.add(finial);
+      finialParts.push({
+        geometry: new THREE.SphereGeometry(0.045, 14, 10),
+        position: [
+          x,
+          height / 2 + 0.95 + end * Math.sin(slopeAngle) * railLen / 2,
+          -plan.run / 2 - end * Math.cos(slopeAngle) * railLen / 2
+        ]
+      });
     }
     for (let i = 0; i < plan.steps; i += 2) {
       const topY = (i + 1) * plan.stepHeight;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.9, 8), railMat);
-      post.position.set(x, topY + 0.45, -tread / 2 - i * tread);
-      group.add(post);
+      postParts.push({
+        geometry: new THREE.CylinderGeometry(0.016, 0.016, 0.9, 8),
+        position: [x, topY + 0.45, -tread / 2 - i * tread]
+      });
     }
     for (let i = 0; i < plan.steps; i += 4) {
       const seg = stepList.slice(i, i + 4);
-      colliders.push(rectCollider(`stairs-rail-${side < 0 ? 'left' : 'right'}-${i / 4}`,
+      colliders.push(rectCollider(\`stairs-rail-\${side < 0 ? 'left' : 'right'}-\${i / 4}\`,
         x, -tread / 2 - (i + seg.length / 2 - 0.5) * tread, 0.08, seg.length * tread,
         position, yaw,
         { minY: seg[0].topY - plan.stepHeight, topY: seg.at(-1).topY + 0.95 }));
     }
   }
+  addMergedParts(group, postParts, railMat, 'stairs-rail-posts', { castShadow: true });
+  addMergedParts(group, finialParts, railMat, 'stairs-rail-ends');
   return { group, colliders, plan, steps: stepList, slope: plan.slope, topY: baseY + height };
 }
 
