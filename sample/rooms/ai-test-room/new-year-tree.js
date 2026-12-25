@@ -74,7 +74,8 @@ export function drawFortune(random = Math.random) {
 }
 
 export function installNewYearTree({ host, x, z, group, box, material, canvasTexture, exhibit, hooks, text, colliders, nameplate, shared, isNearby }) {
-  const spot = roomPoint('A', -3.7, -3.5);
+  // Room J is intentionally reserved for the tree; room A already hosts the tidal orrery.
+  const spot = roomPoint('J', -3.7, -3.5);
   const bx = x + spot.x, bz = z + spot.z;
   const mp = () => host.plugins.get('multiplayer');
   const connected = () => mp()?.isConnected?.() === true;
