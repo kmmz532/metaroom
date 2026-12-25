@@ -8,7 +8,7 @@ test('hotel touch controls reuse guarded commands and restore lobby class',()=>{
  try{
   let blocked=false,modal=false,prone=false;
   const hud=node(),player={view:{state:{mode:'firstPerson'}},movement:{isProne:()=>prone,state:{deepCrouchBlend:0}}};
-  const ui=createHotelTouchUi({hud,player,t:(k,params)=>params?.mode??k,app:{modal:{isOpen:()=>modal},controls:{run:id=>calls.push(id)}},hooks:{applyFilters:()=>!blocked}});
+  const ui=createHotelTouchUi({hud,player,t:(k,params)=>params?.mode??k,app:{ui:{modal:{isOpen:()=>modal}},input:{controls:{run:id=>calls.push(id)}}},hooks:{applyFilters:()=>!blocked}});
   ui.enter();assert.ok(classes.has('night-hotel-active'));
   const controls=hud.children[0].children;
   const menu=controls.find(n=>n.className==='night-hotel-touch-menu'),view=controls.find(n=>n.className==='night-hotel-touch-view'),actions=controls.find(n=>n.className==='night-hotel-touch-actions');
