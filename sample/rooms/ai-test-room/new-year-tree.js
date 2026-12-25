@@ -6,9 +6,8 @@ import { roomPoint } from './layout.js';
 // beside baubles and candy canes, a shimenawa ring circles the trunk, and
 // kadomatsu flank the carpet. Opening the golden present draws an omikuji
 // fortune (大吉 triggers fireworks); collecting every tier turns the tree
-// golden. Light mode and snowfall are simple shared state; the fortune
-// draw, bell and wishes are complex state, so the host owns them and
-// broadcasts, like the study quiz.
+// golden. Light mode and snowfall use shared entity state. The host owns
+// fortune draws; bell and wish events are synchronized between participants.
 const FORTUNES = [
   { id: 'daikichi', weight: 12, color: '#e8b93c' },
   { id: 'chukichi', weight: 22, color: '#e85d75' },
@@ -29,6 +28,26 @@ export function isValidFortune(fortune) {
     && Number.isInteger(fortune.luckyItem) && fortune.luckyItem >= 0 && fortune.luckyItem < 6
     && Number.isInteger(fortune.luckyColor) && fortune.luckyColor >= 0 && fortune.luckyColor < 6
     && Number.isInteger(fortune.message) && fortune.message >= 0 && fortune.message < 4);
+}
+
+export function normalizeCollection(saved) {
+  const drawn = Number.isSafeInteger(saved?.drawn) && saved.drawn >= 0 ? saved.drawn : 0;
+  const daikichi = Number.isSafeInteger(saved?.daikichi) && saved.daikichi >= 0
+    ? Math.min(saved.daikichi, drawn) : 0;
+  const tiers = Array.isArray(saved?.tiers)
+    ? FORTUNES.map(({ id }) => id).filter(id => saved.tiers.includes(id))
+    : [];
+  return { drawn, daikichi, tiers };
+}
+
+export function getSeasonCountdown(now = new Date()) {
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const until = (month, day) => {
+    let target = Date.UTC(now.getFullYear(), month - 1, day);
+    if (target < today) target = Date.UTC(now.getFullYear() + 1, month - 1, day);
+    return Math.round((target - today) / 86400000);
+  };
+  return { christmas: until(12, 25), newYear: until(1, 1) };
 }
 
 export function drawFortune(random = Math.random) {
@@ -230,8 +249,18 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   emaShape.moveTo(-0.14, -0.12); emaShape.lineTo(0.14, -0.12); emaShape.lineTo(0.14, 0.05);
   emaShape.lineTo(0, 0.15); emaShape.lineTo(-0.14, 0.05); emaShape.closePath();
   const emaGeometry = new THREE.ExtrudeGeometry(emaShape, { depth: 0.025, bevelEnabled: false });
+  const MAX_VISIBLE_EMA = 24;
   let wishCount = 0;
   const addEma = wishIndex => {
+    if (!Number.isInteger(wishIndex) || wishIndex < 0 || wishIndex >= 6) return null;
+    if (emaGroup.children.length >= MAX_VISIBLE_EMA) {
+      const oldest = emaGroup.children[0];
+      emaGroup.remove(oldest);
+      oldest.material.forEach(entry => {
+        entry.map?.dispose();
+        entry.dispose();
+      });
+    }
     const index = wishCount++;
     const angle = 0.7 + index * 0.83;
     const y = 1.35 + (index % 5) * 0.52;
@@ -275,13 +304,6 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   bannerCanvas.width = 1024; bannerCanvas.height = 256;
   const bannerTexture = new THREE.CanvasTexture(bannerCanvas);
   bannerTexture.colorSpace = THREE.SRGBColorSpace;
-  const daysUntil = (month, day) => {
-    const now = new Date();
-    let target = new Date(now.getFullYear(), month - 1, day);
-    if (target < new Date(now.getFullYear(), now.getMonth(), now.getDate()))
-      target = new Date(now.getFullYear() + 1, month - 1, day);
-    return Math.round((target - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
-  };
   const drawBanner = () => {
     const ctx = bannerCanvas.getContext('2d');
     ctx.fillStyle = '#7a1f2b'; ctx.fillRect(0, 0, 1024, 256);
@@ -290,9 +312,7 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
     ctx.font = 'bold 92px sans-serif';
     ctx.fillText(text('newYearTree.title'), 512, 118, 960);
     ctx.font = 'bold 44px sans-serif'; ctx.fillStyle = '#ffd95e';
-    ctx.fillText(text('newYearTree.countdown', {
-      christmas: daysUntil(12, 25), newYear: daysUntil(1, 1)
-    }), 512, 196, 960);
+    ctx.fillText(text('newYearTree.countdown', getSeasonCountdown()), 512, 196, 960);
     bannerTexture.needsUpdate = true;
   };
   drawBanner();
@@ -441,7 +461,7 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   let collection = { drawn: 0, daikichi: 0, tiers: [] };
   try {
     const saved = JSON.parse(globalThis.localStorage?.getItem(saveKey) || 'null');
-    if (saved && Array.isArray(saved.tiers)) collection = saved;
+    collection = normalizeCollection(saved);
   } catch { /* private mode: collection just does not persist */ }
   const saveCollection = () => {
     try { globalThis.localStorage?.setItem(saveKey, JSON.stringify(collection)); } catch { /* see above */ }
@@ -456,6 +476,10 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
     ctx.textAlign = 'center';
     ctx.fillStyle = '#7a1f2b'; ctx.font = 'bold 52px sans-serif';
     ctx.fillText(text('newYearTree.omikuji'), 320, 84, 580);
+    ctx.fillStyle = '#8b735b'; ctx.font = '27px sans-serif';
+    ctx.fillText(text('newYearTree.collectionStats', {
+      drawn: collection.drawn, daikichi: collection.daikichi
+    }), 320, 142, 580);
     if (!latest) {
       ctx.fillStyle = '#5a4632'; ctx.font = '36px sans-serif';
       ctx.fillText(text('newYearTree.howto'), 320, 210, 560);
@@ -533,8 +557,19 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   burst.visible = false;
   tree.add(burst);
   let burstLife = 0;
-  const schedule = (callback, delay) => setTimeout(callback, delay);
-  const cancelSchedule = timer => clearTimeout(timer);
+  const scheduledTimeouts = new Set();
+  const schedule = (callback, delay) => {
+    const timer = setTimeout(() => {
+      scheduledTimeouts.delete(timer);
+      callback();
+    }, delay);
+    scheduledTimeouts.add(timer);
+    return timer;
+  };
+  const cancelSchedule = timer => {
+    clearTimeout(timer);
+    scheduledTimeouts.delete(timer);
+  };
 
   const celebrate = (originY = 1.2, palette = baubleColors) => {
     for (let i = 0; i < BURST_COUNT; i++) {
@@ -658,6 +693,18 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
     }
     musicTimers.push(schedule(() => { musicTimers = []; }, at));
   };
+
+  hooks.on('room:leave', ({ id }) => {
+    if (id !== 'ai-test-room') return;
+    for (const timer of scheduledTimeouts) clearTimeout(timer);
+    scheduledTimeouts.clear();
+    musicTimers = [];
+    burstLife = 0;
+    burst.visible = false;
+  });
+  hooks.on('room:enter', ({ id }) => {
+    if (id === 'ai-test-room') drawBanner();
+  });
 
   const front = { x: bx, z: bz + 2.6 };
   exhibit('ai-test-new-year-tree-present', () => ({
