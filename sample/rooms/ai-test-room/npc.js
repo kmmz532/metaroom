@@ -10,12 +10,15 @@ import { createCharacter } from 'metaroom/player/character.js';
 import { createHologram } from 'metaroom/plugins/hologram/index.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { roomPoint } from './layout.js';
+import { avatarPartPosition } from 'metaroom/player/view-camera.js';
+import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
 
 const SHOW_RADIUS = 9;
 const HIDE_RADIUS = 10;
 const VERTICAL_RANGE = 3;
 const PICKER_REACH = 4.5;
 const PREF_KEY = 'sample:ai-room-npc:avatar';
+const CUSTOM_PREF_KEY = 'sample:ai-room-npc:customizations';
 
 export function npcFacingYaw(position, target) {
   if (!position || !target ||
@@ -66,13 +69,16 @@ function discardAvatar(ref) {
 
 export function installAiRoomNpc({
   roomId, x, z, group, hooks, host, localPlayer, renderer, camera,
-  invalidate, showToast, text, avatarModels = []
+  invalidate, showToast, text, t, dialog, view, avatarModels = []
 }) {
   const models = avatarModels.filter(model => typeof model?.id === 'string' && model.id);
   if (!group?.add || !hooks?.on || !host || !renderer || models.length === 0) return null;
 
   const modelById = new Map(models.map(model => [model.id, model]));
   let selectedId = loadPref(PREF_KEY, models[0].id, id => modelById.has(id));
+  let customizations = loadPref(CUSTOM_PREF_KEY, {}, value =>
+    value && typeof value === 'object' && !Array.isArray(value)
+  );
   let loadedId = null, loadingId = null, failedId = null;
   let pendingId = null, pendingKind = null;
   let loadVersion = 0, npcVisible = false, selectionSynced = true, disposed = false;
@@ -188,7 +194,7 @@ export function installAiRoomNpc({
     let next = null;
     try {
       next = await pool.acquire(id);
-      await next.customize(hooks.applyFilters('avatar:custom', null, id));
+      await next.customize(customizations[id] ?? hooks.applyFilters('avatar:custom', null, id));
       prepareRemoteAvatar(next, { createController });
       const nextRoot = next.actor || next.root;
       nextRoot.visible = false;
@@ -238,6 +244,64 @@ export function installAiRoomNpc({
     if (broadcast) sendState(id);
     invalidate?.();
   }
+
+  function customizeAvatar() {
+    const targetRef = ref;
+    const original = targetRef?.customization;
+    if (!targetRef || !original || !dialog || typeof t !== 'function') return false;
+    const id = selectedId;
+    const editor = {
+      definition: original.definition,
+      get value() { return original.value; },
+      set(value) {
+        if (ref !== targetRef || targetRef.customization !== original) return;
+        original.set(value);
+        customizations = { ...customizations, [id]: original.value };
+        savePref(CUSTOM_PREF_KEY, customizations);
+        invalidate?.();
+      }
+    };
+    const scopedAvatar = {
+      name: text('npc.name'),
+      get customization() {
+        return ref === targetRef && targetRef.customization === original ? editor : null;
+      }
+    };
+    const focus = () => {
+      if (ref !== targetRef || !npcVisible) return null;
+      const shown = targetRef.actor || targetRef.root;
+      const base = shown.getWorldPosition(new THREE.Vector3());
+      const height = targetRef.height ?? 1.6;
+      const head = base.clone();
+      head.y += height * 0.9;
+      return {
+        head,
+        baseY: base.y,
+        height,
+        heading: shown.rotation.y,
+        partPosition: part => avatarPartPosition(targetRef.rig, height, part)
+      };
+    };
+    const rotate = (dx, dy) => hooks.emit('look:rotate', { dx, dy });
+    return openCustomizeDialog({
+      dialog, t, avatar: scopedAvatar, view, rotate, target: focus, hooks
+    });
+  }
+
+  const unregisterInteraction = host.registries.register('interactable', 'ai-room-npc', {
+    stage: 'fallback',
+    action: () => npcVisible && group.visible && selectionSynced && ref?.customization
+      ? {
+          target: body.position,
+          reach: 1.4,
+          approach: false,
+          verb: text('npc.customize'),
+          name: text('npc.name'),
+          opensUi: true,
+          run: customizeAvatar
+        }
+      : null
+  });
 
   function chooseModel(id) {
     if (!modelById.has(id) || pendingKind === 'request') return;
@@ -409,6 +473,7 @@ export function installAiRoomNpc({
       disposed = true;
       loadVersion++;
       picker.dispose();
+      unregisterInteraction?.();
       discardAvatar(ref);
       ref = null;
       body.dispose();

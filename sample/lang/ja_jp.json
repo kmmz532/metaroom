@@ -745,5 +745,6 @@
   "sample.aiTest.npc.requesting": "ホストに変更を依頼中：{name}",
   "sample.aiTest.npc.syncing": "ホストの選択を同期中…",
   "sample.aiTest.npc.loadFailed": "アバターを読み込めませんでした。もう一度選択してください。",
-  "sample.aiTest.npc.noModels": "選択できるアバターがありません。"
+  "sample.aiTest.npc.noModels": "選択できるアバターがありません。",
+  "sample.aiTest.npc.customize": "アバターをカスタマイズ"
 }

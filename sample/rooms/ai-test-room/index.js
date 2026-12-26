@@ -246,7 +246,10 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installCasino(casinoContext);
   installShadowRelay(context);
   installGallerySigns(context);
-  installAiRoomNpc({ ...context, roomId: AI_TEST_ROOM, renderer, camera, invalidate, showToast, avatarModels });
+  installAiRoomNpc({
+    ...context, roomId: AI_TEST_ROOM, renderer, camera, invalidate, showToast,
+    t, dialog: app.dialog, view: localPlayer?.view, avatarModels
+  });
   // Threshold echoes: walking through the learning wing leaves a fading light
   // in the architectural lintels. Local artwork, not shared gameplay state.
   const echoLamps = [];

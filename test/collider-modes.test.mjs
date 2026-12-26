@@ -8,6 +8,7 @@ import { createCreatorApi } from '../src/creator-api.js';
 import { resolveColliderXZ } from '../src/physics/collision.js';
 import { createHooks, createRegistries } from '../src/plugins.js';
 import { AvatarEntity } from '../src/player/avatar-entity.js';
+import { resolveAvatarPush } from '../src/player/avatar-push.js';
 import { createEntityService } from '../src/world/entity/entity-service.js';
 import { EntityObject } from '../src/world/entity/entity-object.js';
 
@@ -61,6 +62,54 @@ test('AvatarEntity body is soft by default, pushable, and removed with the body'
 
   api.objects.remove(npc);
   assert.equal(colliders().length, 0);
+});
+
+test('a pushed AvatarEntity stops at hard room colliders and room bounds', () => {
+  const npc = new AvatarEntity({
+    position: [0, 0, 0],
+    collider: { mode: 'soft', radius: 0.3, height: 1.7, softness: 0.5 }
+  });
+  const collider = npc.bodyCollider();
+  const wall = { minX: 0.7, maxX: 1.2, minZ: -1, maxZ: 1, height: 3 };
+  const clampToRoom = (position, radius) => {
+    position.x = Math.max(-2 + radius, Math.min(2 - radius, position.x));
+    position.z = Math.max(-2 + radius, Math.min(2 - radius, position.z));
+    return true;
+  };
+  assert.equal(resolveAvatarPush(npc, 1.4, 0, {
+    collider, colliders: () => [collider, wall], clampToRoom
+  }), true);
+  assert.ok(npc.position.x <= wall.minX - 0.3 + 1e-6, `NPC stopped at wall: ${npc.position.x}`);
+  assert.ok(npc.position.x >= 0, 'the NPC can still be pushed up to the wall');
+
+  const bounded = new AvatarEntity({
+    position: [0, 0, 0],
+    collider: { mode: 'soft', radius: 0.3, height: 1.7 }
+  });
+  assert.equal(resolveAvatarPush(bounded, 5, 0, {
+    collider: bounded.bodyCollider(), colliders: () => [], clampToRoom
+  }), true);
+  assert.ok(Math.abs(bounded.position.x - 1.7) < 1e-6, 'the body stays inside the room bounds');
+  npc.dispose();
+  bounded.dispose();
+});
+
+test('AvatarEntity passes the Player push resolver through its collider hook', () => {
+  const hooks = createHooks();
+  const npc = new AvatarEntity({ position: [0, 0, 0] });
+  npc.registerBodyCollider(hooks);
+  let received = null;
+  const [collider] = hooks.applyFilters('player:colliders', [], {
+    room: 'hall',
+    resolveAvatarPush: (...args) => { received = args; }
+  });
+  collider.push(-0.2, 0.1);
+  assert.equal(received[0], npc);
+  assert.equal(received[1], -0.2);
+  assert.equal(received[2], 0.1);
+  assert.equal(received[3], collider);
+  assert.deepEqual(npc.position.toArray(), [0, 0, 0]);
+  npc.dispose();
 });
 
 test('AvatarEntity collider can be turned off per body and per room', () => {

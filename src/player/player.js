@@ -38,6 +38,7 @@ import { ensureTouchControls } from '../input/touch-controls.js';
 import { createAppearanceProvider } from '../avatar/appearance-model.js';
 import { loadPref, savePref } from '../prefs.js';
 import { AvatarEntity } from './avatar-entity.js';
+import { resolveAvatarPush } from './avatar-push.js';
 import { createCharacter } from './character.js';
 import { createSpatialQuery, withColliderSupports } from './spatial.js';
 import { createPhotoMode } from './photo.js';
@@ -516,9 +517,22 @@ export function createPlayer(
   // topY を持つコライダーは、そのまま乗れる面でもある。player:colliders に
   // 足すだけで台座などに乗れるよう、supports 側にも自動で含める
   // （同じ箱が両方に登録されていても重複させない）
-  const colliders = () =>
+  const collidersForRoom = (room, resolvePush) =>
     hooks.applyFilters('player:colliders', [...(world?.colliders?.() ?? []), ...rooms.colliders()],
-      { room: rooms.currentId() });
+      { room, resolveAvatarPush: resolvePush });
+  const colliders = () => {
+    const room = rooms.currentId();
+    const resolvePush = (entity, dx, dz, collider) => resolveAvatarPush(entity, dx, dz, {
+      collider,
+      colliders: () => collidersForRoom(room),
+      clampToRoom: (position, bodyRadius) => {
+        if (typeof world?.clampToRoom === 'function') return world.clampToRoom(position, bodyRadius);
+        rooms.clamp(position, bodyRadius);
+        return true;
+      }
+    });
+    return collidersForRoom(room, resolvePush);
+  };
   const supports = () => hooks.applyFilters('player:supports',
     withColliderSupports([...(world?.supports?.() ?? []), ...rooms.supports()], colliders()));
   const spatial = createSpatialQuery({ actor: group, supports });

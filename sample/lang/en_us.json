@@ -745,5 +745,6 @@
   "sample.aiTest.npc.requesting": "Asking the host to change to: {name}",
   "sample.aiTest.npc.syncing": "Syncing the host's selection…",
   "sample.aiTest.npc.loadFailed": "Could not load this avatar. Please choose again.",
-  "sample.aiTest.npc.noModels": "No selectable avatars are available."
+  "sample.aiTest.npc.noModels": "No selectable avatars are available.",
+  "sample.aiTest.npc.customize": "Customize avatar"
 }

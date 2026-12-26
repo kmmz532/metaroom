@@ -142,11 +142,12 @@ export class AvatarEntity extends EntityObject {
 
   // 身体の判定の形。位置は actor が正本。動ける身体（参加者でないNPC・仲間）は
   // 押されて動く。遠隔参加者は相手の権威なので押さない（押し戻しの一部だけ受ける）
-  bodyCollider(roomCollision) {
+  bodyCollider(roomCollision, resolveAvatarPush) {
     const spec = () => this.colliderSpecFor(roomCollision);
     const at = () => this.actor.position;
     const pushable = this._participantId === null;
-    return {
+    const collider = {
+      entity: this,
       get mode() { return spec().mode; },
       get softness() { return spec().softness ?? 0.5; },
       round: true,
@@ -156,9 +157,19 @@ export class AvatarEntity extends EntityObject {
       get minZ() { return at().z - spec().radius; },
       get maxZ() { return at().z + spec().radius; },
       get minY() { return at().y; },
-      get height() { return at().y + spec().height; },
-      ...(pushable ? { push: (dx, dz) => { at().x += dx; at().z += dz; } } : {})
+      get height() { return at().y + spec().height; }
     };
+    if (pushable) {
+      collider.push = (dx, dz) => {
+        if (typeof resolveAvatarPush === 'function')
+          return resolveAvatarPush(this, dx, dz, collider);
+        // Standalone collider use has no room context; the Player supplies the
+        // shared collision-aware resolver when the shape enters player:colliders.
+        at().x += dx;
+        at().z += dz;
+      };
+    }
+    return collider;
   }
 
   // player:colliders へ身体の判定を登録する。部屋ごとの既定は
@@ -170,7 +181,7 @@ export class AvatarEntity extends EntityObject {
     const off = hooks.filter('player:colliders', (list, context) => {
       const room = roomCollision(context?.room);
       if (this.colliderSpecFor(room).mode === 'none') return list;
-      return [...list, this.bodyCollider(room)];
+      return [...list, this.bodyCollider(room, context?.resolveAvatarPush)];
     });
     let removed = false;
     this._offBodyCollider = () => {
