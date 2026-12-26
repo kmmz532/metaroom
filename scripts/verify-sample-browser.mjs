@@ -22,6 +22,9 @@ await withSample({ outDir: resolve(process.argv[2] ?? 'dist-sample'), query: 'de
       app.invalidate?.();
       return Object.entries(app.performance.data().places).some(([id, place]) => id.startsWith(name) && place.frames >= frames && place.calls?.max > 0);
     }, room, FRAMES);
+    // active を宣言しない毎フレームの処理は、静止中も描画を止めなくする
+    const undeclared = await evaluate(() => globalThis.metaroomSample.rendering.activeHookDetails.filter(({ legacy }) => legacy).map(({ owner, name }) => `${owner}:${name}`));
+    if (undeclared.length) throw new Error(`${room} に active のない毎フレームの処理があります: ${undeclared.join(', ')}`);
     console.log(room);
   }
   await wait(500);
