@@ -116,7 +116,7 @@ function inspect() {
 }
 
 let total = 0;
-await withSample({ outDir, query: 'debug&noavatar', timeout: 90000 }, async ({ evaluate, enter }) => {
+await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, size: [320, 180] }, async ({ evaluate, enter }) => {
   for (const room of rooms) {
     await enter(room);
     await wait(1500);

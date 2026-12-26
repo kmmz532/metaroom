@@ -233,7 +233,8 @@ createPlayer は、今いる部屋の範囲にプレイヤーとカメラを収�
 
 | 性質 | 値 | 内容 |
 |---|---|---|
-| `seat` | `{ height, face?, approach?, ... }` | 座れる。`face` は座った人が向く方向、`approach` は近づく方向（物の向きからの差・度）。座席は `seats` に入る |
+| `wall` | `true` | 近くの壁（1 m以内）を探し、表面に付ける。物の正面はローカルの `+Z`。`rotation` を指定した場合は向きを変えず、奥行きだけを合わせる。壁の帯や枠より手前に置く。壁が見つからなければ、指定した位置に置いて警告する |
+| `seat` | `true` か `{ height?, face?, approach?, ... }` | 座れる。`true` では、座面の高さと向き（背もたれや肘掛けのない側。背もたれがなければ物の正面）を形から求める。結果が意図と異なる項目だけを指定する。`face` は座った人が向く方向、`approach` は近づく方向（物の向きからの差・度）。座席は `seats` に入る |
 | `movable` | `{ radius, gripHeight, gripWidth, lift, top?, size? }` | 持ち運べる。`top`（上面の高さ）を指定すると上に乗れる。`size` は当たり判定の `[幅, 奥行き]`。`movable`（Map）に入り、object-move プラグインの `objects` に渡す |
 | `collider` | `true` か `{ top, box }` | 通れない。物の外形（箱・円・凸多角形）を `colliders` に入れる。`top: true` で上に乗れる。`box: [minX, maxX, minZ, maxZ]` を指定すると、見た目の大きさではなく物のローカル座標のその範囲を使う |
 
@@ -256,10 +257,30 @@ app.host.registries.register('object-type', 'bench', {
   }
 });
 app.host.registries.register('object', 'bench', {
-  type: 'bench', position: [2, -2], rotation: 90, label: 'ベンチ', seat: { height: 0.45 }, collider: true
+  type: 'bench', position: [2, -2], rotation: 90, label: 'ベンチ', seat: true, collider: true
 });
 app.start();
 ```
+
+登録を使用せずに物を配置する場合は、`metaroom/world/shape-probe.js` の関数を直接呼び出す。
+
+| 関数 | 内容 |
+|---|---|
+| `measureSeat(object, { x?, z? })` | 座面を調べ、座席 `{ x, wz, seatY, faceYaw }` を返す。座面がなければ `undefined` |
+| `attachToWall(objects, { root?, keepYaw?, reach?, gap? })` | 物（配列も可）を壁の表面に付け、壁が見つからなかった物の配列を返す。壁を置いた後に呼び出す。`root` は壁を探す範囲で、物が多い部屋では指定すると速い |
+
+手に持つ物は `metaroom/avatar/hand-item.js` の `createHandItem` で作る。物の形を渡すと、手のひらと口の位置をアバターごとに調べ、持つ・拾う・戻す・食べる動作を返す。
+
+```js
+import { createHandItem } from 'metaroom/avatar/hand-item.js';
+
+const bread = createHandItem({ create: () => ({ root: createBread() }) });
+context.register('avatar-action', 'eat-bread', () => bread.eat());   // 相手の画面でも同じ動作になる
+player.playEmote('eat-bread', bread.eat(player), {});
+// bread.hold(player)、bread.pickUp(player, 位置)、bread.putBack(player, 位置)、bread.setVisible(player, false)
+```
+
+`root` の原点を物の中心とし、`+Z` を口に付ける側とする。大きさは手に合わせて調整する。食べる間の見た目は `eating: (held, time) => {}` で変更する。
 
 物を置いたときと片付けたときに、フック `object:place`（`{ id, instance, def, object }`）と `object:remove`（`{ id, instance }`）を通知する。`objects.instance(id)` は配置個体の `WorldObject` を返す。`instance.active` は配置済み・未破棄を表し、`instance.bind(resource)` でCollider・操作対象などを同じ個体に関連付けられる。`WorldObject.of(resource)` で参照を取得できる。これはローカル実行時の識別であり保存/通信データではない。
 

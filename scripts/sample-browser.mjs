@@ -48,10 +48,11 @@ export async function withSample({ outDir, query, plugins = [], ...options }, ru
 }
 
 // url をChromeで開き、run({ send, evaluate, until, errors }) を呼ぶ。終わればChromeを止める
-export async function withChrome({ url, timeout = 20000, failFast = false }, run) {
+// size は画面の大きさ。見た目を調べない検査では小さくすると、GPUのない環境でも速く終わる
+export async function withChrome({ url, timeout = 20000, failFast = false, size = [960, 540] }, run) {
   const profile = await mkdtemp(join(tmpdir(), 'metaroom-sample-'));
   const browser = spawn(process.env.CHROME ?? DEFAULT_CHROME, [
-    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=960,540',
+    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${size}`,
     '--no-first-run', '--mute-audio', ...(process.env.CHROME_FLAGS?.split(/\s+/).filter(Boolean) ?? []), 'about:blank'
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   let socket;

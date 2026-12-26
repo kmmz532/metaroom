@@ -104,14 +104,6 @@ jobs:
         env:
           # GPUがないため、ソフトウェアで描画する
           CHROME_FLAGS: --use-angle=swiftshader --enable-unsafe-swiftshader
-      # 椅子に座れない・足が埋まる、面が重なる・看板が隠れる問題を検出する。意図した重なりは sample/overlap-ignore.json で除外する
-      - name: Check seats and overlaps
-        timeout-minutes: 10
-        run: |
-          npm run sample:overlaps
-          npm run sample:seats -- dist-sample garden room ai-test-room
-        env:
-          CHROME_FLAGS: --use-angle=swiftshader --enable-unsafe-swiftshader
       - name: Verify emitted sample integrity manifest
         run: |
           node --input-type=module <<'JS'
@@ -130,6 +122,40 @@ jobs:
         with:
           path: dist-sample
           include-hidden-files: true
+  # 椅子に座れない・足が埋まる、面が重なる・看板が隠れる問題を検出する。時間がかかるため公開は待たせない。
+  # 意図した重なりは sample/overlap-ignore.json で除外する
+  inspect:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: overlaps
+            args: dist-sample
+          - check: seats
+            args: dist-sample garden room ai-test-room
+    name: inspect (${{ matrix.check }})
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip
+      - uses: actions/download-artifact@v5
+        with:
+          name: github-pages
+      - run: mkdir dist-sample && tar -xf artifact.tar -C dist-sample
+      - run: npm run sample:${{ matrix.check }} -- ${{ matrix.args }}
+        env:
+          # GPUがないため、ソフトウェアで描画する
+          CHROME_FLAGS: --use-angle=swiftshader --enable-unsafe-swiftshader
   # アップロードの直後は成果物が見つからないことがあるため、公開は別のジョブで行う
   # 公開に進んだものは、新しい push が来ても最後まで続ける
   deploy:

@@ -36,7 +36,8 @@ async function inspect(withImage) {
     player.sitting.reset();
     player.group.position.set(front.x, floor, front.z);
     player.sitting.sitDown(seat);
-    for (let i = 0; i < 200 && player.sitState.phase !== 'seated'; i++) await sleep(100);
+    const end = Date.now() + 45000; // GPUのない環境では1フレームに時間がかかる
+    while (player.sitState.phase !== 'seated' && Date.now() < end) await sleep(100);
     await sleep(300);
     const problems = [];
     let detail = '';
@@ -76,7 +77,7 @@ async function inspect(withImage) {
 }
 
 let total = 0;
-await withSample({ outDir, query: 'debug', timeout: 90000 }, async ({ evaluate, enter, until }) => {
+await withSample({ outDir, query: 'debug', timeout: 90000, size: shots ? undefined : [320, 180] }, async ({ evaluate, enter, until }) => {
   await until('アバター', () => Boolean(globalThis.metaroomSample.player.avatar.bones?.leftLowerLeg));
   await wait(1500);
   for (const room of names.length ? names : ROOMS) {

@@ -440,13 +440,14 @@ app.objects.remove(npc);
   クラス形 `new Metaroom.Interactable(mesh, { verb, run })` を作って `app.objects.add(...)`、直下形
   `app.addInteractable(mesh, { verb, run })` も同じ）。
   `dispose()` すると操作も一緒に外れる
-- `seat: true` で上面に座れる。向きは `seat: { yaw: Math.PI }`（`faceYaw` も同じ意味）、
-  座面の高さは `height`、位置のずれは `offset: [x, z]`。自分で作った物には
+- `seat: true` で座れる。座面の高さと向きは形から求める。変更する場合は、向きを `seat: { yaw: Math.PI }`
+  （`faceYaw` も同じ意味）、座面の高さを `height`、位置のずれを `offset: [x, z]` で指定する。自分で作った物には
   `app.objects.addSeat(mesh)`（`remove()` で外せる。クラス形
   `new Metaroom.Seat(mesh)` を作って `app.objects.add(...)`、直下形 `app.addSeat(mesh)` も同じ）。
   `dispose()` すると座席も一緒に外れる
-- `app.objects.addText('文字', { position, width, height, color, background })`
+- `app.objects.addText('文字', { position, width, height, color, background, wall })`
   （クラス形 `new TextObject('文字', ...)` を作って `app.objects.add(...)`）で看板が出る。
+  `wall: true` で近くの壁を探し、向きを合わせて表面に付ける（`rotationY` を指定した場合は奥行きだけを合わせる）。
   改行も可。`setText()` で書き換え、`dispose()` で消せる。`interact` も付けられる
 - `app.objects.addLight({ position, color, intensity, distance })`
   （クラス形 `new LightObject(...)` を作って `app.objects.add(...)`）で点光源が出る。
