@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
+import { createLiveBatches } from 'metaroom/live-batch.js';
 import { installShadowRelay } from './shadow-relay.js';
 import { buildLayout } from './layout.js';
 import { GATE_SITES, sitePoint } from '../garden/gate-sites.js';
@@ -301,6 +302,16 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       }
     }
   }, { active: () => group.visible });
+
+  // 展示が多く、同じ材質の小さな部品が数千個になるため、動いていない物をまとめて描く
+  let batches = null;
+  hooks.filter('render:frame', (draw, view) => () => {
+    if (group.visible) {
+      batches ??= createLiveBatches({ root: group, exclude: cameraCutaways.flatMap(({ object, lower }) => [object, lower]) });
+      batches.update(view);
+    }
+    return draw();
+  });
 
   host.registries.register('room', AI_TEST_ROOM, {
     // AIルームは身体同士が柔らかく押し合う

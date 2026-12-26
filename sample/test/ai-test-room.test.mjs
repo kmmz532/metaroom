@@ -423,7 +423,7 @@ test('every exhibit can be operated and has its text in both languages', () => {
     const roomSeats = installAiTestRoom({
       entities: screen.service,
       scene: new THREE.Scene(), t: (key) => { keys.add(key); return key; },
-      hooks: { on: (name, run) => { if (name === 'frame') frames.push(run); } },
+      hooks: { on: (name, run) => { if (name === 'frame') frames.push(run); }, filter() {} },
       host: { plugins: { get: (id) => plugins[id] }, registries: { register: (kind, id, entry) => { if (kind === 'interactable') { assert.ok(!exhibits.has(id), id); exhibits.set(id, entry); } else if (kind === 'ai-game') aiGames.set(id, entry); else if (kind === 'room' && id === AI_TEST_ROOM) gallery = entry; } } }
     }, new THREE.Group(), true, localPlayer);
     assert.ok(exhibits.size >= 20);
