@@ -124,10 +124,9 @@ export function kickReach(hipY = 0.8, height = 1.6) {
   return (hipY / 2) * (Math.sin(hip) + Math.sin(hip - knee)) + height * 0.09;
 }
 // 座った姿勢。椅子は太ももを水平にし、床はお尻を着けて膝を立てる。
-// pelvis は骨盤を後ろへ倒す角度。倒さないと、腰に付いた服の股の部分が下へとがって残る。背骨を同じだけ前へ曲げて上体を起こす
 export const SIT_POSE = {
   chair: { hip: 88 * DEG, knee: 90 * DEG, upperArm: 22 * DEG, lowerArm: 45 * DEG },
-  floor: { upperArm: 28 * DEG, lowerArm: 20 * DEG, lean: 14 * DEG, pelvis: 22 * DEG }
+  floor: { upperArm: 28 * DEG, lowerArm: 20 * DEG, lean: 14 * DEG }
 };
 // 床に座ったときの、床から股関節までの高さ（立ったときの股関節の高さに対する割合）
 export const FLOOR_SIT_HEIGHT = 0.12;
@@ -188,9 +187,9 @@ function chairFit(rig, hipY, height) {
   chairFits.set(rig, fit);
   return fit;
 }
-function refineChairFit(fit, rig, root, pelvis) {
+function refineChairFit(fit, rig, root) {
   if (fit.rounds >= CHAIR_FIT_ROUNDS) return;
-  const lift = footLift(rig, root, -pelvis, fit.hipY);
+  const lift = footLift(rig, root);
   if (lift === null) return;
   fit.rounds++;
   const gap = lift / fit.hipY - (1 - fit.height); // 床から足までの高さ（股関節の高さに対する割合）
@@ -602,9 +601,6 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const chair = sitAmt > 0 && sitHeight > 0 && root ? chairFit(rig, context.hipY ?? 0.8, sitHeight) : null;
   const sit = { ...SIT_POSE[context.floor ? 'floor' : 'chair'],
     ...chairLegs(sitHeight + (chair?.offset ?? 0), legShare(rig, context.hipY ?? 0.8)) };
-  // スカートは骨盤と一緒に前がめくれるため、着ている間は倒さない
-  const pelvis = sit.pelvis && (rig.spine || rig.torsoPivot) && !(root && wearsSkirt(rig, root)) ? sit.pelvis : 0;
-  sit.hip -= pelvis;
   // エモートでしゃがむときは、股関節と膝を曲げて腰を落とす
   const body = emoteBody(emote);
   // Cosmetic posture only; do not move the collision body or override an interaction.
@@ -652,7 +648,7 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const footPitch = THREE.MathUtils.lerp(sit.foot * sitAmt + (crouchHip - crouchKnee) * (1 - sitAmt), 65 * DEG, proneAmt) * (1 - recline);
   if (footPitch && root)
     for (const side of HAND_SIDES) pitchFoot(rig, root, side, footPitch);
-  if (chair && sitAmt === 1) refineChairFit(chair, rig, root, pelvis);
+  if (chair && sitAmt === 1) refineChairFit(chair, rig, root);
   // 肘は歩行中も軽く曲げ、座ると手を膝に置く程度に曲げる
   const arms = {
     // 蹴る脚と反対側の腕を前へ出して釣り合いを取る
@@ -701,13 +697,12 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const lean = (runLean + gaitLean + (sit.lean || 0) * sitAmt + body.lean) * (1 - proneAmt) * (1 - recline);
   const spineShare = rig.chest ? 0.45 : 0.8;
   // 背骨は脚と回転の向きが逆で、正の回転で前へ曲がる
-  const roll = pelvis * sitAmt;
   const arch = rig.spine ? PRONE_ARCH * proneAmt * (1 - recline) : 0;
-  if (rig.spine) setJoint(rig.spine, lean * spineShare + (roll - arch) * (rig.chest ? 0.6 : 1));
-  if (rig.chest) setJoint(rig.chest, lean * 0.35 + (roll - arch) * 0.4);
-  if (rig.torsoPivot) rig.torsoPivot.rotation.set(lean + roll, 0, 0);
+  if (rig.spine) setJoint(rig.spine, lean * spineShare - arch * (rig.chest ? 0.6 : 1));
+  if (rig.chest) setJoint(rig.chest, lean * 0.35 - arch * 0.4);
+  if (rig.torsoPivot) rig.torsoPivot.rotation.set(lean, 0, 0);
   const standingTilt = rig.spine ? (runLean + gaitLean) * 0.2 : (runLean + gaitLean) * 0.8;
-  const tilt = proneMix(standingTilt - roll, PRONE_TILT / DEG, -88);
+  const tilt = proneMix(standingTilt, PRONE_TILT / DEG, -88);
   root.rotation.x = tilt;
   // 腰を支点にして体を倒し、頭と足を前後に伸ばす
   // 床に座る間は actor を床より下げるため、その分を戻して床の高さを求める
@@ -863,21 +858,6 @@ function skirtBones(rig, root) {
   for (const child of hips.children)
     if (!child.isMesh && !body.includes(child)) child.traverse((node) => bones.add(node));
   return bones;
-}
-const skirtMeshes = new WeakMap(); // rig → { root, meshes }
-function wearsSkirt(rig, root) {
-  let cached = skirtMeshes.get(rig);
-  if (cached?.root !== root) {
-    cached = { root, meshes: [] };
-    const bones = skirtBones(rig, root);
-    if (bones.size) root.traverse((mesh) => {
-      if (!mesh.isSkinnedMesh) return;
-      const { count } = mesh.geometry.attributes.position;
-      for (let i = 0; i < count; i++) if (isLoose(mesh, i, bones)) { cached.meshes.push(mesh); return; }
-    });
-    skirtMeshes.set(rig, cached);
-  }
-  return cached.meshes.some((mesh) => isShown(mesh, root));
 }
 function isLoose(mesh, vertex, loose) {
   if (!mesh.isSkinnedMesh) return loose.has(mesh);

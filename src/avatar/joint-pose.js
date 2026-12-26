@@ -140,16 +140,15 @@ export function pitchFoot(rig, root, side, angle) {
   rotateJoint(jointFrames(rig, root).get(`${side}Foot`), tmpFoot.setFromAxisAngle(SIDEWAYS, angle), 1);
 }
 
-// 足首とつま先のうち、低いほうの足が基準の姿勢（直立）より上がっている高さ（m）。曲げた脚に合わせて体を下げる量に使う。
-// tilt は、股関節（高さ hipY）を支点に体全体を前へ倒す角度
-export function footLift(rig, root, tilt = 0, hipY = 0) {
+// 足首とつま先のうち、低いほうの足が基準の姿勢（直立）より上がっている高さ（m）。曲げた脚に合わせて体を下げる量に使う
+export function footLift(rig, root) {
   jointFrames(rig, root);
   root.updateWorldMatrix(true, false);
   worldToBody.copy(root.matrixWorld).invert();
   let lowest = Number.POSITIVE_INFINITY;
   for (const contact of frames.get(rig).contacts)
-    if (contact.rest !== undefined) lowest = Math.min(lowest, tiltedHeightOf(root, contact, tilt) - contact.rest);
-  return Number.isFinite(lowest) ? lowest + hipY * (1 - Math.cos(tilt)) : null;
+    if (contact.rest !== undefined) lowest = Math.min(lowest, heightOf(root, contact) - contact.rest);
+  return Number.isFinite(lowest) ? lowest : null;
 }
 
 // 体を tilt だけ前へ倒したとき、腰と脚のいちばん低い部分が床に着く root の高さ
