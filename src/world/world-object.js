@@ -7,6 +7,7 @@
 //
 // 分類軸は原則固定かどうかであり、共有するかどうかではない。StaticObject は原則固定配置の物で、例外的に表示内容などを共有しても分類は変わらない。座標が動く・共有される部分は Entity 的であり、家具移動プラグインなどで動かせる・座標を共有するようになった時点で StaticObject から EntityObject へ昇格しうる。EntityObject は個体として状態・位置を管理する物である。
 import { createAttachment } from './attachment.js';
+import { validId } from './world-data.js';
 
 // 座席を動くオブジェクトに取り付ける。座席専用の仕組みではなく、
 // 共通の追従（attachment.js）に座席のフィールド名を結び付けたもの。
@@ -40,12 +41,11 @@ const OBJECT = Symbol('worldObject');
 export class WorldObject {
   #phase = 'placing';
   #id = null;
+  #room = null;
 
   constructor(id = null, typeId = null) {
     this.#id = id;
     this.typeId = typeId ?? this.constructor.name;
-    // 所属Roomのid。配置・登録のときに決まる。未配置は null
-    this.room = null;
     // 座席と当たり判定はObjectが持つ。部屋は集めて管理する側。
     this.seats = [];
     this.colliders = [];
@@ -56,6 +56,17 @@ export class WorldObject {
     if (this.#phase !== 'placing' && value !== this.#id)
       throw new Error(`Cannot change the id of a ${this.#phase} WorldObject (id: ${this.#id})`);
     this.#id = value;
+  }
+
+  get room() { return this.#room; }
+  // StaticObject等の配置時に所属Roomを確定する。activeになった後は変更しない。
+  setRoom(room) {
+    if (this.#phase !== 'placing')
+      throw new Error(`Cannot change the room of a ${this.#phase} WorldObject (id: ${this.id})`);
+    if (room !== null && !validId(room))
+      throw new TypeError('WorldObject.room must be null or a non-empty Room id');
+    this.#room = room;
+    return this;
   }
 
   addSeat(seat) {
