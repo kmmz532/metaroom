@@ -42,7 +42,38 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       const at = read();
       if (at) own[name] = { x: at.x, y: at.y, z: at.z };
     }
-    return { position: { x, y, z }, yaw, points: own };
+    return { position: { x, y, z }, yaw, points: own, room: player.rooms?.currentId?.() ?? null };
+  }
+
+  const roomRegistry = () => registries.has('room') ? registries.of('room') : null;
+  const currentRoom = () => getPlayer()?.rooms?.currentId?.() ?? null;
+  const roomForParent = (parent) => {
+    if (!parent) return null;
+    for (const [id, room] of roomRegistry()?.entries?.() ?? []) {
+      if (!room.group) continue;
+      for (let node = parent; node; node = node.parent) if (node === room.group) return id;
+    }
+    return null;
+  };
+  const resolveRoom = (room, parent) => {
+    const value = room === undefined ? roomForParent(parent) : room;
+    if (value !== null && (typeof value !== 'string' || !value || value.length > 256))
+      throw new TypeError('entities: room は null または Room id で指定してください');
+    return value;
+  };
+  const roomMatches = (object, room = currentRoom()) => object.room === null || object.room === room;
+  const visibleInTree = (node) => {
+    for (let at = node; at; at = at.parent) if (at.visible === false) return false;
+    return true;
+  };
+  function parentFor(object, parent) {
+    if (parent !== undefined) return parent;
+    return (object.room !== null ? roomRegistry()?.get(object.room)?.group : null) ?? scene;
+  }
+  function insideRoomGroup(parent, group) {
+    if (!group) return false;
+    for (let at = parent; at; at = at.parent) if (at === group) return true;
+    return false;
   }
 
   const corrected = (differences) => {
@@ -89,29 +120,46 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
         return s.mode === 'hard' && s.top !== false ? at().y + (s.height ?? 1) : undefined;
       }
     };
-    return hooks.filter('player:colliders', (list) =>
-      object.colliderMode === 'none' ? list : [...list, shape]);
+    return hooks.filter('player:colliders', (list, context = {}) => {
+      const room = Object.hasOwn(context, 'room') ? context.room : currentRoom();
+      if (!roomMatches(object, room) || object.colliderMode === 'none') return list;
+      return [...list, shape];
+    });
   }
 
   // 物の表示を始める。取り除く関数を返す
-  function show(id, object, { view = null, parent = scene, label = '', prompts = true, onChange = null, type, collider } = {}) {
+  function show(id, object, { view = null, parent, label = '', prompts = true, onChange = null, type, collider } = {}) {
     if (collider !== undefined) object.setCollider(collider);
-    const entry = { object, view, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
+    const entry = { object, view, mount: null, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
       offCollider: null,
       seen: onChange && type === undefined ? stateText(object) : null };
+    const targetParent = parentFor(object, parent);
+    const roomGroup = object.room === null ? null : roomRegistry()?.get(object.room)?.group;
+    let viewParent = targetParent;
     try {
       if (view) {
-        if (!parent?.add || typeof parent.worldToLocal !== 'function')
-          throw new Error(`entities.place('${id}'): view の parent は THREE の Group / Scene にしてください`);
-        parent.add(view);
+        if (!targetParent?.add)
+          throw new Error("entities.place('" + id + "'): view の parent は THREE の Group / Scene にしてください");
+        // Keep room scope separate from the View's own visible state when a custom parent
+        // is outside the matching Room group, or the Room has no presentation group.
+        if (object.room !== null && !insideRoomGroup(targetParent, roomGroup)) {
+          entry.mount = new THREE.Group();
+          targetParent.add(entry.mount);
+          viewParent = entry.mount;
+        }
+        if (!viewParent?.add || typeof viewParent.worldToLocal !== 'function')
+          throw new Error("entities.place('" + id + "'): view の parent は THREE の Group / Scene にしてください");
+        viewParent.add(view);
         view.position.copy(object.position);
-        parent.worldToLocal(view.position);
+        viewParent.worldToLocal(view.position);
         view.rotation.y = object.yaw;
+        if (entry.mount) entry.mount.visible = roomMatches(object);
       }
       entry.offCollider = entityCollider(object);
       placed.set(id, entry);
     } catch (error) {
       entry.offCollider?.();
+      entry.mount?.removeFromParent?.();
       view?.removeFromParent?.();
       throw error;
     }
@@ -127,6 +175,7 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       try { cleanup(); } catch (error) { failures.push(error); }
     };
     attempt(() => entry.offCollider?.());
+    attempt(() => entry.mount?.removeFromParent());
     attempt(() => entry.view?.removeFromParent());
     attempt(() => entry.view?.dispose());
     attempt(invalidate);
@@ -188,6 +237,21 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     entry.seen = text;
     attempt(() => entry.onChange(entry.object));
   }
+  const updateRoomPresentation = () => {
+    let changed = false;
+    for (const entry of placed.values()) {
+      if (!entry.mount) continue;
+      const visible = roomMatches(entry.object);
+      if (entry.mount.visible !== visible) {
+        entry.mount.visible = visible;
+        changed = true;
+      }
+    }
+    if (changed) invalidate();
+  };
+  hooks.on('room:enter', updateRoomPresentation);
+  hooks.on('room:leave', updateRoomPresentation);
+
   hooks.on('simulation:tick', (dt) => {
     if (!placed.size && !types.size) return;
     syncRole();
@@ -213,13 +277,14 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
   };
   const needsFrame = () => {
     for (const { object, motion, view, dirty } of placed.values())
-      if (dirty || object.following || motion.moving || view?.animating()) return true;
+      if (roomMatches(object) && visibleInTree(view) && (dirty || object.following || motion.moving || view?.animating())) return true;
     return false;
   };
   hooks.on('frame', (dt) => {
     for (const entry of placed.values()) {
       const { object, motion, view } = entry;
-      if (!view) continue;
+      if (entry.mount) entry.mount.visible = roomMatches(object);
+      if (!view || !roomMatches(object) || !visibleInTree(view)) continue;
       const following = rootFollowing(object);
       if (!entry.dirty && !following && !motion.moving && !view.animating()) continue;
       let position = motion.sample(Math.min(1, waiting / TICK), dt);
@@ -241,11 +306,12 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       for (const { id, part, name, spec } of world.actionsFor(selfId)) {
         const { label, prompts, view, object } = placed.get(id);
         if (prompts === false || (typeof prompts === 'function' && !prompts())) continue;
-        const { x, y, z } = object.position;
+            const { x, y, z } = object.position;
         list.push({
           group: id, key: name, target: { x, y, z }, name: label ? t(label) : '',
           verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? name),
-          reach: spec.reach ?? DEFAULT_REACH, available: () => view?.parent?.visible !== false,
+          reach: spec.reach ?? DEFAULT_REACH,
+          available: () => roomMatches(object) && (!view || visibleInTree(view)),
           run: () => perform(id, name)
         });
       }
