@@ -13,6 +13,7 @@ import * as appearanceModel from './avatar/appearance-model.js';
 import * as avatarController from './avatar/avatar-controller.js';
 import * as avatarSession from './avatar/avatar-session.js';
 import * as defaultAvatars from './avatar/default-avatars.js';
+import * as handItem from './avatar/hand-item.js';
 import * as overheadAnchor from './avatar/overhead-anchor.js';
 import * as pose from './avatar/pose.js';
 import * as scaredBrows from './avatar/scared-brows.js';
@@ -39,6 +40,7 @@ import * as sideDialog from './ui/side-dialog.js';
 import * as surfaceView from './ui/surface-view.js';
 import * as util from './util.js';
 import * as entityObject from './world/entity/entity-object.js';
+import * as shapeProbe from './world/shape-probe.js';
 
 export const coreModules = Object.freeze({
   three: THREE,
@@ -52,6 +54,7 @@ export const coreModules = Object.freeze({
   'metaroom/avatar/avatar-controller.js': avatarController,
   'metaroom/avatar/avatar-session.js': avatarSession,
   'metaroom/avatar/default-avatars.js': defaultAvatars,
+  'metaroom/avatar/hand-item.js': handItem,
   'metaroom/avatar/overhead-anchor.js': overheadAnchor,
   'metaroom/avatar/pose.js': pose,
   'metaroom/avatar/scared-brows.js': scaredBrows,
@@ -77,5 +80,6 @@ export const coreModules = Object.freeze({
   'metaroom/ui/side-dialog.js': sideDialog,
   'metaroom/ui/surface-view.js': surfaceView,
   'metaroom/util.js': util,
-  'metaroom/world/entity/entity-object.js': entityObject
+  'metaroom/world/entity/entity-object.js': entityObject,
+  'metaroom/world/shape-probe.js': shapeProbe
 });

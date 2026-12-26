@@ -47,7 +47,7 @@ test('bench back slats are carried by uprights that reach the seat frame', () =>
     const seat = kit.colliders[0], back = kit.colliders[1];
     const behind = [(back.minX + back.maxX) / 2, (back.minZ + back.maxZ) / 2];
     assert.ok(behind[0] * Math.sin(faceYaw) + behind[1] * Math.cos(faceYaw) < -0.2);
-    assert.equal(seat.topY, 0.54);
+    assert.equal(seat.topY, 0.46);
   }
 });
 

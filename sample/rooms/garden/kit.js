@@ -190,22 +190,22 @@ export function bench(kit, m, x, z, { length = 1.8, faceYaw = 0, seats = 2, spac
   };
   const shape = (add, along, across, sl, sa, extent) => add(...at(along, across), ...(alongX ? [sl, sa] : [sa, sl]), extent);
   const tilt = 0.16;
-  for (let i = 0; i < 4; i++) place(0, -0.216 + i * 0.144, 0.52, length, 0.04, 0.13, m.wood);
-  if (back) for (let i = 0; i < 3; i++) place(0, 0.27 + i * 0.026, 0.63 + i * 0.16, length, 0.145, 0.035, m.wood, tilt);
+  for (let i = 0; i < 4; i++) place(0, -0.216 + i * 0.144, 0.44, length, 0.04, 0.13, m.wood);
+  if (back) for (let i = 0; i < 3; i++) place(0, 0.27 + i * 0.026, 0.55 + i * 0.16, length, 0.145, 0.035, m.wood, tilt);
   for (const side of [-1, 1]) {
     const t = side * (length / 2 - 0.18);
-    place(t, 0.02, 0.477, 0.06, 0.05, 0.58, m.metal);
-    place(t, -0.23, 0.24, 0.06, 0.48, 0.06, m.metal);
-    place(t, 0.23, 0.24, 0.06, 0.48, 0.06, m.metal);
+    place(t, 0.02, 0.397, 0.06, 0.05, 0.58, m.metal);
+    place(t, -0.23, 0.2, 0.06, 0.4, 0.06, m.metal);
+    place(t, 0.23, 0.2, 0.06, 0.4, 0.06, m.metal);
     place(t, 0, 0.14, 0.04, 0.04, 0.44, m.metal);
-    if (back) place(t, 0.318, 0.74, 0.06, 0.62, 0.045, m.metal, tilt);
-    for (const across of [-0.23, 0.23]) shape(kit.detail, t, across, 0.06, 0.06, { height: 0.5 });
+    if (back) place(t, 0.318, 0.66, 0.06, 0.62, 0.045, m.metal, tilt);
+    for (const across of [-0.23, 0.23]) shape(kit.detail, t, across, 0.06, 0.06, { height: 0.42 });
   }
-  shape(kit.solid, 0, 0, length, 0.57, { minY: 0.45, topY: 0.54 });
-  if (back) shape(kit.solid, 0, 0.32, length, 0.13, { minY: 0.45, height: 1.04 });
+  shape(kit.solid, 0, 0, length, 0.57, { minY: 0.37, topY: 0.46 });
+  if (back) shape(kit.solid, 0, 0.32, length, 0.13, { minY: 0.37, height: 0.96 });
   for (let i = 0; i < seats; i++) {
     const [sx, sz] = at((i - (seats - 1) / 2) * spacing, back ? -0.05 : 0);
-    kit.seat(sx, sz, 0.54, faceYaw, approachYaw, 'bench', { surface: 'wood' });
+    kit.seat(sx, sz, 0.46, faceYaw, approachYaw, 'bench', { surface: 'wood' });
   }
 }
 
