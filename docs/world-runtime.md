@@ -31,6 +31,8 @@ world.perform('player', { id: 'counter', name: 'increment' }); // { ok: true } �
 
 - アプリとプラグインでは `EntityWorld` を直接使用せず、`context.entities` に置く。共有、案内、表示、保存を含む契約は[プラグインAPI](plugin-api.md#共有する物)に記載する。
 - 拒否の `reason` は `refuse()` に渡した値か、`object.unavailable`（対象・操作・値が不正）、`object.too-far`、`object.failed`（規則の例外）、`object.too-many`（追加の上限）とする。
+- EntityWorldの規則（操作メソッド・`tick()`・`playerLeft()`・`reveal()`）と検証関数（`accepts`・`canSpawn`・`canRemove`）は同期処理に限定する。非同期I/Oをコールバック内で待つと、楽観実行・巻き戻し・再実行の境界を壊すため、I/Oは外側で完了させ、その結果を新しい操作として反映する。
+- 登録はObjectとComponentの関連付けを一括で行う。途中で失敗した場合は、成功済みの関連付けを戻し、Worldに半端な個体を残さない。同じComponentインスタンスを複数箇所へ登録することもできない。
 - 保存する文字列への変換は `src/world/world-snapshot.js`、IndexedDBへの保存は `src/platform/world-snapshot-store.js` が担当する。
 
 ## 目的
