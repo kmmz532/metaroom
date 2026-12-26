@@ -1,7 +1,7 @@
-// 水面。池や噴水の水面を作る。画質が「高」なら周りを映して揺らぎ（three.js の Water2）、
+// 水面。池や噴水の水面を作る。画質が「高」なら周りを映して揺らぎ（reflective-surface.js）、
 // 「低」なら法線マップを流すだけの軽い面にする。設定画面の画質から選び、すぐに反映する。
-// 映す水面は、近くでは interval フレーム（既定2）に1回、distance（既定 18 m）より離れると12フレームに1回だけ映し直す。
-// 映り込みと屈折はそれぞれ場面をもう一度描くため、毎フレーム映すと描画呼び出しが約3倍になる。
+// 映す水面は、近くでは interval フレーム（既定2）、distance（既定 18 m）より離れると12フレームで、映り込みと屈折を一巡して映し直す。
+// 映り込みと屈折はそれぞれ場面をもう一度描くため、別のフレームに分け、水面が画面に占める範囲だけを描く。
 // 遅い端末では、映し直すのにかかった時間に応じて間隔をさらに空ける（redraw-budget.js）。波は間隔に関わらず毎フレーム流す。
 //
 // options
@@ -11,17 +11,14 @@
 //   create({ radius, color }): 中心が原点で上（+Y）を向いた円い水面の Group を返す
 //   quality(): 今の画質 / setQuality(画質)
 import * as THREE from 'three';
-import { Water } from 'three/addons/objects/Water2.js';
 import { choicePref } from '../../prefs.js';
-import { createRedrawBudget } from '../../redraw-budget.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
+import { createReflectiveSurface } from './reflective-surface.js';
 
 export const lang = { ja_jp, en_us };
 
 const QUALITIES = ['auto', 'low', 'high'];
-// Water2 の波の周期（Water2.js の cycle と同じ）
-const CYCLE = 0.15;
 const FLOW_SPEED = 0.035;
 const finePointer = () => globalThis.matchMedia?.('(pointer: fine)').matches ?? false;
 
@@ -85,62 +82,31 @@ export default function water({ quality: initial = 'auto', distance = 18, interv
           const time = performance.now() * 0.000035;
           normalMap.offset.set(time % 1, (time * 0.4) % 1);
         };
-        return mesh;
+        const dispose = () => {
+          mesh.geometry.dispose();
+          mesh.material.dispose();
+          normalMap.dispose();
+        };
+        return { mesh, dispose };
       }
 
       function highSurface(radius, color) {
         const size = quality() === 'high' ? 512 : 256;
-        const mesh = new Water(new THREE.CircleGeometry(radius, 48), {
-          color, scale: 0.8, flowSpeed: FLOW_SPEED, reflectivity: 0.025, flowDirection: new THREE.Vector2(1, 0.4),
-          textureWidth: size, textureHeight: size, normalMap0: normals[0], normalMap1: normals[1]
-        });
-        const render = mesh.onBeforeRender;
-        const self = new THREE.Vector3();
-        const eye = new THREE.Vector3();
-        // renderer.info.render.frame は映り込みの描画でも進むため、この水面を描いた回数で数える
-        let frame = 0;
-        let last;
-        const budget = createRedrawBudget();
-        const flow = mesh.material.uniforms.config.value;
-        // Water2 は映し直すときだけ波を進めるため、時刻から求めた値で置き換える
-        const advance = () => {
-          flow.x = ((performance.now() / 1000) * FLOW_SPEED) % CYCLE;
-          flow.y = (flow.x + CYCLE / 2) % CYCLE;
-        };
-        mesh.onBeforeRender = function (renderer, scene, camera, ...args) {
-          frame++;
-          this.getWorldPosition(self);
-          camera.getWorldPosition(eye);
-          const every = self.distanceToSquared(eye) > distance * distance ? 12 : interval;
-          if (last === undefined || frame - last >= every) {
-            if (budget.run(() => render.call(this, renderer, scene, camera, ...args))) last = frame;
-          }
-          advance();
-        };
-        return mesh;
-      }
-
-      function dispose(mesh) {
-        mesh.geometry.dispose();
-        if (mesh.isWater) {
-          // Water2 は映り込みと屈折の描画先を子に持つ
-          for (const child of mesh.children) child.getRenderTarget?.().dispose();
-        }
-        mesh.material.dispose();
+        return createReflectiveSurface({ radius, color, size, normals, distance, interval, flowSpeed: FLOW_SPEED });
       }
 
       function build(entry) {
-        if (entry.mesh) {
-          dispose(entry.mesh);
-          entry.mesh.removeFromParent();
+        if (entry.surface) {
+          entry.surface.dispose();
+          entry.surface.mesh.removeFromParent();
         }
-        entry.mesh = reflective() ? highSurface(entry.radius, entry.color) : lowSurface(entry.radius);
-        entry.mesh.rotation.x = -Math.PI / 2;
-        entry.group.add(entry.mesh);
+        entry.surface = reflective() ? highSurface(entry.radius, entry.color) : lowSurface(entry.radius);
+        entry.surface.mesh.rotation.x = -Math.PI / 2;
+        entry.group.add(entry.surface.mesh);
       }
 
       function create({ radius = 1, color = 0xb5d1d2 } = {}) {
-        const entry = { group: new THREE.Group(), radius, color, mesh: null };
+        const entry = { group: new THREE.Group(), radius, color, surface: null };
         build(entry);
         surfaces.add(entry);
         return entry.group;
@@ -148,7 +114,7 @@ export default function water({ quality: initial = 'auto', distance = 18, interv
 
       context.onDispose(() => {
         for (const entry of surfaces) {
-          dispose(entry.mesh);
+          entry.surface.dispose();
           entry.group.removeFromParent();
         }
         surfaces.clear();
