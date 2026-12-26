@@ -8,6 +8,7 @@ import { Component, EntityObject } from '../src/world/entity/entity-object.js';
 import { createEntityService } from '../src/world/entity/entity-service.js';
 import { EntityWorld, TICK } from '../src/world/entity/entity-world.js';
 import { ObjectView } from '../src/world/entity/object-view.js';
+import { createRooms } from '../src/world/areas.js';
 import { Ball } from '../src/plugins/ball/ball.js';
 import { Holdable } from '../src/plugins/objects/holdable.js';
 import { Rolling } from '../src/plugins/objects/rolling.js';
@@ -118,6 +119,120 @@ test('操作名の重複とメソッドの書き忘れは、置いた時点で�
   class Missing extends EntityObject { static actions = { open: {} }; }
   assert.throws(() => quietWorld().add('a', new TwinLamp()), /重複/);
   assert.throws(() => quietWorld().add('b', new Missing()), /メソッド/);
+});
+
+test('EntityのRoom所属は保存され、親子グループごと移動し、別Roomの操作を拒否する', () => {
+  class Carrier extends EntityObject {
+    static actions = {
+      attach: { accepts: (id) => typeof id === 'string' },
+      transfer: {}
+    };
+    attach(_player, id) { this.world.object(id).attachTo(this); }
+    transfer() { this.room = 'lobby'; }
+  }
+
+  const world = quietWorld();
+  const carrier = world.add('carrier', new Carrier(), { room: 'hall' });
+  const child = world.add('child', new Lamp(), { position: { x: 0.5 }, room: 'hall' });
+  const pose = room => ({
+    position: { x: 0, y: 0, z: 0 }, yaw: 0, room,
+    points: { rightHand: { x: 0, y: 1, z: 0.5 } }
+  });
+
+  world.join('p', pose('lobby'));
+  assert.deepEqual([...world.actionsFor('p')], [], '別Roomの操作は案内しない');
+  assert.equal(world.perform('p', { id: 'carrier', name: 'transfer' }).reason, 'object.wrong-room');
+
+  world.join('p', pose('hall'));
+  assert.equal(world.perform('p', { id: 'carrier', name: 'attach', value: 'child' }).ok, true);
+  assert.equal(child.parent, carrier);
+  assert.throws(() => { carrier.room = 'lobby'; }, /ルールの外/);
+  assert.equal(world.perform('p', { id: 'carrier', name: 'transfer' }).ok, true);
+
+  assert.equal(carrier.room, 'lobby');
+  assert.equal(child.room, 'lobby', '親をRoom移動すると子も同じ所属へ移る');
+  assert.equal(child.parent, carrier, 'Room移動で親子関係は切れない');
+  assert.equal(world.save().objects.carrier.room, 'lobby');
+  assert.equal(world.save().objects.child.room, 'lobby');
+
+  const broken = world.save();
+  broken.objects.child.room = 'hall';
+  assert.throws(() => world.check(broken), /付いている先/);
+  world.join('p', pose('hall'));
+  assert.equal(world.perform('p', { id: 'carrier', name: 'transfer' }).reason, 'object.wrong-room');
+});
+
+test('entities.placeのRoom所属は操作・Collider・表示へ一貫して反映する', () => {
+  const services = {};
+  const host = createPluginHost(services);
+  let current = 'lobby';
+  const rooms = createRooms(host, { current: () => current });
+  const lobbyGroup = new THREE.Group();
+  const hallGroup = new THREE.Group();
+  host.registries.register('room', 'lobby', { group: lobbyGroup, bounds: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 } });
+  host.registries.register('room', 'hall', { group: hallGroup, bounds: { minX: 10, maxX: 20, minZ: -5, maxZ: 5 } });
+  rooms.updateVisibility();
+  const player = { group: new THREE.Group(), rooms };
+  const scene = new THREE.Group();
+  const entities = services.entities = createEntityService({
+    hooks: host.hooks, registries: host.registries, scene, player: () => player
+  });
+  class HallLamp extends EntityObject {
+    static collider = { mode: 'hard', radius: 0.3, height: 1 };
+    static actions = { toggle: {} };
+    toggle() { this.state.on = !this.state.on; }
+    static state = { on: true };
+  }
+  const lamp = new HallLamp(), view = new ObjectView(lamp);
+  entities.place('hall.lamp', lamp, { view, label: 'Hall lamp', parent: hallGroup });
+
+  assert.equal(lamp.room, 'hall', 'Room groupを親にすると所属を推定する');
+  assert.equal(view.parent, hallGroup, 'Viewは所属Roomのpresentation groupへ置く');
+  host.hooks.emit('simulation:tick', TICK);
+  assert.deepEqual(host.registries.of('interactable').get('entities').action(), [],
+    '別Roomの操作は案内しない');
+  assert.deepEqual(host.hooks.applyFilters('player:colliders', [], { room: 'lobby' }), [],
+    '別RoomのColliderは歩行空間に混ぜない');
+
+  current = 'hall';
+  rooms.updateVisibility();
+  host.hooks.emit('simulation:tick', TICK);
+  assert.equal(hallGroup.visible, true);
+  assert.equal(host.registries.of('interactable').get('entities').action().length, 1);
+  assert.equal(host.hooks.applyFilters('player:colliders', [], { room: 'hall' }).length, 1);
+});
+
+test('Guestはtransportが指定したHost以外からのEntity Snapshotを受け付けない', () => {
+  const services = {};
+  const host = createPluginHost(services);
+  const player = { group: new THREE.Group(), rooms: { currentId: () => null } };
+  const entities = services.entities = createEntityService({
+    hooks: host.hooks, registries: host.registries, scene: new THREE.Group(), player: () => player
+  });
+  const lamp = new Lamp();
+  entities.place('lamp', lamp);
+  const link = entities.connect({
+    isConnected: () => true,
+    isHost: () => false,
+    selfId: () => 'guest',
+    hostId: () => 'trusted-host',
+    members: () => ['trusted-host'],
+    send() {}
+  });
+  const saved = entities.save();
+  const changed = structuredClone(saved.objects.lamp);
+  changed.states[0].on = false;
+  const message = {
+    type: 'state', tick: saved.tick + 1, random: saved.random, ack: 0, counts: saved.counts,
+    objects: { lamp: changed }, removed: [], players: ['trusted-host', 'guest'],
+    refused: [], revealed: {}
+  };
+
+  assert.equal(link.receive('impostor', message), false);
+  assert.equal(entities.get('lamp').state.on, true, '偽装Snapshotでは状態を変えない');
+  assert.equal(link.receive('trusted-host', message), true);
+  host.hooks.emit('simulation:tick', TICK);
+  assert.equal(entities.get('lamp').state.on, false, '接続先HostのSnapshotは反映する');
 });
 
 test('View破棄が失敗してもEntityとColliderの解除を最後まで実行する', () => {
