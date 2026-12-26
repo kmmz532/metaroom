@@ -111,11 +111,18 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
   function play(name, { gain, delay = 0, pan = 0, rate = 1, maxWait = 0.25 }) {
     let stopped = false;
     let source = null;
+    let level = null;
     const handle = {
-      stop() {
+      // fade: 消えるまでの秒数。省略するとその場で止める
+      stop(fade = 0) {
         if (stopped) return false;
         stopped = true;
-        try { source?.stop(); } catch { /* 鳴り終わっていたら何もしない */ }
+        try {
+          if (source && fade > 0) {
+            level.gain.setTargetAtTime(0, context.currentTime, fade / 5);
+            source.stop(context.currentTime + fade);
+          } else source?.stop();
+        } catch { /* 鳴り終わっていたら何もしない */ }
         return true;
       }
     };
@@ -131,7 +138,7 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
       source = context.createBufferSource();
       source.buffer = buffer;
       source.playbackRate.value = rate;
-      const level = context.createGain();
+      level = context.createGain();
       level.gain.value = gain * volume;
       source.connect(level);
       if (pan && context.createStereoPanner) {

@@ -3,7 +3,7 @@ import test from 'node:test';
 import pianoPlugin, {
   createGrandPiano, createPianoVoices, midiToHz, pianoHandOffsets,
   pianoKeyboardNote, pianoKeyPositionForMidi, pianoMelodyHandOffsets,
-  pianoVelocityVolume, whiteKeyIndexForMidi, PIANO_MELODY
+  pianoNoteUrl, pianoVelocityVolume, whiteKeyIndexForMidi, PIANO_MELODY
 } from '../src/plugins/piano/index.js';
 import midiPlugin from '../src/plugins/midi/index.js';
 import { createPluginHost } from '../src/plugins.js';
@@ -332,4 +332,43 @@ test('PCキーボードは座っている間だけ有効で、MIDI入力も同�
     globalThis.addEventListener = originalAdd;
     globalThis.removeEventListener = originalRemove;
   }
+});
+
+test('ピアノの音は強打ほど明るく、速い減衰の後に余韻が残り、割れない', () => {
+  const decode = (url) => {
+    const bytes = Buffer.from(url.split(',')[1], 'base64');
+    const samples = Float32Array.from({ length: (bytes.length - 44) / 2 },
+      (_, i) => bytes.readInt16LE(44 + i * 2) / 32768);
+    return { samples, rate: bytes.readUInt32LE(24) };
+  };
+  const level = ({ samples, rate }, from, to) => {
+    let sum = 0;
+    for (let i = Math.round(from * rate); i < Math.round(to * rate); i++) sum += samples[i] ** 2;
+    return 10 * Math.log10(sum / ((to - from) * rate));
+  };
+  const component = ({ samples, rate }, frequency) => {
+    let c = 0;
+    let s = 0;
+    for (let i = 0; i < rate * 0.3; i++) {
+      c += samples[i] * Math.cos(2 * Math.PI * frequency * i / rate);
+      s += samples[i] * Math.sin(2 * Math.PI * frequency * i / rate);
+    }
+    return Math.hypot(c, s);
+  };
+  const soft = decode(pianoNoteUrl(60, 40));
+  const hard = decode(pianoNoteUrl(60, 120));
+  const overtone = (sound) => component(sound, midiToHz(60) * 6 * Math.sqrt(1 + 35 * 0.00035)) /
+    component(sound, midiToHz(60));
+  assert.ok(overtone(hard) > overtone(soft) * 1.15);
+  // 1秒あたりの減衰量は、はじめより後のほうが小さい
+  const early = level(hard, 0, 0.2) - level(hard, 1, 1.2);
+  const late = level(hard, 2.5, 2.7) - level(hard, 3.5, 3.7);
+  assert.ok(early > late, `early ${early} dB, late ${late} dB`);
+  for (const midi of [21, 60, 108]) {
+    const { samples } = decode(pianoNoteUrl(midi));
+    const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    assert.ok(peak > 0.7 && peak < 0.73, `note ${midi}: ${peak}`);
+    assert.ok(Math.abs(samples.at(-1)) < 0.001);
+  }
+  assert.equal(pianoNoteUrl(60, 110), pianoNoteUrl(60, 120)); // 同じ段階は作り直さない
 });

@@ -165,7 +165,7 @@ export default function pianoPlugin(options = {}) {
       // イベント（音高とベロシティだけ）を送って相手側で合成する。
       // 音そのもの（data URL）を共有音で送ると長すぎて届かないため。
       const makeVoices = () => createPianoVoices({
-        play: (note, velocity) => audioApi()?.playSfx(pianoNoteUrl(note), {
+        play: (note, velocity) => audioApi()?.playSfx(pianoNoteUrl(note, velocity), {
           volume: pianoVelocityVolume(velocity),
           at: soundAt(),
           shared: false

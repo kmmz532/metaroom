@@ -172,6 +172,9 @@ export function pianoKeyboardNote(code, octave = 4) {
   return (octave + 1) * 12 + offset; // C4 = 60
 }
 
+// ダンパーが弦に触れてから音が消えるまでの秒数。
+const DAMPER_FADE_SECONDS = 0.18;
+
 // 発音中の音の管理。play(note, velocity) は { stop() } を返す想定。
 // - 同時発音は maxVoices まで。超えたら一番古い音を止める。
 // - note off はダンパーとして少し遅れて止める（即止めのクリックを避ける）。
@@ -179,7 +182,7 @@ export function pianoKeyboardNote(code, octave = 4) {
 export function createPianoVoices({
   play,
   maxVoices = 24,
-  damperDelayMs = 140,
+  damperDelayMs = 60,
   schedule = (fn, ms) => setTimeout(fn, ms),
   cancel = (id) => clearTimeout(id)
 } = {}) {
@@ -190,7 +193,7 @@ export function createPianoVoices({
     if (!voice) return;
     if (voice.stopTimer !== null) cancel(voice.stopTimer);
     voices.delete(note);
-    try { voice.handle?.stop?.(); } catch { /* 鳴り終わっていたら何もしない */ }
+    try { voice.handle?.stop?.(DAMPER_FADE_SECONDS); } catch { /* 鳴り終わっていたら何もしない */ }
   };
   const damp = (note) => {
     const voice = voices.get(note);

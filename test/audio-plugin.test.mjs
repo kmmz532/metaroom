@@ -156,3 +156,17 @@ test('a device that cannot start audio keeps running without sound', async () =>
     for (const name of ['window', 'localStorage', 'AudioContext']) delete globalThis[name];
   }
 });
+
+test('playSfx の stop(fade) は音量を下げてから止める', async () => {
+  const { api, sources, levels, settle, cleanup } = await setupAudio();
+  try {
+    const handle = api.playSfx('./bell.mp3', { volume: 0.5 });
+    await settle();
+    let stopAt = null;
+    sources[0].stop = (at) => { stopAt = at; };
+    assert.equal(handle.stop(0.2), true);
+    assert.equal(levels.at(-1).gain.value, 0);
+    assert.equal(stopAt, 0.2);
+    assert.equal(handle.stop(), false);
+  } finally { cleanup(); }
+});

@@ -11,7 +11,7 @@
 //     at（[x, y, z] か { x, y, z }）を渡すとその位置の音として聞こえ、既定で参加者にも送る（shared: false で送らない。
 //     share は shared の旧名）。rate は再生速度、pan は左右（-1〜1）、delay は遅らせる秒数。
 //     loop: true は繰り返し再生で自分の画面だけ（shared とは併用できない）。spatial（{ gain, pan }）は
-//     自分の画面での音量と左右。戻り値の stop() で止められる
+//     自分の画面での音量と左右。戻り値の stop(fade) で止められる（fade は消えるまでの秒数。省略するとその場で止める）
 //   playLoop(name, { volume, pan, fade }): 繰り返し再生する（自分の画面のみ）。戻り値は { set({ gain, pan }), stop(fade) }
 //   playFootstep(run, side, { gain, pan, surface })・volume()・setVolume(value)
 //   caption(name, { gain, pan }): 字幕に音の説明（言語ファイルの subtitle.<name>）を出す。直接鳴らした音に使う
