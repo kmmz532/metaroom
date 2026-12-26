@@ -79,7 +79,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       if (!tick.visible) return;
       while (cursor + 1 < samples.length - 1 && samples[cursor + 1].t < time) cursor++;
       const a = samples[cursor], b = samples[cursor + 1];
-      const k = (time - a.t) / (b.t - a.t);
+      const k = Math.max(0, Math.min(1, (time - a.t) / Math.max(0.001, b.t - a.t)));
       tick.position.set(a.x + (b.x - a.x) * k, 0.08 + i * 0.001 + a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
       // Larger concentric rings distinguish successive seconds at the same location.
       tick.scale.setScalar(1 + i * 0.35);
@@ -115,7 +115,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       ctx.font = '28px sans-serif';
       ctx.fillText('片方の床に立ち、8秒間記録', w / 2, 116);
       ctx.fillText('再生中にもう片方の床へ', w / 2, 158);
-      ctx.fillText('1秒維持 / 橙：自分 / 青：分身', w / 2, 200);
+      ctx.fillText('同時に1秒維持 / 橙：自分 / 青：分身', w / 2, 200);
       ctx.font = '22px sans-serif';
       ctx.fillText('金：巻き戻し / 紫：速度', w / 2, 235);
     }) }));
@@ -195,7 +195,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       return;
     }
     ghost.visible = phase === 'replay' || phase === 'won';
-    const step = Math.min(0.1, Math.max(0, dt));
+    const step = Number.isFinite(dt) ? Math.min(0.1, Math.max(0, dt)) : 0;
     if (phase === 'record') {
       elapsed = Math.min(duration, elapsed + step);
       if (elapsed - samples[samples.length - 1].t >= 0.05 || elapsed === duration) {
@@ -234,7 +234,10 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       const paired = (onPad(p, pads[0]) && onPad(echoFeet, pads[1])) ||
         (onPad(p, pads[1]) && onPad(echoFeet, pads[0]));
       held = paired ? held + step : 0;
-      if (held >= 1) phase = 'won';
+      if (held >= 1) {
+        phase = 'won';
+        [...arms, ...legs].forEach(limb => { limb.rotation.x = 0; });
+      }
     }
     rewindMarker.visible = phase === 'replay' || phase === 'won';
     speedMarker.visible = rewindMarker.visible;
