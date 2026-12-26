@@ -49,6 +49,21 @@ test('samples one object per material and skips hidden subtrees', () => {
   assert.equal(shaderSamples(scene, () => false).length, 2);
 });
 
+test('視点によって出し入れする物は、隠れていてもシェーダーを準備する', () => {
+  const { scene, state, frame } = setup();
+  const wall = new THREE.Group();
+  const unused = mesh(new THREE.MeshBasicMaterial());
+  unused.visible = false;
+  wall.add(mesh(new THREE.MeshBasicMaterial()), unused);
+  wall.visible = false;
+  wall.userData.prepareHidden = true;
+  scene.add(wall);
+  state.ready = true;
+  for (let i = 0; i < 20 && !frame(); i++);
+  assert.ok(state.made.has(`${wall.children[0].material.uuid}false`));
+  assert.ok(!state.made.has(`${unused.material.uuid}false`), '印のない子は、隠れている間は準備しない');
+});
+
 test('holds the picture until shaders are ready, then again only when the area changes', () => {
   const { scene, state, frame } = setup();
   assert.equal(frame(), false);

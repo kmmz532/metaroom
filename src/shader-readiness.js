@@ -26,8 +26,11 @@ export function drawInBackground(draw) {
   }
 }
 
-// 描く物を、シェーダーが変わりうる組み合わせごとに1つずつ選ぶ。skip(object) が true の物は、子も含めて除く
-export function shaderSamples(root, skip = (object) => !object.visible) {
+// 描く物を、シェーダーが変わりうる組み合わせごとに1つずつ選ぶ。skip(object) が true の物は、子も含めて除く。
+// 既定では隠れている物を除く。視点によって出し入れする物は userData.prepareHidden を true にすると、隠れていても含める
+// （含めないと、初めて見えた瞬間にシェーダーの完成を待って画面が止まる）
+const isLeftOut = (object) => !object.visible && object.userData.prepareHidden !== true;
+export function shaderSamples(root, skip = isLeftOut) {
   const found = new Map();
   const visit = (object) => {
     if (skip(object)) return;

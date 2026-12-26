@@ -52,6 +52,11 @@ export function createDoorCamera({clearance=.18,nearest=.75}={}){
     reset(){pull=1;follow=null;}
   };
 }
+// 隠した部分は視点を変えると現れるため、シェーダーの準備（shader-readiness.js）に含める
+const setShown=(object,shown)=>{
+  object.visible=shown;
+  if(!shown&&object.userData)object.userData.prepareHidden=true;
+};
 export function updateCutaway(rooms,camera,actor,height,enabled,keepDoors=false){
   const target={x:actor.x,y:actor.y+height*.72,z:actor.z};
   const lower={...target,y:actor.y+height*.32};
@@ -62,11 +67,11 @@ export function updateCutaway(rooms,camera,actor,height,enabled,keepDoors=false)
   for(const room of rooms){
     if(!room)continue;
     const active=enabled&&room.group.visible;
-    if(room.roof)room.roof.visible=!(active&&camera.y>2.70);
+    if(room.roof)setShown(room.roof,!(active&&camera.y>2.70));
     for(const part of room.cutaways){
       const cut=active&&!(part.door&&(keepDoors||!closedDoor(part)))&&[target,lower,left,right].some(point=>occludesSegment(camera,point,part.bounds));
-      part.full.visible=!cut;
-      if(part.low){part.low.visible=cut;if(part.low.scale)part.low.scale.y=height<.65?.24:1;}
+      setShown(part.full,!cut);
+      if(part.low){setShown(part.low,cut);if(part.low.scale)part.low.scale.y=height<.65?.24:1;}
     }
   }
 }
