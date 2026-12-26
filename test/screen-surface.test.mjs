@@ -130,3 +130,71 @@ test('screen html safety sandboxes iframe and sanitizes DOM clone', () => {
   sanitizeHtmlNode(root);
   assert.deepEqual(removed.sort(), ['href', 'onclick', 'script']);
 });
+
+test('html を貼った面は、裏側からも正しい向きで重なり、部屋が非表示になると隠れる', () => {
+  const size = { innerWidth: globalThis.innerWidth, innerHeight: globalThis.innerHeight };
+  Object.assign(globalThis, { innerWidth: 800, innerHeight: 600 });
+  try {
+    withDocument(() => {
+      const cameraAt = (z) => {
+        const camera = new THREE.PerspectiveCamera(60, 800 / 600, 0.1, 50);
+        camera.position.set(0, 1.6, z);
+        camera.lookAt(0, 1.6, 0);
+        camera.updateMatrixWorld();
+        return camera;
+      };
+      // 要素の左上と右上が、画面の横のどこに写るか
+      const edges = ({ transform, width }) => {
+        const m = transform.slice('matrix3d('.length, -1).split(',').map(Number);
+        const across = (x) => (m[0] * x + m[12]) / (m[3] * x + m[15]);
+        return [across(0), across(Number.parseFloat(width))].map(Math.round);
+      };
+      const show = (sides, z) => {
+        const listeners = {};
+        const room = new THREE.Group(), group = new THREE.Group();
+        room.add(group);
+        const screen = createScreen({ group, position: [0, 1.6, 0], sides, camera: cameraAt(z),
+          hooks: { on: (name, run) => { listeners[name] = run; } } });
+        screen.setContent({ elements: [{ type: 'html', html: '<p>hi</p>', height: 0.5 }] });
+        return { room, style: document.body.children.at(-1).style, frame: () => listeners.frame(0.1), screen };
+      };
+      for (const z of [3, -3]) {
+        const { room, style, frame } = show('both', z);
+        assert.equal(style.visibility, 'visible');
+        const [left, right] = edges(style);
+        assert.ok(left < right && left + right === 800, `${z}: ${left}, ${right}`);
+        room.visible = false; // 面の親ではなく、さらに外側の部屋を隠す
+        frame();
+        assert.equal(style.visibility, 'hidden');
+        room.visible = true;
+        frame();
+        assert.equal(style.visibility, 'visible');
+      }
+      assert.equal(show('front', -3).style.visibility, 'hidden');
+      const [left, right] = edges(show('double', -3).style);
+      assert.ok(left > right, '裏は鏡像');
+    });
+  } finally { Object.assign(globalThis, size); }
+});
+
+test('面に届く距離は、離れて見る3人称のカメラではなくアバターから測る', () => {
+  withDocument(() => {
+    const filters = {};
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 50);
+    camera.position.set(0, 1.6, -5.4);
+    camera.lookAt(0, 1.6, 0);
+    camera.updateMatrixWorld();
+    const group = new THREE.Group();
+    let clicks = 0;
+    const screen = createScreen({ group, position: [0, 1.6, 0], reach: 4.5, camera,
+      hooks: { on() {}, filter: (name, run) => { filters[name] = run; } } });
+    screen.setContent({ padding: 0, elements: [{ type: 'button', label: 'Go', height: 1, onClick: () => clicks++ }] });
+    group.updateMatrixWorld(true);
+    const event = { clientX: 50, clientY: 50, target: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) } };
+    const click = (body) => filters['input:primary-start'](false, event, body);
+    assert.equal(click({ x: 0, y: 0, z: -2 }), true);
+    assert.equal(click({ x: 0, y: 0, z: -4.6 }), false);
+    assert.equal(click(), false, 'アバターがない場合はカメラから測る');
+    assert.equal(clicks, 1);
+  });
+});

@@ -46,7 +46,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   Object.assign(docs.style, {
     boxSizing: 'border-box', width: '100%', height: '100%', display: 'block', overflowY: 'auto',
     padding: '12px', color: '#e8f4ff', background: 'rgba(7, 17, 34, 0.97)',
-    font: '14px/1.6 sans-serif', pointerEvents: 'auto', visibility: 'hidden'
+    font: '14px/1.6 sans-serif', pointerEvents: 'auto'
   });
   const docsTitle = document.createElement('h3');
   docsTitle.textContent = 'API';
@@ -67,7 +67,6 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   docsClose.addEventListener('click', event => {
     event.stopPropagation();
     if (docsHologram) docsHologram.root.visible = false;
-    docs.style.visibility = 'hidden';
   });
   docs.append(docsClose);
   const addDoc = (heading, body) => {
@@ -504,7 +503,6 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   }
   docsToggle.addEventListener('click', () => {
     docsHologram.root.visible = !docsHologram.root.visible;
-    docs.style.visibility = docsHologram.root.visible ? 'visible' : 'hidden';
     moreActions.open = false;
   });
   advancedControls.append(docsToggle, nextExample, challengeButton, clearObjects, hintButton, shareButton, sharedButton, reset);

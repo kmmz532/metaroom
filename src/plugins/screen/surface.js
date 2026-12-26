@@ -42,6 +42,7 @@ import * as THREE from 'three';
 import { reducedMotion } from '../../reduced-motion.js';
 import { createSkinnedOccluder, isSkinnedOccluder } from './skinned-occluder.js';
 
+const BODY_HEIGHT = 1.6; // 届く距離を測るときの、アバターの高さ（m）
 const ELEMENT_TYPES = new Set(['text', 'button', 'row', 'column', 'spacer', 'divider', 'video', 'html']);
 const TEXT_SIZES = new Set(['title', 'body', 'small']);
 const BUTTON_TONES = new Set(['normal', 'success', 'warning', 'muted']);
@@ -438,28 +439,21 @@ const toVector3 = (position) => {
 };
 
 
-// 要素の4隅を画面上の4点へ写す射影変換（CSS matrix3d）。
-// screen/index.js の quadTransform と同じ式。html区画の射影に使う。
-function quadTransform(w, h, points) {
-  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = points;
-  const dx3 = x0 - x1 + x2 - x3;
-  const dy3 = y0 - y1 + y2 - y3;
-  let g = 0;
-  let k = 0;
-  if (Math.abs(dx3) > 1e-9 || Math.abs(dy3) > 1e-9) {
-    const dx1 = x1 - x2;
-    const dx2 = x3 - x2;
-    const dy1 = y1 - y2;
-    const dy2 = y3 - y2;
-    const det = dx1 * dy2 - dx2 * dy1;
-    g = (dx3 * dy2 - dx2 * dy3) / det;
-    k = (dx1 * dy3 - dx3 * dy1) / det;
-  }
-  const a = (x1 - x0 + g * x1) / w;
-  const b = (x3 - x0 + k * x3) / h;
-  const d = (y1 - y0 + g * y1) / w;
-  const e = (y3 - y0 + k * y3) / h;
-  return `matrix3d(${a},${d},0,${g / w},${b},${e},0,${k / h},0,0,1,0,${x0},${y0},0,1)`;
+// 面の区画に重ねた w×h ピクセルの要素を、画面の位置へ写す CSS の matrix3d。
+// 4隅ではなく行列から求めるため、面の一部がカメラの後ろにあっても崩れない。
+// back が true なら、裏側から正しい向きで読めるように左右を入れ替える。
+const projection = new THREE.Matrix4();
+export function sectionTransform(w, h, rect, size, matrixWorld, camera, viewport, back = false) {
+  const [width, height] = size, side = back ? -1 : 1;
+  const e = projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(matrixWorld).elements;
+  // 要素の (x, y, 1) を、面の上の位置を経て、画面の同次座標へ写す
+  const column = (x, y, z, one) => {
+    const at = (row) => e[row] * x + e[row + 4] * y + e[row + 8] * z + e[row + 12] * one;
+    const depth = at(3);
+    return `${((at(0) + depth) / 2) * viewport.width},${((depth - at(1)) / 2) * viewport.height},0,${depth}`;
+  };
+  return `matrix3d(${column((side * rect.width * width) / w, 0, 0, 0)},${column(0, (-rect.height * height) / h, 0, 0)},0,0,1,0,${
+    column(side * (rect.x - 0.5) * width, (0.5 - rect.y) * height, side * 0.001, 1)})`;
 }
 
 export function createScreen(options = {}) {
@@ -595,25 +589,32 @@ export function createScreen(options = {}) {
   let elapsed = 0;
   const offs = [];
 
-  // カメラがパネルの表側（+Z側）にいるか。'front' のときだけ裏側の
-  // クリックを弾く材料にする（'both' / 'double' は裏からも押せる）。
-  const facingCamera = (cam) => {
-    if (!cam) return false;
-    const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
-    const toCamera = cam.getWorldPosition(new THREE.Vector3()).sub(root.getWorldPosition(new THREE.Vector3()));
-    return normal.dot(toCamera) > 0;
+  // 部屋ごと非表示になっている場合も、見えていないとみなす
+  const isShown = () => {
+    if (disposed) return false;
+    for (let node = root; node; node = node.parent) if (!node.visible) return false;
+    return true;
   };
+  // カメラがパネルの表側（+Z側）にいるか
+  const eye = new THREE.Vector3();
+  const facingCamera = (cam) => root.worldToLocal(eye.setFromMatrixPosition(cam.matrixWorld)).z > 0;
 
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const layout = () => cachedLayout;
   // NDC（-1..1）から当たったものを返す。外れたら null。
   // テストや VR 入力からも使える。disabled は当たらない。
-  const pick = (ndc, cam = currentCamera) => {
+  // 届く距離は、body（アバターの足元の位置）があればそこから、なければカメラから測る。
+  const withinReach = (hit, body) => {
+    if (!body) return hit.distance <= reach;
+    const { x, y, z } = hit.point;
+    return Math.hypot(x - body.x, y - THREE.MathUtils.clamp(y, body.y, body.y + BODY_HEIGHT), z - body.z) <= reach;
+  };
+  const pick = (ndc, cam = currentCamera, body = null) => {
     if (!cam || (sides === 'front' && !facingCamera(cam))) return null;
     ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), cam);
     const hit = ray.intersectObjects(backPanel ? [panel, backPanel] : [panel], false)[0];
-    if (!hit?.uv || hit.distance > reach) return null;
+    if (!hit?.uv || !withinReach(hit, body)) return null;
     const u = hit.uv.x;
     const v = 1 - hit.uv.y;
     const entries = layout();
@@ -790,8 +791,8 @@ export function createScreen(options = {}) {
     const [kind, identity] = resourceKey(element);
     return resources.get(kind)?.get(identity);
   };
-  // html区画をパネル上の矩形へ射影する（表側から見えるときだけ）。
-  // 既存 screen の showElement と同じ matrix3d 射影を区画単位で行う。
+  // html区画をパネル上の矩形へ射影する。sides が 'front' なら表側だけ、
+  // 'both' なら裏側からも正しい向きで、'double' なら裏側では鏡像で見せる。
   let htmlProjectionKey = null;
   let lastOcclusionCheck = 0;
   const occlusionRay = new THREE.Raycaster();
@@ -802,7 +803,7 @@ export function createScreen(options = {}) {
   const occlusionNormal = new THREE.Vector3();
   const occlusionIntersection = new THREE.Vector3();
   function updateHtmlOcclusion() {
-    if (!currentCamera || !root.visible || !htmlEntries.length) return;
+    if (!htmlEntries.length) return;
     const now = globalThis.performance?.now?.() ?? Date.now();
     if (now - lastOcclusionCheck < 110) return;
     lastOcclusionCheck = now;
@@ -816,6 +817,8 @@ export function createScreen(options = {}) {
     const normal = occlusionNormal.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
     occlusionPlane.setFromNormalAndCoplanarPoint(normal, root.localToWorld(new THREE.Vector3(0, 0, 0)));
     occlusionOrigin.setFromMatrixPosition(currentCamera.matrixWorld);
+    const front = facingCamera(currentCamera);
+    const mirrored = sides === 'both' && !front;
 
     // 室内側から壁の裏面へ向かうレイも遮蔽として扱う。
     // 判定中だけ DoubleSide にし、描画用マテリアルの設定は処理後に復元する。
@@ -831,7 +834,7 @@ export function createScreen(options = {}) {
         for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
           const u = rect.x + (x + 0.5) / columns * rect.width;
           const v = rect.y + (y + 0.5) / rows * rect.height;
-          occlusionTarget.set((u - 0.5) * width, (0.5 - v) * height, 0.001).applyMatrix4(root.matrixWorld);
+          occlusionTarget.set((u - 0.5) * width * (mirrored ? -1 : 1), (0.5 - v) * height, front ? 0.001 : -0.001).applyMatrix4(root.matrixWorld);
           occlusionDirection.copy(occlusionTarget).sub(occlusionOrigin).normalize();
           occlusionRay.set(occlusionOrigin, occlusionDirection);
           const panelDistance = occlusionRay.ray.intersectPlane(occlusionPlane, occlusionIntersection)?.distanceTo(occlusionOrigin)
@@ -859,47 +862,32 @@ export function createScreen(options = {}) {
   function projectHtml() {
     const entries = htmlEntries;
     if (!entries.length) return;
-    const key = [currentCamera?.matrixWorld?.elements?.join(','),
-      currentCamera?.projectionMatrix?.elements?.join(','),
-      root.matrixWorld.elements.join(','), globalThis.innerWidth,
-      globalThis.innerHeight,
-      group.visible, root.visible,
-      entries.map(({ rect }) => [rect.x, rect.y, rect.width, rect.height].join(':')).join('|')
-    ].join(';');
-    const changed = key !== htmlProjectionKey;
-    if (changed) htmlProjectionKey = key;
+    root.updateWorldMatrix(true, false);
+    currentCamera?.updateWorldMatrix(true, false);
     // 3Dカメラとcanvasの射影はレイアウト viewport 基準。
     // visualViewport はキーボード表示で高さが縮むため、ここに合わせると
     // 3D面とDOM入力欄の倍率・位置がずれてしまう。固定DOMも同じ基準で配置する。
-    const viewport = {
-      width: globalThis.innerWidth ?? 0,
-      height: globalThis.innerHeight ?? 0
-    };
-    root.updateWorldMatrix?.(true, false);
-    for (const { element, rect } of entries) {
-      const resource = resourceOf(element);
-      if (!resource?.wrapper) continue;
-      const show = currentCamera && viewport.width && facingCamera(currentCamera) && group.visible && root.visible;
-      resource.wrapper.style.visibility = show ? 'visible' : 'hidden';
-      if (!show) continue;
-      if (!changed) continue;
-      const pw = 640;
-      const ph = Math.max(1, Math.round((pw * rect.height * height) / (rect.width * width)));
-      resource.wrapper.style.width = `${pw}px`;
-      resource.wrapper.style.height = `${ph}px`;
-      const corners = [[rect.x, rect.y], [rect.x + rect.width, rect.y],
-        [rect.x + rect.width, rect.y + rect.height], [rect.x, rect.y + rect.height]]
-        .map(([u, v]) => {
-          const point = new THREE.Vector3((u - 0.5) * width, (0.5 - v) * height, 0.001)
-            .applyMatrix4(root.matrixWorld).project(currentCamera);
-          return [
-            ((point.x + 1) / 2) * viewport.width,
-            ((1 - point.y) / 2) * viewport.height
-          ];
-        });
-      resource.wrapper.style.transform = quadTransform(pw, ph, corners);
+    const viewport = { width: globalThis.innerWidth ?? 0, height: globalThis.innerHeight ?? 0 };
+    const front = currentCamera && facingCamera(currentCamera);
+    const show = Boolean(currentCamera && viewport.width && (front || sides !== 'front') && isShown());
+    const key = show ? [currentCamera.matrixWorld.elements, currentCamera.projectionMatrix.elements,
+      root.matrixWorld.elements, viewport.width, viewport.height].join() : 'hidden';
+    if (key !== htmlProjectionKey) {
+      htmlProjectionKey = key;
+      for (const { element, rect } of entries) {
+        const style = resourceOf(element)?.wrapper?.style;
+        if (!style) continue;
+        style.visibility = show ? 'visible' : 'hidden';
+        if (!show) continue;
+        const pw = 640;
+        const ph = Math.max(1, Math.round((pw * rect.height * height) / (rect.width * width)));
+        style.width = `${pw}px`;
+        style.height = `${ph}px`;
+        style.transform = sectionTransform(pw, ph, rect, [width, height], root.matrixWorld, currentCamera, viewport,
+          sides === 'both' && !front);
+      }
     }
-    updateHtmlOcclusion();
+    if (show) updateHtmlOcclusion();
   }
 
   const TONE_FILL = {
@@ -1077,16 +1065,17 @@ export function createScreen(options = {}) {
     // 使う側が毎フレーム update を呼ぶ形にしない（忘れると静かに止まる）。
     const off = hooks.on('frame', (dt, frameCamera) => {
       if (frameCamera) currentCamera = frameCamera;
-      if (!disposed && group.visible && root.visible) update(dt);
-    }, { active: () => !disposed && group.visible && root.visible && (effectiveFloating() || hasHtml || hasVideo) });
+      if (isShown()) update(dt);
+      else if (hasHtml) projectHtml(); // 重ねた要素を隠す
+    }, { active: () => isShown() && (effectiveFloating() || hasHtml || hasVideo) });
     if (typeof off === 'function') offs.push(off);
   }
   if (hooks?.filter) {
     const offRate = hooks.filter('render:rate', (rate) =>
       hasVideo ? Math.max(rate, 30) : rate);
     if (typeof offRate === 'function') offs.push(offRate);
-    const off = hooks.filter('input:primary-start', (handled, event) => {
-      if (handled || disposed || !currentCamera || !group.visible || !root.visible || !canClick()) return handled;
+    const off = hooks.filter('input:primary-start', (handled, event, body) => {
+      if (handled || !currentCamera || !isShown() || !canClick()) return handled;
       if (typeof document !== 'undefined' && document.pointerLockElement) pointer.set(0, 0);
       else {
         const rect = event?.target?.getBoundingClientRect?.();
@@ -1096,7 +1085,7 @@ export function createScreen(options = {}) {
           1 - ((event.clientY - rect.top) / rect.height) * 2
         );
       }
-      const hit = pick(pointer, currentCamera);
+      const hit = pick(pointer, currentCamera, body);
       if (!hit) return handled;
       hit.element.onClick();
       return true;

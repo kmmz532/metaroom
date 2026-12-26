@@ -248,7 +248,7 @@ export function createPlayer(
     },
     // Alt を押しながらのクリックは、フック input:alt-click（書き換え）で扱う。扱ったプラグインは true を返す
     onAltClick: (e) => hooks.applyFilters('input:alt-click', false, e),
-    onPrimaryStart: (e) => hooks.applyFilters('input:primary-start', false, e),
+    onPrimaryStart: (e) => hooks.applyFilters('input:primary-start', false, e, group.position),
     onPrimaryEnd: () => hooks.emit('input:primary-end'),
     ...lookOptions,
     sensitivity: lookSensitivity ?? lookOptions.sensitivity,
