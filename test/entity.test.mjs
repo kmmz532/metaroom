@@ -120,6 +120,21 @@ test('操作名の重複とメソッドの書き忘れは、置いた時点で�
   assert.throws(() => quietWorld().add('b', new Missing()), /メソッド/);
 });
 
+test('WorldObjectのIDは配置中だけ設定でき、登録中は固定される', () => {
+  const world = quietWorld();
+  const object = world.add('stable-id', new Lamp());
+
+  assert.throws(() => { object.id = 'changed-id'; }, /Cannot change the id/);
+  assert.equal(object.id, 'stable-id');
+  assert.equal(world.object('stable-id'), object);
+  assert.equal(world.object('changed-id'), undefined);
+
+  assert.equal(world.unplace('stable-id'), true);
+  assert.equal(object.id, null, '通常の解除ではIDを空に戻す');
+  world.add('placed-again', object);
+  assert.equal(object.id, 'placed-again', '解除後は別のIDで再配置できる');
+});
+
 test('EntityWorldへの登録に失敗したら、ObjectとComponentの関連付けを全て戻す', () => {
   class Part extends Component {}
   const shared = new Part();
