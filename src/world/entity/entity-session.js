@@ -176,9 +176,9 @@ export class EntityClient {
       !message.players.every((id) => typeof id === 'string') ||
       !isPlain(message.revealed) || !Array.isArray(message.refused))
       return false;
-    // Reliable transport is ordered, but reject stale or forged acknowledgements at this boundary too.
-    if (this.#confirmed && (message.tick < this.#confirmed.tick || message.ack < this.#confirmed.ack))
-      return false;
+    // Logical tick can move backwards when Host restores a saved World. The input
+    // acknowledgement is a separate monotonic sequence and must never move backwards.
+    if (this.#confirmed && message.ack < this.#confirmed.ack) return false;
     const objects = { ...this.#confirmed?.objects, ...message.objects };
     const revealed = { ...this.#confirmed?.revealed, ...message.revealed };
     for (const id of message.removed) { delete objects[id]; delete revealed[id]; }
