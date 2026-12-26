@@ -118,12 +118,21 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     invalidate();
   }
   function hide(id) {
-    const { view, offCollider } = placed.get(id);
-    offCollider?.();
+    const entry = placed.get(id);
+    if (!entry) return false;
+    // Invalidate the presentation identity before running user-overridable cleanup.
     placed.delete(id);
-    view?.removeFromParent();
-    view?.dispose();
-    invalidate();
+    const failures = [];
+    const attempt = (cleanup) => {
+      try { cleanup(); } catch (error) { failures.push(error); }
+    };
+    attempt(() => entry.offCollider?.());
+    attempt(() => entry.view?.removeFromParent());
+    attempt(() => entry.view?.dispose());
+    attempt(invalidate);
+    if (failures.length)
+      throw new AggregateError(failures, `entities: '${id}' の表示とColliderを完全に解放できませんでした`);
+    return true;
   }
   // ルールやほかの参加者が増減させた物を、表示に反映する
   function syncSpawned() {
