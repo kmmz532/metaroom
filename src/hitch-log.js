@@ -7,7 +7,7 @@ const WORK_MS = 50;
 const GAP_MS = 100;
 const LIMIT = 100;
 
-export function createHitchLog({ info, onHitch = () => {}, now = () => performance.now() }) {
+export function createHitchLog({ renderer, onHitch = () => {}, now = () => performance.now() }) {
   const entries = [];
   let last = null;
   let programs = 0;
@@ -28,6 +28,7 @@ export function createHitchLog({ info, onHitch = () => {}, now = () => performan
       const end = now();
       const gap = last === null ? 0 : start - last;
       last = start;
+      const { info } = renderer; // Context の復帰で作り直されるため、毎回読む
       const count = info.programs?.length ?? 0;
       const entry = {
         at: Math.round(start),

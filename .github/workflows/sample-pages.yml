@@ -122,7 +122,7 @@ jobs:
         with:
           path: dist-sample
           include-hidden-files: true
-  # 椅子に座れない・足が埋まる、面が重なる・看板が隠れる問題を検出する。時間がかかるため公開は待たせない。
+  # 椅子に座れない・足が埋まる、面が重なる・看板が隠れる、Contextの復帰・撮影・VRの後に表示が戻らない問題を検出する。時間がかかるため公開は待たせない。
   # 意図した重なりは sample/overlap-ignore.json で除外する
   inspect:
     needs: build
@@ -136,7 +136,13 @@ jobs:
             args: dist-sample
           - check: seats
             args: dist-sample garden room ai-test-room
-    name: inspect (${{ matrix.check }})
+          - check: recovery
+            name: recovery garden
+            args: dist-sample garden
+          - check: recovery
+            name: recovery indoors
+            args: dist-sample room night-hotel
+    name: inspect (${{ matrix.name || matrix.check }})
     steps:
       - uses: actions/checkout@v5
         with:

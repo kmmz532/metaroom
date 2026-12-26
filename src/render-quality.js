@@ -92,6 +92,7 @@ export function createRenderQuality(renderer) {
   let held = false;
   let last = null;
   const apply = () => {
+    if (renderer.xr.isPresenting) return; // VR の間は変えられない。終了後に app.js が呼ぶ
     const scale = state.quality === 'auto' && !held ? scaler.scale() : 1;
     const ratio = ratioOf(state.quality, devicePixelRatio || 1) * scale;
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);

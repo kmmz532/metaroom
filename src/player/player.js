@@ -346,6 +346,7 @@ export function createPlayer(
     ...photoOptions,
     // 始められるかはフック photo:start（判定）、開始・終了はフック photo:change（通知）でも扱える
     canStart: () => (photoOptions.canStart?.() ?? true) && hooks.check('photo:start'),
+    canTake: () => !renderer.xr?.isPresenting && !renderer.getContext?.().isContextLost(),
     onChange: (state) => {
       photoOptions.onChange?.(state);
       hooks.emit('photo:change', state);
@@ -540,6 +541,8 @@ export function createPlayer(
     if (arms) return renderArms(draw, shownHands);
     return draw();
   }
+
+  listen(renderer.domElement, 'webglcontextrestored', roomWarmup.restart);
 
   // 1フレーム分を進める。戻り値は歩いているかどうか（歩行のポーズに使う）
   function step(dt, move = readMove()) {

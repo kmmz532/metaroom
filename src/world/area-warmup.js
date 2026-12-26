@@ -181,20 +181,24 @@ export function createRoomWarmup({ renderer, scene, camera, rooms, currentId, ne
     if (!next) return;
     running = { id: next[0], steps: warm(...next) };
   }
-  function dispose() {
-    if (disposed) return false;
-    disposed = true;
+  // 準備の途中の部屋を打ち切り、すべての部屋を準備前に戻す。Context の復帰後は、作ったシェーダーが失われているため呼ぶ
+  function restart() {
     if (running) {
       try {
         running.steps.return();
       } catch (error) {
-        console.warn('Room warm-up disposal failed', error);
+        console.warn('Room warm-up cancellation failed', error);
       }
       running = null;
     }
     done.clear();
+  }
+  function dispose() {
+    if (disposed) return false;
+    disposed = true;
+    restart();
     return true;
   }
 
-  return { update, dispose };
+  return { update, restart, dispose };
 }

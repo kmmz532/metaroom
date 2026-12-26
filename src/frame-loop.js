@@ -43,7 +43,8 @@ export function createFrameLoop({
     if (!document.hidden) resumePresentation();
     else {
       simulation.wake();
-      renderLoop?.sleep();
+      // VRの間は、ページが隠れていてもヘッドセットへ描き続ける
+      if (!renderer.xr.isPresenting) renderLoop?.sleep();
     }
   });
   listen(globalThis, 'pageshow', event => { if (event.persisted) resumePresentation(); });
@@ -55,6 +56,7 @@ export function createFrameLoop({
   listen(renderer.domElement, 'webglcontextrestored', () => {
     contextLost = false;
     readiness.invalidate();
+    monitor?.restart();
     resumePresentation();
   });
   for (const event of [
@@ -126,11 +128,13 @@ export function createFrameLoop({
     waitingNotice.update(readiness.waiting());
   }
 
-  function onRenderFrame(time) {
+  function onRenderFrame(time, xrFrame) {
     if (contextLost || (document.hidden && !renderer.xr.isPresenting)) {
       renderLoop.sleep();
       return;
     }
+    // 停止中のLoopをVRの開始で起こすと、three.jsは画面のフレームも始める。VRのフレームだけを使う
+    if (renderer.xr.isPresenting && !xrFrame) return;
     let rate = Infinity;
     if (!renderer.xr.isPresenting) {
       if (graphics.frameRate.value === 'auto' && quality.state.quality !== 'high')

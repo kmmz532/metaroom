@@ -172,12 +172,16 @@ export function createMetaroom({
   const quality = createRenderQuality(renderer);
   const graphics = createGraphicsSettings({ renderer, camera, quality, hooks, t, onChange: () => loop?.wake() });
   canvasContainer.element.append(renderer.domElement);
-  listen(globalThis, 'resize', () => {
+  const fitWindow = () => {
+    if (renderer.xr.isPresenting) return;
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     quality.apply();
     renderer.setSize(innerWidth, innerHeight);
-  });
+  };
+  listen(globalThis, 'resize', fitWindow);
+  // three.js は VR を始める前の大きさへ戻すため、VR の間に変わった大きさを合わせる
+  listen(renderer.xr, 'sessionend', fitWindow);
 
   // ---- キー操作・設定画面・アクションメニュー ----
   // 割り当てが変わると、フック keys:change でも知らせる（画面のキー表記の更新など）
@@ -269,7 +273,7 @@ export function createMetaroom({
   hooks.on('player:render', readiness.arm, { priority: 100, active: () => readiness.waiting() });
   const waitingNotice = createWaitingNotice({ label: t('metaroom.preparing') });
   const hitchLog = createHitchLog({
-    info: renderer.info,
+    renderer,
     onHitch: (entry) => {
       hooks.emit('frame:hitch', entry);
       if (DEBUG_ENABLED) console.log('[hitch]', entry);

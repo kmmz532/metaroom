@@ -164,7 +164,7 @@ test('records heavy frames with what was created in them', () => {
   let time = 0;
   const info = { programs: [], memory: { textures: 0 } };
   const seen = [];
-  const log = createHitchLog({ info, now: () => time, onHitch: (entry) => seen.push(entry) });
+  const log = createHitchLog({ renderer: { info }, now: () => time, onHitch: (entry) => seen.push(entry) });
   const run = (start, work, options, body = () => {}) => {
     time = start;
     log.measure(() => {

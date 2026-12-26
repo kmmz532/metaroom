@@ -32,7 +32,7 @@ function setup(extra, { busy = () => false, neighbors, now } = {}) {
       await new Promise((resolve) => setImmediate(resolve));
     }
   };
-  return { scene, lobby, compiled, state, run };
+  return { scene, lobby, compiled, state, run, warmup };
 }
 
 test('waits for startup work to finish before warming hidden rooms', async () => {
@@ -51,6 +51,24 @@ test('waits for startup work to finish before warming hidden rooms', async () =>
   busy = false;
   await run(30);
   assert.ok(compiled.length > 0);
+});
+
+test('Contextの復帰で失われたシェーダーを、もう一度準備する', async () => {
+  const garden = new THREE.Group();
+  garden.visible = false;
+  garden.add(box());
+  const { compiled, run, warmup } = setup((scene) => {
+    scene.add(garden);
+    return [['garden', { group: garden }]];
+  });
+  await run(30);
+  const first = compiled.length;
+  assert.ok(first > 0);
+  await run(30);
+  assert.equal(compiled.length, first);
+  warmup.restart();
+  await run(30);
+  assert.equal(compiled.length, first * 2);
 });
 
 test('warms connected rooms in nearby order and skips unrelated rooms', async () => {

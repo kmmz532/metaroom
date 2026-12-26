@@ -29,7 +29,7 @@ function setup() {
       });
     });
   };
-  return { monitor, frame, state };
+  return { monitor, frame, state, renderer };
 }
 
 test('summarises frames per place and per second', () => {
@@ -171,4 +171,15 @@ test('adds sections and details to the debug log', (t) => {
   log.details.push(() => ({ performance: 1 }));
   assert.match(log.summary(), /live false/);
   assert.equal(log.data().performance, 1);
+});
+
+test('Contextの復帰で renderer.info が作り直されても、描画回数を数える', () => {
+  const { monitor, renderer, state } = setup();
+  const next = { ...renderer.info, render: { calls: 0, triangles: 0 } };
+  renderer.info = next;
+  monitor.restart();
+  monitor.frame(() => {
+    next.render.calls += 7;
+  });
+  assert.equal(monitor.data().places[state.place].calls.max, 7);
 });

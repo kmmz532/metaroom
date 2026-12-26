@@ -6,7 +6,7 @@ test('records a frame that throws and rethrows the original error', () => {
   let time = 0;
   const info = { programs: [], memory: { textures: 0 } };
   const seen = [];
-  const log = createHitchLog({ info, now: () => time, onHitch: (entry) => seen.push(entry) });
+  const log = createHitchLog({ renderer: { info }, now: () => time, onHitch: (entry) => seen.push(entry) });
   const failure = new Error('render failed');
 
   assert.throws(() => log.measure(() => {
@@ -28,7 +28,7 @@ test('records a frame that throws and rethrows the original error', () => {
 test('records slow frames without changing paced-gap handling', () => {
   let time = 0;
   const info = { programs: [], memory: { textures: 0 } };
-  const log = createHitchLog({ info, now: () => time });
+  const log = createHitchLog({ renderer: { info }, now: () => time });
   log.measure(() => { time += 51; });
   assert.equal(log.entries().length, 1);
   time = 200;

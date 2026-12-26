@@ -21,11 +21,13 @@ export function createVr({
   renderer.xr.enabled = true;
   let session = null;
   let parent = null;
-  const saved = { position: camera.position.clone(), quaternion: camera.quaternion.clone() };
+  const saved = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: camera.fov, zoom: camera.zoom };
   function attach() {
     parent = camera.parent;
     saved.position.copy(camera.position);
     saved.quaternion.copy(camera.quaternion);
+    saved.fov = camera.fov;
+    saved.zoom = camera.zoom;
     rig.add(camera);
     camera.position.set(0, 0, 0);
     camera.quaternion.identity();
@@ -35,6 +37,10 @@ export function createVr({
     else rig.remove(camera);
     camera.position.copy(saved.position);
     camera.quaternion.copy(saved.quaternion);
+    // three.js は VR の間、カメラの画角と投影をヘッドセットのものに書き換える
+    camera.fov = saved.fov;
+    camera.zoom = saved.zoom;
+    camera.updateProjectionMatrix();
   }
   async function enter() {
     if (session) return session;

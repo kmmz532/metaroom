@@ -16,9 +16,9 @@ export function statistics(values) {
 
 // GPU の処理時間。対応しない端末では null のまま
 function createGpuTimer(gl, onTime) {
-  const ext = gl?.getExtension?.('EXT_disjoint_timer_query_webgl2');
-  if (!ext) return { supported: false, begin() {}, end() {} };
-  const waiting = [];
+  let ext = gl?.getExtension?.('EXT_disjoint_timer_query_webgl2');
+  if (!ext) return { supported: false, begin() {}, end() {}, restart() {} };
+  let waiting = [];
   let active = null;
   return {
     supported: true,
@@ -39,6 +39,12 @@ function createGpuTimer(gl, onTime) {
       if (!active) return;
       gl.endQuery(ext.TIME_ELAPSED_EXT);
       waiting.push(active);
+      active = null;
+    },
+    // Context の復帰後に呼ぶ。失われた問い合わせの結果は届かない
+    restart() {
+      ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') ?? ext;
+      waiting = [];
       active = null;
     }
   };
@@ -79,9 +85,9 @@ export function sceneStatistics(scene, limit = 12) {
 }
 
 export function createPerformanceMonitor({ renderer, place = () => '', hitches = () => [], now = () => performance.now() }) {
-  const { info } = renderer;
   // 鏡・水面・影を含めた1フレームの合計を数えるため、描くたびに0へ戻さない
-  info.autoReset = false;
+  // renderer.info は Context の復帰で作り直されるため、控えずに毎回読む（autoReset は引き継がれる）
+  renderer.info.autoReset = false;
   let places = new Map();
   let plugins = new Map();
   let scopes = new Map();
@@ -160,9 +166,9 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         triangles: second.triangles,
         renderScopes: second.renderScopes,
         warmupScopes: second.warmupScopes,
-        programs: info.programs?.length ?? 0,
-        textures: info.memory.textures,
-        geometries: info.memory.geometries,
+        programs: renderer.info.programs?.length ?? 0,
+        textures: renderer.info.memory.textures,
+        geometries: renderer.info.memory.geometries,
         heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
         pixelRatio: round(renderer.getPixelRatio(), 2)
       });
@@ -177,7 +183,7 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
       const name = place();
       const target = here(name);
       closeSecond(start, name);
-      info.reset();
+      renderer.info.reset();
       renderMs = 0;
       warmupMs = 0;
       renderScopes = 0;
@@ -204,8 +210,8 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         push(target.cpu, cpu);
         push(target.render, renderMs);
         push(target.warmup, warmupMs);
-        push(target.calls, info.render.calls);
-        push(target.triangles, info.render.triangles);
+        push(target.calls, renderer.info.render.calls);
+        push(target.triangles, renderer.info.render.triangles);
         push(target.renderScopes, renderScopes);
         push(target.warmupScopes, warmupScopes);
         for (const [id, entry] of plugins) {
@@ -221,8 +227,8 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
         second.cpu.push(cpu);
         second.render.push(renderMs);
         second.warmup.push(warmupMs);
-        second.calls = Math.max(second.calls, info.render.calls);
-        second.triangles = Math.max(second.triangles, info.render.triangles);
+        second.calls = Math.max(second.calls, renderer.info.render.calls);
+        second.triangles = Math.max(second.triangles, renderer.info.render.triangles);
         second.renderScopes += renderScopes;
         second.warmupScopes += warmupScopes;
       }
@@ -269,6 +275,8 @@ export function createPerformanceMonitor({ renderer, place = () => '', hitches =
           scopes.set(scopeId, scope);
         }
       },
+    // Context の復帰後に呼ぶ
+    restart: () => gpu.restart(),
     latest: () => seconds.at(-1) ?? null,
     setDetailedEnabled,
     data: () => ({

@@ -44,6 +44,7 @@ import portal from 'metaroom/plugins/portal';
 import playerControl from 'metaroom/plugins/player-control';
 import stairsPlugin from 'metaroom/plugins/stairs';
 import shaderStyles from 'metaroom/plugins/shaders';
+import vr from 'metaroom/plugins/vr';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
 import { aiCompanion, EXTRAPACK, extrapackLang, nightHotel, surprised, whichShoji } from '../extrapack/src/index.js';
 import { SHOJI_ROOM } from '../extrapack/src/rooms/which-shoji/layout.js';
@@ -143,6 +144,8 @@ host.use(playerControl(app, {
 }));
 const me = host.plugins.get('player-control');
 host.use(photoPlugin({ label: t('sample.bar.photo') }));
+// VR（対応した環境でだけ、設定画面に開始ボタンを出す）
+host.use(vr());
 // アバター読み込み（モデル読込・フォルダ・衣装・標準に戻す・名前・ドロップ）
 host.use(avatarLoaderPlugin());
 const { avatar } = me;

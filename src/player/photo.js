@@ -5,6 +5,7 @@
 //     yaw(): カメラの水平の向き / mirrored(): 前後左右を反転するか（2人称）
 //     bounds(): カメラを動かせる範囲 { minX, maxX, minZ, maxZ }（世界座標）
 //     keyHint(binding, label): ボタンに添えるキーの表示（HTML）。キーボードがない環境では空にする
+//     canTake(): 今撮影できるか。false の間は保存しない（描画できない画面を空の画像として保存しないため）
 //     onChange(state): 写真モードの開始・終了と、移動の対象（カメラ・本人）を切り替えたとき
 //   戻り値の state は { active, lift, shift, movesAvatar }。lift は上下、shift は水平に動かしたカメラの量（m）
 import * as THREE from 'three';
@@ -25,6 +26,7 @@ export function createPhotoMode({
   keyHint = () => '',
   onChange = () => {},
   canStart = () => true,
+  canTake = () => true,
   parent = document.body
 }) {
   const state = { active: false, lift: 0, shift: new THREE.Vector3(), movesAvatar: false };
@@ -89,7 +91,7 @@ export function createPhotoMode({
     state.lift = THREE.MathUtils.clamp(state.lift + dir * PHOTO_LIFT_SPEED * dt, min, max);
   }
   function take() {
-    if (disposed) return;
+    if (disposed || !canTake()) return;
     render();
     canvas.toBlob((blob) => {
       if (!blob || disposed) return;
