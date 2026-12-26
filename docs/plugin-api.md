@@ -771,9 +771,9 @@ midi.state(); // { state: 'idle'|'connecting'|'connected'|'unavailable'|'denied'
 
 `piano` はグランドピアノを置いて弾けるようにする標準プラグイン（`metaroom/plugins/piano`、script版では `Metaroom.pianoPlugin` / `Metaroom.createGrandPiano`）。sample プラグインに置くと `package.json` の `files: ["src"]` と `exports`（`./plugins/*` → `src/plugins/*/index.js`）の外になり、ほかのリポジトリ（部屋だけを持つ利用側）から import できないため、標準プラグインとして `src/plugins/` に置く。既定プラグインセットには入れない（置く場所が部屋ごとに違うため任意登録）。
 
-造形だけなら `createGrandPiano({ position, yaw })` で、輪郭から押出成形した本体・開いた大屋根・響板と弦・白鍵36鍵と2-3の組の黒鍵・脚とペダル・椅子を持つ `group` と、`colliders`（本体と椅子）・`seat`（座席）・鍵の更新（`update(dt)`・`pressKey(midi, velocity)`・`releaseKey(midi)`・`setPedal(down)`・`playMelody()`・`liveMidis()`・`isAnimating()`）を返す。ローカル座標は鍵盤が -z 側、尾が +z 側で、奏者は -z 側に座って +z を向き、低音は左手側（+x）、高音は右手側（-x）に置く（逆だと両手が交差する）。
+造形だけなら `createGrandPiano({ position, yaw })` で、輪郭から押出成形した本体・開いた大屋根・響板と弦・白鍵36鍵と2-3の組の黒鍵・脚とペダル・椅子を持つ `group` と、`colliders`（本体と椅子）・`seat`（座席）・鍵の更新（`update(dt)`・`pressKey(midi, velocity)`・`releaseKey(midi)`・`setPedal(down)`・`playMelody()`・`stopMelody()`・`liveMidis()`・`isAnimating()`）を返す。ローカル座標は鍵盤が -z 側、尾が +z 側で、奏者は -z 側に座って +z を向き、低音は左手側（+x）、高音は右手側（-x）に置く（逆だと両手が交差する）。
 
-`pianoPlugin(options)` は造形に加えて操作と入力を配線する。触ると旋律が鳴って鍵が沈み、両手が鍵盤の上を動く（`avatar-action` として登録するので相手の画面でも同じ動きになる。左手は低音側、右手は高音側を受け持ち、最低間隔を保証して交差しない）。椅子に座ったまま操作できるよう `seatedOk` を付け、座っている間は MIDI キーボード（`midi` プラグインがある場合。許可要求はピアノを操作したときに遅延する）と PC キーボード（A〜K が白鍵、W・E・T・Y・U が黒鍵、Z/X でオクターブ、Space がペダル）でも直接弾ける。音は外部アセットなしで弦の倍音列から合成し、`audio` プラグインの `playSfx` で位置つきに鳴らす。直接演奏は音そのものではなく音高イベント（既定 `piano:note`、データに `piano: id` を含める）を `multiplayer:send` で送り、相手側で合成して鍵も沈める。`midi` プラグインが無くても旋律演奏と PC キーボードで成立し、`audio` プラグインが無くても鍵と手だけは動く。
+`pianoPlugin(options)` は造形に加えて操作と入力を配線する。触ると旋律が鳴って鍵が沈み、両手が鍵盤の上を動く（`avatar-action` として登録するので相手の画面でも同じ動きになる。左手は低音側、右手は高音側を受け持ち、最低間隔を保証して交差しない）。椅子に座ったまま操作できるよう `seatedOk` を付け、座っている間は MIDI キーボード（`midi` プラグインがある場合。許可要求はピアノを操作したときに遅延する）と PC キーボード（A〜K が白鍵、W・E・T・Y・U が黒鍵、Z/X でオクターブ、Space がペダル）でも直接弾ける。音は外部アセットなしで弦の倍音列から合成し、`audio` プラグインの `playSfx` で位置つきに鳴らす。直接演奏と旋律は音そのものではなくイベント（既定 `piano:note`、データに `piano: id` を含める。旋律は開始 `melody`・停止 `melodyStop`）を `multiplayer:send` で送り、相手側で合成して鍵も沈める。自分が始めた演奏はピアノから離れる（部屋が変わる）と止まり、旋律の音・鍵・両手・残した音とペダルを片付けて相手の画面でも止める。相手が始めた旋律は自分の移動では止まらない。`midi` プラグインが無くても旋律演奏と PC キーボードで成立し、`audio` プラグインが無くても鍵と手だけは動く。
 
 ```js
 import midiPlugin from 'metaroom/plugins/midi';

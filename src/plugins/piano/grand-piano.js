@@ -335,6 +335,13 @@ export function createGrandPiano(options = {}) {
       applyDips();
       return true;
     },
+    // 旋律を途中で止める（鍵の沈みも戻す）。演奏中でなければ false。
+    stopMelody() {
+      if (melodyElapsed >= playSeconds) return false;
+      melodyElapsed = Number.POSITIVE_INFINITY;
+      applyDips();
+      return true;
+    },
     isPlayingMelody: () => melodyElapsed < playSeconds,
     melodyElapsed: () => melodyElapsed,
     pressKey(midi, velocity = 100) {

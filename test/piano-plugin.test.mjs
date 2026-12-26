@@ -102,6 +102,11 @@ test('createGrandPiano は造形・コライダー・座席を返し、鍵が沈
   assert.equal(piano.playMelody(), true);
   assert.equal(piano.playMelody(), false);
   assert.equal(piano.isAnimating(), true);
+  // 途中で止められる。止めた後はまた始められる
+  assert.equal(piano.stopMelody(), true);
+  assert.equal(piano.isPlayingMelody(), false);
+  assert.equal(piano.stopMelody(), false);
+  assert.equal(piano.playMelody(), true);
   piano.update(10);
   assert.equal(piano.isPlayingMelody(), false);
   // 直接演奏の鍵
@@ -172,7 +177,7 @@ test('プラグインは操作・両手・共有を配線し、audio/midi が無
   host.unload('piano');
 });
 
-test('audio があれば位置つきで鳴らし、旋律は共有音で送る', () => {
+test('audio があれば位置つきで鳴らし、旋律はイベントで知らせる', () => {
   const player = fakePlayer(seatPosition, { seated: true });
   const host = createPluginHost({ player });
   const played = [];
@@ -183,13 +188,86 @@ test('audio があれば位置つきで鳴らし、旋律は共有音で送る',
   const api = host.plugins.get('piano');
   api.playMelody();
   assert.equal(played.length, 1);
-  assert.equal(played[0][1].shared, true);
+  assert.equal(played[0][1].shared, false); // 旋律も音高イベントと同じく開始・停止で共有
   assert.deepEqual(played[0][1].at, { x: 10, y: 1, z: -5 });
   api.noteOn(60, 127);
   assert.equal(played.length, 2);
   assert.equal(played[1][1].shared, false); // 直接演奏は音高イベントで共有
   assert.ok(played[1][1].volume > 0.5);
   api.noteOff(60);
+  host.unload('piano');
+});
+
+test('ピアノから離れたら自分の旋律・音・両手が止まり、相手にも知らせる', () => {
+  const player = fakePlayer(seatPosition, { seated: true });
+  const host = createPluginHost({ player });
+  const sent = [];
+  host.hooks.on('multiplayer:send', (name, data) => sent.push([name, data]));
+  const stopped = [];
+  host.use(pianoPlugin({
+    position: [10, 0, -5], yaw: Math.PI / 2,
+    audio: {
+      playSfx: (url) => ({ stop: () => stopped.push(url.slice(0, 15)) })
+    }
+  }));
+  const api = host.plugins.get('piano');
+  api.playMelody();
+  api.noteOn(60, 100);
+  assert.equal(api.piano.isPlayingMelody(), true);
+  assert.equal(player.emote.id, 'piano-hands');
+  // そばにいる間は止まらない
+  host.hooks.emit('frame', 0.016);
+  assert.equal(api.piano.isPlayingMelody(), true);
+  // 離れたら旋律の音・鍵・両手・残した音が止まる
+  player.group.position = { x: 0, y: 0, z: 0 };
+  host.hooks.emit('frame', 0.016);
+  assert.equal(api.piano.isPlayingMelody(), false);
+  assert.deepEqual(api.piano.liveMidis(), []);
+  assert.equal(player.emote.id, null);
+  assert.ok(stopped.length >= 1); // 旋律のハンドルが止められた
+  assert.ok(sent.some(([, data]) => data.type === 'melodyStop'));
+  // 戻ればまた弾ける
+  player.group.position = { ...seatPosition };
+  assert.equal(api.playMelody(), true);
+  host.unload('piano');
+});
+
+test('相手の旋律は自分の移動では止まらず、相手の停止で止まる', () => {
+  const player = fakePlayer(seatPosition, { seated: true });
+  const host = createPluginHost({ player });
+  const played = [];
+  const stopped = [];
+  host.use(pianoPlugin({
+    position: [10, 0, -5], yaw: Math.PI / 2,
+    audio: {
+      playSfx: (url, opts) => {
+        played.push(opts);
+        return { stop: () => stopped.push(url.slice(0, 15)) };
+      }
+    }
+  }));
+  const api = host.plugins.get('piano');
+  host.hooks.emit('multiplayer:event', 'piano:note',
+    { piano: 'piano', type: 'melody' },
+    { id: 'peer-1', spatial: () => ({ gain: 0.4, pan: 0.2 }) });
+  assert.equal(api.piano.isPlayingMelody(), true);
+  assert.equal(played.length, 1);
+  assert.equal(played[0].shared, false);
+  assert.deepEqual(played[0].spatial, { gain: 0.4, pan: 0.2 });
+  // 自分が離れても相手の旋律は止まらない
+  player.group.position = { x: 0, y: 0, z: 0 };
+  host.hooks.emit('frame', 0.016);
+  assert.equal(api.piano.isPlayingMelody(), true);
+  assert.deepEqual(stopped, []);
+  // 別の人の停止では止まらない
+  host.hooks.emit('multiplayer:event', 'piano:note',
+    { piano: 'piano', type: 'melodyStop' }, { id: 'peer-2' });
+  assert.equal(api.piano.isPlayingMelody(), true);
+  // 始めた相手の停止で音も鍵も止まる
+  host.hooks.emit('multiplayer:event', 'piano:note',
+    { piano: 'piano', type: 'melodyStop' }, { id: 'peer-1' });
+  assert.equal(api.piano.isPlayingMelody(), false);
+  assert.equal(stopped.length, 1);
   host.unload('piano');
 });
 

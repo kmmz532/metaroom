@@ -5,6 +5,9 @@
 // 既定プラグインセットには入れない（置く場所が部屋ごとに違うため任意登録）。
 // MIDIプラグインが無くても旋律演奏とPCキーボードで成立し、
 // audioプラグインが無くても鍵と手だけは動く（落ちない）。
+// 自分が始めた演奏は、ピアノから離れる（部屋が変わる）と止まる:
+// 旋律の音・鍵・両手・残した音とペダルを片付け、相手の画面でも止める。
+// 相手が始めた旋律は自分の移動では止めない。
 //
 //   import pianoPlugin, { createGrandPiano } from 'metaroom/plugins/piano';
 //   host.use(pianoPlugin({
@@ -147,6 +150,16 @@ export default function pianoPlugin(options = {}) {
         if (live && me.emote?.id === handsActionId && me.emote.t < 10.5) return;
         me.playEmote(handsActionId, handsDef({ live }), { live });
       };
+      const handsActive = () => player()?.emote?.id === handsActionId;
+      const stopHands = () => {
+        const me = player();
+        if (!me || me.emote?.id !== handsActionId) return;
+        // emote 状態を空に戻す（共有される動作もこれで終わる）。
+        if (me.emote && typeof me.emote === 'object')
+          Object.assign(me.emote, { id: null, def: null, t: 0, blend: 0, params: null });
+        else me.act?.(null);
+        context.invalidate?.();
+      };
 
       // 直接弾く音。自分の画面では位置つきで鳴らし、周囲へは小さい
       // イベント（音高とベロシティだけ）を送って相手側で合成する。
@@ -192,22 +205,59 @@ export default function pianoPlugin(options = {}) {
         localVoices.setPedal(localPedal);
         sendEvent({ type: 'pedal', down: localPedal });
       };
+      // 旋律の音は共有音で送らず、開始・停止のイベントで知らせて
+      // 各画面が自分のハンドルで鳴らす（離れたら全員の画面で止められる）。
+      // melodyOwner は始めた人（'local' か参加者id）。相手の旋律は
+      // 自分の移動では止めない。
+      let melodyOwner = null;
+      let melodyHandle = null;
+      const startMelodySound = (spatial) => {
+        melodyHandle = audioApi()?.playSfx(pianoMelodyUrl(piano.melody), {
+          volume: 0.5, at: soundAt(), shared: false,
+          ...(spatial ? { spatial } : {})
+        }) ?? null;
+      };
+      const clearMelody = () => {
+        melodyOwner = null;
+        melodyHandle = null;
+      };
       const playMelody = () => {
         if (!piano.playMelody()) return false;
+        melodyOwner = 'local';
         context.invalidate?.();
         startHands(false);
-        audioApi()?.playSfx(pianoMelodyUrl(piano.melody), {
-          volume: 0.5, at: soundAt(), shared: share
-        });
-        // 相手側でも鍵が沈むよう、旋律の開始だけを知らせる（音は共有音で届く）。
+        startMelodySound();
         sendEvent({ type: 'melody' });
+        return true;
+      };
+      // 自分が始めた旋律を止める（音・鍵・両手）。相手へも知らせる。
+      const stopMelody = () => {
+        if (melodyOwner !== 'local') return false;
+        try { melodyHandle?.stop?.(); } catch { /* 鳴り終わっていたら何もしない */ }
+        clearMelody();
+        piano.stopMelody();
+        stopHands();
+        context.invalidate?.();
+        sendEvent({ type: 'melodyStop' });
         return true;
       };
       context.hooks.on('multiplayer:event', (event, data, meta = {}) => {
         if (event !== eventName || !data || data.piano !== id) return;
         context.invalidate?.();
         if (data.type === 'melody') {
-          piano.playMelody();
+          if (piano.playMelody()) {
+            melodyOwner = meta.id ?? 'remote';
+            startMelodySound(meta.spatial?.(soundAt()));
+          }
+          return;
+        }
+        if (data.type === 'melodyStop') {
+          if (melodyOwner !== null && melodyOwner === (meta.id ?? 'remote')) {
+            try { melodyHandle?.stop?.(); } catch { /* 鳴り終わっていたら何もしない */ }
+            clearMelody();
+            piano.stopMelody();
+            context.invalidate?.();
+          }
           return;
         }
         const voices = voicesFor(meta.id ?? 'remote');
@@ -285,19 +335,29 @@ export default function pianoPlugin(options = {}) {
         globalThis.addEventListener?.('keydown', onKeyDown);
         globalThis.addEventListener?.('keyup', onKeyUp);
       }
-      // 鍵の沈みを進め、ピアノから離れたら自分の残した音と鍵を片付ける
-      // （相手が弾いている音には触らない）。
+      // 鍵の沈みを進め、ピアノから離れたら（部屋が変わった場合も含む）
+      // 自分が始めた旋律・残した音・ペダル・両手を止める
+      // （相手が弾いている音・旋律には触らない）。
       context.hooks.on('frame', (dt) => {
         const playing = piano.isAnimating();
         piano.update(dt);
+        // 旋律が最後まで鳴り終わったら所有を解く
+        if (melodyOwner !== null && !piano.isPlayingMelody()) clearMelody();
         // 鍵が戻った姿は次のフレームに描かれる
         if (playing && !piano.isAnimating()) context.invalidate?.();
-        if (!atPiano() && (localHeld.size || localPedal)) {
-          for (const note of [...localHeld]) noteOff(note);
-          keyboardHeld.clear();
-          if (localPedal) setPedal(false);
+        if (!atPiano()) {
+          if (melodyOwner === 'local') stopMelody();
+          if (localHeld.size || localPedal) {
+            for (const note of [...localHeld]) noteOff(note);
+            keyboardHeld.clear();
+            if (localPedal) setPedal(false);
+          }
+          stopHands();
         }
-      }, { active: () => piano.isAnimating() || localPedal });
+      }, {
+        active: () => piano.isAnimating() || localPedal || localHeld.size > 0 ||
+          melodyOwner !== null || handsActive()
+      });
       context.hooks.filter('render:rate', (rate) =>
         piano.isAnimating() ? Math.max(rate, 60) : rate);
       context.onDispose(() => {
@@ -306,6 +366,9 @@ export default function pianoPlugin(options = {}) {
           globalThis.removeEventListener?.('keyup', onKeyUp);
         }
         midiOff?.();
+        stopMelody();
+        try { melodyHandle?.stop?.(); } catch { /* 鳴り終わっていたら何もしない */ }
+        clearMelody();
         localVoices.stopAll();
         for (const voices of remoteVoices.values()) voices.stopAll();
         if (createdHere) piano.dispose();
@@ -342,6 +405,7 @@ export default function pianoPlugin(options = {}) {
       return {
         piano,
         playMelody,
+        stopMelody,
         noteOn,
         noteOff,
         setPedal,
