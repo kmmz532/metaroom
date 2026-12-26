@@ -11,7 +11,8 @@ import {
   mineOre,
   startPressing,
   startSmelting,
-  tickFactoryMachines
+  tickFactoryMachines,
+  transferMachineOutput
 } from './state.js';
 
 const box = (parent, material, x, y, z, w, h, d, bevel = 0) => {
@@ -242,17 +243,22 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     const status = getMachineRecipeStatus(state, 'press', 'press-plate');
     const missing = status?.missingInputs.map(input => `${itemLabel(input.item)} ×${input.amount}`).join('、');
     const feedable = status?.missingInputs.find(input => (inventory[input.item] ?? 0) > 0);
+    const transferable = (furnace.outputs['metal-ingot'] ?? 0) > 0 &&
+      status?.missingInputs.some(input => input.item === 'metal-ingot');
     return {
     name: t('sample.factory.press'),
     verb: press.output ? t('sample.factory.collectPlate') :
       press.remaining > 0 ? t('sample.factory.working') :
       status?.canStart ? t('sample.factory.startPress') :
+      transferable ? t('sample.factory.transferIngotToPress') :
       feedable ? t('sample.factory.feedPress', { item: itemLabel(feedable.item), count: Math.min(feedable.amount, inventory[feedable.item]) }) :
       missing || t('sample.factory.needIngot'),
     run: () => {
       if (press.output > 0) {
         collectPlate(state);
         notify('collectedPlate');
+      } else if (transferable && transferMachineOutput(state, 'furnace', 'press', 'metal-ingot', 1)) {
+        notify('transferredIngotToPress');
       } else if (feedable && loadMachineInputFromInventory(state, 'press', feedable.item, Math.min(feedable.amount, inventory[feedable.item]))) {
         notify('loadedPress');
       } else if (startPressing(state)) {
