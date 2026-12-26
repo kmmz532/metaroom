@@ -3,20 +3,25 @@
 //   node scripts/measure-sample-browser.mjs [ビルドの場所（既定 dist-sample）] [1か所の秒数（既定 5）] [引数]
 //     --places=garden,fountain  測る場所。fountain は庭の噴水の前（既定は PLACES のすべて）
 //     --avatar                  自分のアバターを読み込んで表示する（AIテストルームでは、案内役も表示される）
+//     --guests=7                自分の周りを歩く参加者を表示する（1〜7人。--avatar も有効になる）。通信は simulated-peer.js で再現し、外部へは接続しない
 //     --shots=フォルダー        場所ごとに、測った後の画面を PNG で保存する
 // 視点を一定の速さで1周させる。端末の負荷を抑えるため、既定ではアバターを読み込まず、1画面だけを開く。
 // Chromeの場所は環境変数 CHROME で変更できる。
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { preview } from 'vite';
+import { PROTOCOL_VERSION } from '../src/multiplayer/state-codec.js';
 
 const { values: options, positionals } = parseArgs({
   allowPositionals: true,
-  options: { avatar: { type: 'boolean', default: false }, places: { type: 'string' }, shots: { type: 'string' } }
+  options: { avatar: { type: 'boolean', default: false }, guests: { type: 'string', default: '0' }, places: { type: 'string' }, shots: { type: 'string' } }
 });
+const guests = Number(options.guests);
+if (!Number.isInteger(guests) || guests < 0 || guests > 7) throw new Error('--guests は0〜7で指定してください');
+const showAvatar = options.avatar || guests > 0;
 const outDir = resolve(positionals[0] ?? 'dist-sample');
 const seconds = Number(positionals[1]) || 5;
 const chrome = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -28,8 +33,19 @@ for (const place of places) if (!PLACES.includes(place)) throw new Error(`場所
 if (options.shots) await mkdir(options.shots, { recursive: true });
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-const server = await preview({ configFile: false, build: { outDir }, preview: { host: 'localhost', port: 0 } });
-const url = `http://localhost:${server.httpServer.address().port}/?debug${options.avatar ? '' : '&noavatar'}`;
+// 参加者を再現するときは、PeerJS（ビルドでは bundler-*.js）の代わりを返す
+const simulatedPeer = {
+  name: 'simulated-peer',
+  configurePreviewServer({ middlewares }) {
+    middlewares.use(async (request, response, next) => {
+      if (!/\/assets\/bundler-[\w-]+\.js$/.test(request.url)) return next();
+      response.setHeader('Content-Type', 'text/javascript');
+      response.end(await readFile(new URL('./simulated-peer.js', import.meta.url)));
+    });
+  }
+};
+const server = await preview({ configFile: false, plugins: guests ? [simulatedPeer] : [], build: { outDir }, preview: { host: 'localhost', port: 0 } });
+const url = `http://localhost:${server.httpServer.address().port}/?debug${showAvatar ? '' : '&noavatar'}`;
 const profile = await mkdtemp(join(tmpdir(), 'metaroom-measure-'));
 const browser = spawn(chrome, [
   '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=960,540',
@@ -94,10 +110,27 @@ try {
   console.log('| 場所 | フレーム | 間隔 p50/p95/最大 ms | CPU p50/p95/最大 ms | 描画 p50/p95 ms | GPU p50/p95 ms | 描画回数 p50/最大 | 三角形 p50/最大（千） | 画素比 |');
   console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
   const details = [];
-  if (options.avatar) await until('アバターの読み込み', () => {
+  if (showAvatar) await until('アバターの読み込み', () => {
     const { avatar } = globalThis.metaroomSample.player;
     return Boolean(avatar.vrm) && !avatar.isLoading();
   });
+  if (guests) {
+    await evaluate(() => document.querySelector('[data-host]').click());
+    await until('通信の準備', () => globalThis.simulatedPeer?.open === true);
+    await evaluate((count, protocol) => {
+      const { player, host } = globalThis.metaroomSample;
+      host.hooks.on('multiplayer:remotes', (list) => {
+        globalThis.readyGuests = list.filter(({ rightHand }) => rightHand).length;
+      });
+      const models = ['pixel', 'voxel', 'kernel', 'shell'].filter((id) => player.avatar.defaultAvatars.has(id));
+      const center = () => {
+        const { x, y, z } = player.group.position;
+        return { x, y, z, room: player.rooms.currentId() };
+      };
+      globalThis.simulatedPeer.addGuests(count, { protocol, center, models });
+    }, guests, PROTOCOL_VERSION);
+    await until('参加者のアバターの表示', (count) => globalThis.readyGuests === count, guests);
+  }
   for (const place of places) {
     await evaluate((index) => {
       const { host } = globalThis.metaroomSample;
