@@ -186,6 +186,20 @@ test('保存は Host の secret を含み、形が合わない内容では何も
   assert.equal(host.service.save().secrets.table[0].deck.length, CARDS.length - 2);
 });
 
+test('Host が別の部屋にいても参加者だけで進み、Host には札を配らない', async () => {
+  const room = connect((place, one) => {
+    one.table = new CardTable();
+    place('table', one.table, { room: 'parlor' });
+  }, { guests: ['a', 'b'] }), { host, screens: { a, b } } = room;
+  host.room = 'lobby';
+  a.room = b.room = 'parlor';
+  room.run(40);
+  for (const [one, action] of [[a, 'deal'], [a, 'draw'], [b, 'draw']]) assert.deepEqual(await act(room, one, action), { ok: true });
+  assert.deepEqual([a, b].map((one) => hand(one).length), [1, 1]);
+  assert.equal((await act(room, host, 'draw')).ok, false);
+  assert.deepEqual({ ...host.table.state.counts }, { a: 1, b: 1 });
+});
+
 test('Host がいなくなると、secret を使う物は最初の状態に戻る', async () => {
   let connected = true;
   const one = createScreen(fill), sent = [];

@@ -7,8 +7,9 @@ import { TICK } from '../../src/world/entity/entity-world.js';
 // 1つの画面。本体と同じサービスを、描画なしで動かす
 export function createScreen(fill = () => {}) {
   const hooks = createHooks(), registries = createRegistries(hooks), group = new THREE.Group(), notices = [];
-  const service = createEntityService({ hooks, registries, scene: new THREE.Group(), player: () => ({ group }), notify: (text) => notices.push(text) });
+  const service = createEntityService({ hooks, registries, scene: new THREE.Group(), player: () => ({ group, rooms: { currentId: () => one.room } }), notify: (text) => notices.push(text) });
   const one = {
+    room: null, // 今いる部屋の id
     service, group, notices, registries, hooks, objects: () => service.save().objects,
     state: (id) => service.get(id).state, frame: (dt = 1 / 60) => hooks.emit('frame', dt),
     tick: () => hooks.emit('simulation:tick', TICK)

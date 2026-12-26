@@ -5,6 +5,7 @@
 
 - [内部設計](architecture.md) / [プラグインAPI](plugin-api.md) — 現行ライブラリの責務と契約。
 - [開発ナレッジ](knowledge/README.md) — 必要時に参照する汎用手順。
+- [スマートフォン実機の確認手順](device-check.md) — 操作、復帰、保存、2台での共有。
 - [現在地](HANDOFF.md) — 検証・次の作業。
 - [Night Hotel](https://github.com/kmmz532/metaroom-extrapack/blob/main/src/rooms/night-hotel/README.md) / [UI設計](https://github.com/kmmz532/metaroom-extrapack/blob/main/src/plugins/night-hotel/UI-DESIGN.md) / [素材](https://github.com/kmmz532/metaroom-extrapack/blob/main/src/rooms/night-hotel/CREDITS.md) — サンプル固有の資料。
 - [Which Shoji](https://github.com/kmmz532/metaroom-extrapack/blob/main/src/rooms/which-shoji/README.md) — 独立した和風旅館のステージ。
