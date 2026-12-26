@@ -16,6 +16,7 @@
     "./avatar/avatar-session.js": "./src/avatar/avatar-session.js",
     "./avatar/default-avatars.js": "./src/avatar/default-avatars.js",
     "./avatar/footsteps.js": "./src/avatar/footsteps.js",
+    "./avatar/hand-item.js": "./src/avatar/hand-item.js",
     "./avatar/overhead-anchor.js": "./src/avatar/overhead-anchor.js",
     "./avatar/pose.js": "./src/avatar/pose.js",
     "./avatar/scared-brows.js": "./src/avatar/scared-brows.js",

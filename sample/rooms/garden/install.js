@@ -16,7 +16,7 @@ import { createGarden } from './index.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES, surfaceAt } from './layout.js';
 import { FOUNTAIN, PEN_TRAY_Y, PLAY, STAGE, rackHeight } from './features.js';
 import { createFountainSound } from './fountain-sound.js';
-import { APPLE_EAT_ACTION_ID, APPLE_PICKUP_ACTION_ID, APPLE_RETURN_ACTION_ID, APPLE_HOLD_ACTION_ID, AppleBasket, createAppleBasket, createAppleEatingAction, createApplePickupAction, createAppleHoldingAction, setHeldAppleVisible, createAppleBasketAiGame } from './apple-basket.js';
+import { APPLE_EAT_ACTION_ID, APPLE_PICKUP_ACTION_ID, APPLE_RETURN_ACTION_ID, APPLE_HOLD_ACTION_ID, AppleBasket, createAppleBasket, createAppleEatingAction, createApplePickupAction, createAppleReturnAction, createAppleHoldingAction, setHeldAppleVisible, createAppleBasketAiGame } from './apple-basket.js';
 import { drawGardenMap } from './map.js';
 
 export const GARDEN_ROOM = 'garden';
@@ -181,7 +181,7 @@ export function installGarden(context, group) {
     });
     context.register('avatar-action', APPLE_EAT_ACTION_ID, () => createAppleEatingAction());
     context.register('avatar-action', APPLE_PICKUP_ACTION_ID, () => createApplePickupAction(null, basket.root.position));
-    context.register('avatar-action', APPLE_RETURN_ACTION_ID, () => createApplePickupAction(null, basket.root.position, true));
+    context.register('avatar-action', APPLE_RETURN_ACTION_ID, () => createAppleReturnAction(null, basket.root.position));
     context.register('avatar-action', APPLE_HOLD_ACTION_ID, () => createAppleHoldingAction());
     const appleSnack = createAppleBasketAiGame({
       ai: () => plugin('ai-companion'),
@@ -247,7 +247,7 @@ export function installGarden(context, group) {
                 if (!holding() || returning || eating || picking) return;
                 returning = true;
                 eatingTime = 0;
-                player.playEmote(APPLE_RETURN_ACTION_ID, createApplePickupAction(player, basket.root.position, true), {});
+                player.playEmote(APPLE_RETURN_ACTION_ID, createAppleReturnAction(player, basket.root.position), {});
               }
             },
             {

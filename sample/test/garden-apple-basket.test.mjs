@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { createHandItem, resolveFace, resolvePalm } from 'metaroom/avatar/hand-item.js';
 import { reachHand, twistToPalm } from 'metaroom/avatar/pose.js';
 import {
   APPLE_COUNT,
@@ -9,10 +10,9 @@ import {
   AppleBasket,
   createAppleEatingAction,
   createApplePickupAction,
+  createAppleReturnAction,
   createAppleHoldingAction,
-  createAppleBasketAiGame,
-  resolveAppleFaceLandmark,
-  resolveAppleHandLandmark
+  createAppleBasketAiGame
 } from '../rooms/garden/apple-basket.js';
 import { createRoom } from '../../test/support/entity-room.mjs';
 
@@ -83,10 +83,10 @@ test('apple face and hand landmarks scale with each avatar rig', () => {
   };
   const small = makeRig(1.35, 1.25, 0.85, 0.72);
   const tall = makeRig(1.85, 1.68, 1.15, 0.92);
-  const smallMouth = resolveAppleFaceLandmark(small.rig, small.actor, 1.4);
-  const tallMouth = resolveAppleFaceLandmark(tall.rig, tall.actor, 1.9);
-  const smallHand = resolveAppleHandLandmark(small.rig);
-  const tallHand = resolveAppleHandLandmark(tall.rig);
+  const smallMouth = resolveFace(small.rig, small.actor, 1.4)?.mouth;
+  const tallMouth = resolveFace(tall.rig, tall.actor, 1.9)?.mouth;
+  const smallHand = resolvePalm(small.rig);
+  const tallHand = resolvePalm(tall.rig);
 
   assert.ok(smallMouth && tallMouth);
   assert.ok(tallMouth.y > smallMouth.y, 'mouth landmark follows the model head height');
@@ -96,7 +96,7 @@ test('apple face and hand landmarks scale with each avatar rig', () => {
   const broken = makeRig(1.5, 1.4, 0.9, 0.7);
   broken.rig.rightHand.position.x = Number.NaN;
   broken.actor.updateMatrixWorld(true);
-  assert.equal(resolveAppleHandLandmark(broken.rig), null, 'invalid bone coordinates are rejected');
+  assert.equal(resolvePalm(broken.rig), null, 'invalid bone coordinates are rejected');
   assert.ok(smallMouth.distanceTo(small.rig.head.bone.getWorldPosition(new THREE.Vector3())) > 0);
 });
 
@@ -113,7 +113,7 @@ test('held apple placement follows the finger direction instead of the forearm',
   hand.add(index, middle);
   actor.add(elbow, hand);
   actor.updateMatrixWorld(true);
-  const landmark = resolveAppleHandLandmark({
+  const landmark = resolvePalm({
     rightLowerArm: { bone: elbow },
     rightHand: hand,
     rightFingers: [
@@ -211,7 +211,7 @@ test('the apple meets the lips in front of the face even when the head bone face
     rightUpperArm: { bone: upper }, rightLowerArm: { bone: lower }, rightHand: hand,
     rightPalm: new THREE.Vector3(1, 0, 0), rightFingers: [{ finger: 'middle', segment: 0, bone: finger }]
   };
-  const mouth = actor.worldToLocal(resolveAppleFaceLandmark(rig, actor, 1.5));
+  const mouth = actor.worldToLocal(resolveFace(rig, actor, 1.5).mouth);
   assert.ok(Math.abs(mouth.y - 1.1) < 1e-6 && Math.abs(mouth.z - 0.16) < 1e-6, 'the mouth is found from the lip shape');
 
   const pose = createAppleEatingAction().aim(0.6, { rig, actor, height: 1.5 });
@@ -288,7 +288,7 @@ test('pickup and return actions animate the hand between the basket and a holdin
   assert.ok(pickPose.distanceTo(basketPosition) < heldPose.distanceTo(basketPosition));
   assert.ok(hand.children.some(child => child.name === 'garden-held-apple' && child.visible));
 
-  const returning = createApplePickupAction(null, basketPosition, true);
+  const returning = createAppleReturnAction(null, basketPosition);
   const returnStart = returning.aim(0.05, { rig, actor, prone: 0 }).rightTarget.clone();
   const returnEnd = returning.aim(0.5, { rig, actor, prone: 0 }).rightTarget.clone();
   assert.ok(returnEnd.distanceTo(basketPosition) < returnStart.distanceTo(basketPosition));
@@ -333,4 +333,34 @@ test('MetAI walks to the basket, eats one apple and observes a cooldown', () => 
   room = 'lobby';
   assert.equal(game.active(), false);
   basket.dispose();
+});
+
+test('any object can be held and eaten without giving its size', () => {
+  const actor = new THREE.Group();
+  const bone = (parent, x, y, z = 0) => {
+    const object = new THREE.Bone();
+    object.position.set(x, y, z);
+    parent.add(object);
+    return object;
+  };
+  const head = bone(actor, 0, 1.4);
+  const upper = bone(actor, -0.16, 1.25);
+  const lower = bone(upper, -0.02, -0.25);
+  const hand = bone(lower, -0.02, -0.22);
+  const finger = bone(hand, 0, -0.06);
+  const rig = {
+    head: { bone: head }, rightUpperArm: { bone: upper }, rightLowerArm: { bone: lower }, rightHand: hand,
+    rightPalm: new THREE.Vector3(1, 0, 0), rightFingers: [{ finger: 'middle', segment: 0, bone: finger }]
+  };
+  actor.updateMatrixWorld(true);
+  const root = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.2), new THREE.MeshBasicMaterial());
+  const item = createHandItem({ create: () => ({ root }) });
+  const pose = item.eat().aim(0.6, { rig, actor, height: 1.6 });
+  assert.ok(Math.abs(root.scale.x * 0.3 - resolvePalm(rig).radius) < 1e-6, 'the object is scaled to the hand');
+  reachHand(upper, lower, hand, pose.rightTarget, 1, pose.rightBend);
+  twistToPalm(lower, hand, rig.rightPalm, pose.rightPalm, 1, actor);
+  actor.updateMatrixWorld(true);
+  const { mouth } = resolveFace(rig, actor, 1.6);
+  assert.ok(root.getWorldPosition(new THREE.Vector3()).distanceTo(mouth) < 0.09, 'the object is brought to the mouth');
+  assert.throws(() => createHandItem({ create: () => ({ root }), radius: 0 }), /radius/);
 });
