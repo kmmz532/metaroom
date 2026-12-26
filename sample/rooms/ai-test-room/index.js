@@ -175,6 +175,13 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     addControlLabel(button, title);
   }
   // Memory controls occupy a second row, outside the pitch ring.
+  const memoryButtons = [];
+  const refreshMemoryIndicators = () => {
+    for (const { slot, button } of memoryButtons) {
+      button.material.emissiveIntensity = resonance.hasMemory(slot) ? 0.8 : 0.25;
+    }
+    invalidate();
+  };
   for (let slot = 0; slot < 3; slot++) {
     for (const save of [true, false]) {
       const verb = save ? resonanceText('save') : resonanceText('load');
@@ -186,19 +193,24 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       button.position.set((slot - 1) * 1.35 + (save ? -0.31 : 0.31), 0.85, -2.65);
       resonance.group.add(button);
       addControlLabel(button, verb + ' ' + (slot + 1), 42);
+      memoryButtons.push({ slot, button });
       exhibit('ai-test-resonance-memory-' + slot + '-' + (save ? 'save' : 'load'), () => {
         const filled = resonance.hasMemory(slot);
-        button.material.emissiveIntensity = filled ? 0.8 : 0.25;
         return {
           target: { x: resonance.group.position.x + button.position.x, z: resonance.group.position.z + button.position.z },
           reach: 0.8,
           name: resonanceText('melody') + ' ' + (slot + 1) + (filled ? resonanceText('saved') : resonanceText('empty')),
           verb,
-          run: () => save ? resonance.savePhrase(slot) : resonance.loadPhrase(slot),
+          run: () => {
+            if (save) resonance.savePhrase(slot);
+            else resonance.loadPhrase(slot);
+            refreshMemoryIndicators();
+          },
         };
       });
     }
   }
+  refreshMemoryIndicators();
   hooks.on('frame', dt => {
     const position = localPlayer?.group?.position;
     // Ignore visitors on the mezzanine above the instrument.
