@@ -38,6 +38,7 @@ JSは2種類ある。公開API・CSS（`metaroom.min.css` 共通）は同じで�
 
 - グローバル `Metaroom` に、通常の入口 `src/index.js` の公開API
   （`createMetaroom`、`createPlayer`、プラグインホストなど）が入る
+- 全部入り版は、標準の足音と効果音を含む（`createMetaroom` の `assets` で差し替えられる）
 - 加えて `Metaroom.THREE`、`Metaroom.createScreen`、`Metaroom.createHologram` を同梱する
 - `Metaroom.AvatarExpressions` は、`createPlayer` と同じ表情状態を参照する公開API。
   Script版とES Modulesのプラグインを併用するときは、この共有APIを使い、
@@ -109,6 +110,19 @@ Metaroom.createMetaroom({ container: 'my-room' }); // <div id="my-room"></div>
 配信ファイルは最大4時間キャッシュされる。直したはずなのに古い動きのときは、
 ページのURLではなく JS と CSS の両方のURLに同じ `?v=2` のような値を付けて
 読み直す（例: `metaroom.min.js?v=2` と `metaroom.min.css?v=2`）。
+
+## 共通の部品の参照（`Metaroom.modules`）
+
+プラグインから本体の部品を利用する場合は、`Metaroom.modules` から取り出す。キーはnpm版のimportと同じ名前とする。
+
+```js
+const { wrapAngle } = Metaroom.modules['metaroom/util.js'];
+const { default: emoteCustomize } = Metaroom.modules['metaroom/plugins/emote-customize'];
+```
+
+- 部品の一覧は `src/bundle-modules.js` にある。全部入り版には、`player` を渡して登録する標準プラグイン（`avatar-customize`、`emote-customize`、`expression-customize`）も含まれる。
+- `metaroom` のソースを別途読み込んではならない。表情などの状態が本体と分離する。
+- ES Modulesで書いたプラグインは、`three` と `metaroom/…` のimportを `Metaroom.modules` の参照に置き換えて1つのファイルにまとめると、npm版と同じソースをscript版でも利用できる。例: [nighthotelの `scripts/build.mjs`](https://github.com/kmmz532/nighthotel/blob/main/scripts/build.mjs)
 
 ## 既定プラグイン
 

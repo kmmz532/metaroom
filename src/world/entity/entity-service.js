@@ -275,9 +275,10 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     while (object.parent) object = object.parent;
     return object.following;
   };
+  // 見た目を持たない物（ゲームの進行など）は、描画を必要としない
   const needsFrame = () => {
     for (const { object, motion, view, dirty } of placed.values())
-      if (roomMatches(object) && visibleInTree(view) && (dirty || object.following || motion.moving || view?.animating())) return true;
+      if (view && roomMatches(object) && visibleInTree(view) && (dirty || object.following || motion.moving || view.animating())) return true;
     return false;
   };
   hooks.on('frame', (dt) => {

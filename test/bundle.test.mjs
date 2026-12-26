@@ -25,6 +25,22 @@ test('bundle entry re-exports the public entry plus THREE/screen/hologram', () =
     '軽いScript版も同じ共有APIを含む');
 });
 
+test('script版の共通の部品は、npm版のimportと同じ名前で参照できる', () => {
+  for (const file of ['src/bundle-modules.js', 'src/bundle.js']) {
+    const source = read(file);
+    const imports = new Map([...source.matchAll(/^import \* as (\w+) from '([^']+)';$/gm)].map(([, name, path]) => [name, path]));
+    const entries = [...source.matchAll(/^ {2}'?((?:@?metaroom|three)[^':,]*)'?(?:: (\w+))?,?$/gm)];
+    assert.ok(entries.length >= 4, file);
+    for (const [, key, name = key] of entries) {
+      const path = imports.get(name);
+      const expected = path?.startsWith('.') ? `metaroom/${path.slice(2)}`.replace(/^metaroom\/index\.js$/, 'metaroom').replace(/^(metaroom\/plugins\/[\w-]+)\/index\.js$/, '$1') : path;
+      assert.equal(key, expected, `${file} の ${name}`);
+      imports.delete(name);
+    }
+    assert.deepEqual([...imports.keys()], [], `${file} で公開していないimport`);
+  }
+});
+
 test('bundle build is a single minified IIFE named Metaroom', () => {
   const config = read('vite.bundle.config.js');
   assert.match(config, /name: 'Metaroom'/);

@@ -708,12 +708,6 @@ export default function whichShoji() {
         if (active() && run && guest) disconnectedGuest = true;
         remotes = []; remoteMotion.clear();
       });
-      const needsFrame = () => Boolean(
-        outer()?.moving() || active() && (
-          pending || hiding || world.entrance()?.moving() || world.doorsMoving() || ledger.active() ||
-          (run && (!run.complete && !run.failure || !resultShown))
-        )
-      );
       hooks.on('frame', dt => {
         outer()?.update(dt); world.entrance()?.update(dt); updateReach(dt);
         if (!active()) { disconnectedGuest = false; aiId = null; remoteMotion.clear(); atmosphere.leave(); }
@@ -919,7 +913,7 @@ export default function whichShoji() {
           lastSaved = room;
           try { if (checkpointsFor(run.difficulty).save(window.localStorage, room + 1, run.seed)) showToast(t('sample.shoji.saved')); } catch { /* Storage may be unavailable. */ }
         }
-      }, { active });
+      }, { active: () => active() || Boolean(outer()?.moving()) });
       context.onDispose(() => {
         if (touchActive) touchUi.leave();
         atmosphere.leave();
@@ -937,7 +931,7 @@ export default function whichShoji() {
         disposeLantern(heldLantern);
         for (const model of remoteLanterns.values()) disposeLantern(model);
         remoteLanterns.clear();
-      }, { active: needsFrame });
+      });
       return { visitFirstRoom, leave: leaveNow };
     }
   };

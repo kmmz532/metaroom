@@ -7,8 +7,11 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { commitHash } from './scripts/commit-hash.mjs';
+import { metaroomAssets } from './src/vite/assets.js';
 
 export default defineConfig({
+  // 標準プラグインの音声だけを、JSに埋め込む（file:// で開いたページでも読めるようにするため）
+  plugins: [metaroomAssets({ pluginDirs: [], dir: 'no-app-assets' })],
   define: { __METAROOM_COMMIT__: JSON.stringify(commitHash()) },
   build: {
     outDir: 'dist-bundle',

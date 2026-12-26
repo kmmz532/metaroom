@@ -9,7 +9,7 @@
 //   - 部屋の素材や配置に依存しない（shadersは見た目、
 //     avatar-customize等はplayerと保存先の判断が要るので入れない。
 //     audioは素材が無くてもURLの音・音量設定・共有再生が動くので入れる。
-//     足音は素材が渡された部屋でのみ鳴る）
+//     標準の足音と効果音は、script版の入口が素材として渡す）
 //   - 引数なしで正しく動く。設定が要るものは plugins.options で渡せる
 //
 // photo・avatar-loader・multiplayer は context.player が要るため、createMetaroom の時点では入れず

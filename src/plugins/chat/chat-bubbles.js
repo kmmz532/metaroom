@@ -2,7 +2,7 @@
 // 3D の位置を毎フレーム画面の座標へ変換し、HTML の要素を重ねる
 import * as THREE from 'three';
 
-export function createChatBubbles({ config, parent = document.body, renderMessage = (parent, text) => parent.append(parent.ownerDocument.createTextNode(text)) }) {
+export function createChatBubbles({ config, parent = document.body, renderMessage = (parent, text) => parent.append(parent.ownerDocument.createTextNode(text)), onChange = () => {} }) {
   const layer = Object.assign(document.createElement('div'), { className: 'chat-bubble-layer' });
   parent.append(layer);
   const entries = new Map();
@@ -32,6 +32,7 @@ export function createChatBubbles({ config, parent = document.body, renderMessag
     renderMessage(entry.bubble, text);
     entry.bubble.classList.remove('is-fading');
     entry.until = performance.now() + Math.min(config.maxMs, config.baseMs + text.length * config.perCharMs);
+    onChange();
   };
 
   const remove = (key) => {
@@ -42,7 +43,10 @@ export function createChatBubbles({ config, parent = document.body, renderMessag
   const setName = (key, text, getPosition) => {
     if (!text && !entries.has(key)) return;
     const entry = entryFor(key, getPosition);
-    entry.name.textContent = text || '';
+    if (entry.name.textContent !== (text || '')) {
+      entry.name.textContent = text || '';
+      onChange();
+    }
     if (!text && entry.until <= performance.now()) remove(key);
   };
 
@@ -53,6 +57,7 @@ export function createChatBubbles({ config, parent = document.body, renderMessag
     camera.getWorldPosition(eye);
     for (const [key, entry] of entries) {
       const active = now < entry.until;
+      if (!active) entry.until = 0;
       const named = Boolean(entry.name.textContent);
       if (!active && !named) {
         remove(key);
@@ -87,5 +92,7 @@ export function createChatBubbles({ config, parent = document.body, renderMessag
 
   return { show, setName, showNames: (value) => (showNames = value),
     showBubbles: (value) => (showBubbles = value),
+    // 発言の表示中（消すフレームを含む）は、画面が動いていなくても描き続ける
+    speaking: () => [...entries.values()].some((entry) => entry.until > 0),
     remove, update, dispose: () => layer.remove() };
 }

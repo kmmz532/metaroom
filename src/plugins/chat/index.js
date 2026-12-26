@@ -40,7 +40,7 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
         config: merged.overlay, t: translate, onSend: send, parent, toolbar: toolbar === undefined ? context.ui?.frame : toolbar, renderMessage,
         suggestions: (text) => context.hooks?.applyFilters('chat:suggestions', [], text) ?? []
       });
-      const bubbles = createChatBubbles({ config: merged.bubble, parent, renderMessage });
+      const bubbles = createChatBubbles({ config: merged.bubble, parent, renderMessage, onChange: () => context.invalidate?.() });
       const namePreference = 'chat-show-names';
       let showNames = loadPref(namePreference, true, undefined, { share: namePreference });
       bubbles.showNames(showNames);
@@ -96,7 +96,7 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
       }
       context.hooks?.on('frame', (_dt, camera) => {
         if (camera && !document.body.classList.contains('photo-mode')) bubbles.update(camera);
-      });
+      }, { active: bubbles.speaking });
       return { overlay, bubbles, display };
     }
   };

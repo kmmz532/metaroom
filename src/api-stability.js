@@ -76,6 +76,7 @@ export const API_STABILITY = Object.freeze({
   Rolling: 'experimental',
   createHologram: 'experimental',
   THREE: 'experimental',
+  modules: 'experimental', // script版のプラグインが共通の部品を参照する入口
   // 設定・言語
   fetchJson: 'experimental',
   loadPluginConfig: 'experimental',

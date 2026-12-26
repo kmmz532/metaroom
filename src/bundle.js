@@ -21,7 +21,9 @@
 //   plugins: { defaults: false }
 import './bundle.css';
 
+import standardAssets from 'virtual:metaroom-assets';
 import { createMetaroom as createCoreMetaroom } from './app.js';
+import { coreModules } from './bundle-modules.js';
 import { createPlayer as createCorePlayer } from './player/player.js';
 import {
   DEFAULT_PLUGIN_IDS,
@@ -46,6 +48,10 @@ import menu from './plugins/menu/index.js';
 import audio from './plugins/audio/index.js';
 import avatarLoader from './plugins/avatar-loader/index.js';
 import stairs from './plugins/stairs/index.js';
+import * as avatarCustomize from './plugins/avatar-customize/index.js';
+import * as avatarCustomizeDialog from './plugins/avatar-customize/dialog.js';
+import * as emoteCustomize from './plugins/emote-customize/index.js';
+import * as expressionCustomize from './plugins/expression-customize/index.js';
 
 export * from './index.js';
 export * as THREE from 'three';
@@ -56,6 +62,15 @@ export { default as portalPlugin } from './plugins/portal/index.js';
 export { Holdable } from './plugins/objects/holdable.js';
 export { Rolling } from './plugins/objects/rolling.js';
 export { DEFAULT_PLUGIN_IDS };
+
+// 既定では入らないが、player を渡して登録できる標準プラグインも含める
+export const modules = Object.freeze({
+  ...coreModules,
+  'metaroom/plugins/avatar-customize': avatarCustomize,
+  'metaroom/plugins/avatar-customize/dialog.js': avatarCustomizeDialog,
+  'metaroom/plugins/emote-customize': emoteCustomize,
+  'metaroom/plugins/expression-customize': expressionCustomize
+});
 
 const installers = new WeakMap();
 
@@ -114,6 +129,8 @@ export function createMetaroom(options = {}) {
   };
   const app = createCoreMetaroom({
     ...coreOptions,
+    // 標準の足音と効果音。同じ名前を渡せば差し替えられる
+    assets: { ...standardAssets, ...coreOptions.assets },
     menu: coreMenuOptions,
     plugins: { load, exclude }
   });

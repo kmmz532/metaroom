@@ -8,10 +8,12 @@
 import './bundle.css';
 
 import { createMetaroom as createCoreMetaroom } from './app.js';
+import { coreModules } from './bundle-modules.js';
 import { normalizeCorePluginsOption } from './plugin-url.js';
 
 export * from './index.js';
 export * as THREE from 'three';
+export { coreModules as modules };
 export { createScreen } from './plugins/screen/surface.js';
 export { createHologram } from './plugins/hologram/index.js';
 // npm版では metaroom/plugins/… から読む標準のプラグインと部品

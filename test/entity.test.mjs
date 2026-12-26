@@ -338,6 +338,13 @@ test('EntityWorldの操作と削除条件は同期処理に限定し、asyncに�
   assert.equal(world.object(spawned.id), pot, '非同期 canRemove で削除条件を迂回できない');
 });
 
+test('見た目を持たない物は、描画を続けさせない', () => {
+  const one = createScreen((place) => place('quiz', new Quiz()));
+  one.tick();
+  one.frame();
+  assert.equal(one.hooks.needsContinuous('frame'), false);
+});
+
 test('1人のときも案内から操作でき、View は変化したときだけ更新する', async () => {
   let updates = 0;
   class LampView extends ObjectView { update() { updates++; this.lit = this.object.state.on; } }
