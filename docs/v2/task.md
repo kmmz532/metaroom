@@ -30,7 +30,7 @@
 | V2-02 / 実施中 | 規模・Hook・取得量（`npm run v2:catalog`、[catalog.md](catalog.md)）、PCの実行負荷と起動時間（`npm run sample:measure`）、配信前の全場所の描画確認（`npm run sample:verify`）。 | スマートフォン実機の計測。 |
 | V2-03 / 実施中 | 操作候補・Shape・Reach・自動接近・基本遮蔽の統一、配置チェック（`checkPlacement`）、理由付きの接近失敗、操作と座席の宣言API。 | 診断表示の画面化、裏面制約、実機での操作感。A1/A2。必要な場合は物理方式を比較する。 |
 | V2-04 / 実施中 | Destination契約（登録・解決・重複拒否・取消・失敗時の現状維持）を、場所メニュー、再スポーン、Portalに適用。 | A3の実機確認。[World Navigation](world-navigation.md)。 |
-| V2-05 / 検証待ち・優先 | 論理State、安定ID、WorldAction、検証、Event、表示とColliderの投影、動的な生成・破棄・複製、ObjectGroup、Snapshotからの復元。Three.jsとDOMのないNodeテスト、別Worldでの再利用に合格。 | 既存Stateの置換範囲と移行費用の評価。 |
+| V2-05 / 完了 | 論理State、安定ID、WorldAction、検証、Event、表示とColliderの投影、動的な生成・破棄・複製、ObjectGroup、Snapshotからの復元。Three.jsとDOMのないNodeテスト、別Worldでの再利用に合格。既存Stateの置換範囲と移行費用を実例で評価（[state-migration.md](state-migration.md)）。 | 隕石ゲームとペグ落としの移行は、改修する機会に行う。 |
 | V2-06 / 完了 | Version付きSnapshot、IndexedDB保存、競合拒否、Export/Import。実IndexedDBは[専用Chrome CI](https://github.com/kmmz532/metaroom/actions/runs/50749078945)で確認。 | 範囲は基準World。形式移行と実機は別途扱う。 |
 | V2-07 / 実施中 | Client / Player / Plugin / Scheduler / UI / Avatarの破棄経路、Canvasテクスチャの復帰。 | PWAの文字黒化とTask取消の実機確認、強制Context Loss・反復時の残留メモリの記録。A7/A11、[Presentation Lifecycle](presentation-lifecycle.md)。 |
 | V2-08 / 実施中 | 単一Hostの共有を `context.entities`（V2-13）へ統一。基準Worldは `?share=p2p` で扉を共有する。 | 現行の実装での実機2台の再確認。A6/A10。 |
@@ -40,7 +40,7 @@
 | V2-12 / 実施中 | 時刻指定の描画予約、活動中だけ描画を続けるLease、毎フレームのHookの `active` 宣言とCIでの宣言漏れ検出、描画Loopの停止・再開。 | XR・撮影・Context復帰の回帰試験。Occlusion Cullingと部分更新は別途評価する。[Rendering](rendering.md)。 |
 | V2-13 / 実施中・優先 | 共有する物の標準 `context.entities` へ全機能を移行し、旧方式を削除。動的な追加・削除・複製、まとまり、保存、`secret` / `reveal`。同一PCのChrome 4画面の実P2Pで、同時操作・途中参加・退出を確認。通信量は、動く物1個と持つ物1個でHostの送信が約27 KB/s。Hostの異常終了は約10秒で検出し（従来は約17秒）、Hostの画面が9秒停止しても切断しないことを実P2Pの2画面で確認。契約は[状態同期](replication-and-presentation.md#11-原則-マルチを意識せずに作れる)。 | スマートフォン実機と5人以上の検証。Hostを信頼できない用途は対象外とする（[適用範囲](../world-runtime.md#参加者との共有)）。 |
 
-**次の具体作業**: V2-13の残り、V2-01とV2-07の実機確認（[手順](../device-check.md)）、V2-05の移行費用・置換範囲。機能追加より検証を優先する。
+**次の具体作業**: V2-13の残り、V2-01とV2-07の実機確認（[手順](../device-check.md)）、V2-12の回帰試験。機能追加より検証を優先する。
 
 描画設定は「映像」→「オンデマンドレンダリング」で切り替える。既定はオン（アイドル時に描画Loopを停止）。オフにするとアイドル時も連続描画する。ユーザーが指定した最大フレームレート、ブラウザーのバックグラウンド制限、端末スリープは上書きしない。シミュレーション時計・ネットワーク処理の継続可否とは独立させる。
 

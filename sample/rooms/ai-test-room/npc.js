@@ -6,6 +6,7 @@ import { createCharacter } from 'metaroom/player/character.js';
 import { createCharacterAvatar } from 'metaroom/player/character-avatar.js';
 import { createHologram } from 'metaroom/plugins/hologram';
 import { loadPref, savePref } from 'metaroom/prefs.js';
+import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 import { roomPoint } from './layout.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';
 
@@ -57,8 +58,22 @@ export function isNpcWithinRange(playerPosition, npcPosition, radius = SHOW_RADI
     Math.abs(playerPosition.y - npcPosition.y) <= verticalRange;
 }
 
+// The avatar that visitors chose for the NPC. Its customization stays on each screen.
+export class NpcChoice extends EntityObject {
+  static state = { avatarId: null };
+  static actions = { choose: { accepts: id => typeof id === 'string', reach: PICKER_REACH + 1.5 } };
+  constructor(ids) {
+    super();
+    this.ids = ids;
+  }
+  choose(_player, id) {
+    if (!this.ids.includes(id)) return this.refuse('object.unavailable');
+    this.state.avatarId = id;
+  }
+}
+
 export function installAiRoomNpc({
-  roomId, x, z, group, hooks, host, localPlayer, renderer, camera,
+  roomId, x, z, group, hooks, host, entities, localPlayer, renderer, camera,
   invalidate, showToast, text, t, dialog, view, avatarModels = []
 }) {
   const models = avatarModels.filter(model => typeof model?.id === 'string' && model.id);
@@ -70,8 +85,7 @@ export function installAiRoomNpc({
     value && typeof value === 'object' && !Array.isArray(value)
   );
   let loadedId = null, loadingId = null, failedId = null;
-  let pendingId = null, pendingKind = null;
-  let loadVersion = 0, npcVisible = false, selectionSynced = true, disposed = false;
+  let loadVersion = 0, npcVisible = false, disposed = false;
 
   const npcSpot = roomPoint('K', 2, -1.5);
   const pickerSpot = roomPoint('K', 0.1, 1.2);
@@ -111,26 +125,17 @@ export function installAiRoomNpc({
     appearance: () => hooks.applyFilters('avatar:appearance', null)
   });
   const expressionOptions = ['joy', 'happy', 'fun', 'relaxed', 'surprised', 'sad', 'angry', 'jito'];
-  const multiplayer = () => host.plugins.get('multiplayer');
-  const connected = () => multiplayer()?.isConnected?.() === true;
-  const isHost = () => !connected() || multiplayer()?.isHost?.() === true;
   const playerPosition = () => localPlayer?.group?.position ?? null;
   const nearNpc = (radius = SHOW_RADIUS) => {
     const position = playerPosition();
     return !position || isNpcWithinRange(position, body.position, radius);
-  };
-  const sendState = avatarId => {
-    if (connected() && isHost())
-      hooks.emit('multiplayer:send', 'ai-room-npc:state', { avatarId });
   };
   const modelName = id => modelById.get(id)?.name ?? id ?? '';
 
   let picker;
   const drawPicker = () => {
     if (!picker) return;
-    const status = !selectionSynced ? text('npc.syncing')
-      : pendingKind === 'request' ? text('npc.requesting', { name: modelName(pendingId) })
-      : loadingId ? text('npc.loading', { name: modelName(loadingId) })
+    const status = loadingId ? text('npc.loading', { name: modelName(loadingId) })
       : failedId === selectedId ? text('npc.loadFailed')
       : text('npc.current', { name: modelName(selectedId) });
     const elements = [
@@ -144,7 +149,6 @@ export function installAiRoomNpc({
           type: 'button',
           label: `${model.name ?? model.id}${selectedId === model.id ? ' ✓' : ''}`,
           tone: selectedId === model.id ? 'success' : 'normal',
-          disabled: pendingKind === 'request',
           onClick: () => chooseModel(model.id)
         }))
       });
@@ -172,17 +176,15 @@ export function installAiRoomNpc({
     if (disposed || !modelById.has(id) || loadedId === id || loadingId === id || failedId === id) return;
     const version = ++loadVersion;
     loadingId = id;
-    pendingId = id;
-    pendingKind = 'loading';
     drawPicker();
     try {
       const shown = await npcAvatar.show(id, {
         custom: customizations[id] ?? hooks.applyFilters('avatar:custom', null, id),
-        wanted: () => !disposed && version === loadVersion && selectedId === id && selectionSynced
+        wanted: () => !disposed && version === loadVersion && selectedId === id
       });
       if (!shown) return;
       loadedId = id;
-      loadingId = failedId = pendingId = pendingKind = null;
+      loadingId = failedId = null;
       body.place(npcAvatar.ref);
       npcAvatar.object.visible = npcVisible && group.visible;
       drawPicker();
@@ -191,14 +193,13 @@ export function installAiRoomNpc({
       if (version !== loadVersion || disposed) return;
       loadingId = null;
       failedId = id;
-      if (pendingId === id) pendingId = pendingKind = null;
       console.error('AI room NPC avatar load failed', error);
       showToast?.(text('npc.loadFailed'));
       drawPicker();
     }
   }
 
-  function adoptSelection(id, { persist = false, broadcast = false } = {}) {
+  function adoptSelection(id) {
     if (!modelById.has(id)) return;
     if (selectedId !== id) {
       loadVersion++;
@@ -208,11 +209,8 @@ export function installAiRoomNpc({
       failedId = null;
     }
     selectedId = id;
-    pendingId = pendingKind = null;
-    if (persist) savePref(PREF_KEY, id);
     drawPicker();
-    if (selectionSynced && nearNpc()) void loadAvatar(id);
-    if (broadcast) sendState(id);
+    if (nearNpc()) void loadAvatar(id);
     invalidate?.();
   }
 
@@ -251,7 +249,7 @@ export function installAiRoomNpc({
 
   const unregisterInteraction = host.registries.register('interactable', 'ai-room-npc', {
     stage: 'fallback',
-    action: () => npcVisible && group.visible && selectionSynced && npcAvatar.ref?.customization
+    action: () => npcVisible && group.visible && npcAvatar.ref?.customization
       ? {
           target: body.position,
           reach: 1.4,
@@ -264,50 +262,22 @@ export function installAiRoomNpc({
       : null
   });
 
-  function chooseModel(id) {
-    if (!modelById.has(id) || pendingKind === 'request') return;
-    if (connected() && !isHost()) {
-      pendingId = id;
-      pendingKind = 'request';
-      drawPicker();
-      hooks.emit('multiplayer:send', 'ai-room-npc:request-avatar', { avatarId: id });
-      return;
-    }
-    adoptSelection(id, { persist: true, broadcast: connected() && isHost() });
-  }
-
-  hooks.on('multiplayer:event', (name, data, { id } = {}) => {
-    const mp = multiplayer();
-    if (!mp?.isConnected?.()) return;
-    if (mp.isHost?.()) {
-      if (!mp.members?.().includes(id)) return;
-      if (name === 'ai-room-npc:request-sync') sendState(selectedId);
-      else if (name === 'ai-room-npc:request-avatar' && modelById.has(data?.avatarId))
-        adoptSelection(data.avatarId, { persist: true, broadcast: true });
-      return;
-    }
-    if (id !== mp.hostId?.() || name !== 'ai-room-npc:state' || !modelById.has(data?.avatarId)) return;
-    selectionSynced = true;
-    adoptSelection(data.avatarId);
+  const choice = new NpcChoice([...modelById.keys()]);
+  const unplaceChoice = entities.place('ai-test-room.npc', choice, {
+    position: { x: pickerPosition.x, y: 0, z: pickerPosition.z },
+    state: { avatarId: selectedId }, prompts: false, onChange: () => adoptSelection(choice.state.avatarId)
   });
+  function chooseModel(id) {
+    savePref(PREF_KEY, id);
+    if (id === choice.state.avatarId) adoptSelection(id); // retry after a failed load
+    else entities.perform(choice, 'choose', id);
+  }
 
   const hideAvatar = () => {
     if (npcAvatar.object) npcAvatar.object.visible = false;
   };
   hooks.on('room:enter', ({ id } = {}) => {
-    if (id !== roomId) return;
-    if (connected() && !isHost()) {
-      selectionSynced = false;
-      npcVisible = false;
-      loadVersion++;
-      loadingId = null;
-      hideAvatar();
-      drawPicker();
-      hooks.emit('multiplayer:send', 'ai-room-npc:request-sync', {});
-    } else {
-      selectionSynced = true;
-      invalidate?.();
-    }
+    if (id === roomId) invalidate?.();
   });
   hooks.on('room:leave', ({ id } = {}) => {
     if (id !== roomId) return;
@@ -389,7 +359,7 @@ export function installAiRoomNpc({
   }
 
   hooks.on('frame', dt => {
-    npcVisible = selectionSynced && nearNpc(npcVisible ? HIDE_RADIUS : SHOW_RADIUS);
+    npcVisible = nearNpc(npcVisible ? HIDE_RADIUS : SHOW_RADIUS);
     ring.visible = npcVisible;
     const { ref, object: shown } = npcAvatar;
     if (shown) shown.visible = npcVisible;
@@ -428,7 +398,7 @@ export function installAiRoomNpc({
     });
     npcAvatar.update(dt);
   }, {
-    active: () => group.visible && selectionSynced &&
+    active: () => group.visible &&
       (npcVisible || nearNpc(SHOW_RADIUS))
   });
 
@@ -441,6 +411,7 @@ export function installAiRoomNpc({
       loadVersion++;
       picker.dispose();
       unregisterInteraction?.();
+      unplaceChoice();
       npcAvatar.dispose();
       body.dispose();
       group.remove(ring);

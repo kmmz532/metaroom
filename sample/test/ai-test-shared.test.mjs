@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createRoom } from '../../test/support/entity-room.mjs';
+import { isValidFortune, TreeVisits } from '../rooms/ai-test-room/new-year-tree.js';
+import { NpcChoice } from '../rooms/ai-test-room/npc.js';
+
+test('おみくじは参加者の画面でもHostの結果だけを示し、開いている間は引き直せない', () => {
+  const shown = { host: [], a: [] };
+  let made = 0;
+  const { screens, run } = createRoom((place) => {
+    const visits = new TreeVisits(), log = shown[['host', 'a'][made++]] ?? [];
+    place('tree', visits, { prompts: false, onChange: () => { if (visits.state.fortune) log.push(JSON.stringify(visits.state.fortune)); } });
+  });
+  screens.a.service.perform('tree', 'draw');
+  run(20);
+  screens.host.service.perform('tree', 'draw');
+  run(20);
+  assert.ok(isValidFortune(screens.a.state('tree').fortune));
+  assert.equal(screens.host.state('tree').drawn, 1);
+  assert.equal(new Set([...shown.host, ...shown.a]).size, 1);
+  run(100);
+  screens.host.service.perform('tree', 'draw');
+  run(20);
+  assert.equal(screens.a.state('tree').drawn, 2);
+});
+
+test('同時に鐘をついても数が揃い、途中参加でも絵馬と鐘の数が届く', () => {
+  const { screens, run, join } = createRoom((place) => place('tree', new TreeVisits(), { prompts: false }));
+  for (const one of ['host', 'a']) screens[one].service.perform('tree', 'ring');
+  for (let i = 0; i < 30; i++) screens.a.service.perform('tree', 'wish', i % 6);
+  run(40);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { bell, wished, wishes } = one.state('tree');
+    assert.deepEqual([bell, wished, wishes.length], [2, 30, 24]);
+  }
+});
+
+test('NPCのアバターは誰が選んでも全員に届き、一覧にないアバターは選べない', () => {
+  const { screens, run, join } = createRoom((place) => place('npc', new NpcChoice(['pixel', 'voxel']), { state: { avatarId: 'pixel' }, prompts: false }));
+  screens.a.service.perform('npc', 'choose', 'voxel');
+  run(20);
+  screens.a.service.perform('npc', 'choose', 'unknown');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) assert.equal(one.state('npc').avatarId, 'voxel');
+});

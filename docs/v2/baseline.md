@@ -15,7 +15,7 @@
 | A1 | 同じXZの上下階の床・座席を識別、デッキ下の通路、壁衝突、低天井のジャンプ制限、30段の階段の通常歩行での上り下りをNodeで確認。 | 上下階移動と座席選択はHeadless Chromeで合格。実際のアニメーションの見た目は未確認。 |
 | A2 | 大型板の端から選択・実行、遠い位置での非表示、箱の表示/Collider更新、壁越しスイッチの非表示と正面での実行をNodeで確認。 | 操作候補表示・遮蔽・自動接近・タッチ（エミュレーション）はHeadless Chromeで合格。到達姿勢と実機は未確認。 |
 | A3 | 現行Portalで往復、移動中の重複拒否、Room表示切替、Spawn向きの確認。 | ToolbarとPortalの到着一致・連打はHeadless Chromeで合格。ロード失敗・取消・遷移の原子性は未検証。 |
-| A4/A5 | 既存SharedStatesでboolean検証・適用・表示/衝突更新。その後、論理WorldAction・独立の状態所有・Snapshot保存（V2-05/06）を実装しNode・Headless Chromeで確認。 | 移行費用と既存Stateの置換範囲は未検証。 |
+| A4/A5 | 既存SharedStatesでboolean検証・適用・表示/衝突更新。その後、論理WorldAction・独立の状態所有・Snapshot保存（V2-05/06）を実装しNode・Headless Chromeで確認。 | 移行費用と既存Stateの置換範囲は評価済み（[state-migration.md](state-migration.md)）。 |
 | A6 | 2タブ（BroadcastChannel）とmultiplayer経由の途中参加・収束・Host離脱・再参加をNodeで確認。実機スマホ2台で扉開閉の同期を確認済み（2026-12-21）。 | 実ブラウザ2タブ、競合・順序の負荷条件は未検証。 |
 | A7 | 静的CPU画素/動的Canvasラベルをブラウザーfixtureに用意。ビルド成功。 | WebGL Context Lossからの文字・入力の復帰はHeadless Chromeで合格。実際のバックグラウンド復帰・端末PWA検証は未実施。 |
 | A8/A9/A10 | Plugin停止で共有StateとAction登録が解除され、不正型・未知ID・stale revisionを拒否する。公開入口のみの最小World fixtureと、公開docsだけの制作者試験（早期スモークと2026-12-24再実施）で詰まった点は修正済み。 | 制作者試験の再試験、全資源解放、巨大/不正入力の網羅は未検証。 |

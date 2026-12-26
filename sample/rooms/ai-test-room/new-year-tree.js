@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 import { roomPoint } from './layout.js';
 
 // あけましてクリスマスツリー (room A, north-west): one big seasonal tree
@@ -6,8 +7,8 @@ import { roomPoint } from './layout.js';
 // beside baubles and candy canes, a shimenawa ring circles the trunk, and
 // kadomatsu flank the carpet. Opening the golden present draws an omikuji
 // fortune (大吉 triggers fireworks); collecting every tier turns the tree
-// golden. Light mode and snowfall use shared entity state. The host owns
-// fortune draws; bell and wish events are synchronized between participants.
+// golden. Light mode, snowfall, fortunes, the bell and wishes are shared entity
+// state; each screen plays the effects of the changes it witnesses.
 const FORTUNES = [
   { id: 'daikichi', weight: 12, color: '#e8b93c' },
   { id: 'chukichi', weight: 22, color: '#e85d75' },
@@ -20,6 +21,8 @@ const CATEGORIES = ['wish', 'work', 'love', 'health', 'money'];
 const GRADES = ['◎', '○', '△', '×'];
 const LIGHT_MODES = 4;
 const BELL_GOAL = 108;
+const MAX_VISIBLE_EMA = 24;
+const OPENING_SECONDS = 3.2;
 
 export function isValidFortune(fortune) {
   return Boolean(fortune && FORTUNES.some(entry => entry.id === fortune.id)
@@ -73,13 +76,36 @@ export function drawFortune(random = Math.random) {
   };
 }
 
-export function installNewYearTree({ host, x, z, group, box, material, canvasTexture, exhibit, hooks, text, colliders, nameplate, shared, isNearby }) {
+// What visitors did at the tree. The times tell a fresh change from one that a late joiner receives.
+export class TreeVisits extends EntityObject {
+  static state = { fortune: null, drawn: 0, drawnAt: 0, bell: 0, rungAt: 0, wishes: [], wished: 0 };
+  static actions = {
+    draw: { reach: Infinity },
+    ring: { reach: Infinity },
+    wish: { accepts: index => Number.isInteger(index) && index >= 0 && index < 6, reach: Infinity }
+  };
+  draw() {
+    const { state, world } = this;
+    if (state.drawn && world.time - state.drawnAt < OPENING_SECONDS) return;
+    // secretRandom makes every guest wait for the host's result instead of showing a guess first
+    state.fortune = drawFortune(() => world.secretRandom());
+    state.drawn++;
+    state.drawnAt = world.time;
+  }
+  ring() {
+    this.state.bell = this.state.bell >= BELL_GOAL ? 1 : this.state.bell + 1;
+    this.state.rungAt = this.world.time;
+  }
+  wish(_player, index) {
+    this.state.wishes = [...this.state.wishes, index].slice(-MAX_VISIBLE_EMA);
+    this.state.wished++;
+  }
+}
+
+export function installNewYearTree({ host, x, z, group, box, material, canvasTexture, exhibit, hooks, text, colliders, nameplate, shared, entities, isNearby }) {
   // Room J is intentionally reserved for the tree; room A already hosts the tidal orrery.
   const spot = roomPoint('J', -3.7, -3.5);
   const bx = x + spot.x, bz = z + spot.z;
-  const mp = () => host.plugins.get('multiplayer');
-  const connected = () => mp()?.isConnected?.() === true;
-  const isHost = () => !connected() || mp().isHost();
   const tone = (frequency, duration = 0.25, gain = 0.07, type = 'sine') =>
     host.plugins.get('audio')?.playTone?.({ frequency, duration, gain, type });
 
@@ -250,7 +276,6 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   emaShape.moveTo(-0.14, -0.12); emaShape.lineTo(0.14, -0.12); emaShape.lineTo(0.14, 0.05);
   emaShape.lineTo(0, 0.15); emaShape.lineTo(-0.14, 0.05); emaShape.closePath();
   const emaGeometry = new THREE.ExtrudeGeometry(emaShape, { depth: 0.025, bevelEnabled: false });
-  const MAX_VISIBLE_EMA = 24;
   let wishCount = 0;
   const addEma = wishIndex => {
     if (!Number.isInteger(wishIndex) || wishIndex < 0 || wishIndex >= 6) return null;
@@ -469,7 +494,6 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   };
 
   let latest = null;
-  let bellCount = 0;
   const drawBoard = () => {
     const ctx = boardCanvas.getContext('2d');
     ctx.fillStyle = '#fff8ea'; ctx.fillRect(0, 0, 640, 800);
@@ -598,7 +622,7 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
     snow.visible = snowfall;
   });
 
-  // Omikuji: host draws, everyone watches the same present open.
+  // Omikuji: everyone watches the same present open.
   let opening = 0;
   const fanfare = big => {
     const notes = big ? [523, 659, 784, 1047, 1319, 1568] : [659, 784, 988];
@@ -624,52 +648,35 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
     }
     return true;
   };
-  const openPresent = () => {
-    if (opening > 0) return;
-    if (!isHost()) { hooks.emit?.('multiplayer:send', 'new-year-tree:request-draw', {}); return; }
-    const fortune = drawFortune();
-    applyFortune(fortune);
-    if (connected()) hooks.emit?.('multiplayer:send', 'new-year-tree:fortune', fortune);
-  };
-
-  const ringBell = (fromRemote = false) => {
-    bellCount = bellCount >= BELL_GOAL ? 1 : bellCount + 1;
+  const ringBell = count => {
     tone(196, 1.6, 0.12, 'sine');
     tone(294, 1.1, 0.05, 'sine');
     bigBell.rotation.z = 0.16;
-    if (bellCount === BELL_GOAL) celebrate(3.4, [0xffd95e, 0xe23b4e, 0xffffff]);
-    if (!fromRemote && connected())
-      hooks.emit?.('multiplayer:send', 'new-year-tree:bell', { count: bellCount });
+    if (count === BELL_GOAL) celebrate(3.4, [0xffd95e, 0xe23b4e, 0xffffff]);
   };
-  const makeWish = (wishIndex, fromRemote = false) => {
-    addEma(wishIndex);
+  const chimeWish = () => {
     tone(880, 0.3, 0.06, 'triangle');
     schedule(() => tone(1175, 0.35, 0.06, 'triangle'), 140);
-    if (!fromRemote && connected())
-      hooks.emit?.('multiplayer:send', 'new-year-tree:wish', { wish: wishIndex });
   };
 
-  hooks.on('multiplayer:event', (name, data, { id }) => {
-    if (!connected()) return;
-    const multiplayer = mp();
-    const senderIsHost = id === multiplayer.hostId();
-    const senderIsMember = multiplayer.members().includes(id);
-    if (name === 'new-year-tree:request-draw') {
-      if (isHost() && senderIsMember) openPresent();
-      return;
-    }
-    if (name === 'new-year-tree:fortune') {
-      if (!isHost() && senderIsHost && isValidFortune(data)) applyFortune(data);
-      return;
-    }
-    if (!senderIsHost && !senderIsMember) return;
-    if (name === 'new-year-tree:bell' && Number.isInteger(data?.count)
-      && data.count >= 1 && data.count <= BELL_GOAL) {
-      bellCount = data.count - 1;
-      ringBell(true);
-    } else if (name === 'new-year-tree:wish'
-      && Number.isInteger(data?.wish) && data.wish >= 0 && data.wish < 6) {
-      makeWish(data.wish, true);
+  const visits = new TreeVisits();
+  let seen = { ...visits.constructor.state };
+  entities.place('ai-test-room.new-year-tree-visits', visits, {
+    prompts: false,
+    onChange() {
+      const now = structuredClone(visits.state), before = seen;
+      seen = now;
+      const fresh = at => visits.world.time - at < 2;
+      if (now.drawn !== before.drawn && isValidFortune(now.fortune)) {
+        if (fresh(now.drawnAt) && group.visible) applyFortune(now.fortune);
+        else { latest = now.fortune; drawBoard(); }
+      }
+      if (now.bell !== before.bell && fresh(now.rungAt) && group.visible) ringBell(now.bell);
+      const added = Math.min(now.wished - before.wished, now.wishes.length);
+      if (added > 0) {
+        for (const index of now.wishes.slice(-added)) addEma(index);
+        if (added === 1 && group.visible) chimeWish();
+      }
     }
   });
 
@@ -713,7 +720,7 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
     target: front, reach: 1.7,
     name: text('newYearTree.title'),
     verb: text('newYearTree.openPresent'),
-    run: openPresent
+    run: () => entities.perform(visits, 'draw')
   }));
   exhibit('ai-test-new-year-tree-lights', () => ({
     target: { x: bx - 1.9, z: bz + 2.2 }, reach: 1.5,
@@ -729,15 +736,15 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   }));
   exhibit('ai-test-new-year-tree-bell', () => ({
     target: { x: bx - 1.6, z: bz + 1.3 }, reach: 1.5,
-    name: text('newYearTree.bell', { count: bellCount, goal: BELL_GOAL }),
+    name: text('newYearTree.bell', { count: visits.state.bell, goal: BELL_GOAL }),
     verb: text('newYearTree.ringBell'),
-    run: () => ringBell()
+    run: () => entities.perform(visits, 'ring')
   }));
   exhibit('ai-test-new-year-tree-wish', () => ({
     target: { x: bx + 1.55, z: bz + 1.35 }, reach: 1.5,
     name: text('newYearTree.wishName', { count: wishCount }),
     verb: text('newYearTree.makeWish'),
-    run: () => makeWish(Math.floor(Math.random() * 6))
+    run: () => entities.perform(visits, 'wish', Math.floor(Math.random() * 6))
   }));
   exhibit('ai-test-new-year-tree-music', () => ({
     target: { x: bx, z: bz + 2.6 }, reach: 1.7,
@@ -784,7 +791,7 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
       snowGeometry.attributes.position.needsUpdate = true;
     }
     if (opening > 0) {
-      opening = Math.max(0, opening - frameDelta / 3.2);
+      opening = Math.max(0, opening - frameDelta / OPENING_SECONDS);
       const lift = Math.sin(Math.min(1, (1 - opening) * 2.2) * Math.PI / 2);
       golden.lid.position.y = 0.42 + lift * 0.55;
       golden.lid.rotation.z = lift * 0.7;
