@@ -115,7 +115,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       ctx.font = '28px sans-serif';
       ctx.fillText('片方の床に立ち、8秒間記録', w / 2, 116);
       ctx.fillText('再生中にもう片方の床へ', w / 2, 158);
-      ctx.fillText('同時に1秒維持 / 橙：自分 / 青：分身', w / 2, 200);
+      ctx.fillText('同時に1秒維持 / 光の線が伸びる', w / 2, 200);
       ctx.font = '22px sans-serif';
       ctx.fillText('金：巻き戻し / 紫：速度', w / 2, 235);
     }) }));
@@ -139,6 +139,12 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
   status.rotation.copy(sign.rotation);
   group.add(status);
   const showStatus = label => { status.material.map = faces.get(label); };
+  // The link doubles as a continuous progress indicator between the pads.
+  const updateLink = () => {
+    link.visible = phase === 'won' || (phase === 'replay' && held > 0);
+    link.scale.z = phase === 'won' ? 1 : Math.max(0.001, Math.min(1, held));
+    link.material.color.setHex(phase === 'won' ? 0x80ffb0 : 0xffd28a);
+  };
   exhibit('ai-test-shadow-relay', () => ({
     target: origin, reach: 1.85, name: 'Shadow Relay',
     verb: phase === 'record' ? '記録中：残り ' + Math.ceil(duration - elapsed) + '秒 / 再記録' :
@@ -241,7 +247,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     }
     rewindMarker.visible = phase === 'replay' || phase === 'won';
     speedMarker.visible = rewindMarker.visible;
-    link.visible = phase === 'won';
+    updateLink();
     clock.visible = phase === 'record' || phase === 'replay';
     if (clock.visible) {
       const fraction = elapsed / duration;
