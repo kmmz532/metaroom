@@ -25,7 +25,8 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
   let session = null;
   let role = null;
   let selfId = LOCAL;
-  let waiting = 0;
+  let waiting = 0; // まだ刻みになっていない時間
+  let ahead = 0; // 描画で先に進めた時間。次の simulation:tick から引く
   let queue = []; // [{ action, resolve }]
 
   // 自分の体の位置と、物が付いて動ける点
@@ -131,7 +132,7 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
   function show(id, object, { view = null, parent, label = '', prompts = true, onChange = null, type, collider } = {}) {
     if (collider !== undefined) object.setCollider(collider);
     const entry = { object, view, mount: null, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
-      offCollider: null,
+      offCollider: null, held: null, // 自分の手にある間の表示位置
       seen: onChange && type === undefined ? stateText(object) : null };
     const targetParent = parentFor(object, parent);
     const roomGroup = object.room === null ? null : roomRegistry()?.get(object.room)?.group;
@@ -252,12 +253,17 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
   hooks.on('room:enter', updateRoomPresentation);
   hooks.on('room:leave', updateRoomPresentation);
 
-  hooks.on('simulation:tick', (dt) => {
+  function advance(dt) {
+    waiting = Math.min(waiting + dt, MAX_STEPS * TICK);
+    while (waiting >= TICK) { waiting -= TICK; step(); }
+  }
+  hooks.on('simulation:tick', (dt, { interrupted = false } = {}) => {
     if (!placed.size && !types.size) return;
     syncRole();
     if (session instanceof EntityHost && transport?.isConnected()) session.retain(transport.members());
-    waiting = Math.min(waiting + dt, MAX_STEPS * TICK);
-    while (waiting >= TICK) { waiting -= TICK; step(); }
+    const rest = interrupted ? 0 : dt - ahead;
+    ahead = interrupted ? 0 : Math.max(0, -rest);
+    advance(Math.max(0, rest));
   });
 
   // 自分が持つ物と、それに付いている物は、今の手の位置に合わせる
@@ -282,6 +288,12 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     return false;
   };
   hooks.on('frame', (dt) => {
+    // simulation:tick は描画より間隔が長く、ばらつく。動く物を滑らかに見せるため、描画のたびに時間を進める
+    if (needsFrame()) {
+      syncRole();
+      ahead += dt;
+      advance(dt);
+    }
     for (const entry of placed.values()) {
       const { object, motion, view } = entry;
       if (entry.mount) entry.mount.visible = roomMatches(object);
@@ -292,6 +304,8 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       let yaw = object.yaw;
       const held = following?.player === selfId && heldPose(object);
       if (held) ({ position, yaw } = held);
+      else if (entry.held) position = motion.continueFrom(entry.held, position);
+      entry.held = held ? position : null;
       view.position.copy(position);
       view.parent?.worldToLocal(view.position);
       view.rotation.y = yaw;

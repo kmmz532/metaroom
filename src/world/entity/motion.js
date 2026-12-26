@@ -26,6 +26,13 @@ export class Motion {
     }
     if (Math.hypot(...AXES.map((k) => this.offset[k])) > SNAP) this.offset = { x: 0, y: 0, z: 0 };
   }
+  // 手を離した物を、最後に見えていた位置 shown から滑らかに続ける。position は今の sample の結果
+  continueFrom(shown, position) {
+    const gap = AXES.map((k) => shown[k] - position[k]);
+    if (Math.hypot(...gap) > SNAP) return position;
+    AXES.forEach((k, i) => { this.offset[k] += gap[i]; });
+    return shown;
+  }
   // alpha: 前の刻みから次の刻みまでの進み具合（0〜1）
   sample(alpha, dt) {
     const keep = Math.exp(-dt / SETTLE);
