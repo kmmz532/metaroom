@@ -43,7 +43,7 @@
 ### 2.1 描画頻度・解像度
 
 - `src/render-quality.js`: `auto` 品質でフレーム間隔を観測し、Pixel Ratioを段階的に下げる。一定時間余裕が続けば徐々に戻す。最低解像度でも改善しない場合はGPU以外が原因とみなし、解像度を戻す。
-- `src/app.js`: Render Pacerでフレームを間引く。FPS設定、品質、アイドル時の設定を尊重する。
+- `src/frame-loop.js`: Render Pacerでフレームを間引く。FPS設定、品質、アイドル時の設定を尊重する。
 - `src/render-scheduler.js`: invalidate要求・時刻指定予約・継続描画Leaseを管理する。
 - `src/render-loop.js`: 継続理由がなくなったら `WebGLRenderer.setAnimationLoop(null)` でAnimation Loopを停止し、Schedulerの要求で再開する。
 - `app.stop()` は一時停止、`app.dispose()` は予約・Leaseを含む最終破棄。詳細は [rendering.md](rendering.md) と [presentation-lifecycle.md](presentation-lifecycle.md)。

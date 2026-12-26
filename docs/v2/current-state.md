@@ -1,26 +1,26 @@
 # Current State — 実装済み・部分実装・未実装
 
-調査基準: 2026-12-21、mainの `35648bcc`。2026-12-23にcontext整理・playerプラグイン化・公開API安定性区分まで追随済み。以後の状況はソース・CIを再確認する。ここは機能カタログ全体ではなく、v2の意思決定に必要な基盤の差分を示す。
+調査基準: 2026-12-26。以後の状況はソース・CIを再確認する。ここは機能カタログ全体ではなく、v2の意思決定に必要な基盤の差分を示す。
 
 **実装あり**は現行の機能が存在するという意味。v2契約の完成、全Sampleへの適用、実機検証を意味しない。実装・検証状態は独立して記録する。
 
 | 領域 | 現行でできること（ソース） | 部分実装・未実装のv2課題 |
 | --- | --- | --- |
 | 実行・World | `src/app.js`、`src/world/{objects,areas}.js`：Scene/Room/Object。移行後の `world-object.js` は個体識別・寿命、`entity/` はThree.js・DOM非依存の論理状態と規則の実行 | 既存World全体のID・座標・状態・寿命の統一契約とLocal/Remote実行境界は未完成 |
-| Plugin | `src/plugins.js`：登録、Hook/Filter/Guard/Wrap、依存順、setup、Unload・取り消し、診断（`host.diagnostics()`）。contextは担当API（ui/render/input/player）へ整理済み。`src/plugin-group.js`：PluginGroup Manifest検証、依存解決、共有Plugin参照数、導入失敗時Rollback、Group単位のUninstall | 名前とpayload、実行Scope、Provider契約、資源追跡・例外隔離・非信頼コードの扱いが部分的。PluginGroupは解決済みのローカルPlugin実体を管理する段階で、配布元・署名・Version選択・更新UIは未実装 |
+| Plugin | `src/plugins.js`：登録、Hook/Filter/Guard/Wrap、依存順、setup、Unload・取り消し、診断（`host.diagnostics()`）。contextは担当API（ui/render/input/player）へ整理済み。`src/plugin-group.js`：PluginGroup Manifest検証、依存解決、共有Plugin参照数、導入失敗時Rollback、Group単位のUninstall | 名前とpayload、実行Scope、Provider契約、資源追跡・例外隔離・非信頼コードの扱いが部分的。PluginGroupはメンバーを個別に無効化できる。解決済みのローカルPlugin実体を管理する段階で、配布元・署名・Version選択・更新UIは未実装 |
 | 空間・移動 | `src/player/{character,movement,spatial,sitting}.js` と移行後の `src/physics/{collision,collider-query}.js`：歩行・衝突・階段・着席・Surface Query・線分問い合わせ、人とAIで共有するCharacter | 共通の論理Collider/Transform正本、異なる形状・床・到達性の適合試験、物理方式の比較実測 |
 | 操作 | `src/interaction/{actions,geometry,interaction-reach}.js` と `src/player/player-interaction.js`：代表点・明示Shape・距離・自動接近、各種操作登録。移行後は基本遮蔽を候補・接近・実行で確認 | 全対象共通の操作面、形状の所有関係、経路・寿命・Authority再検証は未完成。Shapeは一部対象に導入済み |
 | 遷移 | `src/plugins/portal/`（`destinationRef`でDestination解決、失敗時は留まって理由通知）、`sample/navigation.js`（場所メニュー/再スポーン）、sample-worldのゲート到着登録 | 準備/確定/取消の共通化は場所メニュー側のみ。直接World間Handoff/Federationは別課題 |
-| 状態・同期 | 共有する物の標準は `context.entities`（`src/world/entity/`、[プラグインAPI](../plugin-api.md#共有する物)）。全機能を移行済み。`context.shared` と共有のロックは削除済み。ゲーム（night-hotel、which-shoji）はホストが進行を計算し、`SharedGame`（`EntityObject` の派生）で進行と操作を共有する。途中での追加・削除・複製と、物のまとまりに対応する。参加者に見せない状態は `secret` と `reveal` で扱う。`WorldRuntime` は廃止した | 再接続時の扱い、Host本人に対する秘匿は未対応 |
+| 状態・同期 | 共有する物の標準は `context.entities`（`src/world/entity/`、[プラグインAPI](../plugin-api.md#共有する物)）。全機能を移行済み。`context.shared` と共有のロックは削除済み。ゲーム（night-hotel、which-shoji）はホストが進行を計算し、`SharedGame`（`EntityObject` の派生）で進行と操作を共有する。途中での追加・削除・複製と、物のまとまりに対応する。参加者に見せない状態は `secret` と `reveal` で扱う。`WorldRuntime` は廃止した | 再接続時の扱いは未対応。Host本人に対する秘匿は、P2Pの方式では実現できない（[適用範囲](../world-runtime.md#参加者との共有)） |
 | 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot、`world-snapshot.js` schema v3（`entities.save()` の内容） | 基準WorldのIndexedDB Save/Export/Importは、増減する物とまとまりを含めHeadless Chromeで合格。実機は未検証 |
 | P2P | `@metaroom/p2p` とmultiplayer Plugin：接続・参加者・アバター・共有する物の通信路 | 単一Hostでのv2 WorldAction適合、状態の復元、Host終了方針、通信劣化時の比較実測が必要。Remote Runtime、Sub-Hostは未実装 |
 | Avatar | `src/avatar/`：複数形式ロード、Pose/表情、デフォルトAvatar、個別共有 | Format Providerと論理Avatar/Colliderの境界、入力上限・Placeholder・共通異常処理の整理。全形式の完全互換は未確立 |
 | UI・入力 | `src/ui/`、`src/input/`、ゲームPlugin：共通メニュー・Prompt・画面・タッチ/キーボード等 | UI Host/Provider、所有者、置換/解除、Focus/タッチキャンセル、World/Platform境界の統一は未完成 |
-| Presentation | `src/app.js`、`src/canvas-texture.js`、shader-readiness等：描画・品質調整・起動/部屋準備、復帰補修。Client / Player / Plugin / Scheduler / UIの `dispose()` 経路を追加 | GPU資源世代・CPUソース・論理State・Scopeの契約、Canvas/WebGL復元時の実機計測、一律の資源予算、全Pluginの資源解放適合は未完成 |
-| コンテンツ/制作 | npm exports、World/Pluginのサンプル（`examples/minimal-world`）、script版（版URL付き）、既存Asset Loader、独立p2p/avatar Library。公開API安定性区分（`src/api-stability.js`）とManifest・Version適合検査 | `examples/minimal-world` が公開入口のみ（`metaroom/world` / `metaroom/plugin-host`）を使う固定fixtureで、内部importの混入はテストで弾く。A9の再試験、配布時の署名・更新UIは未実施・未実装 |
+| Presentation | `src/app.js`、`src/frame-loop.js`、`src/canvas-texture.js`、shader-readiness等：描画・品質調整・起動/部屋準備、復帰補修。Client / Player / Plugin / Scheduler / UIの `dispose()` 経路を追加 | GPU資源世代・CPUソース・論理State・Scopeの契約、Canvas/WebGL復元時の実機計測、一律の資源予算、全Pluginの資源解放適合は未完成 |
+| コンテンツ/制作 | npm exports、World/Pluginのサンプル（`examples/minimal-world`）、script版（版URL付き）、既存Asset Loader、独立p2p/avatar Library。公開API安定性区分（`src/api-stability.js`）、公開するファイルの明示（`package.json` の `exports`）とManifest・Version適合検査 | `examples/minimal-world` が公開入口のみ（`metaroom/world` / `metaroom/plugin-host`）を使う固定fixtureで、内部importの混入はテストで弾く。A9の再試験、配布時の署名・更新UIは未実施・未実装 |
 | AI | sampleのMetAI、共通Characterやゲーム別ロジック | AIは実行時機能として任意。制作支援向け機械可読API・World Inspector、外部AIに依存しない制作試験は未完成 |
 
-参照: [現行API](../plugin-api.md)、[現行Runtime](../world-runtime.md)、[実装設計レビュー](../design-review-and-history.md)。これらは現行の証拠であり、採用するv2方式ではない。
+参照: [現行API](../plugin-api.md)、[現行Runtime](../world-runtime.md)。これらは現行の証拠であり、採用するv2方式ではない。
 
 ## 検証の現状
 

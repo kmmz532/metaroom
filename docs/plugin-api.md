@@ -1135,7 +1135,7 @@ class CardTableView extends ObjectView {
 - 抽選には `this.world.secretRandom()` を使用する。`this.world.random()` は種を全員で共有するため、結果を予想できる。
 - Hostの `save()` は `secret` を含む。保存内容を参加者へ渡さない。
 - Hostが退出すると `secret` は失われる。`secret` を使用する物は、最初の `state` に戻る。
-- Host本人には秘匿できない。物の位置と存在、配布するコードに書いた値も秘匿できない。
+- Host本人には秘匿できない（[共有方式の適用範囲](world-runtime.md#参加者との共有)）。物の位置と存在、配布するコードに書いた値も秘匿できない。
 
 ## command プラグイン
 

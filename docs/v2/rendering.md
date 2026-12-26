@@ -21,7 +21,7 @@
 
 ## 現行実装で確認したこと
 
-- `src/app.js` は `createRenderLoop()` を通じて `renderer.setAnimationLoop()` を制御する。`createRenderPacer()` は稼働中のフレームレート調整を担当し、`createRenderLoop()` は完全な停止・再開を担当する。
+- `src/frame-loop.js` は `createRenderLoop()` を通じて `renderer.setAnimationLoop()` を制御する。`createRenderPacer()` は稼働中のフレームレート調整を担当し、`createRenderLoop()` は完全な停止・再開を担当する。
 - 描画対象フレームでは `update(dt)`、`frame` Hook、`render:frame` を実行する。`frame`・`player:before-update`・`player:update`・`player:render` のHookは `active()` で継続要否を明示できる。省略された旧Hookは安全のため継続扱いとなる。
 - `src/simulation-clock.js` は描画とは別のタイマーで `simulation:tick` を発火する。Multiplayer Pluginのネットワーク更新に加え、Gamepad Pluginの入力ポーリングもこのHookで行う。ゲームパッドが接続されているだけでは描画Leaseを保持せず、スティック入力がある間だけ `gamepad-input` Leaseで描画を継続する。
 - `extrapack/src/plugins/which-shoji/index.js` は、プレイ中・ドア遷移中・失敗演出中など、実際に更新が必要な間だけフレームHookを活動状態にする。部屋にいるだけでLoopを維持しない。

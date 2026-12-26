@@ -2,7 +2,7 @@
 
 ## この文書の読み方
 
-この文書は **現在の実装** を説明する。将来の World Runtime 構想は [world-runtime.md](world-runtime.md)、オブジェクトの分類と抽象化の判断基準は [object-model.md](object-model.md)、状態の所有者・空間境界・Git 履歴に基づく改善点は [design-review-and-history.md](design-review-and-history.md) を参照。
+この文書は **現在の実装** を説明する。将来の構成は [v2 のアーキテクチャ](v2/architecture.md)、オブジェクトの分類は [object-model.md](object-model.md) を参照。
 
 オブジェクト階層は確定で実装済みである: `WorldObject > StaticObject / EntityObject > AvatarEntity`。例外の土台を作らない。`LocalWorldServer` など未導入の概念を実装済みであるかのように当てはめない。
 
@@ -113,7 +113,7 @@ Three.js の Scene / Object3D は現在のワールド構築と表示の中心�
 
 ## 将来の設計文書
 
-- [world-runtime.md](world-runtime.md)：Local / Remote の実行境界、P2P の位置付け、プロトコルと移行方針。
+- [world-runtime.md](world-runtime.md)：画面なしの実行と、共有方式の適用範囲。
 - [object-model.md](object-model.md)：確定したオブジェクト階層（WorldObject > StaticObject / EntityObject > AvatarEntity）、Interface・Component の導入基準。
 
 将来構想と現状実装を混同せず、既存機能を壊さない段階的な移行を前提とする。

@@ -48,9 +48,8 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 | [rendering-optimizations.md](rendering-optimizations.md) | 現行の軽量化実装、Three.js標準機能、未実装候補の棚卸し |
 | [replication-and-presentation.md](replication-and-presentation.md) | State同期、アニメーション、Seed、パーツ状態 |
 | [world-navigation.md](world-navigation.md) | Portal、World間接続、Gateway、Federation |
-| [source-layout.md](source-layout.md) | `src/` の責務別構成と移行案 |
+| [source-layout.md](source-layout.md) | `src/` の構成、依存の向き、公開する入口 |
 | [catalog.md](catalog.md) | 規模・Hook・取得量の計測結果 |
-| [context-inventory.md](context-inventory.md) | Pluginに渡す `context` の項目と安定性 |
 
 ## Research
 
@@ -61,6 +60,5 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 - [現行アーキテクチャ](../architecture.md)
 - [現行Object Model](../object-model.md)
 - [現行World Runtime](../world-runtime.md)
-- [Git履歴・状態所有者・性能のレビュー](../design-review-and-history.md)
 
 これらは現行実装の記録であり、v2仕様の正本ではない。

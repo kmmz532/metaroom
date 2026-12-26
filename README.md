@@ -13,7 +13,7 @@ Metaroomが目指す方向や将来の設計案は [v2設計資料](docs/v2/READ
 - ビルドなしで始める場合: [examples/script-tag](examples/script-tag/README.md) — HTMLをダブルクリックで開ける例
 - npm版で始める場合: [examples/minimal-world](examples/minimal-world/README.md) — コピーして `npm install` で起動できる雛形
 
-物・部屋・出入口の作り方は [プラグインAPI](docs/plugin-api.md)、画面なしの実行と拒否の理由は [World Runtime](docs/world-runtime.md) の「現在使える公開入口」に記載する。
+物・部屋・出入口の作り方は [プラグインAPI](docs/plugin-api.md)、画面なしの実行と拒否の理由は [World Runtime](docs/world-runtime.md) の「公開入口」に記載する。
 
 ## 主な機能
 
