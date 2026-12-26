@@ -239,24 +239,31 @@ export function buildLayout({ x, z, box, material }) {
       ridge.rotation.z = -side * 0.22;
     }
   }
-  // Open clerestory frames distinguish the learning wing without enclosing
-  // the camera or introducing overhead collision surfaces. Keep the central
-  // sky aperture clear and leave the mezzanine in the other wing untouched.
+  // Give each learning gallery a different open clerestory silhouette.
+  // The central sky aperture remains unobstructed; no new collision surfaces.
   const canopy = material(0x405b61);
-  for (const id of ['I', 'J', 'K', 'L']) {
+  const galleryFrames = [
+    { id: 'I', height: 3.10, halfX: 5.55, halfZ: 5.55, depth: 0.22, color: canopy },
+    { id: 'J', height: 3.30, halfX: 5.55, halfZ: 5.55, depth: 0.32, color: material(0x58634f) },
+    { id: 'K', height: 3.50, halfX: 5.55, halfZ: 5.55, depth: 0.16, color: material(0x465d75) },
+    { id: 'L', height: 3.10, halfX: 5.55, halfZ: 5.55, depth: 0.22, color: canopy }
+  ];
+  for (const { id, height, halfX, halfZ, depth, color } of galleryFrames) {
     const room = ROOMS[id];
     for (const side of [-1, 1]) {
-      box(room.x + side * 5.55, 3.10, room.z, 0.22, 0.20, 11.2, canopy);
-      box(room.x, 3.10, room.z + side * 5.55, 11.2, 0.20, 0.22, canopy);
-    }
-  }
-  // Shallow brass reveals turn the learning wing's open frames into
-  // recognizable skylight apertures without adding a roof or floor obstacles.
-  for (const id of ['I', 'J', 'K', 'L']) {
-    const room = ROOMS[id];
-    for (const side of [-1, 1]) {
-      box(room.x + side * 5.43, 3.10, room.z, 0.025, 0.08, 10.86, brass);
-      box(room.x, 3.10, room.z + side * 5.43, 10.86, 0.08, 0.025, brass);
+      box(room.x + side * halfX, height, room.z, depth, 0.20, 2 * halfZ + depth, color);
+      box(room.x, height, room.z + side * halfZ, 2 * halfX - depth, 0.20, depth, color);
+      // Raised frames need a visible connection to the wall below.
+      if (height > 3.10) {
+        for (const end of [-1, 1]) {
+          box(room.x + side * halfX, (3 + height - 0.1) / 2,
+            room.z + end * halfZ, depth, height - 3.1, depth, color);
+        }
+      }
+      const revealX = halfX - depth / 2 - 0.013;
+      const revealZ = halfZ - depth / 2 - 0.013;
+      box(room.x + side * revealX, height, room.z, 0.025, 0.08, 2 * revealZ, brass);
+      box(room.x, height, room.z + side * revealZ, 2 * revealX, 0.08, 0.025, brass);
     }
   }
   // Room L becomes a sheltered loggia: open the view above the solid
