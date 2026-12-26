@@ -96,14 +96,24 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
   // 物の表示を始める。取り除く関数を返す
   function show(id, object, { view = null, parent = scene, label = '', prompts = true, onChange = null, type, collider } = {}) {
     if (collider !== undefined) object.setCollider(collider);
-    placed.set(id, { object, view, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
-      offCollider: entityCollider(object),
-      seen: onChange && type === undefined ? stateText(object) : null });
-    if (view) {
-      parent.add(view);
-      view.position.copy(object.position);
-      parent.worldToLocal(view.position);
-      view.rotation.y = object.yaw;
+    const entry = { object, view, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
+      offCollider: null,
+      seen: onChange && type === undefined ? stateText(object) : null };
+    try {
+      if (view) {
+        if (!parent?.add || typeof parent.worldToLocal !== 'function')
+          throw new Error(`entities.place('${id}'): view の parent は THREE の Group / Scene にしてください`);
+        parent.add(view);
+        view.position.copy(object.position);
+        parent.worldToLocal(view.position);
+        view.rotation.y = object.yaw;
+      }
+      entry.offCollider = entityCollider(object);
+      placed.set(id, entry);
+    } catch (error) {
+      entry.offCollider?.();
+      view?.removeFromParent?.();
+      throw error;
     }
     invalidate();
   }
@@ -258,7 +268,12 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       checkOptions(`entities.place('${id}')`, unknown);
       syncRole();
       world.add(id, object, { position, yaw, state });
-      show(id, object, { view, parent, label, prompts, onChange, collider });
+      try {
+        show(id, object, { view, parent, label, prompts, onChange, collider });
+      } catch (error) {
+        world.unplace(id);
+        throw error;
+      }
       session.refresh?.();
       return () => {
         if (placed.get(id)?.object !== object) return;
