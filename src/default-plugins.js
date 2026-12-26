@@ -12,7 +12,7 @@
 //     標準の足音と効果音は、script版の入口が素材として渡す）
 //   - 引数なしで正しく動く。設定が要るものは plugins.options で渡せる
 //
-// photo・avatar-loader・multiplayer は context.player が要るため、createMetaroom の時点では入れず
+// photo・avatar-loader・vr・multiplayer は context.player が要るため、createMetaroom の時点では入れず
 // createPlayer の直後に入れる（afterPlayer）。それまでは pending として見える。
 
 export const DEFAULT_PLUGIN_IDS = Object.freeze([
@@ -29,6 +29,7 @@ export const DEFAULT_PLUGIN_IDS = Object.freeze([
   'stairs',
   'photo',
   'avatar-loader',
+  'vr',
   'multiplayer'
 ]);
 

@@ -141,9 +141,10 @@ Core自体はプラグイン0個でも動く土台のままで、npm版・sample
 | `stairs` | 階段の生成API（`addStairs`）と階段アニメーション（勾配で足の振り上げ・前傾） | `createMetaroom` |
 | `photo` | 写真モードへの入口（右下の「写真」ボタン） | `createPlayer` の直後 |
 | `avatar-loader` | アバター読み込み（モデル読込・フォルダ・衣装切替・標準に戻す・名前・ドロップ読み込み） | `createPlayer` の直後 |
+| `vr` | VR（WebXR）の表示と入力。対応した環境でだけ、設定画面に「VR」を出す | `createPlayer` の直後 |
 | `multiplayer` | ルーム作成・参加、参加者表示、共有する物の配信（topbarにボタン） | `createPlayer` の直後 |
 
-`photo`・`avatar-loader`・`multiplayer` はプレイヤーが要るので `createPlayer`（または
+`photo`・`avatar-loader`・`vr`・`multiplayer` はプレイヤーが要るので `createPlayer`（または
 `playerControlPlugin`）の直後に入る。入るまでは
 `app.pendingDefaultPlugins` に出る。共有する物（`context.entities`）は
 この既定の `multiplayer` が参加者へ同期するので、URLプラグイン側で
@@ -242,7 +243,7 @@ export default function myPlugin(options = {}) {
 
 `manifest` はURLプラグインには要らない（書いてもよい）。
 `manifest.metaroomApi` の版（`^2.0.0` 等）はプラグインAPIの版で、
-script版の配布物の版（`Metaroom.VERSION`、現在 `0.0.4`）とは別の番号。
+script版の配布物の版（`Metaroom.VERSION`、現在 `0.0.5`）とは別の番号。
 
 安全面の注意:
 
@@ -500,9 +501,9 @@ HTMLに `btn-view` 要素を書く必要はない（既にあればそれを使�
 
 - `https://kmmz.jp/metaroom/metaroom.min.js` … ルート。常に最新
 - `https://kmmz.jp/metaroom/latest/metaroom.min.js` … 最新であることを明示
-- `https://kmmz.jp/metaroom/0.0.4/metaroom.min.js` … 版番号で固定。公開後に内容は変わらない
+- `https://kmmz.jp/metaroom/0.0.5/metaroom.min.js` … 版番号で固定。公開後に内容は変わらない
 - 軽い版も同じ並び（`metaroom-core.min.js` / `latest/metaroom-core.min.js` /
-  `0.0.4/metaroom-core.min.js`）
+  `0.0.5/metaroom-core.min.js`）
   （番号は `package.json` の `version`。現在の版は `Metaroom.VERSION` で確認できる）
 
 公開中のページでは版を固定する。ルートと `latest/` は `main` への変更のたびに更新され、
@@ -522,7 +523,7 @@ HTMLに `btn-view` 要素を書く必要はない（既にあればそれを使�
    （テストが `package.json` と `VERSION` の食い違いを検出する）。
 2. その変更を `main` に入れる。
 3. そのコミットに `v<版番号>` の git tag を付けて push する
-   （例: `git tag v0.0.4 && git push origin v0.0.4`）。
+   （例: `git tag v0.0.5 && git push origin v0.0.5`）。
    tag は後から動かさない。直しが要る場合は次の版番号を上げる。
 4. tag を push すると GitHub Actions（`.github/workflows/release.yml`）が
    tag と `package.json` / `src/version.js` の版番号が揃っているか確かめ、
@@ -533,7 +534,7 @@ HTMLに `btn-view` 要素を書く必要はない（既にあればそれを使�
 `Metaroom.COMMIT`（ビルドしたコミットハッシュ。開発時は `dev`）、
 `Metaroom.VERSION_INFO` と `app.config`（どちらも `{ version, commit, label }`）。
 表示用ラベルは `Metaroom.VERSION_LABEL` / `app.config.label` で、
-`v0.0.4 (36b46a61)` の形（コミットハッシュは先頭8文字）。
+`v0.0.5 (36b46a61)` の形（コミットハッシュは先頭8文字）。
 
 版番号フォルダには、GitHub Releaseで公開した版だけを置く。公開後に `main` を変更しても内容は変わらない。
 ルートと `latest/` は常時最新で、tag の有無によらず更新される。

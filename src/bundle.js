@@ -48,6 +48,7 @@ import menu from './plugins/menu/index.js';
 import audio from './plugins/audio/index.js';
 import avatarLoader from './plugins/avatar-loader/index.js';
 import stairs from './plugins/stairs/index.js';
+import vr from './plugins/vr/index.js';
 import * as avatarCustomize from './plugins/avatar-customize/index.js';
 import * as avatarCustomizeDialog from './plugins/avatar-customize/dialog.js';
 import * as emoteCustomize from './plugins/emote-customize/index.js';
@@ -95,6 +96,7 @@ function defaultDefinitions() {
     { id: 'stairs', create: (options) => stairs(options) },
     { id: 'photo', afterPlayer: true, create: (options) => photo(options) },
     { id: 'avatar-loader', afterPlayer: true, create: (options) => avatarLoader(options) },
+    { id: 'vr', afterPlayer: true, create: (options) => vr(options) },
     {
       id: 'multiplayer',
       lang: multiplayerLang,
