@@ -119,15 +119,20 @@ test('操作名の重複とメソッドの書き忘れは、置いた時点で�
   class Missing extends EntityObject { static actions = { open: {} }; }
   assert.throws(() => quietWorld().add('a', new TwinLamp()), /重複/);
   assert.throws(() => quietWorld().add('b', new Missing()), /メソッド/);
+  class LifecycleCollision extends EntityObject {
+    static actions = { attach: {} };
+    attach() {}
+  }
+  assert.throws(() => quietWorld().add('c', new LifecycleCollision()), /Core APIのため予約されています/);
 });
 
 test('EntityのRoom所属は保存され、親子グループごと移動し、別Roomの操作を拒否する', () => {
   class Carrier extends EntityObject {
     static actions = {
-      attach: { accepts: (id) => typeof id === 'string' },
+      groupChild: { accepts: (id) => typeof id === 'string' },
       transfer: {}
     };
-    attach(_player, id) { this.world.object(id).attachTo(this); }
+    groupChild(_player, id) { this.world.object(id).attachTo(this); }
     transfer() { this.room = 'lobby'; }
   }
 
@@ -144,7 +149,7 @@ test('EntityのRoom所属は保存され、親子グループごと移動し、�
   assert.equal(world.perform('p', { id: 'carrier', name: 'transfer' }).reason, 'object.wrong-room');
 
   world.join('p', pose('hall'));
-  assert.equal(world.perform('p', { id: 'carrier', name: 'attach', value: 'child' }).ok, true);
+  assert.equal(world.perform('p', { id: 'carrier', name: 'groupChild', value: 'child' }).ok, true);
   assert.equal(child.parent, carrier);
   assert.throws(() => { carrier.room = 'lobby'; }, /ルールの外/);
   assert.equal(world.perform('p', { id: 'carrier', name: 'transfer' }).ok, true);
