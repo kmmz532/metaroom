@@ -72,9 +72,11 @@ export class Player {
 }
 
 const finite = (v) => v !== null && typeof v === 'object' && ['x', 'y', 'z'].every((axis) => Number.isFinite(v[axis]));
+const validRoom = (room) => room === null || room === undefined || validId(room);
 function fits(data, own) {
   return finite(data?.position) && finite(data.velocity) && Number.isFinite(data.yaw) &&
     data.type === own.type && (data.parent === undefined || typeof data.parent === 'string') &&
+    validRoom(data.room) &&
     (data.following === null || (typeof data.following?.player === 'string' && typeof data.following.point === 'string' &&
       ['right', 'up', 'forward'].every((key) => Number.isFinite(data.following[key])))) &&
     Array.isArray(data.states) && data.states.length === own.initial.length &&
@@ -82,11 +84,14 @@ function fits(data, own) {
       Object.keys(own.initial[i]).every((key) => Object.hasOwn(state, key)));
 }
 
-// ほかの物を通って自分に戻る親子関係は、たどる処理が終わらなくなる
+// 親子関係は循環・深さ超過だけでなく、Room境界をまたいでもいけない。
 export const parentsEnd = (objects, id) => {
   let depth = 0;
-  for (let at = objects[id]?.parent; at !== undefined; at = Object.hasOwn(objects, at) ? objects[at]?.parent : undefined)
+  const room = objects[id]?.room ?? null;
+  for (let at = objects[id]?.parent; at !== undefined; at = Object.hasOwn(objects, at) ? objects[at]?.parent : undefined) {
     if (++depth > MAX_DEPTH) return false;
+    if (Object.hasOwn(objects, at) && (objects[at]?.room ?? null) !== room) return false;
+  }
   return true;
 };
 // 増やした数。続きの番号を付けるため、足しても変わらない大きさを断る

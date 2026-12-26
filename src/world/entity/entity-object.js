@@ -85,6 +85,11 @@ export class EntityObject extends WorldObject {
     super(null, undefined);
   }
   get world() { return this.#world; }
+  // Entityの所属Roomは共有・保存されるWorldデータが正本。
+  // roomの変更は操作ルール内で行い、Host確定後に全員へ反映する。
+  get room() { return this.#world ? this.#world.roomOf(this) : null; }
+  set room(value) { this.#home.setRoom(this, value); }
+
   get #home() {
     if (!this.#world) throw new Error(`${this.constructor.name} は置かれていないか、取り除かれています`);
     return this.#world;
