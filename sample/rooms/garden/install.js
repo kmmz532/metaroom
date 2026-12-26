@@ -1,5 +1,6 @@
 // Registers the garden room with the app: meshes, room, daylight, equipment and interactions.
 // Placement lives here; the features themselves are plugins.
+import { stopEmote } from 'metaroom/avatar/pose.js';
 import ball from 'metaroom/plugins/ball';
 import daylight from 'metaroom/plugins/daylight';
 import mirror from 'metaroom/plugins/mirror';
@@ -208,7 +209,10 @@ export function installGarden(context, group) {
       if (picking && eatingTime >= 1.05) {
         picking = false;
         // Someone else may have taken the last apple first.
-        if (!holding()) setHeldAppleVisible(player, false);
+        if (!holding()) {
+          stopEmote(player.emote);
+          setHeldAppleVisible(player, false);
+        }
         else player.playEmote(APPLE_HOLD_ACTION_ID, createAppleHoldingAction(player), {});
       }
       if (returning && eatingTime >= 1.05) {

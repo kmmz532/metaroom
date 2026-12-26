@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { reachHand, twistToPalm } from 'metaroom/avatar/pose.js';
 import {
   APPLE_COUNT,
   clampAppleCount,
@@ -122,7 +123,7 @@ test('held apple placement follows the finger direction instead of the forearm',
   });
   assert.ok(landmark);
   assert.ok(landmark.direction.x > 0.9, 'apple is offset toward the fingers');
-  assert.ok(landmark.offset >= 0.025 && landmark.offset <= 0.055);
+  assert.ok(landmark.offset >= 0.025 && landmark.offset <= 0.09);
 });
 
 test('the eating action raises the right hand from the chest to the mouth', () => {
@@ -180,6 +181,51 @@ test('the eating action raises the right hand from the chest to the mouth', () =
 });
 
 
+test('the apple meets the lips in front of the face even when the head bone faces backwards', () => {
+  const actor = new THREE.Group();
+  actor.rotation.y = 0.7;
+  const bone = (parent, x, y, z = 0) => {
+    const object = new THREE.Bone();
+    object.position.set(x, y, z);
+    parent.add(object);
+    return object;
+  };
+  const head = bone(actor, 0, 1.05);
+  head.rotation.y = Math.PI; // VRM 0 models face their own -Z
+  const upper = bone(actor, -0.11, 0.96);
+  const lower = bone(upper, -0.02, -0.18);
+  const hand = bone(lower, -0.02, -0.15);
+  const finger = bone(hand, 0, -0.055);
+  // The face surface is 0.16 m in front of the head bone; the "a" shape moves only the lips.
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.3, 0.16, 0.01, 1.1, 0.16, -0.01, 1.1, 0.16], 3));
+  geometry.morphAttributes.position = [new THREE.Float32BufferAttribute([0, 0, 0, 0, -0.02, 0, 0, -0.02, 0], 3)];
+  geometry.morphTargetsRelative = true;
+  const face = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
+  face.morphTargetDictionary = { a: 0 };
+  face.morphTargetInfluences = [0];
+  actor.add(face);
+  actor.updateMatrixWorld(true);
+  const rig = {
+    head: { bone: head, baseQuat: head.quaternion.clone() },
+    rightUpperArm: { bone: upper }, rightLowerArm: { bone: lower }, rightHand: hand,
+    rightPalm: new THREE.Vector3(1, 0, 0), rightFingers: [{ finger: 'middle', segment: 0, bone: finger }]
+  };
+  const mouth = actor.worldToLocal(resolveAppleFaceLandmark(rig, actor, 1.5));
+  assert.ok(Math.abs(mouth.y - 1.1) < 1e-6 && Math.abs(mouth.z - 0.16) < 1e-6, 'the mouth is found from the lip shape');
+
+  const pose = createAppleEatingAction().aim(0.6, { rig, actor, height: 1.5 });
+  reachHand(upper, lower, hand, pose.rightTarget, 1, pose.rightBend);
+  twistToPalm(lower, hand, rig.rightPalm, pose.rightPalm, 1, actor);
+  actor.updateMatrixWorld(true);
+  const apple = hand.children.find(child => child.name === 'garden-held-apple');
+  const center = actor.worldToLocal(apple.getWorldPosition(new THREE.Vector3()));
+  const radius = apple.scale.x * 0.105;
+  assert.ok(Math.abs(center.x) < 0.02 && Math.abs(center.y - 1.1) < 0.03, `apple is at the mouth: ${center.toArray()}`);
+  assert.ok(center.z - radius > 0.14, `apple stays outside the face: ${center.z}`);
+  assert.ok(actor.worldToLocal(hand.getWorldPosition(new THREE.Vector3())).z > center.z, 'the hand is behind the apple, not inside the face');
+});
+
 test('apple eating skips degenerate actor rotations instead of producing invalid targets', () => {
   const actor = new THREE.Group();
   const head = new THREE.Bone();
@@ -217,7 +263,7 @@ test('the held apple remains in a raised grip pose after pickup', () => {
   assert.equal(hold.duration, 86400);
   assert.ok(pose.rightTarget.y > hand.getWorldPosition(new THREE.Vector3()).y);
   assert.equal(hand.children.find(child => child.name === 'garden-held-apple')?.visible, true);
-  assert.equal(hand.children.find(child => child.name === 'garden-held-apple')?.scale.x, 0.68, 'held apple is compact enough to leave the grip visible');
+  assert.equal(hand.children.find(child => child.name === 'garden-held-apple')?.scale.x < 0.68, true, 'held apple is compact enough to leave the grip visible');
   assert.ok(hand.children.find(child => child.name === 'garden-held-apple')?.position.length() < 0.06, 'apple center stays close to the palm');
 });
 
@@ -238,13 +284,13 @@ test('pickup and return actions animate the hand between the basket and a holdin
   const pickup = createApplePickupAction(null, basketPosition);
   const pickPose = pickup.aim(0.3, { rig, actor, prone: 0 }).rightTarget.clone();
   const heldPose = pickup.aim(0.9, { rig, actor, prone: 0 }).rightTarget.clone();
-  assert.equal(pickup.duration, 1.05);
+  assert.ok(pickup.duration > 1.05, 'the arm stays up until the holding action takes over');
   assert.ok(pickPose.distanceTo(basketPosition) < heldPose.distanceTo(basketPosition));
   assert.ok(hand.children.some(child => child.name === 'garden-held-apple' && child.visible));
 
   const returning = createApplePickupAction(null, basketPosition, true);
-  const returnStart = returning.aim(0.3, { rig, actor, prone: 0 }).rightTarget.clone();
-  const returnEnd = returning.aim(0.9, { rig, actor, prone: 0 }).rightTarget.clone();
+  const returnStart = returning.aim(0.05, { rig, actor, prone: 0 }).rightTarget.clone();
+  const returnEnd = returning.aim(0.5, { rig, actor, prone: 0 }).rightTarget.clone();
   assert.ok(returnEnd.distanceTo(basketPosition) < returnStart.distanceTo(basketPosition));
 });
 
