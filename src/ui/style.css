@@ -1006,8 +1006,8 @@ body.radial-open #top-bar-handle {
   }
 }
 
-/* 狭い画面では「操作」ボタンも同じ並びに入れ、ファイル名と同じ行の右端に置く */
-#btn-toggle-help {
+/* 狭い画面では右側のボタンも同じ並びに入れ、まとめて右端に置く */
+.toolbar:last-child > .btn:first-child {
   margin-left: auto;
 }
 @media (max-width: 639px) {
