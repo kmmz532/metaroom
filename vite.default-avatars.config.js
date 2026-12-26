@@ -3,14 +3,15 @@
 // デフォルトVRM（sample/avatars/*.vrm）も avatars/<id>.vrm として同じ
 // 出力先へコピーし、安定したURLで配信する。
 //   npm run bundle:build   → dist-bundle/metaroom-default-avatars.min.js + avatars/
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { compactVrm } from './src/vite/compact-vrm.js';
 
 const avatarsDir = fileURLToPath(new URL('./sample/avatars/', import.meta.url));
 
-// sample/avatars/ の VRM と一覧・ライセンスを、出力先の avatars/ へそのまま置く
+// sample/avatars/ の VRM（頂点の値を丸めたもの）と一覧・ライセンスを、出力先の avatars/ へ置く
 function copyDefaultAvatars() {
   let outDir = 'dist-bundle';
   return {
@@ -23,7 +24,8 @@ function copyDefaultAvatars() {
       const dest = join(outDir, 'avatars');
       mkdirSync(dest, { recursive: true });
       for (const file of readdirSync(avatarsDir)) {
-        if (/\.vrm$/i.test(file) || file === 'avatars.json' || file === 'LICENSE')
+        if (/\.vrm$/i.test(file)) writeFileSync(join(dest, file), compactVrm(readFileSync(join(avatarsDir, file))));
+        else if (file === 'avatars.json' || file === 'LICENSE')
           copyFileSync(join(avatarsDir, file), join(dest, file));
       }
     }

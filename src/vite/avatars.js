@@ -9,6 +9,7 @@
 // avatars.json に書いた順に並べ、書いていない VRM はファイル名の順で後に続ける。先頭が初期のアバターになる
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { compactVrm } from './compact-vrm.js';
 
 const ID = 'virtual:metaroom-avatars';
 const RESOLVED = `\0${ID}`;
@@ -57,12 +58,15 @@ export function listAvatars(dir) {
 }
 
 // dir: VRM を置くフォルダー（既定 avatars）
-export function metaroomAvatars({ dir = 'avatars' } = {}) {
+// compact: ビルドした VRM の頂点の値の端数を丸め、転送量を減らす（compact-vrm.js。既定 false）
+export function metaroomAvatars({ dir = 'avatars', compact = false } = {}) {
   let base = '';
+  let building = false;
   return {
     name: 'metaroom-avatars',
     configResolved(config) {
       base = resolve(config.root, dir);
+      building = config.command === 'build';
     },
     // 開発中に VRM や avatars.json を加える・消す・書き換えると、一覧を作り直す
     configureServer(server) {
@@ -83,6 +87,14 @@ export function metaroomAvatars({ dir = 'avatars' } = {}) {
     load(id) {
       if (id !== RESOLVED) return null;
       const avatars = listAvatars(base);
+      if (compact && building) {
+        const items = avatars.map(({ file, ...avatar }) => {
+          this.addWatchFile(file);
+          const ref = this.emitFile({ type: 'asset', name: basename(file), source: compactVrm(readFileSync(file)) });
+          return `  { ...${JSON.stringify(avatar)}, url: import.meta.ROLLUP_FILE_URL_${ref} }`;
+        });
+        return `export default [\n${items.join(',\n')}\n];\n`;
+      }
       const imports = avatars.map(
         ({ file }, i) => `import a${i} from ${JSON.stringify(`${file.replace(/\\/g, '/')}?url`)};`
       );

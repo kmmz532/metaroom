@@ -440,7 +440,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 `metaroom-default-avatars.min.js`（`MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS`）
 から取得する。
 
-アプリの `avatars/` に置いた VRM は、Vite のプラグイン `metaroomAvatars({ dir })`（`metaroom/vite/avatars.js`。`dir` の既定は `avatars`）が検出し、仮想モジュール `virtual:metaroom-avatars`（`[{ id, name, height, url }]`）として返す。`createPlayer` の `avatar.defaultModels` に渡すと、アクションメニューの「アバター」で選択できる。
+アプリの `avatars/` に置いた VRM は、Vite のプラグイン `metaroomAvatars({ dir })`（`metaroom/vite/avatars.js`。`dir` の既定は `avatars`）が検出し、仮想モジュール `virtual:metaroom-avatars`（`[{ id, name, height, url }]`）として返す。`createPlayer` の `avatar.defaultModels` に渡すと、アクションメニューの「アバター」で選択できる。`compact: true` を指定すると、ビルド時に頂点の値の端数を丸め、圧縮配信時の転送量を減らす（元のファイルは変更しない）。
 
 ```js
 // vite.config.js
