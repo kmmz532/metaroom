@@ -6,7 +6,7 @@
 //   play(screenId, url): 再生する。URL が使えなければ false を返す
 //   stop(screenId): 止めて画面を戻す
 import * as THREE from 'three';
-import { createScreenBrowser } from '../monitor/browser.js';
+import { createScreenBrowser } from './browser.js';
 import { mediaSource } from './media-source.js';
 import { playbackState, positionAt, sharedSource, SharedVideo } from './shared-video.js';
 import { createFollower, nativeControls, niconicoControls, youtubeControls } from './media-controls.js';

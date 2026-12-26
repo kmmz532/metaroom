@@ -1,4 +1,4 @@
-// avatar-loader プラグインの読み込み本体（VRM / GLB / FBX / MMD / ZIP / UnityPackage）と、表示中のアバターの状態。
+// アバターの読み込み（VRM / GLB / FBX / MMD / ZIP / UnityPackage）と、表示中のアバターの状態。
 // 画面の部品（ボタンなど）は持たず、状態が変わると onChange で知らせる。
 //
 //   createAvatarLoader({ scene, camera, renderer, parent, t, showToast, debugLog, debug, session, fflate, defaultModels, choiceKey, customValue, onCustomize, onChange })
@@ -11,8 +11,8 @@
 //
 // 戻り値の root・vrm・bones などは、表示中のアバターの状態を返すゲッター
 import * as THREE from 'three';
-import { compileSample, shaderSamples } from '../../shader-readiness.js';
-import { settlePrograms } from '../../shader-warmup.js';
+import { compileSample, shaderSamples } from '../shader-readiness.js';
+import { settlePrograms } from '../shader-warmup.js';
 import { avatarContext } from '@metaroom/avatar/avatar-context.js';
 import { setupNaturalPoseAndBones } from '@metaroom/avatar/avatar-bones.js';
 import {
@@ -25,31 +25,31 @@ import {
   recordHipHeight
 } from '@metaroom/avatar/avatar-convert.js';
 import { collectExpressions } from '@metaroom/avatar/avatar-expression-state.js';
-import '../../avatar/face-effects.js';
+import './face-effects.js';
 import { extractAvatarFiles } from '@metaroom/avatar/avatar-files.js';
 import {
   applyBlendShapeDefaults,
   pruneMorphTargets
 } from '@metaroom/avatar/avatar-mesh.js';
 import { captureSharedRestPose } from '@metaroom/avatar/avatar-shared-rig.js';
-import { annotateSharedGaze } from '../../avatar/shared-gaze.js';
+import { annotateSharedGaze } from './shared-gaze.js';
 import { stabilizeVrmSprings } from '@metaroom/avatar/avatar-springs.js';
-import { createOverheadAnchor } from '../../avatar/overhead-anchor.js';
+import { createOverheadAnchor } from './overhead-anchor.js';
 import {
   createAvatarTextures,
   materialsOf,
   waitForTextures
 } from '@metaroom/avatar/avatar-textures.js';
 import { useFloatJoints } from '@metaroom/avatar/avatar-joints.js';
-import { carriedFrom, carryLater, carryValue } from '../../carry.js';
-import { loadPref, savePref } from '../../prefs.js';
-import { clampAvatarHeightScale, scaledAvatarHeight } from '../../avatar/avatar-height.js';
-import { createLoadingPanel, createStopwatch, nextFrame } from '../../ui/loading-panel.js';
-import { bindFileInputs } from '../../ui/file-drop.js';
-import { createAvatarSession } from '../../avatar/avatar-session.js';
-import { createDefaultAvatars, fitAvatar } from '../../avatar/default-avatars.js';
-import { parseAvatarModel } from '../../avatar/avatar-model-parser.js';
-import { prepareAvatarFiles } from '../../avatar/avatar-file-preparation.js';
+import { carriedFrom, carryLater, carryValue } from '../carry.js';
+import { loadPref, savePref } from '../prefs.js';
+import { clampAvatarHeightScale, scaledAvatarHeight } from './avatar-height.js';
+import { createLoadingPanel, createStopwatch, nextFrame } from '../ui/loading-panel.js';
+import { bindFileInputs } from '../ui/file-drop.js';
+import { createAvatarSession } from './avatar-session.js';
+import { createDefaultAvatars, fitAvatar } from './default-avatars.js';
+import { parseAvatarModel } from './avatar-model-parser.js';
+import { prepareAvatarFiles } from './avatar-file-preparation.js';
 import { VRMUtils } from '@pixiv/three-vrm';
 
 const COMPILE_OBJECTS = 2; // 1フレームでシェーダーを作り始める物の数

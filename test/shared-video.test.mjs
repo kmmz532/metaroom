@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRoom } from './support/entity-room.mjs';
 import { playbackState, positionAt, sharedSource, SharedVideo, validPlayback } from '../src/plugins/video-player/shared-video.js';
-import { navigateScreenUrl } from '../src/plugins/monitor/browser.js';
+import { navigateScreenUrl } from '../src/plugins/video-player/browser.js';
 import { mediaSource } from '../src/plugins/video-player/media-source.js';
 import { createFollower, niconicoControls, youtubeControls } from '../src/plugins/video-player/media-controls.js';
 

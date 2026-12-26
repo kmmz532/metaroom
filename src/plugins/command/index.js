@@ -12,11 +12,8 @@ export default function command() {
     lang,
     setup(context) {
       context.defineRegistry('slash-command');
-      // Compatibility with plugins registered against the first chat command API.
-      context.defineRegistry('chat-command');
       const registry = context.registry('slash-command');
-      const legacy = context.registry('chat-command');
-      const list = () => Array.from(new Map([...legacy.entries(), ...registry.entries()]))
+      const list = () => registry.entries()
         .map(([id, definition]) => ({ ...definition, id }))
         .sort((a, b) => a.id.localeCompare(b.id));
       registerBuiltins(context, (id, def) => context.register('slash-command', id, def), list);

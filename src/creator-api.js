@@ -44,7 +44,6 @@
 //   // 操作は Interactable / addInteractable、座席は Seat / addSeat も同じ
 //
 // app.addBox / context.addBox の直下の関数形もそのまま使える。
-// 旧クラス形（第1引数に app / context を渡す形）も互換として残すが、新規は上の形。
 //
 // 音は audio プラグインの playSfx に一本化した（host.plugins.get('audio').playSfx(name, { volume, shared, at })）。
 // 細かい見た目が要る場合は今までどおり THREE を直接使ってよい。ここは入口を短くするためのもの。
@@ -53,8 +52,6 @@ import { colliderFromObject } from './world/collider.js';
 import { StaticObject, WorldObject } from './world/world-object.js';
 
 export { StaticObject };
-// 互換名。階層の正は StaticObject。次の版（0.1.0）で CreatorObject は消す
-export const CreatorObject = StaticObject;
 
 const SHAPE_KEYS = new Set([
   'size', 'width', 'height', 'depth', 'radius', 'radiusTop', 'radiusBottom',
@@ -300,27 +297,6 @@ function buildLight(options = {}) {
   };
 }
 
-// 旧クラス形の第1引数（app / context / objects 名前空間）を見分ける。
-// 新形のオプションや対象メッシュとは形が違うので、互換として受けられる。
-function isHost(value) {
-  return Boolean(value && typeof value === 'object' && (
-    typeof value.objects?.add === 'function' ||
-    typeof value.addBox === 'function' ||
-    typeof value.addText === 'function'
-  ));
-}
-
-function attachLegacy(target, host, label) {
-  const add = typeof host.objects?.add === 'function'
-    ? (obj) => host.objects.add(obj)
-    : typeof host.add === 'function'
-      ? (obj) => host.add(obj)
-      : null;
-  if (!add)
-    throw new Error(`${label}: app か context を渡す旧形は使えません。new ${label}({...}) で作って app.objects.add(...) してください`);
-  add(target);
-}
-
 function unwrapTarget(target) {
   return target instanceof StaticObject ? target.object : target;
 }
@@ -334,14 +310,10 @@ function unwrapTarget(target) {
 const SHAPE_BUILDERS = { box: buildBox, sphere: buildSphere, cylinder: buildCylinder, floor: buildFloor };
 
 export class ShapeObject extends StaticObject {
-  constructor(kind, args, label) {
+  constructor(kind, options, label) {
     const builder = SHAPE_BUILDERS[kind];
     if (!builder) throw new Error(`ShapeObject: 知らない形 ${kind}`);
-    const [first, second] = args;
-    const built = isHost(first)
-      ? { ...builder(second ?? {}), legacyHost: first, attachLegacy }
-      : builder(first ?? {});
-    super(built, label);
+    super(builder(options), label);
   }
 
   get mesh() { return this.object; }
@@ -358,28 +330,24 @@ export class ShapeObject extends StaticObject {
 }
 
 export class BoxObject extends ShapeObject {
-  constructor(...args) { super('box', args, 'BoxObject'); }
+  constructor(options = {}) { super('box', options, 'BoxObject'); }
 }
 
 export class SphereObject extends ShapeObject {
-  constructor(...args) { super('sphere', args, 'SphereObject'); }
+  constructor(options = {}) { super('sphere', options, 'SphereObject'); }
 }
 
 export class CylinderObject extends ShapeObject {
-  constructor(...args) { super('cylinder', args, 'CylinderObject'); }
+  constructor(options = {}) { super('cylinder', options, 'CylinderObject'); }
 }
 
 export class FloorObject extends ShapeObject {
-  constructor(...args) { super('floor', args, 'FloorObject'); }
+  constructor(options = {}) { super('floor', options, 'FloorObject'); }
 }
 
 export class TextObject extends StaticObject {
-  constructor(...args) {
-    const [first, second, third] = args;
-    const built = isHost(first)
-      ? { ...buildText(second, third ?? {}), legacyHost: first, attachLegacy }
-      : buildText(first, second ?? {});
-    super(built, 'TextObject');
+  constructor(text, options = {}) {
+    super(buildText(text, options), 'TextObject');
   }
 
   get mesh() { return this.object; }
@@ -394,12 +362,8 @@ export class TextObject extends StaticObject {
 }
 
 export class LightObject extends StaticObject {
-  constructor(...args) {
-    const [first, second] = args;
-    const built = isHost(first)
-      ? { ...buildLight(second ?? {}), legacyHost: first, attachLegacy }
-      : buildLight(first ?? {});
-    super(built, 'LightObject');
+  constructor(options = {}) {
+    super(buildLight(options), 'LightObject');
   }
 
   get light() { return this.object; }
@@ -423,7 +387,7 @@ export class LightObject extends StaticObject {
 // 自分で作った物への付属（当たり判定・操作・座席）。
 // 物と同じく、作って objects.add() で有効になり、remove() で外れる。
 class CreatorAttachment {
-  constructor(kind, target, spec, label, legacyHost) {
+  constructor(kind, target, spec, label) {
     this._kind = kind;
     this._target = target;
     this._mesh = unwrapTarget(target);
@@ -432,7 +396,6 @@ class CreatorAttachment {
     this._env = null;
     this._handle = null;
     this._disposed = false;
-    if (legacyHost) attachLegacy(this, legacyHost, label);
   }
 
   get added() { return this._env !== null; }
@@ -474,42 +437,32 @@ class CreatorAttachment {
   }
 }
 
-function parseAttachmentArgs(args) {
-  const [first, second, third] = args;
-  return isHost(first)
-    ? { legacyHost: first, target: second, options: third }
-    : { legacyHost: null, target: first, options: second };
-}
-
 export class Collider extends CreatorAttachment {
-  constructor(...args) {
-    const { legacyHost, target, options } = parseAttachmentArgs(args);
+  constructor(target, options) {
     if (!target || typeof unwrapTarget(target)?.updateWorldMatrix !== 'function')
       throw new Error('Collider: 対象の物（THREE.Mesh / Group）を指定してください');
-    super('collider', target, normalizeCollider(options ?? {}), 'Collider', legacyHost);
+    super('collider', target, normalizeCollider(options ?? {}), 'Collider');
   }
 
   get collider() { return this._handle?.collider ?? null; }
 }
 
 export class Interactable extends CreatorAttachment {
-  constructor(...args) {
-    const { legacyHost, target, options } = parseAttachmentArgs(args);
+  constructor(target, options) {
     if (!target || (typeof target !== 'object' && typeof target !== 'function'))
       throw new Error('Interactable: 対象の物を指定してください');
-    super('interactable', target, normalizeInteract(options), 'Interactable', legacyHost);
+    super('interactable', target, normalizeInteract(options), 'Interactable');
   }
 
   get id() { return this._handle?.id ?? null; }
 }
 
 export class Seat extends CreatorAttachment {
-  constructor(...args) {
-    const { legacyHost, target, options } = parseAttachmentArgs(args);
+  constructor(target, options) {
     const mesh = unwrapTarget(target);
     if (!mesh?.position || !mesh?.geometry)
       throw new Error('Seat: 対象の物（THREE.Mesh）を指定してください');
-    super('seat', target, normalizeSeat(options ?? true), 'Seat', legacyHost);
+    super('seat', target, normalizeSeat(options ?? true), 'Seat');
   }
 
   get id() { return this._handle?.id ?? null; }

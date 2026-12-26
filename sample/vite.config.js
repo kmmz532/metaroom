@@ -6,9 +6,9 @@ import { metaroomAssets } from '../src/vite/assets.js';
 import { metaroomAvatars } from '../src/vite/avatars.js';
 import { libraryChunks } from '../src/vite/chunks.js';
 import { commitHash } from '../scripts/commit-hash.mjs';
+import { publicAliases } from '../scripts/public-exports.mjs';
 
 // サンプルは、このリポジトリの src/ を metaroom として直接読み込む
-const src = fileURLToPath(new URL('../src/', import.meta.url));
 // 隣に metaroom-p2p のリポジトリがあれば、開発中はそちらを直接読み込む
 const p2p = fileURLToPath(new URL('../../metaroom-p2p/src/', import.meta.url));
 const avatar = fileURLToPath(new URL('../../metaroom-avatar/src/', import.meta.url));
@@ -21,9 +21,7 @@ export default defineConfig({
     // 隣のリポジトリから読み込むときも、three などは1つにまとめる
     dedupe: ['three', '@pixiv/three-vrm', 'fflate'],
     alias: [
-      { find: /^metaroom$/, replacement: src + 'index.js' },
-      { find: /^metaroom\/plugins\/([^/]+)$/, replacement: src + 'plugins/$1/index.js' },
-      { find: /^metaroom\/(.*)$/, replacement: src + '$1' },
+      ...publicAliases(),
       // AIの仲間のWorkerが配信元から読み込むライブラリは、配信ファイルに含める
       { find: /^https:\/\/esm\.sh\/(@huggingface\/transformers)@[\d.]+$/, replacement: '$1' },
       ...(existsSync(avatar) ? [{ find: /^@metaroom\/avatar\/(.*)$/, replacement: avatar + '$1' }] : []),

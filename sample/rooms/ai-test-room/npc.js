@@ -7,7 +7,7 @@ import { EMOTE_DEFINITIONS } from 'metaroom/plugins/emotes/emotes.js';
 import { headLookToward } from 'metaroom/avatar/pose.js';
 import { AvatarEntity } from 'metaroom/player/avatar-entity.js';
 import { createCharacter } from 'metaroom/player/character.js';
-import { createHologram } from 'metaroom/plugins/hologram/index.js';
+import { createHologram } from 'metaroom/plugins/hologram';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { roomPoint } from './layout.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';

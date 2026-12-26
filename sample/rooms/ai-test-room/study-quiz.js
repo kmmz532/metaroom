@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
-import { createHologram } from 'metaroom/plugins/hologram/index.js';
+import { createHologram } from 'metaroom/plugins/hologram';
 
 // Study Quiz: a floating hologram board in room F. Choices are clicked
 // directly on the hologram. Everyone answers each question once; the host

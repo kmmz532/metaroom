@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {
   BoxObject,
   Collider,
-  CreatorObject,
+  StaticObject,
   CylinderObject,
   FloorObject,
   Interactable,
@@ -194,7 +194,7 @@ test('class form: construct without app, objects.add activates, remove and re-ad
   });
   assert.ok(bench instanceof BoxObject);
   assert.ok(bench instanceof ShapeObject);
-  assert.ok(bench instanceof CreatorObject);
+  assert.ok(bench instanceof StaticObject);
   // 作っただけでは部屋に入っていない（表示・判定・座席・操作なし）
   assert.equal(bench.added, false);
   assert.equal(scene.children.includes(bench.mesh), false);
@@ -320,11 +320,8 @@ test('objects namespace groups the same functions; direct form stays usable', ()
   api.objects.add(viaClass);
   assert.equal(scene.children.includes(viaClass.mesh), true);
   viaClass.dispose();
-  // 旧クラス形（第1引数に app / context / objects）も互換として動く
-  const legacy = new BoxObject(api.objects, { position: [-4, 0.5, -3] });
-  assert.equal(legacy.added, true);
-  assert.equal(scene.children.includes(legacy.mesh), true);
-  legacy.dispose();
+  // コンストラクタに app / context / objects は渡せない
+  assert.throws(() => new BoxObject(api.objects, { position: [-4, 0.5, -3] }), /知らないオプション/);
 
   // app.js と同じく services へ広げると、プラグインの context.objects として届く
   const host = createPluginHost({ ...api });

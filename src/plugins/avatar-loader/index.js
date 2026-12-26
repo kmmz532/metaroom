@@ -1,5 +1,5 @@
-// avatar-loader プラグイン。アバター読み込みの本体（./loader.js の
-// createAvatarLoader。player-control が生成に使う）と、topbar の読み込み
+// avatar-loader プラグイン。読み込みの本体（src/avatar/avatar-loader.js の
+// createAvatarLoader）は createPlayer が生成し、ここは topbar の読み込み
 // 入口（モデル読込・フォルダ・衣装切替・標準に戻す・現在のアバター名・
 // 画面へのドロップ読み込み）を持つ。
 // topbar が使える画面では読み込みボタンを既定で出す。topbar が無い画面では

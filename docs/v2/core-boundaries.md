@@ -84,7 +84,7 @@ Avatarは共通Runtime、識別契約、Format Loader、管理UIを分ける。
 
 ### 現行実装
 
-- `src/plugins/avatar-loader/loader.js` がVRM / GLB / glTF / FBX / MMD等を読み込む。
+- `src/avatar/avatar-loader.js` がVRM / GLB / glTF / FBX / MMD等を読み込む。
 - MMDLoaderやFBXLoaderの動的importは、Plugin化を意味しない。
 - `src/plugins/avatar-customize/` は主にカスタマイズUI・設定を扱い、Format Providerではない。
 - Loaderは `avatar-loader` Pluginへ移した。AvatarのRuntime・Controller（`src/avatar/`）は現在もCore側にある。

@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, appendFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
+import { publicTarget } from './public-exports.mjs';
 
 const tests = ['test', 'sample/test', 'extrapack/test'].flatMap(dir => readdirSync(dir).filter(name => name.endsWith('.test.mjs')).sort().map(name => dir + '/' + name));
 const groups = {
@@ -22,8 +23,7 @@ function fingerprint(files) {
     for (const [, spec] of source.matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)['"]([^'"]+)['"]/g)) {
       let target;
       if (spec.startsWith('.')) target = posix.normalize(posix.join(dirname(file), spec));
-      else if (spec === 'metaroom') target = 'src/index.js';
-      else if (spec.startsWith('metaroom/')) target = 'src/' + spec.slice(9);
+      else if (/^metaroom(\/|$)/.test(spec)) target = publicTarget(spec)?.slice(2) ?? spec;
       else continue;
       const resolved = [target, target + '.js', target + '.mjs', target + '/index.js'].find(p => /\.(?:m?js)$/.test(p) && existsSync(p));
       if (resolved) visit(resolved);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPlayback } from '../src/multiplayer/playback.js';
+import { createPlayback } from '../src/avatar/playback.js';
 
 // 送り手の時刻で見た、表示している位置
 const shownTime = ({ from, to, mix }) => from.time + (to.time - from.time) * mix;

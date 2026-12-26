@@ -144,7 +144,6 @@ export class StaticObject extends WorldObject {
     if (built) {
       // 関数形の戻り値（メッシュ）から dispose() しても状態がずれないようにする
       this._object.dispose = () => this.dispose();
-      if (built.legacyHost) built.attachLegacy(this, built.legacyHost, this._label);
     }
   }
 

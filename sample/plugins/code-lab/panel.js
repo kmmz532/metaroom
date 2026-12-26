@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createHologram } from 'metaroom/plugins/hologram/index.js';
+import { createHologram } from 'metaroom/plugins/hologram';
 import { createCodeLabUIHost } from './ui-host.js';
 import {
   getCodeLabCompletions, getCodeLabSignatureHelp,

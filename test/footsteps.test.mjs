@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const {nextRemoteFootstep,spatialFootstep}=await import('../src/multiplayer/remote-footsteps.js');
+const {nextRemoteFootstep,spatialFootstep}=await import('../src/avatar/footsteps.js');
 test('remote footsteps play once per new step, not on initial connection',()=>{
   const state={};
   assert.equal(nextRemoteFootstep(state,20,0),null);

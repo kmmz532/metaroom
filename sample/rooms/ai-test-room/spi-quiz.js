@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
-import { createHologram } from 'metaroom/plugins/hologram/index.js';
+import { createHologram } from 'metaroom/plugins/hologram';
 import { SPI_QUESTIONS, createSpiQuestionOrder } from './spi-questions.js';
 
 // SPI Quiz: a floating hologram board in room G southwest. Choices are clicked

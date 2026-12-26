@@ -28,7 +28,7 @@ import * as character from './player/character.js';
 import * as movement from './player/movement.js';
 import * as sitting from './player/sitting.js';
 import * as viewCamera from './player/view-camera.js';
-import * as avatarLoader from './plugins/avatar-loader/loader.js';
+import * as avatarLoader from './avatar/avatar-loader.js';
 import * as stairs from './plugins/stairs/index.js';
 import * as prefs from './prefs.js';
 import * as proceduralTexture from './procedural-texture.js';
@@ -67,7 +67,7 @@ export const coreModules = Object.freeze({
   'metaroom/player/movement.js': movement,
   'metaroom/player/sitting.js': sitting,
   'metaroom/player/view-camera.js': viewCamera,
-  'metaroom/plugins/avatar-loader/loader.js': avatarLoader,
+  'metaroom/avatar/avatar-loader.js': avatarLoader,
   'metaroom/plugins/stairs': stairs,
   'metaroom/prefs.js': prefs,
   'metaroom/procedural-texture.js': proceduralTexture,

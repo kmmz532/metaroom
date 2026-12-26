@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { BoxObject, CreatorObject, LightObject, createCreatorApi } from '../src/creator-api.js';
+import { BoxObject, LightObject, createCreatorApi } from '../src/creator-api.js';
 import { createHooks, createRegistries } from '../src/plugins.js';
 import { AvatarEntity } from '../src/player/avatar-entity.js';
 import { EntityObject } from '../src/world/entity/entity-object.js';
@@ -22,9 +22,6 @@ test('hierarchy: StaticObject and EntityObject branch from WorldObject, AvatarEn
   assert.ok(box instanceof StaticObject);
   assert.ok(box instanceof WorldObject);
   assert.ok(!(box instanceof EntityObject));
-  // 互換名は同じクラス
-  assert.equal(CreatorObject, StaticObject);
-  assert.ok(box instanceof CreatorObject);
 
   class Lamp extends EntityObject { static state = { on: false }; }
   const lamp = new Lamp();

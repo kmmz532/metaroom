@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { compileObjects } from '../shader-readiness.js';
 import { compileShadows, resetLights } from '../shader-warmup.js';
 import { setFaceTrackingWeights } from '@metaroom/avatar/avatar-expression-state.js';
-import { createAvatarLoader } from '../plugins/avatar-loader/loader.js';
+import { createAvatarLoader } from '../avatar/avatar-loader.js';
 import { updateBrowOverlays } from '../avatar/brow-overlay.js';
 import { createFaceTracking } from '../avatar/face-tracking.js';
 import { createFirstPersonArms } from '../avatar/first-person.js';

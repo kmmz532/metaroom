@@ -11,8 +11,8 @@
 // 毎フレームの順は step（または follow）→ animate → render とする。follow の後の animate は不要。
 import * as THREE from 'three';
 import { advanceEmote, createEmoteState, createGait, startEmote, stopEmote } from '../avatar/pose.js';
-import { createPlayback } from '../multiplayer/playback.js';
-import { nextRemoteFootstep } from '../multiplayer/remote-footsteps.js';
+import { createPlayback } from '../avatar/playback.js';
+import { nextRemoteFootstep } from '../avatar/footsteps.js';
 import { wrapAngle } from '../util.js';
 import { createMovement } from './movement.js';
 import { createSitState, createSitting } from './sitting.js';

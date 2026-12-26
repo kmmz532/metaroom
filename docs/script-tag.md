@@ -401,7 +401,6 @@ Entity 的であり、家具移動プラグインなどでそうなった時点�
 `EntityObject`（[共有する物](plugin-api.md#共有する物)）へ昇格しうる。
 スクリーン／ホログラムは表示面であり StaticObject で、内容の共有では
 再分類しない。座標が動く・共有されるようになれば昇格の対象になる。
-`CreatorObject` は `StaticObject` の互換名で、次の版（0.1.0）で消す。
 共通の土台 `StaticObject` は `object`（THREE 側の実体）・
 `position`・`name`・`visible`・`added`・`disposed`・`remove()`・`dispose()` を持つ。形は
 `mesh`・`collider`・`interactable`・`seat`・`setColor()`、看板は
@@ -478,8 +477,6 @@ audio.playSfx('./bell.mp3', { shared: true, at: [0, 1, -3], volume: 0.8 });
 クラス形はコンストラクタに何も渡さず作り、`context.objects.add(...)` で入れる
 （例: `context.objects.add(new Metaroom.BoxObject({ position: [0, 0.5, -3] }))`。
 継承した自分のクラスでも同じ）。`context.addBox` の直下形も使える。
-旧クラス形（第1引数に `app` / `context` を渡す形）も互換として動くが、
-新しく書く場合は作って `objects.add(...)` する形を使う。
 音は `context.plugin('audio', { optional: true })?.playSfx(...)` と取る。
 
 ## topbar（標準HUD）の見た目

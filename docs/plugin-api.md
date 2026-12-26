@@ -2,7 +2,7 @@
 
 metaroom の機能は、プラグインから登録（register）とフック（hook）を通して拡張する。プラグインはコアの内部を直接 import せず、`setup` に渡される context だけを使用する。
 
-公開APIの安定性は名前ごとに決まっている。`Metaroom.apiStability('createPlayer')` のように引ける（`stable` / `experimental`、入口に無い名前は `internal` で互換性は保証しない）。分類の正本は `src/api-stability.js` で、入口から出る名前が未分類だとテストが落ちる。`experimental` を使う場合は版を固定すること（[版の指定](script-tag.md)）。
+公開APIの安定性は名前ごとに決まっている。`Metaroom.apiStability('createPlayer')` のように引ける（`stable` / `experimental`、入口に無い名前は `internal` で互換性は保証しない）。分類の正本は `src/api-stability.js` で、入口から出る名前が未分類だとテストが落ちる。`metaroom/…` のファイル単位の入口は `package.json` の `exports` に記載したものだけを公開し、すべて `experimental` とする。記載のないファイルは内部であり、importできない。`experimental` を使う場合は版を固定すること（[版の指定](script-tag.md)）。
 
 ## プラグインの形式
 
@@ -148,7 +148,7 @@ const { id, api } = await app.loadPlugin('https://example.com/other.js', { /* op
 | `menu.add(group, item)`・`menu.toggle()`・`menu.open()`・`menu.close()`・`menu.state` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る。`range: { min, max, step?, value(), onChange(value), format?(value) }` を指定すると、選択後に円周のドラッグで数値を調整できる。`value()` は現在値を返し、`onChange` は範囲内に丸めて刻みに揃えた値を受け取る。矢印キー・Home・Endでも操作できる |
 | `entities` | 参加者全員で共有する物を置く。「[共有する物](#共有する物)」を参照 |
 | `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ。既存の節を消す・書き換えるのはフック `settings:sections`（節の配列の書き換え）で行う |
-| `objects` | 物を置くAPI群をまとめた名前空間（推奨の入口）。`objects.add`・`remove`・`addBox`・`addSphere`・`addCylinder`・`addFloor`・`addText`・`addLight`・`addCollider`・`addInteractable`・`addSeat` を持つ。既定で当たり判定付き、戻り値はメッシュ（明かりは光源）で `dispose()` で消せる。`interact: { verb, run }` で近くの操作、`seat: true` で座席も宣言できる。クラス形はコンストラクタに `app` / `context` を渡さず作り、`objects.add(...)` で部屋に入れる（例: `context.objects.add(new BoxObject({ position: [0, 0.5, -3] }))`。作っただけでは表示・当たり判定・座席・操作は無く、`objects.remove(...)` で外してまた追加でき、`dispose()` で破棄する。npm版は `import { BoxObject } from 'metaroom'`、script版は `Metaroom.BoxObject`）。継承して自分で設計した物も作れる（例: `class MyBench extends BoxObject { constructor() { super({ seat: true }); } }` を作って `context.objects.add(new MyBench())`。座席・操作・`dispose()` は継承したまま使える）。旧形（第1引数に `context`）も互換として動く。形は `BoxObject`・`SphereObject`・`CylinderObject`・`FloorObject`、看板は `TextObject`、明かりは `LightObject`、付属は `Collider`・`Interactable`・`Seat`。直下の関数形（下の行）もそのまま使え、移行の強制はない。書き方は [script-tag.md](script-tag.md) の「物を置く・音を鳴らす」 |
+| `objects` | 物を置くAPI群をまとめた名前空間（推奨の入口）。`objects.add`・`remove`・`addBox`・`addSphere`・`addCylinder`・`addFloor`・`addText`・`addLight`・`addCollider`・`addInteractable`・`addSeat` を持つ。既定で当たり判定付き、戻り値はメッシュ（明かりは光源）で `dispose()` で消せる。`interact: { verb, run }` で近くの操作、`seat: true` で座席も宣言できる。クラス形はコンストラクタに `app` / `context` を渡さず作り、`objects.add(...)` で部屋に入れる（例: `context.objects.add(new BoxObject({ position: [0, 0.5, -3] }))`。作っただけでは表示・当たり判定・座席・操作は無く、`objects.remove(...)` で外してまた追加でき、`dispose()` で破棄する。npm版は `import { BoxObject } from 'metaroom'`、script版は `Metaroom.BoxObject`）。継承して自分で設計した物も作れる（例: `class MyBench extends BoxObject { constructor() { super({ seat: true }); } }` を作って `context.objects.add(new MyBench())`。座席・操作・`dispose()` は継承したまま使える）。形は `BoxObject`・`SphereObject`・`CylinderObject`・`FloorObject`、看板は `TextObject`、明かりは `LightObject`、付属は `Collider`・`Interactable`・`Seat`。直下の関数形（下の行）もそのまま使え、移行の強制はない。書き方は [script-tag.md](script-tag.md) の「物を置く・音を鳴らす」 |
 | `addBox`・`addSphere`・`addCylinder`・`addFloor`・`addText`・`addLight` | 物を置く直下の関数形。`objects.addBox` 等と同じ関数で、どちらで書いても同じ |
 | `addInteractable` | 自分で作った物に近くの操作を付ける直下の関数形（`objects.addInteractable` と同じ。戻り値の `remove()` で外せる）。クラス形は `new Interactable(mesh, { verb, run })` を作って `objects.add(...)` |
 | `addSeat(mesh, { yaw, height, offset })` | 自分で作った物に座席を付ける直下の関数形（`objects.addSeat` と同じ。上面・中心から座面を決める。戻り値の `remove()` で外せる）。クラス形は `new Seat(mesh)` を作って `objects.add(...)` |
@@ -1141,7 +1141,7 @@ class CardTableView extends ObjectView {
 
 `host.use(command())` で独立したスラッシュコマンド機能を有効にする。chat がなくても `context.plugin('command').execute('/view first', { reply })` から実行できる。戻り値は通常の発言（文字列）か、コマンドを処理済みの場合は `null`。reply の既定はトースト通知。
 
-拡張は `context.register('slash-command', 'name', { description, run(args, { reply }), acceptsArgs: true, suggest: () => [{ id, description }] })` で登録する（command プラグインを先に読み込む）。旧 `chat-command` レジストリも互換のため受け付ける。両方に同じIDがあれば slash-command を優先する。引数を取る場合は acceptsArgs を true にする。suggest は省略可。未知・失敗したコマンドは発言として送信しない。非同期 run の失敗もローカル通知する。
+拡張は `context.register('slash-command', 'name', { description, run(args, { reply }), acceptsArgs: true, suggest: () => [{ id, description }] })` で登録する（command プラグインを先に読み込む）。引数を取る場合は acceptsArgs を true にする。suggest は省略可。未知・失敗したコマンドは発言として送信しない。非同期 run の失敗もローカル通知する。
 
 chat 自身は `chat:input` フィルター（文字列を変換し、null で送信を抑止。第2引数 reply）と `chat:suggestions` フィルター（候補配列、第2引数は入力文字列）を提供する。command を導入すると `/help` で一覧、`//` でスラッシュ付き発言のエスケープ、候補のタップまたは Tab で補完。chat 単体では通常の発言として扱う。
 

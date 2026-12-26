@@ -10,8 +10,8 @@ export function monitorConfig(config = {}) {
   return mergeConfig(defaults, config);
 }
 
-export { createScreenBrowser } from './browser.js';
-import { createScreenBrowser } from './browser.js';
+export { createScreenBrowser } from '../video-player/browser.js';
+import { createScreenBrowser } from '../video-player/browser.js';
 import { mediaSource } from '../video-player/media-source.js';
 
 // 共有できる URL だけを返す。署名付きの URL などを配らないため、動画サイト以外では検索文字列とハッシュを断る

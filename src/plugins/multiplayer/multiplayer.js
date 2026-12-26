@@ -52,7 +52,7 @@ import {
   packPose
 } from '../../multiplayer/remote-action.js';
 import { createHostedCharacters } from '../../multiplayer/hosted-characters.js';
-import { spatialFootstep } from '../../multiplayer/remote-footsteps.js';
+import { spatialFootstep } from '../../avatar/footsteps.js';
 import { decodeState, encodeState, PROTOCOL_VERSION } from '../../multiplayer/state-codec.js';
 import { compactAction, createStateGate } from '../../multiplayer/state-gate.js';
 import { AvatarEntity, roomAvatarCollision } from '../../player/avatar-entity.js';

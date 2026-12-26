@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createHologram } from 'metaroom/plugins/hologram/index.js';
+import { createHologram } from 'metaroom/plugins/hologram';
 import { clampNumber } from './runtime.js';
 
 export function createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz, createHologram: createHologramFactory = createHologram }) {
