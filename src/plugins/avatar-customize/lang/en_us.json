@@ -72,8 +72,8 @@
   "avatarCustomize.paint.eyedropper": "Eyedropper",
   "avatarCustomize.paint.undo": "Undo",
   "avatarCustomize.tab.preset": "Presets",
-  "avatarCustomize.preset.help": "Save the current look with a name",
-  "avatarCustomize.preset.name": "Preset name",
+  "avatarCustomize.preset.help": "Save the current look with a name. A downloaded file can be loaded in another browser or device",
+  "avatarCustomize.preset.name": "Preset name (optional)",
   "avatarCustomize.preset.save": "Save",
   "avatarCustomize.preset.empty": "No saved presets",
   "avatarCustomize.preset.apply": "Apply {name}",
@@ -82,6 +82,15 @@
   "avatarCustomize.preset.deleteName": "Delete {name}",
   "avatarCustomize.preset.deleted": "Deleted {name}",
   "avatarCustomize.preset.saved": "Saved {name}",
-  "avatarCustomize.preset.nameRequired": "Enter a name",
-  "avatarCustomize.preset.saveFailed": "Could not save (limit reached or value too large)"
+  "avatarCustomize.preset.saveFailed": "Could not save. The limit of 50 presets may have been reached",
+  "avatarCustomize.preset.defaultName": "Look {number}",
+  "avatarCustomize.preset.download": "Download",
+  "avatarCustomize.preset.downloadName": "Download {name}",
+  "avatarCustomize.preset.downloadAll": "Download all",
+  "avatarCustomize.preset.fileName": "avatar-presets",
+  "avatarCustomize.preset.load": "Load file",
+  "avatarCustomize.preset.loaded": "Loaded {names}",
+  "avatarCustomize.preset.separator": ", ",
+  "avatarCustomize.preset.loadFailed": "This file does not contain avatar presets",
+  "avatarCustomize.preset.full": "Could not load: the limit of 50 presets has been reached"
 }

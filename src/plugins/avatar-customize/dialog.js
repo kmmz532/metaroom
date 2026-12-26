@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createColorWheel } from './color-wheel.js';
 import { hideOccluders } from './occluders.js';
+import { completeValue, exportPresets, MAX_PRESET_FILE } from './presets.js';
 import { wornZones } from '../../avatar/appearance-model.js';
 import { createElement as el } from '../../util.js';
 import { openBesideAvatar } from '../../ui/side-dialog.js';
@@ -213,9 +214,19 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
   const presetStatus = el('div');
   presetStatus.setAttribute('role', 'status');
   const presetList = el('div', 'avatar-customize-presets');
+  const downloadPresets = (list, name) => {
+    const file = new Blob([exportPresets(list)], { type: 'application/json' });
+    const link = el('a', '', { href: URL.createObjectURL(file),
+      download: `${name.replace(/[\\/:*?"<>|]/g, '_')}.json` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+  };
+  const downloadAll = el('button', 'btn', { type: 'button', textContent: text('preset.downloadAll') });
+  downloadAll.addEventListener('click', () => downloadPresets(presets.list(), text('preset.fileName')));
   const renderPresets = () => {
     presetList.replaceChildren();
     const list = presets?.list() ?? [];
+    downloadAll.disabled = !list.length;
     if (!list.length) presetList.append(el('p', '', { textContent: text('preset.empty') }));
     for (const preset of list) {
       const row = el('div', 'avatar-customize-preset');
@@ -235,19 +246,23 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
         presetStatus.textContent = text('preset.deleted', { name: preset.name });
         renderPresets();
       });
-      row.append(apply, remove);
+      const download = el('button', 'btn', { type: 'button', textContent: text('preset.download') });
+      download.setAttribute('aria-label', text('preset.downloadName', { name: preset.name }));
+      download.addEventListener('click', () => downloadPresets([preset], preset.name));
+      row.append(apply, download, remove);
       presetList.append(row);
     }
   };
   const savePreset = el('button', 'btn', { type: 'button', textContent: text('preset.save') });
   savePreset.addEventListener('click', () => {
-    const name = presetName.value.trim();
-    if (!name) {
-      presetStatus.textContent = text('preset.nameRequired');
-      presetName.focus();
-      return;
+    let name = presetName.value.trim();
+    // 名前を省いたら、使っていない番号の名前にする
+    const used = new Set(presets?.list().map((preset) => preset.name));
+    for (let number = 1; !name; number++) {
+      const candidate = text('preset.defaultName', { number });
+      if (!used.has(candidate)) name = candidate;
     }
-    if (!presets?.save(name, customization.value)) {
+    if (!presets?.save(name, completeValue(definition, customization.value))) {
       presetStatus.textContent = text('preset.saveFailed');
       return;
     }
@@ -258,9 +273,23 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
   presetName.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') savePreset.click();
   });
+  const presetFile = el('input', '', { type: 'file', accept: '.json,application/json', hidden: true });
+  const loadFile = el('button', 'btn', { type: 'button', textContent: text('preset.load') });
+  loadFile.addEventListener('click', () => presetFile.click());
+  presetFile.addEventListener('change', async () => {
+    const file = presetFile.files?.[0];
+    presetFile.value = '';
+    if (!file) return;
+    const added = file.size <= MAX_PRESET_FILE ? presets.load(await file.text()) : null;
+    presetStatus.textContent = !added ? text('preset.loadFailed')
+      : added.length ? text('preset.loaded', { names: added.join(text('preset.separator')) }) : text('preset.full');
+    renderPresets();
+  });
+  const presetFiles = el('div', 'side-dialog-choices');
+  presetFiles.append(downloadAll, loadFile, presetFile);
   const presetSaveRow = el('div', 'avatar-customize-preset');
   presetSaveRow.append(presetName, savePreset);
-  presetPanel.append(el('p', '', { textContent: text('preset.help') }), presetSaveRow, presetStatus, presetList);
+  presetPanel.append(el('p', '', { textContent: text('preset.help') }), presetSaveRow, presetStatus, presetList, presetFiles);
   renderPresets();
 
   // ---- 「服装」と「色」の切り替え ----

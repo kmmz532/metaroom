@@ -161,7 +161,7 @@ export function chairLegs(height, { thigh, ankle } = DEFAULT_LEG) {
 }
 // 立ったときの股関節の高さに対する、太ももの長さと足首の高さの割合。脚の長さの配分はモデルごとに異なる
 const legShares = new WeakMap();
-function legShare(rig, hipY) {
+export function legShare(rig, hipY) {
   const cached = legShares.get(rig);
   if (cached?.hipY === hipY) return cached; // 読み込みの途中や身長の変更で変わる
   const hip = rig.leftUpperLeg?.bone;
@@ -563,6 +563,36 @@ function layArms(rig, root, floorY, hipY, rise, weight, crawlSwing, standing) {
 }
 
 // ---- 体全体の姿勢 ----
+// 座っている間、手のひらを太ももの上に置く。腕や脚の長さ、座面の高さが違っても手が浮かないよう、太ももの位置から求める
+const LAP = { along: 0.55, lift: 0.4, spread: 0.12 }; // 太ももの長さに対する、股関節からの距離・太ももの上面と手の厚み・外側への開き
+const lap = { hip: new THREE.Vector3(), knee: new THREE.Vector3(), up: new THREE.Vector3(), out: new THREE.Vector3(),
+  target: new THREE.Vector3(), bend: new THREE.Vector3(), body: new THREE.Quaternion() };
+function restHands(rig, actor, hipY, weight) {
+  if (weight <= 0) return;
+  actor.getWorldQuaternion(lap.body);
+  for (const side of HAND_SIDES) {
+    const [upperLeg, lowerLeg, upper, lower] = ['UpperLeg', 'LowerLeg', 'UpperArm', 'LowerArm'].map((part) => rig[side + part]?.bone);
+    const hand = rig[`${side}Hand`];
+    if (!upperLeg || !lowerLeg || !upper || !lower || !hand) continue;
+    upperLeg.getWorldPosition(lap.hip);
+    const thigh = lap.knee.copy(lowerLeg.getWorldPosition(lap.target)).sub(lap.hip); // 股関節から膝への向き
+    const length = thigh.length();
+    if (!(length > hipY * 0.1)) continue;
+    lap.out.set(side === 'left' ? 1 : -1, 0, 0).applyQuaternion(lap.body);
+    // 太ももに垂直な、上または手前の向き
+    lap.up.crossVectors(thigh, lap.out).multiplyScalar(side === 'left' ? 1 : -1).normalize();
+    if (lap.up.y < 0) lap.up.negate();
+    lap.target.copy(lap.hip).addScaledVector(thigh, LAP.along).addScaledVector(lap.up, length * LAP.lift).addScaledVector(lap.out, length * LAP.spread);
+    // 肘は外側と後ろへ向ける
+    lap.bend.set(0, -0.3, -1).applyQuaternion(lap.body).addScaledVector(lap.out, 0.6);
+    if (!reachHand(upper, lower, hand, lap.target, weight, lap.bend)) continue;
+    const palm = lap.up.clone().negate().applyQuaternion(lap.body.clone().invert());
+    twistToPalm(lower, hand, rig[`${side}Palm`], palm.toArray(), weight, actor);
+    const finger = rig[`${side}Fingers`]?.find(({ finger: name }) => name === 'middle')?.bone;
+    if (finger) aimBoneWorld(hand, finger, thigh, weight);
+  }
+}
+
 // phase: 歩行の位相（ラジアン）。walkAmt・runAmt・sprintAmt・sitAmt: 各姿勢の混ぜ具合（0〜1）。
 // context は次の値を持つ。
 //   root: アバターの表示（上下動と傾きを入れる）/ actor: 体の向きを持つ親 / rig: ボーン
@@ -716,6 +746,7 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   root.position.x = 0;
   root.position.z = hipY * (Math.sin(standingTilt) * (1 - proneAmt) * (1 - recline) - Math.sin(tilt));
   if (proneAmt > 0 && !recline) layArms(rig, root, context.floorY, hipY, Math.PI / 2 - PRONE_TILT + arch, proneAmt, crawlSwing, arms);
+  if (sitAmt > 0 && !proneAmt && !recline) restHands(rig, actor, hipY, sitAmt * (1 - (emote?.id ? emote.blend ?? 1 : 0)));
   // 関節ごとの回転で指定したエモート。歩いているときと座っているときは、脚を動かさない
   if (!proneAmt && !recline) applyJointPose(rig, root, emote, hipY, (1 - walkAmt) * (1 - sitAmt));
   // エモートの腕は、上体の傾きなどを反映したあとの姿勢から向きを合わせる
@@ -837,7 +868,7 @@ export function updateAvatarHeadLook(state, target, dt, context) {
 const floorSampleCache = new WeakMap();
 const floorSample = new THREE.Vector3();
 // メッシュが参照するボーン。VRM の rig は、向きをそろえた別のボーン（Normalized_ と元の名前）を指す
-function skinBone(joint, root) {
+export function skinBone(joint, root) {
   const bone = joint?.bone;
   if (!bone?.name.startsWith('Normalized_')) return bone;
   return root.getObjectByName(bone.name.slice('Normalized_'.length)) ?? bone;
@@ -906,7 +937,7 @@ const FLOOR_SCAN_INTERVAL = 6;
 const FLOOR_CANDIDATES = 48;
 const floorScans = new WeakMap(); // root → { wait, candidates: [{ mesh, vertex, y }] }
 const floorPointY = (mesh, vertex) => mesh.getVertexPosition(vertex, floorSample).applyMatrix4(mesh.matrixWorld).y;
-function isShown(mesh, root) {
+export function isShown(mesh, root) {
   for (let node = mesh; node && node !== root; node = node.parent) if (!node.visible) return false;
   return Array.isArray(mesh.material) || (mesh.material.visible && mesh.material.opacity !== 0);
 }

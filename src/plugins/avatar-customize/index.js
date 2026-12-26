@@ -4,10 +4,10 @@
 // options
 //   player: createPlayer の戻り値 { avatar, view }
 //   storageKey: 設定を保存する名前（prefs.js。既定 avatar-custom）
-import { loadPref, savePref } from '../../prefs.js';
+import { findPrefs, loadPref, savePref } from '../../prefs.js';
 import { openCustomizeDialog } from './dialog.js';
 import { createAppearanceProvider } from '../../avatar/appearance-model.js';
-import { addPreset, cleanPresets, mergePresets, removePreset } from './presets.js';
+import { addPreset, cleanPresets, importPresets, joinPresets, mergePresets, removePreset } from './presets.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 import './style.css';
@@ -27,24 +27,42 @@ export default function avatarCustomize({ player: { avatar, view }, storageKey =
         });
       // 標準アバターを使っていなくても、引き継ぎの対象として登録する
       saved();
-      // プリセット（名前付きの設定）。設定と同じくほかのワールドへ引き継ぐ
-      const presetKey = `${storageKey}-presets`;
+      // プリセット（名前付きの設定）。同じサイトのワールドで共用し、ほかのサイトのワールドへも引き継ぐ
+      const presetKey = 'avatar-custom-presets';
+      const common = { common: true };
       const loadPresets = () =>
         cleanPresets(loadPref(presetKey, [], undefined, {
+          ...common,
           share: 'avatar-custom-presets',
           merge: mergePresets
         }));
-      loadPresets();
+      // ワールドごとに分けて保存していたものを、1度だけ加える
+      const joinedKey = 'avatar-custom-presets-joined';
+      const joined = loadPref(joinedKey, [], undefined, common);
+      const separate = Object.entries({ ...findPrefs('avatar-custom-presets'), ...findPrefs(`${storageKey}-presets`) })
+        .filter(([key]) => !joined.includes(key));
+      const stored = separate.reduce((list, [, value]) => joinPresets(list, value).presets, loadPresets());
+      if (separate.length) {
+        savePref(presetKey, stored, common);
+        savePref(joinedKey, [...joined, ...separate.map(([key]) => key)], common);
+      }
       const presets = {
         list: loadPresets,
         // 保存できたら true。名前が空・上限超過などは false
         save: (name, value) => {
           const next = addPreset(loadPresets(), name, value);
           if (!next) return false;
-          savePref(presetKey, next);
+          savePref(presetKey, next, common);
           return true;
         },
-        remove: (name) => savePref(presetKey, removePreset(loadPresets(), name))
+        // ファイルの内容を加え、加えた名前を返す。読み込めなければ null
+        load: (text) => {
+          const result = importPresets(loadPresets(), text);
+          if (!result) return null;
+          if (result.added.length) savePref(presetKey, result.presets, common);
+          return result.added;
+        },
+        remove: (name) => savePref(presetKey, removePreset(loadPresets(), name), common)
       };
       const rotate = (dx, dy) => hooks.emit('look:rotate', { dx, dy });
       const appearance = createAppearanceProvider(() => context.invalidate());

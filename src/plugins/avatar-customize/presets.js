@@ -33,6 +33,53 @@ export function addPreset(presets, name, value) {
   return [...rest, { name: trimmed, value: JSON.parse(JSON.stringify(custom)) }];
 }
 
+// ファイルに保存する文字列。別のブラウザーや端末で読み込める
+const FILE_TYPE = 'metaroom-avatar-presets';
+export const MAX_PRESET_FILE = 4 * 1024 * 1024;
+export const exportPresets = (presets) =>
+  JSON.stringify({ type: FILE_TYPE, version: 1, presets: cleanPresets(presets) }, null, 2);
+
+// ファイルの内容を presets に加える。同じ名前のプリセットは残し、加える側に番号を付ける。
+// 戻り値: { presets, added: 加えた名前 }。プリセットのファイルでなければ null
+export function importPresets(presets, text) {
+  let file = null;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (file?.type !== FILE_TYPE) return null;
+  const incoming = cleanPresets(file.presets);
+  if (!incoming.length) return null;
+  return joinPresets(presets, incoming);
+}
+
+// incoming を presets に加える。同じ名前で中身が違うものは、番号を付けて両方残す
+export function joinPresets(presets, incoming) {
+  const result = cleanPresets(presets);
+  const added = [];
+  for (const { name, value } of cleanPresets(incoming)) {
+    const same = (preset) => JSON.stringify(preset.value) === JSON.stringify(value);
+    if (result.some((preset) => preset.name === name && same(preset))) continue;
+    if (result.length >= MAX_PRESETS) break;
+    let free = name;
+    for (let i = 2; result.some((preset) => preset.name === free); i++) {
+      const suffix = ` (${i})`;
+      free = name.slice(0, MAX_NAME - suffix.length) + suffix;
+    }
+    result.push({ name: free, value });
+    added.push(free);
+  }
+  return { presets: result, added };
+}
+
+// 初期値と同じ項目も含めた見た目。初期値が変わっても、保存した見た目が変わらないようにする
+export const completeValue = ({ zones, choices }, value) => ({
+  ...value,
+  colors: { ...Object.fromEntries(zones.map(({ id, color }) => [id, color])), ...value.colors },
+  choices: { ...Object.fromEntries(choices.map(({ id, value: initial }) => [id, initial])), ...value.choices }
+});
+
 export function removePreset(presets, name) {
   return cleanPresets(presets).filter((preset) => preset.name !== name);
 }

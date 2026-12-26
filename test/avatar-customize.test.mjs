@@ -12,7 +12,7 @@ import {
   wornZones
 } from '../src/avatar/appearance-model.js';
 import { hexToHsv, hsvToHex } from '../src/plugins/avatar-customize/color-wheel.js';
-import { addPreset, cleanPresets, mergePresets, removePreset } from '../src/plugins/avatar-customize/presets.js';
+import { addPreset, cleanPresets, completeValue, exportPresets, importPresets, mergePresets, removePreset } from '../src/plugins/avatar-customize/presets.js';
 
 const definition = {
   zones: [
@@ -273,4 +273,23 @@ test('プリセットは名前で保存・上書き・削除でき、壊れた�
   const merged = mergePresets(presets, [{ name: '赤い帽子', value }, { name: '別', value }]);
   assert.deepEqual(merged.map((p) => p.name), ['赤い帽子', '別']);
   assert.equal(merged[0].value.colors.cap, '#00ff00'); // 引き継いだ側が優先
+});
+
+test('プリセットはファイルに保存して読み込め、同じ名前でも元のものを残す', () => {
+  const look = (color) => ({ colors: { cap: color }, choices: {}, hidden: [], paint: [] });
+  const file = exportPresets([{ name: '赤', value: look('#ff0000') }, { name: '青', value: look('#0000ff') }]);
+  assert.deepEqual(importPresets([], file).added, ['赤', '青']);
+  const mine = [{ name: '赤', value: look('#aa0000') }, { name: '青', value: look('#0000ff') }];
+  const { presets, added } = importPresets(mine, file);
+  assert.deepEqual(added, ['赤 (2)']); // 中身も同じ「青」は増やさない
+  assert.equal(presets[0].value.colors.cap, '#aa0000');
+  assert.equal(presets[2].value.colors.cap, '#ff0000');
+  for (const text of ['', 'null', '[]', '{"type":"other","presets":[]}', exportPresets([])]) assert.equal(importPresets(mine, text), null);
+});
+
+test('プリセットは初期値の項目も持ち、初期値が変わっても見た目が変わらない', () => {
+  const definition = { zones: [{ id: 'cap', color: '#111111' }, { id: 'eyes', color: '#222222' }],
+    choices: [{ id: 'shape', value: 'sharp', options: [] }] };
+  assert.deepEqual(completeValue(definition, { colors: { cap: '#ff0000' }, choices: {}, hidden: ['pin'] }),
+    { colors: { cap: '#ff0000', eyes: '#222222' }, choices: { shape: 'sharp' }, hidden: ['pin'] });
 });

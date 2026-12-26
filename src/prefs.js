@@ -7,18 +7,22 @@ const PREFIX =
   (typeof document !== 'undefined' &&
     document.querySelector('meta[name="metaroom-storage-prefix"]')?.getAttribute('content')) ||
   'metaroom:';
+// 同じサイトにあるワールドで共用する設定（common）の、キーの頭に付ける文字列
+const COMMON_PREFIX = 'metaroom-common:';
+const keyOf = (name, common) => (common ? COMMON_PREFIX : PREFIX) + name;
 
 // share を付けると、ほかのワールドへ移るとき（world-link の carry）に、その id で値を引き継ぐ。
 // 保存する名前がアプリごとに違っても、同じ id なら同じ設定として扱う。
+// common: 同じサイトにあるワールドで、アプリごとに分けずに1つの値を共用する。初期値に戻す対象にはしない
 // merge(今の値, 引き継いだ値): 省略可。保存する値を決める（既定は引き継いだ値）
 // 読み込んだ設定の名前（resetPrefs で初期値に戻す）
 const loadedNames = new Set();
 
-export function loadPref(name, fallback, valid = () => true, { share, merge = (_, carried) => carried } = {}) {
-  loadedNames.add(name);
-  const current = readPref(name, fallback, valid);
+export function loadPref(name, fallback, valid = () => true, { share, common = false, merge = (_, carried) => carried } = {}) {
+  if (!common) loadedNames.add(name);
+  const current = readPref(name, fallback, valid, common);
   if (!share) return current;
-  const carried = carryValue(share, () => storedPref(name));
+  const carried = carryValue(share, () => storedPref(name, common));
   if (
     carried === undefined ||
     carried === null ||
@@ -28,19 +32,32 @@ export function loadPref(name, fallback, valid = () => true, { share, merge = (_
   )
     return current;
   const value = merge(current, carried);
-  savePref(name, value);
+  savePref(name, value, { common });
   return value;
 }
-function storedPref(name) {
+// 同じサイトのワールドが、それぞれの名前で保存した値のうち、名前の末尾が suffix のものを { キー: 値 } で返す
+export function findPrefs(suffix) {
+  const found = {};
   try {
-    return JSON.parse(localStorage.getItem(PREFIX + name)) ?? undefined;
+    for (const key of Object.keys(localStorage)) {
+      if (!key.endsWith(suffix) || key.startsWith(COMMON_PREFIX)) continue;
+      try {
+        found[key] = JSON.parse(localStorage.getItem(key));
+      } catch {}
+    }
+  } catch {}
+  return found;
+}
+function storedPref(name, common) {
+  try {
+    return JSON.parse(localStorage.getItem(keyOf(name, common))) ?? undefined;
   } catch {
     return undefined;
   }
 }
-function readPref(name, fallback, valid) {
+function readPref(name, fallback, valid, common) {
   try {
-    const raw = localStorage.getItem(PREFIX + name);
+    const raw = localStorage.getItem(keyOf(name, common));
     if (raw === null) return fallback;
     const value = JSON.parse(raw);
     return typeof value === typeof fallback && valid(value) ? value : fallback;
@@ -48,9 +65,9 @@ function readPref(name, fallback, valid) {
     return fallback;
   }
 }
-export function savePref(name, value) {
+export function savePref(name, value, { common = false } = {}) {
   try {
-    localStorage.setItem(PREFIX + name, JSON.stringify(value));
+    localStorage.setItem(keyOf(name, common), JSON.stringify(value));
   } catch {}
 }
 
