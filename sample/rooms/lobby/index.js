@@ -355,19 +355,19 @@ export function createLobby(room, half, ceiling) {
   box(seat.x, 0.58, seat.wz + 0.22, 0.38, 0.05, 0.035, walnut);
   soft(seat.x, 0.765, seat.wz + 0.21, 0.36, 0.33, 0.05, fabric, 0.02);
   // Lounge bench along the left wall, clear of the garden portal.
-  box(-3.26, 0.28, 0.80, 1.0, 0.56, 2.65, walnut, true);
+  box(-3.26, 0.195, 0.80, 1.0, 0.39, 2.65, walnut, true);
   box(-3.26, 0.04, 0.80, 1.02, 0.08, 2.67, dark);
   for (const z of [0.18, 1.42]) {
-    soft(-3.2, 0.59, z, 0.86, 0.13, 1.22, fabric, 0.045);
-    soft(-3.6, 0.9, z, 0.17, 0.58, 1.22, fabric, 0.06).rotation.z = 0.1;
+    soft(-3.2, 0.42, z, 0.86, 0.13, 1.22, fabric, 0.045);
+    soft(-3.6, 0.73, z, 0.17, 0.58, 1.22, fabric, 0.06).rotation.z = 0.1;
   }
-  box(-3.73, 0.83, 0.80, 0.06, 0.62, 2.65, walnut);
+  box(-3.73, 0.66, 0.80, 0.06, 0.62, 2.65, walnut);
   for (const z of [-0.485, 2.085]) {
-    box(-3.26, 0.67, z, 1.0, 0.26, 0.08, walnut);
-    soft(-3.26, 0.83, z, 1.02, 0.07, 0.13, walnut, 0.025);
+    box(-3.26, 0.5, z, 1.0, 0.26, 0.08, walnut);
+    soft(-3.26, 0.66, z, 1.02, 0.07, 0.13, walnut, 0.025);
   }
   for (const z of [0.18, 1.36]) {
-    seats.push({ x: -3.17, wz: z, seatY: 0.625, faceYaw: Math.PI / 2 });
+    seats.push({ x: -3.17, wz: z, seatY: 0.455, faceYaw: Math.PI / 2 });
   }
   // Low table: the collider is its full outline, the frame is open.
   colliders.push({ minX: -2.34, maxX: -1.66, minZ: 1.16, maxZ: 1.84, topY: 0.48 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { chairLegs } from '../src/avatar/pose.js';
+import { applyBodyPose, chairLegs } from '../src/avatar/pose.js';
 import { measureSeatEdge } from '../src/player/seat-edge.js';
 import { createSitting } from '../src/player/sitting.js';
 import { createSpatialQuery } from '../src/player/spatial.js';
@@ -62,4 +62,47 @@ test('座面の高さが0.45 mと異なる椅子にも座れ、別の段の椅�
   const reach = (supports, seatY) => createSpatialQuery({ actor, supports: () => supports }).canReachSeat({ x: -0.2, wz: 0, seatY });
   for (const seatY of [0.3, 0.45, 0.625, 0.75]) assert.equal(reach([floor], seatY), true, `${seatY} m`);
   assert.equal(reach([floor, deck], 1.05), false);
+});
+
+// 股関節から膝までが後ろへ、足首が前へずれた脚。長さの割合だけの計算では足の高さが合わない
+function offsetLegRig() {
+  const actor = new THREE.Group(), root = new THREE.Group();
+  actor.add(root);
+  const bone = (parent, x, y, z) => {
+    const object = new THREE.Bone();
+    object.position.set(x, y, z);
+    parent.add(object);
+    return object;
+  };
+  const rig = {};
+  for (const [side, x] of [['left', 0.1], ['right', -0.1]]) {
+    const upper = bone(root, x, 0.7, 0), lower = bone(upper, 0, -0.3, 0.06), foot = bone(lower, 0, -0.32, -0.08);
+    bone(foot, 0, -0.06, 0.1);
+    for (const [part, object] of [['UpperLeg', upper], ['LowerLeg', lower]])
+      rig[side + part] = { bone: object, axis: new THREE.Vector3(1, 0, 0), baseQuat: object.quaternion.clone() };
+  }
+  actor.updateMatrixWorld(true);
+  const lowest = () => {
+    actor.updateMatrixWorld(true);
+    const foot = rig.leftLowerLeg.bone.children[0];
+    return Math.min(foot.getWorldPosition(new THREE.Vector3()).y - 0.08, foot.children[0].getWorldPosition(new THREE.Vector3()).y - 0.02);
+  };
+  return { actor, root, rig, lowest };
+}
+
+test('関節の位置がずれたモデルでも、しゃがむと足が床に着く', () => {
+  const { actor, root, rig, lowest } = offsetLegRig();
+  for (const [crouch, deep] of [[0.5, 0], [1, 0], [1, 1]]) {
+    applyBodyPose(0, 0, 0, 0, 0, 1 / 60, { actor, root, rig, hipY: 0.7, crouch, deep });
+    assert.ok(Math.abs(lowest()) < 1e-3, `${crouch}・${deep}: ${lowest()}`);
+  }
+});
+
+test('関節の位置がずれたモデルでも、椅子に座ると足が床に着く', () => {
+  const { actor, root, rig, lowest } = offsetLegRig();
+  for (const sitHeight of [0.6, 0.68, 0.75]) {
+    actor.position.y = 0.7 * (sitHeight - 1);
+    for (let i = 0; i < 5; i++) applyBodyPose(0, 0, 0, 0, 1, 1 / 60, { actor, root, rig, hipY: 0.7, sitHeight });
+    assert.ok(Math.abs(lowest()) < 0.006, `${sitHeight}: ${lowest()}`);
+  }
 });

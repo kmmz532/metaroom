@@ -5,7 +5,7 @@
 // （股関節: 屈曲約30°・伸展約10°、膝: 遊脚期に最大約60°、腕振り: 約±15°）
 import * as THREE from 'three';
 import { clampHeldAim, heldTarget } from './held.js';
-import { applyHeadPose, applyJointPose, childJoint, pitchFoot, resetExtremities } from './joint-pose.js';
+import { applyHeadPose, applyJointPose, childJoint, footLift, pitchFoot, resetExtremities } from './joint-pose.js';
 
 export const DEG = Math.PI / 180;
 
@@ -169,6 +169,26 @@ function legShare(rig, hipY) {
   const share = { hipY, thigh, ankle: THREE.MathUtils.clamp(1 - thigh - shin, 0.04, 0.35) };
   legShares.set(rig, share);
   return share;
+}
+
+// chairLegs の計算と実際の足の高さとの差（モデルごとの関節の位置の違いによる）を、座り終えた姿勢で測って補正する
+const chairFits = new WeakMap(); // rig → { hipY, height, offset, rounds }
+const CHAIR_FIT_ROUNDS = 3;
+const CHAIR_FIT_MAX = 0.12;
+function chairFit(rig, hipY, height) {
+  const cached = chairFits.get(rig);
+  if (cached?.hipY === hipY && cached.height === height) return cached;
+  const fit = { hipY, height, offset: 0, rounds: 0 };
+  chairFits.set(rig, fit);
+  return fit;
+}
+function refineChairFit(fit, rig, root) {
+  if (fit.rounds >= CHAIR_FIT_ROUNDS) return;
+  const lift = footLift(rig, root);
+  if (lift === null) return;
+  fit.rounds++;
+  const gap = lift / fit.hipY - (1 - fit.height); // 床から足までの高さ（股関節の高さに対する割合）
+  fit.offset = THREE.MathUtils.clamp(fit.offset + gap, -CHAIR_FIT_MAX, CHAIR_FIT_MAX);
 }
 
 // ---- 歩行の位相と、歩く・走る・全力の混ぜ具合 ----
@@ -552,8 +572,10 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const rest = 6 * DEG * (1 - walkAmt) * (1 - sitAmt);
 
   const mix = (walk, sit) => THREE.MathUtils.lerp(walk * walkAmt, sit, sitAmt);
+  const chair = !context.floor && sitAmt > 0 && context.sitHeight > 0 && root
+    ? chairFit(rig, context.hipY ?? 0.8, context.sitHeight) : null;
   const sit = context.floor || !sitAmt ? { ...SIT_POSE.floor, foot: 0 }
-    : { ...SIT_POSE.chair, ...chairLegs(context.sitHeight, legShare(rig, context.hipY ?? 0.8)) };
+    : { ...SIT_POSE.chair, ...chairLegs(context.sitHeight + (chair?.offset ?? 0), legShare(rig, context.hipY ?? 0.8)) };
   // エモートでしゃがむときは、股関節と膝を曲げて腰を落とす
   const body = emoteBody(emote);
   // Cosmetic posture only; do not move the collision body or override an interaction.
@@ -601,6 +623,7 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const footPitch = THREE.MathUtils.lerp(sit.foot * sitAmt + (crouchHip - crouchKnee) * (1 - sitAmt), 65 * DEG, proneAmt) * (1 - recline);
   if (footPitch && root)
     for (const side of HAND_SIDES) pitchFoot(rig, root, side, footPitch);
+  if (chair && sitAmt === 1) refineChairFit(chair, rig, root);
   // 肘は歩行中も軽く曲げ、座ると手を膝に置く程度に曲げる
   const arms = {
     // 蹴る脚と反対側の腕を前へ出して釣り合いを取る
@@ -636,7 +659,10 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   // しゃがむ量に応じて、脚が縮んだ分だけ体を下げる
   const hipY = context.hipY ?? 0.8;
   const { thigh, ankle } = legShare(rig, hipY);
-  const legDrop = hipY * (thigh * (1 - Math.cos(crouchHip)) + (1 - thigh - ankle) * (1 - Math.cos(crouchHip - crouchKnee)));
+  let legDrop = hipY * (thigh * (1 - Math.cos(crouchHip)) + (1 - thigh - ankle) * (1 - Math.cos(crouchHip - crouchKnee)));
+  // その場でしゃがむときは、実際の足の高さに合わせる
+  const grounded = (1 - walkAmt) * (1 - sitAmt) * (1 - proneAmt) * (1 - Math.min(1, tuck));
+  if (body.crouch > 0 && grounded > 0) legDrop = THREE.MathUtils.lerp(legDrop, footLift(rig, root) ?? legDrop, grounded);
   const standingY = -amp * walkAmt * (1 - sitAmt) * dip - legDrop;
   // 走るときは上体を前へ傾ける（小走り約5°、全力約20°）。
   // 背骨と胸のボーンに分けて背中を丸め、体全体は少しだけ傾ける。ボーンがなければ体全体を傾ける

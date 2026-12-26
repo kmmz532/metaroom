@@ -135,6 +135,17 @@ export function pitchFoot(rig, root, side, angle) {
   rotateJoint(jointFrames(rig, root).get(`${side}Foot`), tmpFoot.setFromAxisAngle(SIDEWAYS, angle), 1);
 }
 
+// 足首とつま先のうち、低いほうの足が基準の姿勢（直立）より上がっている高さ（m）。曲げた脚に合わせて体を下げる量に使う
+export function footLift(rig, root) {
+  jointFrames(rig, root);
+  root.updateWorldMatrix(true, false);
+  worldToBody.copy(root.matrixWorld).invert();
+  let lowest = Number.POSITIVE_INFINITY;
+  for (const contact of frames.get(rig).contacts)
+    if (contact.rest !== undefined) lowest = Math.min(lowest, heightOf(root, contact) - contact.rest);
+  return Number.isFinite(lowest) ? lowest : null;
+}
+
 // 手首と足首はほかの姿勢の計算では動かさないため、毎フレーム、先に基準へ戻す
 export function resetExtremities(rig) {
   const joints = frames.get(rig)?.joints;

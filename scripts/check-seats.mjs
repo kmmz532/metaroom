@@ -48,6 +48,7 @@ async function inspect(withImage) {
       if (lift < -0.03) problems.push(`足が床に ${(-lift * 100).toFixed(1)} cm 埋まる`);
       const ahead = (point) => (point.x - seat.x) * Math.sin(seat.faceYaw) + (point.z - seat.wz) * Math.cos(seat.faceYaw);
       const edge = player.sitState.frontEdge;
+      if (edge === undefined) problems.push('座席の高さと位置に座面が見つからない');
       const calf = knee.clone().lerp(foot, 0.4);
       if (edge !== undefined && calf.y < seat.seatY && ahead(calf) < edge + 0.02)
         problems.push(`すねが座面の前端より ${((edge - ahead(calf)) * 100).toFixed(1)} cm 内側にある`);
