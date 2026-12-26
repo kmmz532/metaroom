@@ -622,6 +622,7 @@ export function createPlayer(
     movement,
     sitState,
     sitting,
+    seats: currentSeats, // 今いる部屋の椅子の一覧
     photo,
     facePreview,
     faceTracking,
