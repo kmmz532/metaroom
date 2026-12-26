@@ -1249,6 +1249,12 @@ body:not(.touch-ui) #help-card .help-touch {
   .touch-ui #action-buttons {
     bottom: max(200px, calc(env(safe-area-inset-bottom) + 182px));
     left: calc(50% - 46px);
+    width: max-content;
+    max-width: calc(calc(100vw / var(--ui-scale, 1)) - 108px);
+  }
+  .touch-ui #action-buttons button {
+    white-space: normal;
+    text-align: left;
   }
 }
 /* 高さの低い横の画面では、案内を右下のボタン列の上に置く */
