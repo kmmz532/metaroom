@@ -11,7 +11,6 @@ import { createHologram } from 'metaroom/plugins/hologram/index.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { roomPoint } from './layout.js';
 import { avatarPartPosition } from 'metaroom/player/view-camera.js';
-import { openCustomizeDialog } from 'metaroom/plugins/avatar-customize/dialog.js';
 
 const SHOW_RADIUS = 9;
 const HIDE_RADIUS = 10;
@@ -245,7 +244,7 @@ export function installAiRoomNpc({
     invalidate?.();
   }
 
-  function customizeAvatar() {
+  async function customizeAvatar() {
     const targetRef = ref;
     const original = targetRef?.customization;
     if (!targetRef || !original || !dialog || typeof t !== 'function') return false;
@@ -283,6 +282,9 @@ export function installAiRoomNpc({
       };
     };
     const rotate = (dx, dy) => hooks.emit('look:rotate', { dx, dy });
+    // The customization UI imports CSS; defer it until a visitor actually opens it
+    // so Node-side room tests can import this room without browser-only CSS loaders.
+    const { openCustomizeDialog } = await import('metaroom/plugins/avatar-customize/dialog.js');
     return openCustomizeDialog({
       dialog, t, avatar: scopedAvatar, view, rotate, target: focus, hooks
     });
