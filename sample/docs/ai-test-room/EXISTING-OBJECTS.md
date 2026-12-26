@@ -42,12 +42,12 @@
 - **操作:** 各展示は `exhibit()` を通じて interactable を登録している。
 - **描画:** `index.js` の `box()`、`material()`、`canvasTexture()` や `texture-utils.js` を参照できる。
 - **ゲーム:** `meteor-strike.js` はターン管理・共通判定・スコア表示・マルチプレイ同期・MetAI連携の例。
-- **AIとの連携:** nighthotelの `src/plugins/ai-companion/` に MetAI 本体とゲーム連携の契約がある。
+- **AIとの連携:** `extrapack/src/plugins/ai-companion/` に MetAI 本体とゲーム連携の契約がある。
 
 ## ソース
 
 - [ルームの組み立て](../../rooms/ai-test-room/index.js)
 - [配置と座標](../../rooms/ai-test-room/layout.js)
 - [展示ディレクトリ](../../rooms/ai-test-room/)
-- [MetAIプラグイン](https://github.com/kmmz532/nighthotel/tree/main/src/plugins/ai-companion)
+- [MetAIプラグイン](https://github.com/kmmz532/metaroom-extrapack/tree/main/src/plugins/ai-companion)
 - [AIテストルーム開発ガイド](NEW-OBJECT.md)

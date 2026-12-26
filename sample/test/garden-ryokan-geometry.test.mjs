@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ENTRANCE_THRESHOLD_DEPTH } from 'nighthotel/rooms/which-shoji/entrance.js';
+import { ENTRANCE_THRESHOLD_DEPTH } from '../../extrapack/src/rooms/which-shoji/entrance.js';
 import { HOTEL_SITE } from '../rooms/garden/hotel-site.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES, GARDEN_PATHS, pathContains } from '../rooms/garden/layout.js';
 import { RYOKAN_PORCH_STEP, RYOKAN_SITE } from '../rooms/garden/ryokan-site.js';

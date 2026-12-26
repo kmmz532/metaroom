@@ -49,10 +49,14 @@ function pluginMap(available, problems) {
   return map;
 }
 
+// exclude: 組み込まないメンバーの id（必須のメンバーも外せる）
+// config: { id: { enabled: false } } と書いたメンバーも、exclude と同じ扱いにする（loadPlugins の config と同じ形）
 export function resolvePluginGroup(group, availablePlugins, {
   installedPluginIds = [],
   includeOptional = [],
-  includeRecommended = []
+  includeRecommended = [],
+  exclude = [],
+  config = {}
 } = {}) {
   const checked = checkPluginGroup(group);
   if (!checked.ok) return { ok: false, problems: checked.problems, plugins: [], skipped: [] };
@@ -60,7 +64,10 @@ export function resolvePluginGroup(group, availablePlugins, {
   const availableProblems = [];
   const available = pluginMap(availablePlugins, availableProblems);
   const installed = new Set(installedPluginIds);
+  const memberIds = group.plugins.map(member => typeof member === 'string' ? member : member.id);
+  const excluded = new Set([...exclude, ...memberIds.filter(id => config[id]?.enabled === false)]);
   const selected = new Set(group.plugins.filter(member => {
+    if (excluded.has(typeof member === 'string' ? member : member.id)) return false;
     const role = typeof member === 'string' ? 'required' : member.role ?? 'required';
     return role === 'required' ||
       (role === 'optional' && includeOptional.includes(member.id)) ||
@@ -73,7 +80,7 @@ export function resolvePluginGroup(group, availablePlugins, {
   const includedOrder = [];
   const visited = new Set();
   const visiting = [];
-  const problems = [...availableProblems];
+  const problems = [...availableProblems, ...exclude.filter(id => !memberIds.includes(id)).map(id => 'unknown-exclude:' + id)];
 
   const visit = id => {
     if (visited.has(id)) return;
@@ -86,6 +93,10 @@ export function resolvePluginGroup(group, availablePlugins, {
     if (cycleAt >= 0) {
       const cycle = [...visiting.slice(cycleAt), id].join(' -> ');
       if (!problems.includes('dependency-cycle:' + cycle)) problems.push('dependency-cycle:' + cycle);
+      return;
+    }
+    if (excluded.has(id)) {
+      problems.push('excluded-dependency:' + visiting.at(-1) + ' -> ' + id);
       return;
     }
     const plugin = available.get(id);

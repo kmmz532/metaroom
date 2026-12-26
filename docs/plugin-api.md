@@ -71,6 +71,11 @@ groups.uninstall('avatar-pack');  // 参照が無くなった管理下プラグ�
 
 - `role` は `required`（既定）/ `optional` / `recommended`。optional・recommendedは
   `includeOptional` / `includeRecommended` で選んだものだけ入る。
+- メンバーは、`role` にかかわらず個別に無効にできる。
+  - コードで指定する: `exclude: ['which-shoji']`。
+  - 設定で指定する: `config: { 'which-shoji': { enabled: false } }`。`loadPlugins` の `config` と同じ形のため、`config/<名前>.json` の内容をそのまま渡せる。
+  - 無効にしたプラグインを、ほかのメンバーが `requires` で必要とする場合は、`excluded-dependency:<必要とする側> -> <無効にした側>` で失敗する。メンバーにない id は `unknown-exclude:<id>` で失敗する。
+  - 実行中の切り替えは、各プラグインが設定画面などで提供する（例: AIの仲間のオンとオフ）。
 - 宣言の検査は `checkPluginGroup(group)`、依存順の解決だけなら
   `resolvePluginGroup(group, availablePlugins, options)`。どちらも失敗理由を
   `problems`（例: `missing-plugin:<id>`、`dependency-cycle:a -> b -> a`、

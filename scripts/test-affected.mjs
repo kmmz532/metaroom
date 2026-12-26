@@ -3,14 +3,14 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, appendFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 
-const tests = ['test', 'sample/test'].flatMap(dir => readdirSync(dir).filter(name => name.endsWith('.test.mjs')).sort().map(name => dir + '/' + name));
+const tests = ['test', 'sample/test', 'extrapack/test'].flatMap(dir => readdirSync(dir).filter(name => name.endsWith('.test.mjs')).sort().map(name => dir + '/' + name));
 const groups = {
   garden: tests.filter(p => /garden/i.test(p)),
   hotel: tests.filter(p => /night.hotel|nighthotel/i.test(p)),
   core: tests.filter(p => !/garden|night.hotel|nighthotel/i.test(p))
 };
-const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
-const common = tracked.filter(p => !/^(src|sample|test|docs)\//.test(p) && !/\.md$/.test(p));
+const tracked = execFileSync('git', ['ls-files', '-z', '--recurse-submodules'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+const common = tracked.filter(p => !/^(src|sample|test|docs|extrapack)\//.test(p) && !/\.md$/.test(p));
 function fingerprint(files) {
   const visited = new Set(common);
   let uncertain = false;

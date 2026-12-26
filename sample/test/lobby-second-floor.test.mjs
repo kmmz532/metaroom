@@ -7,7 +7,7 @@ import {
   secondFloorColliders, stairSteps, stepHeight
 } from '../rooms/lobby/second-floor.js';
 import { HOTEL_ENTRANCE } from '../rooms/lobby/doorway.js';
-import { DOOR_OPENING } from 'nighthotel/rooms/shared/doorway.js';
+import { DOOR_OPENING } from '../../extrapack/src/rooms/shared/doorway.js';
 import { createLStairs, createRailing } from '../../src/plugins/stairs/index.js';
 import { createMovement } from '../../src/player/movement.js';
 import { createHooks } from '../../src/plugins.js';

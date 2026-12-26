@@ -1,5 +1,5 @@
-// 庭の旅館の入口。nighthotelの whichShoji({ entrance }) に渡す
-import { ENTRANCE_OPENING_X } from 'nighthotel/rooms/which-shoji/entrance.js';
+// 庭の旅館の入口。Extrapackの whichShoji({ entrance }) に渡す
+import { ENTRANCE_OPENING_X } from '../../../extrapack/src/rooms/which-shoji/entrance.js';
 import { GARDEN } from './layout.js';
 import { RYOKAN_SITE } from './ryokan-site.js';
 

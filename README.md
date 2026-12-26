@@ -32,11 +32,11 @@ Metaroomが目指す方向や将来の設計案は [v2設計資料](docs/v2/READ
 
 [サンプルワールドを開く](https://kmmz.jp/metaroom/)
 
-`sample/` に、ライブラリの機能を組み合わせた複数の部屋・展示・ゲームを収録している。歩行やアバターの読み込み、マルチプレイ、チャット、画面表示、AIの仲間 MetAI（[AI Companion](https://github.com/kmmz532/nighthotel/blob/main/src/plugins/ai-companion/README.md)、既定はオフ）などを試せる。
+`sample/` に、ライブラリの機能を組み合わせた複数の部屋・展示・ゲームを収録している。歩行やアバターの読み込み、マルチプレイ、チャット、画面表示、AIの仲間 MetAI（[AI Companion](https://github.com/kmmz532/metaroom-extrapack/blob/main/src/plugins/ai-companion/README.md)、既定はオフ）などを試せる。
 
-サンプル内の探索ホラーゲーム [Night Hotel](https://github.com/kmmz532/nighthotel/blob/main/src/rooms/night-hotel/README.md) はロビーの HOTEL 扉から遊べる。
+サンプル内の探索ホラーゲーム [Night Hotel](https://github.com/kmmz532/metaroom-extrapack/blob/main/src/rooms/night-hotel/README.md) はロビーの HOTEL 扉から遊べる。
 
-ホテル、旅館、AIの仲間、驚きの表情は、別のリポジトリ [nighthotel](https://github.com/kmmz532/nighthotel) で開発し、sampleが `nighthotel/…` として読み込む。隣のフォルダーに `nighthotel` がある場合、`npm run sample` と `npm run sample:build` はその `src/` を直接使用する。変更を公開へ反映するには、nighthotelへのpush後に `package.json` の `nighthotel` を新しいコミットに変更し、`npm install` を実行する。
+ホテル、旅館、AIの仲間、驚きの表情は、公式のPluginGroupである [Metaroom Extrapack](https://github.com/kmmz532/metaroom-extrapack) に含まれ、Gitのサブモジュール `extrapack/` として読み込む。取得には `git clone --recurse-submodules`、取得済みの場合は `git submodule update --init` を使用する。変更は `extrapack/` 内でコミットしてpushした後、このリポジトリで `extrapack` の参照先をコミットする。
 
 ビルドなしで使う場合は script タグ版（[docs/script-tag.md](docs/script-tag.md)）:
 

@@ -436,7 +436,7 @@ test('no plugin uses the removed flat context entries (including destructuring)'
   const { readdir, readFile } = await import('node:fs/promises');
   const flat = 'on|emit|app|dialog|showToast|modal|frame|scene|camera|renderer|controls|rendering|host|performance|setDebugActive';
   const stale = [];
-  for (const root of ['src', 'sample']) {
+  for (const root of ['src', 'sample', 'extrapack/src']) {
     for (const entry of await readdir(root, { recursive: true })) {
       if (!/\.(js|md)$/.test(entry)) continue;
       const text = await readFile(`${root}/${entry}`, 'utf8');
@@ -478,7 +478,7 @@ test('every hook name used in src/sample is registered in hook-names', async () 
   const { readdir, readFile } = await import('node:fs/promises');
   const { isKnownHook } = await import('../src/hook-names.js');
   const unknown = new Set();
-  for (const root of ['src', 'sample']) {
+  for (const root of ['src', 'sample', 'extrapack/src']) {
     for (const entry of await readdir(root, { recursive: true })) {
       if (!/\.js$/.test(entry)) continue;
       const text = await readFile(`${root}/${entry}`, 'utf8');

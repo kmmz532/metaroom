@@ -1,11 +1,11 @@
 // metaroom のサンプルの部屋。metaroom の部品だけで、歩ける部屋とプラグインを組み立てる
 import 'metaroom/ui/style.css';
 import 'metaroom/plugins/emote-customize/style.css';
-import 'nighthotel/plugins/night-hotel/style.css';
-import 'nighthotel/plugins/night-hotel/fonts.css';
-import 'nighthotel/plugins/which-shoji/style.css';
+import '../extrapack/src/plugins/night-hotel/style.css';
+import '../extrapack/src/plugins/night-hotel/fonts.css';
+import '../extrapack/src/plugins/which-shoji/style.css';
 import './style.css';
-import { createMetaroom } from 'metaroom';
+import { createMetaroom, createPluginGroupManager } from 'metaroom';
 import { createSampleNavigation } from './navigation.js';
 import * as THREE from 'three';
 import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
@@ -14,7 +14,6 @@ import { installCodeLabRoom, CODE_LAB_ROOM, CODE_LAB_ORIGIN } from './rooms/code
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 import { loadPref, savePref } from 'metaroom/prefs.js';
-import aiCompanion, { lang as aiCompanionLang } from 'nighthotel/plugins/ai-companion/index.js';
 import avatarCustomize, { lang as avatarCustomizeLang } from 'metaroom/plugins/avatar-customize';
 import avatarExportForVrc, { lang as avatarExportForVrcLang } from 'metaroom/plugins/avatar-export-for-vrc';
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
@@ -24,7 +23,6 @@ import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import emoteCustomize, { lang as emoteCustomizeLang } from 'metaroom/plugins/emote-customize';
 import expressionCustomize, { lang as expressionCustomizeLang } from 'metaroom/plugins/expression-customize';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
-import surprised, { lang as surprisedLang } from 'nighthotel/plugins/surprised/index.js';
 import pwaUpdate from './plugins/pwa-update/index.js';
 import sampleWorld from './plugins/sample-world/index.js';
 import trolley, { lang as trolleyLang } from './plugins/trolley/index.js';
@@ -47,9 +45,8 @@ import playerControl from 'metaroom/plugins/player-control';
 import stairsPlugin from 'metaroom/plugins/stairs';
 import shaderStyles from 'metaroom/plugins/shaders';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
-import nightHotel, { lang as hotelLang } from 'nighthotel/plugins/night-hotel/index.js';
-import whichShoji, { lang as shojiLang } from 'nighthotel/plugins/which-shoji/index.js';
-import { SHOJI_ROOM } from 'nighthotel/rooms/which-shoji/layout.js';
+import { aiCompanion, EXTRAPACK, extrapackLang, nightHotel, surprised, whichShoji } from '../extrapack/src/index.js';
+import { SHOJI_ROOM } from '../extrapack/src/rooms/which-shoji/layout.js';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
@@ -68,10 +65,7 @@ const app = createMetaroom({
     avatarExportForVrcLang,
     multiplayerLang,
     worldLinkLang,
-    aiCompanionLang,
-    hotelLang,
-    shojiLang,
-    surprisedLang,
+    ...extrapackLang,
     paintLang,
     trolleyLang
   ],
@@ -239,29 +233,32 @@ host.use(
   })
 );
 const mp = host.plugins.get('multiplayer');
-// AIの仲間。設定画面で有効にするまで、姿・メニュー・会話モデルは用意しない
+// ---- Extrapack（任意で導入する公式のPluginGroup。AIの仲間・驚きの表情・ホテル・旅館） ----
+// AIの仲間は、設定画面で有効にするまで、姿・メニュー・会話モデルを用意しない
 const balls = () => ['ball', 'garden-ball-2'].map((id) => host.plugins.get(id)).filter(Boolean);
-host.use(aiCompanion({
-  avatars, seats: roomSeats, balls, prefPrefix: 'sample:ai-companion:',
-  session: { dbName: 'metaroom-sample-ai-companion', cookieName: 'metaroom_sample_ai_companion' }
-}));
-// Register AI-test-room game adapters after ai-companion defines its ai-game registry.
+await createPluginGroupManager(host).install(EXTRAPACK, [
+  aiCompanion({
+    avatars, seats: roomSeats, balls, prefPrefix: 'sample:ai-companion:',
+    session: { dbName: 'metaroom-sample-ai-companion', cookieName: 'metaroom_sample_ai_companion' }
+  }),
+  surprised({ player: me }),
+  nightHotel({
+    roomGroup,
+    entrance: HOTEL_ENTRANCE,
+    returnPosition: { x: HOTEL_ENTRANCE.x, z: -2.5 },
+    extraEntrances: [{
+      room: 'garden',
+      group: gardenGroup,
+      entrance: { x: GARDEN.x + HOTEL_SITE.x, z: GARDEN.z + HOTEL_SITE.z + 1.35 },
+      returnPosition: { x: GARDEN.x + HOTEL_SITE.x, z: GARDEN.z + HOTEL_SITE.z + 3.5 }
+    }]
+  }),
+  whichShoji({ entrance: { ...RYOKAN_ENTRANCE, name: t('sample.portal.garden') } })
+]);
+// AIテストルームのゲームは、ai-companion が定義する登録先 ai-game を使うため、Extrapackの後に登録する
 aiTestSeats = installAiTestRoom(app, gardenGroup, () => autoPortal, me, avatars);
 installCodeLabRoom(app, host.registries.of('room').get(AI_TEST_ROOM).group, () => autoPortal, me);
 garden.installPlay({ player: me });
-host.use(nightHotel({
-  roomGroup,
-  entrance: HOTEL_ENTRANCE,
-  returnPosition: { x: HOTEL_ENTRANCE.x, z: -2.5 },
-  extraEntrances: [{
-    room: 'garden',
-    group: gardenGroup,
-    entrance: { x: GARDEN.x + HOTEL_SITE.x, z: GARDEN.z + HOTEL_SITE.z + 1.35 },
-    returnPosition: { x: GARDEN.x + HOTEL_SITE.x, z: GARDEN.z + HOTEL_SITE.z + 3.5 }
-  }]
-}));
-host.use(whichShoji({ entrance: { ...RYOKAN_ENTRANCE, name: t('sample.portal.garden') } }));
-host.use(surprised({ player: me }));
 const roomDialog = {
   get open() {
     return mp.isPanelOpen();

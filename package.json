@@ -17,13 +17,13 @@
     "src"
   ],
   "scripts": {
-    "test": "node --import ./scripts/test-modules.mjs --test --test-reporter=./scripts/failure-only-reporter.mjs test/*.test.mjs sample/test/*.test.mjs",
+    "test": "node --import ./scripts/test-modules.mjs --test --test-reporter=./scripts/failure-only-reporter.mjs test/*.test.mjs sample/test/*.test.mjs extrapack/test/*.test.mjs",
     "test:affected": "node scripts/test-affected.mjs",
     "avatar:bench": "node scripts/bench-avatar.mjs",
     "v2:baseline": "node experiments/v2-baseline/benchmark.mjs",
     "v2:baseline:serve": "vite experiments/v2-baseline",
     "v2:baseline:build": "vite build experiments/v2-baseline --outDir ../../dist-v2-baseline --emptyOutDir",
-    "test:watch": "node --import ./scripts/test-modules.mjs --test --watch test/*.test.mjs sample/test/*.test.mjs",
+    "test:watch": "node --import ./scripts/test-modules.mjs --test --watch test/*.test.mjs sample/test/*.test.mjs extrapack/test/*.test.mjs",
     "check": "npm run lint && npm test",
     "lint": "biome lint .",
     "format": "biome format --write .",
@@ -53,7 +53,6 @@
     "@metaroom/avatar": "github:kmmz532/metaroom-avatar#6a731ae0b676430b5f2774c88f6a5cc759783065",
     "@metaroom/p2p": "github:kmmz532/metaroom-p2p#5d13031a0646732924e4599dea3bb7bbf0a24c99",
     "@pixiv/three-vrm": "^3.1.5",
-    "nighthotel": "github:kmmz532/nighthotel#661035d25820f628e91988adb28e9a4942cc4d89",
     "peerjs": "1.5.5",
     "sharp": "^0.35.6",
     "three": "^0.168.0",

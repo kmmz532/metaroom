@@ -18,7 +18,7 @@
 直近のcheckout (`a79b7c06` と同じコード) から数えた代理指標:
 
 - 追跡対象の `src/` は174 JSファイル・23,894行、`sample/` は170 JSファイル・29,816行（JSのみ、依存・生成物・テストmjs等は除く）。
-- nighthotelの `src/plugins/night-hotel/index.js` 1,946行、`sample/rooms/ai-test-room/casino.js` 1,601行、`network-lab.js` 1,559行、`src/plugins/multiplayer/multiplayer.js` 932行、`src/player/player.js` 864行。
+- `extrapack/src/plugins/night-hotel/index.js` 1,946行、`sample/rooms/ai-test-room/casino.js` 1,601行、`network-lab.js` 1,559行、`src/plugins/multiplayer/multiplayer.js` 932行、`src/player/player.js` 864行。
 - 設計資料を含む `docs/HANDOFF.md` だけで81,160 UTF-8バイト・271行あった。単一日報を機械的に全読込すると現在の作業と無関係な情報まで読む。コードを縮めずとも入口を改善できる。
 
 これらは**トークン数・実行時間・欠陥数そのものではない**。ファイルが大きいだけで問題とはしない。AIが理解に必要な依存・状態・契約を特定するまでの読込量と手戻りを別途測定する。絶対的な全体行数削減を目標にしない。

@@ -1,11 +1,11 @@
 import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
-import { createShojiMaterials } from 'nighthotel/rooms/which-shoji/materials.js';
+import { createShojiMaterials } from '../../../extrapack/src/rooms/which-shoji/materials.js';
 import { createGardenMaterials, masonryMaterial } from '../garden/materials.js';
 import { createKit, lamp, shrub, flowerBed } from '../garden/kit.js';
 import { sofa } from '../garden/furniture.js';
 import { createCasinoAnimations, createCasinoDealer } from './casino-animation.js';
-import { createHotelChandelier } from 'nighthotel/rooms/shared/chandelier.js';
+import { createHotelChandelier } from '../../../extrapack/src/rooms/shared/chandelier.js';
 import { CASINO_UPPER_FLOOR_Y, CASINO_STAIR_RISE, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_START_Z, CASINO_STAIR_STEPS, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, slotStopRotation, tryStartCasinoSlotSpin } from './casino-layout.js';
 
 const smooth = (value, from, to) => THREE.MathUtils.smoothstep(value, from, to);

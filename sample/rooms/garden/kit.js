@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { restoreCanvasDrawing } from 'metaroom/canvas-texture.js';
 import { seededRandom } from 'metaroom/procedural-texture.js';
 import { bevelledBox } from 'metaroom/shapes.js';
-import { surfaceUV } from 'nighthotel/rooms/shared/surfaces.js';
+import { surfaceUV } from '../../../extrapack/src/rooms/shared/surfaces.js';
 import { clumpCentres, flowerClump, foliageGeometry } from './plants.js';
 
 // Placement helpers in garden-local coordinates. Colliders and seats are

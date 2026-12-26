@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRoom } from '../../test/support/entity-room.mjs';
-import { CompanionProfile } from 'nighthotel/plugins/ai-companion/profile.js';
+import { CompanionProfile } from '../../extrapack/src/plugins/ai-companion/profile.js';
 
 test('仲間の名前と見た目は、仲間を動かしている参加者だけが決め、途中参加者にも届く', () => {
   const { host, screens: { a }, run, join } = createRoom((place) => place('profile', new CompanionProfile((v) => typeof v.name === 'string')));

@@ -3,7 +3,7 @@
 // 座席を2つ登録し、車体と一緒に動かす。
 // 座ったアバターが動く座席に追従するのは sitting 側の仕事。
 import * as THREE from 'three';
-import { surface, surfaceUV } from 'nighthotel/rooms/shared/surfaces.js';
+import { surface, surfaceUV } from '../../../extrapack/src/rooms/shared/surfaces.js';
 import { createAttachment, EntityObject, ObjectView } from 'metaroom';
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };

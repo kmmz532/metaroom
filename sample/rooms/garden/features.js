@@ -7,7 +7,7 @@ import { bench, board, flowerBed, lamp, panelBack, panelPosts, shrub, signboard,
 import { turnedGeometry } from 'metaroom/shapes.js';
 import { sofa } from './furniture.js';
 import { flowerClump, foliageGeometry, hedgeLeaves } from './plants.js';
-import { slopeUV } from 'nighthotel/rooms/shared/surfaces.js';
+import { slopeUV } from '../../../extrapack/src/rooms/shared/surfaces.js';
 
 // Lamp posts on the plaza rim behind the benches; the garden adds a light pool at each one.
 export const LAMPS = [-1, 1].flatMap(sx => [-1, 1].map(sz => ({ x: sx * 4.95, z: sz * 4.95 })));

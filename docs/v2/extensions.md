@@ -114,12 +114,15 @@ manager.uninstall('creator-tools');
 ```
 
 - Requiredは常に対象。Optional / Recommendedは利用側が明示選択する。
+- `exclude` または設定の `enabled: false` により、Requiredを含む任意のメンバーを導入時に無効化できる。依存元が残る場合はsetup実行前に拒否する。実行中の切り替えは各Pluginの設定が担い、Groupの機能とは分ける。
 - Plugin自身の`requires`とManifest依存を再帰解決し、依存順に導入する。
 - 欠落・循環・不正な依存はsetup実行前に拒否する。
 - 複数Groupで共有するPluginは参照数で管理し、最後のGroupが外れるまで停止しない。
 - Group導入に失敗した場合は、その導入で追加したPluginをロールバックする。
 - Group外のPluginが依存し始めたPluginは、Group削除時に停止せず保持する。
 - Pluginの停止とWorld / User Dataの削除は連動しない。
+
+最初の公式PluginGroupは [metaroom-extrapack](https://github.com/kmmz532/metaroom-extrapack)（MetAI、驚きの表情、Night Hotel、Which Shoji）である。別Repositoryとし、sampleとnighthotelがGitサブモジュール `extrapack/` として使用する。依存は `metaroom` ← `metaroom-extrapack` ← アプリの一方向とし、アプリ同士は依存しない。
 
 これはローカルに既に解決済みのPlugin実体をまとめて管理するRuntime基盤であり、ネットワーク配布・署名・Version選択・更新・Rollback UIはまだ提供しない。
 

@@ -32,6 +32,23 @@ test('PluginGroup resolves required members, selected options and transitive dep
   assert.deepEqual(result.skipped, ['extras']);
 });
 
+test('PluginGroupのメンバーは、excludeまたは設定のenabled: falseで個別に外せる', async () => {
+  const pack = group('pack', ['shared', 'editor', 'themes']);
+  const available = [plugin('shared'), plugin('editor', ['shared']), plugin('themes')];
+  const result = resolvePluginGroup(pack, available, { exclude: ['themes'] });
+  assert.deepEqual([result.ok, result.pluginIds, result.skipped], [true, ['shared', 'editor'], ['themes']]);
+  assert.deepEqual(resolvePluginGroup(pack, available, { config: { themes: { enabled: false }, editor: { enabled: true } } }).pluginIds, ['shared', 'editor']);
+  // 外したものを必要とするプラグインが残る場合と、メンバーにないidは、理由を示して拒否する
+  assert.deepEqual(resolvePluginGroup(pack, available, { exclude: ['shared'] }).problems, ['excluded-dependency:editor -> shared']);
+  assert.deepEqual(resolvePluginGroup(pack, available, { exclude: ['theme'] }).problems, ['unknown-exclude:theme']);
+  // アプリが先に登録したものは、そのまま使用できる
+  assert.deepEqual(resolvePluginGroup(pack, available, { exclude: ['shared'], installedPluginIds: ['shared'] }).pluginIds, ['editor', 'themes']);
+
+  const host = createPluginHost();
+  const installed = await createPluginGroupManager(host).install(pack, available, { exclude: ['themes'] });
+  assert.deepEqual([installed.skipped, host.plugins.has('themes')], [['themes'], false]);
+});
+
 test('PluginGroup reports missing dependencies and cycles before loading code', () => {
   const missing = resolvePluginGroup(group('broken', ['editor']), [plugin('editor', ['missing'])]);
   assert.deepEqual(missing.problems, ['missing-plugin:missing']);

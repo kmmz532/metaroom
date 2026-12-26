@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createBody } from 'nighthotel/plugins/ai-companion/body.js';
-import { chooseSeat, nearbySeats } from 'nighthotel/plugins/ai-companion/seating.js';
+import { createBody } from '../../extrapack/src/plugins/ai-companion/body.js';
+import { chooseSeat, nearbySeats } from '../../extrapack/src/plugins/ai-companion/seating.js';
 import { seatFront } from '../../src/player/sitting.js';
 import { createKit, bench } from '../rooms/garden/kit.js';
 
