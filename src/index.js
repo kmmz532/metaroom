@@ -39,7 +39,6 @@ export { default as playerControlPlugin } from './plugins/player-control/index.j
 export { default as stairsPlugin, createStairs, createLStairs, createRailing, planStairs } from './plugins/stairs/index.js';
 export { AVATAR_FILE_ACCEPT, createAvatarLoader } from './plugins/avatar-loader/loader.js';
 export { createDefaultAvatars } from './avatar/default-avatars.js';
-export * as AvatarExpressions from './avatar/expression-api.js';
 export { createDialog } from './ui/dialog.js';
 export { createFrame } from './ui/frame.js';
 export { createToast } from './ui/toast.js';
