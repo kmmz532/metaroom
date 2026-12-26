@@ -39,16 +39,27 @@ const simulatedPeer = {
   }
 };
 await withSample({ outDir, query: `debug${showAvatar ? '' : '&noavatar'}`, plugins: guests ? [simulatedPeer] : [] }, async ({ send, evaluate, until, goTo, errors }) => {
+  // 操作可能: シェーダーの準備が終わり、移動の入力を受け付ける時点
+  const startup = async () => {
+    await until('操作可能', () => Boolean(globalThis.metaroomSample?.player) && !globalThis.metaroomSample.isPreparing());
+    return evaluate(() => {
+      const [page] = performance.getEntriesByType('navigation');
+      return `HTML取得 ${Math.round(page.responseEnd)} / スクリプト実行の終了 ${Math.round(page.domContentLoadedEventEnd)} / 操作可能 ${Math.round(performance.now())}`;
+    });
+  };
+  const first = await startup();
   const start = await evaluate(() => {
     const { renderer } = globalThis.metaroomSample;
     const gl = renderer.getContext();
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     return {
-      ready: Math.round(performance.now()), gpu: gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
+      gpu: gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
       loaded: Math.round(performance.getEntriesByType('resource').reduce((sum, entry) => sum + entry.encodedBodySize, 0) / 1024)
     };
   });
-  console.log(`GPU: ${start.gpu}\n最初の描画（ローカル配信、確認間隔100 ms）: ${start.ready} ms / 読み込み ${start.loaded} kB\n`);
+  console.log(`GPU: ${start.gpu}\n読み込み ${start.loaded} kB`);
+  await evaluate(() => { globalThis.metaroomSample = null; location.reload(); });
+  console.log(`起動（ローカル配信、確認間隔100 ms、単位ms）\n初回: ${first}\n再読込: ${await startup()}\n`);
   console.log('| 場所 | フレーム | 間隔 p50/p95/最大 ms | CPU p50/p95/最大 ms | 描画 p50/p95 ms | GPU p50/p95 ms | 描画回数 p50/最大 | 三角形 p50/最大（千） | 画素比 |');
   console.log('| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
   const details = [];
