@@ -28,28 +28,23 @@
 //   app.performance: 重さの計測（?debug のときだけ。performance-monitor.js）
 //   app.hitches(): 画面が引っかかったフレームの記録（hitch-log.js）
 import * as THREE from 'three';
-import { Timer } from 'three/addons/misc/Timer.js';
 import { createTranslator, localeFromLanguage } from './i18n.js';
 import { createControls, updateKeyHints } from './input/controls.js';
 import { lang as coreLang } from './lang/index.js';
 import { createEntityService } from './world/entity/entity-service.js';
 import { createPluginHost, createPluginUrlLoader, normalizePluginsOption, normalizePluginUrlSpec } from './plugins.js';
 import { VERSION_INFO } from './version.js';
-import { createCanvasTextureRecovery } from './canvas-texture.js';
 import { createAssets } from './assets.js';
 import { createShaders } from './shaders.js';
-import { createRenderPacer, RATES } from './render-pacing.js';
-import { createRenderScheduler } from './render-scheduler.js';
-import { createRenderLoop } from './render-loop.js';
-import { createSimulationClock } from './simulation-clock.js';
-import { loadPref, savePref } from './prefs.js';
+import { createFrameLoop } from './frame-loop.js';
+import { createGraphicsSettings } from './graphics-settings.js';
 import './reduced-motion.js';
 import { createHitchLog } from './hitch-log.js';
 import { createShaderReadiness, isDrawingInBackground } from './shader-readiness.js';
 import { DEBUG_ENABLED } from './debug.js';
 import { createPerformanceMonitor } from './performance-monitor.js';
 import { prepareRoom } from './world/area-build.js';
-import { createRenderQuality, RENDER_QUALITY_LEVELS } from './render-quality.js';
+import { createRenderQuality } from './render-quality.js';
 import { createWaitingNotice } from './ui/waiting-notice.js';
 import { createDialog } from './ui/dialog.js';
 import { createFrame } from './ui/frame.js';
@@ -87,6 +82,7 @@ export function createMetaroom({
     lifecycleListeners.push(() => target.removeEventListener(type, handler, options));
   };
   let disposed = false;
+  let loop = null;
   // URLプラグインの指定ミスは、画面を作る前に理由付きで知らせる
   if (
     pluginOptions &&
@@ -174,61 +170,7 @@ export function createMetaroom({
   // シェーダーのエラーの確認は、初めて使うたびに GPU の返事を待って描画が止まるため、開発中だけ行う
   renderer.debug.checkShaderErrors = Boolean(import.meta.env?.DEV);
   const quality = createRenderQuality(renderer);
-  // 描画距離（カメラから何 m 先まで描くか）。部屋の標準の距離に、設定（render-distance に保存する）の倍率を掛ける
-  const RENDER_DISTANCES = { near: 0.5, standard: 1, far: 2, max: 4 };
-  const STANDARD_DISTANCE = 30;
-  const renderDistance = {
-    value: loadPref('render-distance', 'standard', (v) => Object.hasOwn(RENDER_DISTANCES, v), { share: 'render-distance' }),
-    set(v) {
-      if (!Object.hasOwn(RENDER_DISTANCES, v)) return;
-      this.value = v;
-      savePref('render-distance', v);
-      this.apply();
-    },
-    // 今いる部屋の標準の距離。省略すると既定に戻す
-    standard: STANDARD_DISTANCE,
-    apply(standard = this.standard) {
-      this.standard = standard;
-      const far = standard * RENDER_DISTANCES[this.value];
-      if (camera.far === far) return;
-      camera.far = far;
-      camera.updateProjectionMatrix();
-    },
-    useRoom(room) {
-      this.apply(room?.viewDistance ?? STANDARD_DISTANCE);
-    }
-  };
-  renderDistance.apply();
-  // 最大フレームレート。auto は画面の動きに合わせて間引き、unlimited は間引かない
-  const FRAME_RATES = ['auto', '30', '60', 'unlimited'];
-  const frameRate = {
-    value: loadPref('frame-rate', 'auto', (v) => FRAME_RATES.includes(v), { share: 'frame-rate' }),
-    set(v) {
-      if (!FRAME_RATES.includes(v)) return;
-      this.value = v;
-      savePref('frame-rate', v);
-    }
-  };
-  // オンデマンド描画は既定で有効
-  const onDemandRendering = {
-    value: loadPref('on-demand-rendering', true, (v) => typeof v === 'boolean'),
-    set(v) {
-      this.value = Boolean(v);
-      savePref('on-demand-rendering', this.value);
-      renderLoop?.wake();
-    }
-  };
-  // 画面の明るさ。描画した画像に CSS のフィルターを掛ける
-  const brightness = {
-    value: loadPref('brightness', 1, (v) => Number.isFinite(v) && v >= 0.5 && v <= 1.8, { share: 'brightness' }),
-    set(v) {
-      v = Math.round(Math.max(0.5, Math.min(1.8, Number(v) || 1)) * 100) / 100;
-      this.value = v;
-      savePref('brightness', v);
-      renderer.domElement.style.filter = v === 1 ? '' : `brightness(${v})`;
-    }
-  };
-  brightness.set(brightness.value);
+  const graphics = createGraphicsSettings({ renderer, camera, quality, hooks, t, onChange: () => loop?.wake() });
   canvasContainer.element.append(renderer.domElement);
   listen(globalThis, 'resize', () => {
     camera.aspect = innerWidth / innerHeight;
@@ -289,54 +231,7 @@ export function createMetaroom({
       group: t('metaroom.keys.group.other')
     });
   const { keys: keySettings = true, quality: qualitySettings = true } = settingsOptions;
-  if (qualitySettings)
-    host.settings.add({
-      id: 'quality',
-      order: 10,
-      label: t('metaroom.settings.graphics'),
-      icon: 'display',
-      // プラグインはフック settings:quality で項目を加えられる
-      items: () => hooks.applyFilters('settings:quality', [
-        {
-          type: 'select',
-          label: t('metaroom.settings.quality'),
-          options: Object.fromEntries(RENDER_QUALITY_LEVELS.map((q) => [q, t(`metaroom.settings.quality.${q}`)])),
-          value: () => quality.state.quality,
-          set: (v) => quality.set(v)
-        },
-        {
-          type: 'select',
-          label: t('metaroom.settings.distance'),
-          options: Object.fromEntries(Object.keys(RENDER_DISTANCES).map((d) => [d, t(`metaroom.settings.distance.${d}`)])),
-          value: () => renderDistance.value,
-          set: (v) => renderDistance.set(v)
-        },
-        {
-          type: 'select',
-          label: t('metaroom.settings.frameRate'),
-          options: Object.fromEntries(FRAME_RATES.map((r) => [r, t(`metaroom.settings.frameRate.${r}`)])),
-          value: () => frameRate.value,
-          set: (v) => frameRate.set(v)
-        },
-        {
-          type: 'toggle',
-          label: t('metaroom.settings.onDemandRendering'),
-          note: t('metaroom.settings.onDemandRenderingNote'),
-          value: () => onDemandRendering.value,
-          set: (v) => onDemandRendering.set(v)
-        },
-        {
-          type: 'range',
-          label: t('metaroom.settings.brightness'),
-          min: 0.5,
-          max: 1.8,
-          step: 0.05,
-          value: () => brightness.value,
-          set: (v) => brightness.set(v),
-          format: (v) => `${Math.round(v * 100)}%`
-        }
-      ])
-    });
+  if (qualitySettings) host.settings.add(graphics.section);
   if (keySettings)
     host.settings.add({
       id: 'keys',
@@ -367,7 +262,7 @@ export function createMetaroom({
       ),
     loading: () => shownRooms().some(([, room]) => !prepareRoom(room)),
     // 待つ間は移動の入力を受け付けない。押し続けているキーで動き出せるよう、次のフレームへ進める
-    onReady: () => renderScheduler.invalidate()
+    onReady: () => loop.invalidate()
   });
   // 影などの効果の内側、鏡の描画の外側で待つ
   hooks.filter('render:frame', readiness.wrap, { priority: -50 });
@@ -406,188 +301,11 @@ export function createMetaroom({
   }
 
   // ---- 毎フレーム ----
-  const timer = new Timer();
-  const pacer = createRenderPacer();
-  let renderLoop = null;
-  const renderScheduler = createRenderScheduler({
-    onInvalidate: () => {
-      pacer.touch(performance.now());
-      renderLoop?.wake();
-    }
+  loop = createFrameLoop({
+    renderer, scene, camera, hooks, quality, graphics, modal, monitor, hitchLog, readiness, waitingNotice,
+    showToast, listen, maxDelta, debugging: () => debugActive, isDisposed: () => disposed
   });
-  const invalidate = () => renderScheduler.invalidate();
-  const keepRendering = (reason) => renderScheduler.keepRendering(reason);
-  const scheduleAt = (time, reason) => renderScheduler.scheduleAt(time, reason);
-  const scheduleIn = (delay, reason) => renderScheduler.scheduleIn(delay, reason);
-  const emitSimulationTick = monitor.measure('core', (dt, info) => hooks.emit('simulation:tick', dt, info), 'simulation:tick');
-  const simulation = createSimulationClock((dt, info) => debugActive ? emitSimulationTick(dt, info) : hooks.emit('simulation:tick', dt, info));
-  const textureRecovery = createCanvasTextureRecovery(scene);
-  let contextLost = false;
-  function resumePresentation() {
-    if (disposed) return;
-    simulation.wake();
-    renderScheduler.invalidate();
-    timer.reset();
-    quality.update(null);
-    pacer.touch(performance.now());
-    hitchLog.skip();
-    monitor?.skip();
-    textureRecovery.request();
-  }
-  listen(document, 'visibilitychange', () => {
-    if (!document.hidden) resumePresentation();
-    else {
-      simulation.wake();
-      renderLoop?.sleep();
-    }
-  });
-  listen(globalThis, 'pageshow', event => { if (event.persisted) resumePresentation(); });
-  listen(renderer.domElement, 'webglcontextlost', event => {
-    event.preventDefault();
-    contextLost = true;
-    renderLoop?.sleep();
-  });
-  listen(renderer.domElement, 'webglcontextrestored', () => {
-    contextLost = false;
-    readiness.invalidate();
-    resumePresentation();
-  });
-  for (const event of [
-    'pointerdown', 'pointermove', 'pointerup', 'mousemove', 'wheel',
-    'keydown', 'keyup', 'touchstart', 'touchmove', 'touchend', 'touchcancel',
-    'resize', 'gamepadconnected', 'gamepaddisconnected'
-  ])
-    listen(globalThis, event, invalidate, { capture: true, passive: true });
-  listen(globalThis, 'blur', invalidate);
-  let renderUpdate = () => {};
-  const updateHandlers = new Set();
-  // 毎フレームの更新を登録する（createPlayer の autoUpdate など）。
-  // app.start(update) の update の後に呼ばれ、戻り値 {camera, rendered} は描画に使われる。
-  const measuredRenderUpdate = monitor.measure('core', (dt) => renderUpdate(dt), 'app.update');
-  const measuredUpdateHandlers = monitor.measure('core', (dt, accept) => {
-    for (const handler of [...updateHandlers]) accept(handler(dt));
-  }, 'app.onUpdate');
-  function onUpdate(handler) {
-    if (typeof handler !== 'function')
-      throw new Error('app.onUpdate: a function (dt) => {} is required');
-    updateHandlers.add(handler);
-    return () => updateHandlers.delete(handler);
-  }
-
-  function step(time, rate) {
-    renderScheduler.consume();
-    textureRecovery.update();
-    timer.update(time);
-    // 間引いている間の間隔は、GPU の負荷の判断に使わない
-    quality.update(rate < RATES.active ? null : time);
-    const rawDelta = timer.getDelta();
-    const deltaLimit = Number.isFinite(rate) && rate > 0 ? Math.max(maxDelta, 1.5 / rate) : maxDelta;
-    // A bad clock sample must never propagate NaN/Infinity into frame hooks or Three.js transforms.
-    const dt = Number.isFinite(rawDelta) && rawDelta >= 0 && Number.isFinite(deltaLimit) && deltaLimit > 0
-      ? Math.min(rawDelta, deltaLimit)
-      : 0;
-    // update の戻り値: true は描画済み。{ camera, rendered } は使ったカメラと、描画済みかどうか
-    let result;
-    let rendered = false;
-    try {
-      result = debugActive ? measuredRenderUpdate(dt) : renderUpdate(dt);
-      if (debugActive) measuredUpdateHandlers(dt, (next) => { if (next) result = next; });
-      else for (const handler of [...updateHandlers]) {
-        const next = handler(dt);
-        if (next) result = next;
-      }
-      rendered = result === true || result?.rendered === true;
-    } catch (error) {
-      // 1つの更新処理の例外で画面全体が真っ暗にならないよう、理由を出して
-      // 素のシーンだけでも描く。同じ例外は繰り返し出さない。
-      const message = error?.message ?? String(error);
-      if (message !== step.lastError) {
-        step.lastError = message;
-        console.error('[metaroom] frame update failed:', error);
-        showToast?.(message);
-      }
-    }
-    const view = result?.camera ?? camera;
-    pacer.watch(view.matrixWorld.elements, time);
-    try {
-      hooks.emit('frame', dt, view);
-    } catch (error) {
-      console.error('[metaroom] frame hook failed:', error);
-    }
-    if (!rendered) {
-      readiness.arm();
-      hooks.applyFilters('render:frame', () => renderer.render(scene, view), view)();
-    }
-    waitingNotice.update(readiness.waiting());
-  }
-
-  function onRenderFrame(time) {
-    if (contextLost || (document.hidden && !renderer.xr.isPresenting)) {
-      renderLoop.sleep();
-      return;
-    }
-    let rate = Infinity;
-    if (!renderer.xr.isPresenting) {
-      if (frameRate.value === 'auto' && quality.state.quality !== 'high')
-        rate = hooks.applyFilters('render:rate', pacer.rate(time, {
-          paused: modal.isOpen(),
-          idleDisabled: !onDemandRendering.value || renderScheduler.activeLeaseCount > 0
-        }));
-      else if (frameRate.value !== 'unlimited' && frameRate.value !== 'auto') {
-        const cap = Number(frameRate.value);
-        rate = Math.min(cap, hooks.applyFilters('render:rate', pacer.rate(time, {
-          paused: modal.isOpen(),
-          idleDisabled: !onDemandRendering.value || renderScheduler.activeLeaseCount > 0
-        })));
-      }
-      if (rate < Infinity && !pacer.due(time, rate)) return;
-    }
-    const paced = rate < RATES.active;
-    const run = () => step(time, rate);
-    hitchLog.measure(debugActive && monitor ? () => monitor.frame(run, { paced }) : run, { paced });
-  }
-
-  const continuousHookNames = ['frame', 'player:before-update', 'player:update', 'player:render'];
-  const activeContinuousHooks = () =>
-    continuousHookNames.filter(name => hooks.needsContinuous(name));
-  const activeContinuousHookDetails = () =>
-    continuousHookNames.flatMap(name =>
-      hooks.continuousListeners(name).map(({ owner, legacy, error }) => ({
-        name, owner, legacy, error: Boolean(error)
-      }))
-    );
-  function shouldContinueRendering() {
-    return renderScheduler.needsFrame ||
-      readiness.waiting() ||
-      waitingNotice.visible() || // 表示を消すフレームまで続ける
-      !onDemandRendering.value ||
-      renderer.xr.isPresenting ||
-      activeContinuousHooks().length > 0;
-  }
-
-  renderLoop = createRenderLoop({
-    setAnimationLoop: (callback) => renderer.setAnimationLoop(callback),
-    onFrame: onRenderFrame,
-    shouldContinue: shouldContinueRendering
-  });
-  listen(renderer.xr, 'sessionstart', () => renderLoop?.wake());
-  listen(renderer.xr, 'sessionend', resumePresentation);
-
-  function start(update = () => {}) {
-    if (disposed) throw new Error('Cannot start a disposed Metaroom app');
-    renderUpdate = update;
-    simulation.start();
-    renderLoop.start();
-  }
-
-  const metaroomRendering = () => ({
-    get running() { return renderLoop?.running ?? false; },
-    get requested() { return renderScheduler.requested; },
-    get activeReasons() { return renderScheduler.activeReasons; },
-    get scheduledReasons() { return renderScheduler.scheduledReasons; },
-    get activeHooks() { return activeContinuousHooks(); },
-    get activeHookDetails() { return activeContinuousHookDetails(); }
-  });
+  const { invalidate, keepRendering, scheduleAt, scheduleIn, rendering } = loop;
   // 制作者向けの小さなAPI（objects.addBox 等。creator-api.js。音は audio プラグインの playSfx）。
   // app にもプラグインの context にも同じものを出す（objects 名前空間と直下の関数形の両方）
   const creator = createCreatorApi({ scene, hooks, registries: host.registries, invalidate });
@@ -600,7 +318,7 @@ export function createMetaroom({
     entities,
     // 実体は担当ごとにまとめる。context直下には契約（登録・購読・言語など）だけを置く
     ui: { dialog, modal, showToast, frame },
-    render: { scene, lights, camera, renderer, performance: monitor, rendering: metaroomRendering() },
+    render: { scene, lights, camera, renderer, performance: monitor, rendering },
     input: { controls },
     debug: { setActive: (value) => { debugActive = Boolean(value); monitor.setDetailedEnabled(debugActive); monitor.skip(); } },
     invalidate,
@@ -644,18 +362,11 @@ export function createMetaroom({
     camera,
     renderer,
     quality,
-    renderDistance,
-    frameRate,
-    brightness,
-    renderScheduler,
-    rendering: {
-      get running() { return renderLoop?.running ?? false; },
-      get requested() { return renderScheduler.requested; },
-      get activeReasons() { return renderScheduler.activeReasons; },
-      get scheduledReasons() { return renderScheduler.scheduledReasons; },
-      get activeHooks() { return activeContinuousHooks(); },
-      get activeHookDetails() { return activeContinuousHookDetails(); }
-    },
+    renderDistance: graphics.renderDistance,
+    frameRate: graphics.frameRate,
+    brightness: graphics.brightness,
+    renderScheduler: loop.renderScheduler,
+    rendering,
     invalidate,
     keepRendering,
     scheduleAt,
@@ -668,18 +379,17 @@ export function createMetaroom({
     controls,
     settings,
     menu,
-    timer,
+    timer: loop.timer,
     hitches: hitchLog.entries,
     performance: monitor,
     setDebugActive(value) { debugActive = Boolean(value); monitor.setDetailedEnabled(debugActive); monitor.skip(); },
     // シェーダーなどが揃うのを待って、前の画面のままにしているか
     isPreparing: readiness.waiting,
-    start,
-    onUpdate,
+    start: loop.start,
+    onUpdate: loop.onUpdate,
     stop() {
       if (disposed) return false;
-      simulation.stop();
-      renderLoop.stop();
+      loop.stop();
       return true;
     },
     dispose() {
@@ -689,8 +399,7 @@ export function createMetaroom({
       const attempt = (fn) => {
         try { fn(); } catch (error) { failures.push(error); }
       };
-      simulation.stop();
-      renderLoop.stop();
+      loop.stop();
       // Close transient UI while Plugin callbacks are still available.
       attempt(() => menu.dispose?.());
       attempt(() => dialog.closeDialog());
@@ -711,7 +420,7 @@ export function createMetaroom({
       }
       attempt(() => showToast.dispose?.());
       attempt(() => waitingNotice.dispose?.());
-      renderScheduler.dispose();
+      loop.renderScheduler.dispose();
       for (const remove of lifecycleListeners.splice(0).reverse()) attempt(remove);
       attempt(() => frame.dispose?.());
       attempt(() => dialog.element.remove());

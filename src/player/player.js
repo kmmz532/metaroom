@@ -10,10 +10,7 @@
 // 操作は command・keybind のレジストリに登録する（commands: false で登録しない）。
 // 設定画面には「表示」「アバター」の項目を加える（settings: false で加えない）。
 import * as THREE from 'three';
-import { compileObjects } from '../shader-readiness.js';
-import { compileShadows, resetLights } from '../shader-warmup.js';
 import { setFaceTrackingWeights } from '@metaroom/avatar/avatar-expression-state.js';
-import { createAvatarLoader } from '../avatar/avatar-loader.js';
 import { updateBrowOverlays } from '../avatar/brow-overlay.js';
 import { createFaceTracking } from '../avatar/face-tracking.js';
 import { createFirstPersonArms } from '../avatar/first-person.js';
@@ -23,9 +20,7 @@ import { AvatarController } from '../avatar/avatar-controller.js';
 import {
   applyBodyPose,
   applyEmoteAim,
-  clampHeadLook,
   createTrackedHands,
-  headLookToward,
   rigHipY,
   setTrackedHands,
   stopEmote
@@ -35,15 +30,19 @@ import { matchesBinding } from '../input/key-bindings.js';
 import { createKeyboardLock, createLookInput, createTouchUi } from '../input/look.js';
 import { createJoystick } from '../input/touch.js';
 import { ensureTouchControls } from '../input/touch-controls.js';
-import { createAppearanceProvider } from '../avatar/appearance-model.js';
 import { loadPref, savePref } from '../prefs.js';
 import { AvatarEntity } from './avatar-entity.js';
-import { resolveAvatarPush } from './avatar-push.js';
 import { createCharacter } from './character.js';
-import { createSpatialQuery, withColliderSupports } from './spatial.js';
+import { createSpatialQuery } from './spatial.js';
+import { createSurroundings } from './surroundings.js';
 import { createPhotoMode } from './photo.js';
 import { bindPlayerInput, showCrouchButton, showProneButton } from './player-input.js';
+import { createHeadLook } from './head-look.js';
+import { registerKeybinds } from './keybinds.js';
+import { createLocalAvatar } from './local-avatar.js';
+import { createPlayerCamera } from './player-camera.js';
 import { createPlayerInteraction } from './player-interaction.js';
+import { createRenderActivity } from './render-activity.js';
 import { registerPlayerMenu } from './player-menu.js';
 import { registerPlayerSettings } from './player-settings.js';
 import { createInputModes } from './input-modes.js';
@@ -51,36 +50,7 @@ import { createRoomWarmup } from '../world/area-warmup.js';
 import { createRooms } from '../world/areas.js';
 import { createRoomCameraCutaway } from '../world/camera-cutaway.js';
 import { createHeldAim } from './held-aim.js';
-import { avatarPartPosition, VIEW, createViewCamera } from './view-camera.js';
-
-// 既定のキー割り当て。[キー, 言語のキー, グループ]
-const KEYBINDS = {
-  forward: ['KeyW', 'forward', 'move'],
-  backward: ['KeyS', 'backward', 'move'],
-  left: ['KeyA', 'left', 'move'],
-  right: ['KeyD', 'right', 'move'],
-  sprint: ['Shift', 'sprint', 'move'],
-  sneak: ['KeyC', 'sneak', 'move'],
-  crouch: ['Control', 'crouch', 'move'],
-  jump: ['Space', 'jump', 'move'],
-  sit: ['KeyX', 'sit', 'posture'],
-  prone: ['KeyZ', 'prone', 'posture'],
-  cycleView: ['KeyV', 'cycleView', 'view'],
-  firstView: ['Digit1', 'firstView', 'view'],
-  secondView: ['Digit2', 'secondView', 'view'],
-  thirdView: ['Digit3', 'thirdView', 'view'],
-  photo: ['KeyP', 'photo', 'view'],
-  photoAvatar: ['Alt', 'photoAvatar', 'view'],
-  brow: ['KeyB', 'brow', 'view'],
-  interact: ['KeyE', 'interact', 'action'],
-  interactNext: ['KeyQ', 'interactNext', 'action'],
-  heldUp: ['KeyI', 'heldUp', 'held'],
-  heldDown: ['KeyK', 'heldDown', 'held'],
-  heldLeft: ['KeyJ', 'heldLeft', 'held'],
-  heldRight: ['KeyL', 'heldRight', 'held'],
-  heldTiltLeft: ['KeyU', 'heldTiltLeft', 'held'],
-  heldTiltRight: ['KeyO', 'heldTiltRight', 'held']
-};
+import { VIEW, createViewCamera } from './view-camera.js';
 
 export function createPlayer(
   app,
@@ -212,69 +182,14 @@ export function createPlayer(
   const group = new THREE.Group();
   group.position.set(...spawn);
   scene.add(group);
-  avatar = createAvatarLoader({
-    scene,
-    camera,
-    renderer,
-    parent: group,
-    t,
-    showToast,
-    choiceKey: pref('default-avatar'),
-    heightScaleKey: pref('avatar-height-scale'),
-    // 標準アバターのカスタマイズは、プラグイン（avatar-customize）がフックで設定を渡し、変更を保存する
-    // カスタマイズプラグインが無くても、モデル定義の初期の衣装だけは適用する
-    // （URLだけ指定したときに全衣装が重なって出ないように）。avatar.appearance で上書き可
-    appearance: () =>
-      hooks.applyFilters('avatar:appearance', null) ??
-      createAppearanceProvider(() => app.invalidate?.()),
-    customValue: (id) => hooks.applyFilters('avatar:custom', null, id),
-    onCustomize: (id, value) => hooks.emit('avatar:customize', id, value),
-    // 影や画面全体の効果が変えるライトの設定もシェーダーの一部のため、実際の描画と同じフックを通して準備する
-    compile: (objects, root) => {
-      let shadows = null;
-      hooks.applyFilters(
-        'render:frame',
-        () => {
-          compileObjects(renderer, scene, camera, objects);
-          if (root && renderer.shadowMap.enabled) shadows = compileShadows(renderer, scene, camera, root);
-          // ここで描くと、作り始めたシェーダーの完成を待って画面が止まる
-          resetLights(renderer, scene, camera);
-        },
-        camera
-      )();
-      return shadows;
-    },
-    ...avatarOptions,
-    onChange: (state) => {
-      avatarOptions.onChange?.(state);
-      hooks.emit('avatar:change', state);
-    }
-  });
+  avatar = createLocalAvatar({ app, parent: group, pref, options: avatarOptions });
 
   // 標準アバター（avatar.defaultModels）の読み込みと保管アバターの復元は自動で始める。
   // avatar: { restore: false } で止めて、player.avatar.restore() を自分で呼ぶ形にもできる
   if (avatarOptions.restore !== false) void avatar.restore();
 
   // ---- キー入力 ----
-  if (commands) {
-    for (const [id, [key, label, keyGroup]] of Object.entries(KEYBINDS)) {
-      if (host.registries.of('keybind').has(id) || keys[id] === null) continue;
-      if (interactionOptions === false && keyGroup === 'action') continue;
-      // keys[id] はキーの文字列か { key, label, group }（省略した値は既定のまま）
-      const custom = typeof keys[id] === 'string' ? { key: keys[id] } : (keys[id] ?? {});
-      registrationDisposers.push(host.registries.register('keybind', id, {
-        key: key,
-        label: t(`metaroom.player.keys.${label}`),
-        group: t(`metaroom.player.keys.group.${keyGroup}`),
-        ...custom
-      }));
-    }
-  }
-  // keys に既定にない ID を { key, label, group } で渡すと、そのキー操作も登録する（crouch など、既定でキーのない操作）
-  if (commands)
-    for (const [id, value] of Object.entries(keys))
-      if (!(id in KEYBINDS) && value?.key && !host.registries.of('keybind').has(id))
-        registrationDisposers.push(host.registries.register('keybind', id, { group: t('metaroom.keys.group.other'), ...value }));
+  if (commands) registrationDisposers.push(...registerKeybinds({ host, t, keys, interaction: interactionOptions !== false }));
   const { bindings } = controls;
   // 2回押しで走るキーは、1人称では前だけ、ほかの視点ではどの方向でもよい（体が進む向きへ回るため）。
   // 走るキー（Ctrl など）は、写真モード以外ではブラウザーの既定の動作を止める
@@ -442,34 +357,10 @@ export function createPlayer(
     const apply = poseOptions.apply ?? applyBodyPose;
     apply(phase, walk, run, sprint, sit, dt, { ...context, shownHands: context.local ? shownHands : null });
   }
-  // 首の向き。1人称では共有する視線角度をそのまま自分の頭にも反映する。
-  // これで右上のFace Mirrorと、ほかの参加者から見える頭の向きを一致させる。
-  function lookTarget() {
-    const bones = avatar.bones;
-    if (!bones?.head) return { yaw: 0, pitch: 0 };
-    // フック player:head-look（判定）で、カメラへの頭の追従を止められる（ペイント中など）
-    if (!hooks.check('player:head-look')) return { yaw: 0, pitch: 0 };
-    if (firstPerson()) return sharedLook();
-    if (movement.state.proneBlend > 0) return { yaw: 0, pitch: 0 };
-    const point = poseOptions.lookAt?.() ?? null;
-    const target = point || (display.headLook && !emote.id ? camera.position : null);
-    let look = { yaw: 0, pitch: 0 };
-    if (tracked.head && !point && !emote.id)
-      look = clampHeadLook(tracked.head.yaw, tracked.head.pitch);
-    else if (emote.id === 'swing') look = { ...actions.swingFacing };
-    else if (target) look = headLookToward(bones, group, target);
-    const focus = emote.id === 'swing' ? 1 : 1 - gait.state.sprint * gait.state.walk;
-    return { yaw: look.yaw * focus, pitch: look.pitch * focus };
-  }
-  // マルチプレイで送る顔の向き。1人称では自分の頭を動かさないため、視線（カメラの向き）から求める
-  function sharedLook() {
-    if (!firstPerson()) return { yaw: headLook.yaw, pitch: headLook.pitch };
-    if (!avatar.bones?.head || movement.state.proneBlend > 0) return { yaw: 0, pitch: 0 };
-    const wrap = (a) => THREE.MathUtils.euclideanModulo(a + Math.PI, Math.PI * 2) - Math.PI;
-    const yaw = tracked.head ? tracked.head.yaw : display.headLook && hooks.check('player:head-look') ? wrap(view.state.yaw - group.rotation.y) : 0;
-    const pitch = tracked.head ? tracked.head.pitch : display.headLook && hooks.check('player:head-look') ? view.state.pitch : 0;
-    return clampHeadLook(yaw, pitch);
-  }
+  const { lookTarget, sharedLook } = createHeadLook({
+    hooks, camera, actor: group, avatar, view, firstPerson, display, tracked, emote: () => emote, gait: () => gait,
+    prone: () => movement.state.proneBlend > 0, swingFacing: actions.swingFacing, lookAt: poseOptions.lookAt, headLook
+  });
   // しゃがみ・走りのキーを、押している間だけ有効にするか（hold）、押すたびに切り替えるか（toggle）
   const inputModes = createInputModes();
   // 自分のアバターの毎フレームの更新（姿勢・首の向き・表情）は AvatarController が行う
@@ -478,32 +369,7 @@ export function createPlayer(
     applyPose,
     local: { context: poseContext, lookTarget, look: headLook, vrm: () => avatar.vrm }
   });
-  let releasePresentationRendering = null;
-  let releaseMovementRendering = null;
-  let cancelBlinkWakeup = null;
-  let blinkWakeupAt = null;
-  function updateBlinkActivity() {
-    const delay = controller.nextAutoBlinkIn();
-    const deadline = delay === null ? null : performance.now() + delay;
-    if (deadline === null) {
-      cancelBlinkWakeup?.();
-      cancelBlinkWakeup = null;
-      blinkWakeupAt = null;
-    } else if (!cancelBlinkWakeup || Math.abs(deadline - blinkWakeupAt) > 24) {
-      cancelBlinkWakeup?.();
-      cancelBlinkWakeup = app.scheduleAt?.(deadline, 'local-auto-blink') ?? null;
-      blinkWakeupAt = deadline;
-    }
-  }
-  function stopPresentationActivity() {
-    cancelBlinkWakeup?.();
-    cancelBlinkWakeup = null;
-    blinkWakeupAt = null;
-    releasePresentationRendering?.();
-    releasePresentationRendering = null;
-    releaseMovementRendering?.();
-    releaseMovementRendering = null;
-  }
+  const activity = createRenderActivity(app);
   // 伏せたときに体が床に埋まらないよう持ち上げた量（m）
   let floorLift = 0;
 
@@ -514,27 +380,7 @@ export function createPlayer(
   // 床の種類（足音を変える）は、フック floor:surface（書き換え）で部屋が答える
   const emitFootstep = (run, side) =>
     hooks.emit('player:footstep', run, side, hooks.applyFilters('floor:surface', null, group.position));
-  // topY を持つコライダーは、そのまま乗れる面でもある。player:colliders に
-  // 足すだけで台座などに乗れるよう、supports 側にも自動で含める
-  // （同じ箱が両方に登録されていても重複させない）
-  const collidersForRoom = (room, resolvePush) =>
-    hooks.applyFilters('player:colliders', [...(world?.colliders?.() ?? []), ...rooms.colliders()],
-      { room, resolveAvatarPush: resolvePush });
-  const colliders = () => {
-    const room = rooms.currentId();
-    const resolvePush = (entity, dx, dz, collider) => resolveAvatarPush(entity, dx, dz, {
-      collider,
-      colliders: () => collidersForRoom(room),
-      clampToRoom: (position, bodyRadius) => {
-        if (typeof world?.clampToRoom === 'function') return world.clampToRoom(position, bodyRadius);
-        rooms.clamp(position, bodyRadius);
-        return true;
-      }
-    });
-    return collidersForRoom(room, resolvePush);
-  };
-  const supports = () => hooks.applyFilters('player:supports',
-    withColliderSupports([...(world?.supports?.() ?? []), ...rooms.supports()], colliders()));
+  const { colliders, supports, currentSeats } = createSurroundings({ host, hooks, rooms, world, seats });
   const spatial = createSpatialQuery({ actor: group, supports });
   const characterMovement = {
     radius,
@@ -575,13 +421,6 @@ export function createPlayer(
       !isBlocked() && (movementRest.canChangePosture?.() ?? true) && hooks.check('player:posture'),
     canLieDown: () => (movementRest.canLieDown?.() ?? true) && hooks.check('player:lie-down'),
     canStandFromProne: () => (movementRest.canStandFromProne?.() ?? true) && hooks.check('player:stand-from-prone')
-  };
-  // 座れる場所。seats に渡した物・登録先 seat に登録した物（room を指定した物はその部屋にいる間）・createObjects で置いた物
-  const currentSeats = () => {
-    const room = rooms.currentId() ?? null;
-    const registered = host.registries.of('seat').values().map((entry) => entry.seat ?? entry)
-      .filter((seat) => seat.room === undefined || seat.room === room);
-    return hooks.applyFilters('player:seats', [...new Set([...seats(), ...registered])], { room });
   };
   const hipY = () => rigHipY(avatar.bones || avatar.defaultParts, avatar.height);
   const characterSitting = {
@@ -800,17 +639,11 @@ export function createPlayer(
     character.animate(dt, moving);
     try {
       const active = character.render({ controller }, dt);
-      if (active && !releasePresentationRendering)
-        releasePresentationRendering = app.keepRendering?.('local-presentation') ?? null;
-      else if (!active && releasePresentationRendering) {
-        releasePresentationRendering();
-        releasePresentationRendering = null;
-      }
+      activity.hold('local-presentation', active);
       floorLift = controller.floorLift;
       poseError = null;
     } catch (error) {
-      releasePresentationRendering?.();
-      releasePresentationRendering = null;
+      activity.hold('local-presentation', false);
       const message = String(error?.message || error);
       if (poseError !== message) console.error('Local avatar update failed', error);
       poseError = message;
@@ -828,77 +661,10 @@ export function createPlayer(
     }
   }
 
-  // カメラは、今いる部屋の範囲（camera.margin だけ外まで）に収める。部屋がなければ bounds の少し内側
-  let cameraDt = 0;
-  const defaultClamp = (pos) => {
-    if (rooms.current()) {
-      const b = rooms.cameraBounds(cameraDt);
-      pos.x = THREE.MathUtils.clamp(pos.x, b.minX, b.maxX);
-      pos.z = THREE.MathUtils.clamp(pos.z, b.minZ, b.maxZ);
-      pos.y = THREE.MathUtils.clamp(pos.y, 0.1, ceilingAt(group.position) - 0.1);
-      return;
-    }
-    const b = bounds();
-    pos.x = THREE.MathUtils.clamp(pos.x, b.minX + 0.1, b.maxX - 0.1);
-    pos.z = THREE.MathUtils.clamp(pos.z, b.minZ + 0.1, b.maxZ - 0.1);
-    pos.y = THREE.MathUtils.clamp(pos.y, 0.1, ceiling - 0.1);
-  };
-  const eye = new THREE.Vector3();
-  // 体の部分の位置。顔（目の高さ）は、頭のボーン（首の付け根の近く）より少し上とする
-  const partPosition = (part) => avatarPartPosition(rig(), avatar.height, part);
-  // 目の高さ（しゃがむ・伏せると下がる）から、視点ごとにカメラを置く。
-  // 写真モードでは、ジャンプ・スニークのキーでカメラを上下に動かす（床から天井の手前まで）。
-  // view.hideAvatar() が true の間はアバターを隠し、view.override(dt) が true を返せばカメラを置かない
-  function updateCamera(dt) {
-    cameraDt = dt;
-    playerInput?.updateViewButton();
-    playerInput?.updateTouchButtons();
-    if (avatar.root) avatar.root.visible = !firstPerson() && !viewOptions.hideAvatar?.() && hooks.check('view:avatar');
-    // 視点の高さは固定の「身長×0.9」ではなく、実際の頭ボーンから求める。
-    // しゃがみ・ジャンプ・着席・うつ伏せ・身長変更・アバター固有の頭の位置に追従する。
-    const face = partPosition('face');
-    let eyeY;
-    if (face) {
-      eye.copy(face);
-      eyeY = eye.y - group.position.y;
-    } else {
-      const crouchDrop = avatar.root ? Math.min(0, avatar.root.position.y - floorLift) : 0;
-      const prone = THREE.MathUtils.smoothstep(movement.state.proneBlend, 0, 1);
-      eyeY = THREE.MathUtils.lerp(avatar.height * 0.9 + crouchDrop, 0.26, prone) + floorLift;
-      const headForward = firstPerson() ? (avatar.height * 0.9 - hipY()) * prone : 0;
-      eye.set(
-        group.position.x + Math.sin(group.rotation.y) * headForward,
-        group.position.y + eyeY,
-        group.position.z + Math.cos(group.rotation.y) * headForward
-      );
-    }
-    if (photo.state.active) {
-      const base = group.position.y + eyeY;
-      // photo.maxHeight: カメラを上げられる高さ（m）。省略すると天井の 0.2 m 下
-      const top = photoOptions.maxHeight ?? (Number.isFinite(ceiling) ? ceiling - 0.2 : base + 2);
-      photo.lift(
-        movesCamera() ? Number(keyboard.bindingHeld('jump')) - Number(keyboard.bindingHeld('sneak')) : 0,
-        dt,
-        0.15 - base,
-        top - base
-      );
-    }
-    eye.x += photo.state.shift.x;
-    eye.y += photo.state.lift;
-    eye.z += photo.state.shift.z;
-    // フック view:override（書き換え）: プラグインがカメラを置いたときは true を返す（モニターの前へ寄せるなど）
-    if (viewOptions.override?.(dt) || hooks.applyFilters('view:override', false, dt)) return;
-    // 1人称で拾う物などを見る動作の間は、視線をそちらへ寄せる
-    const target = firstPerson() && !photo.state.active && emote.def?.viewTarget?.();
-    view.update({
-      head: eye,
-      baseY: group.position.y + photo.state.lift,
-      height: avatar.height,
-      partPosition,
-      focus: target ? { target, weight: emote.blend * (emote.def.viewWeight?.(emote.t) ?? 1) } : null,
-      clamp: clampCamera ?? defaultClamp
-    });
-  }
+  const { updateCamera } = createPlayerCamera({
+    hooks, actor: group, avatar, rig, rooms, view, photo, keyboard, emote, movement, playerInput, firstPerson, hipY, bounds,
+    ceiling, ceilingAt, clampCamera, movesCamera, floorLift: () => floorLift, options: viewOptions, maxPhotoHeight: photoOptions.maxHeight
+  });
   function updateBrows() {
     updateBrowOverlays(avatar.browOverlays, {
       camera,
@@ -972,15 +738,10 @@ export function createPlayer(
       heldAimMoving ||
       (movesCamera() && (Math.abs(move.forward) > 0.01 || Math.abs(move.right) > 0.01))
     );
-    if (movementActive && !releaseMovementRendering)
-      releaseMovementRendering = app.keepRendering?.('local-player-movement') ?? null;
-    else if (!movementActive && releaseMovementRendering) {
-      releaseMovementRendering();
-      releaseMovementRendering = null;
-    }
+    activity.hold('local-player-movement', movementActive);
     hooks.emit('player:update', dt, moving);
     updatePose(dt, moving);
-    updateBlinkActivity();
+    activity.wakeIn('local-auto-blink', controller.nextAutoBlinkIn());
     if (hooks.check('camera:update')) updateCamera(dt);
     updateFirstPersonPose(dt);
     const renderCamera = hooks.applyFilters('render:camera', camera);
@@ -1057,7 +818,7 @@ export function createPlayer(
     updateBrows,
     render,
     update,
-    stopPresentationActivity,
+    stopPresentationActivity: activity.stop,
     stopRoomWarmup: () => roomWarmup.dispose(),
     dispose() {
       if (disposed) return false;
@@ -1066,7 +827,7 @@ export function createPlayer(
       const attempt = (fn) => {
         try { fn(); } catch (error) { failures.push(error); }
       };
-      attempt(stopPresentationActivity);
+      attempt(activity.stop);
       attempt(() => roomCameraCutaway.reset());
       attempt(() => photo.dispose?.());
       attempt(() => faceTracking.dispose?.());
