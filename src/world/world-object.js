@@ -52,7 +52,11 @@ export class WorldObject {
   }
 
   get id() { return this.#id; }
-  set id(value) { this.#id = value; }
+  set id(value) {
+    if (this.#phase !== 'placing' && value !== this.#id)
+      throw new Error(`Cannot change the id of a ${this.#phase} WorldObject (id: ${this.#id})`);
+    this.#id = value;
+  }
 
   addSeat(seat) {
     attachSeat(seat);
