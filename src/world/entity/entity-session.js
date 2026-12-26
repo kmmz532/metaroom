@@ -15,12 +15,17 @@ const ENGAGED_TICKS = 5 / TICK; // 最後の操作から、先に動かし続け
 const JOIN_RETRY = 2 / TICK;
 
 const finite = (v) => v && ['x', 'y', 'z'].every((axis) => Number.isFinite(v[axis]) && Math.abs(v[axis]) < 1e5);
+const validRoom = (room) => room === null || (typeof room === 'string' && room.length > 0 && room.length <= 256);
 const validPose = (pose) => finite(pose?.position) && Number.isFinite(pose.yaw) &&
+  (pose.room === undefined || validRoom(pose.room)) &&
   pose.points && typeof pose.points === 'object' && Object.keys(pose.points).length <= 16 &&
   Object.values(pose.points).every(finite);
 const MAX_REFUSED = 256;
-const validAction = (action) => action && (typeof action.spawn === 'string' || typeof action.remove === 'string' ||
-  (typeof action.id === 'string' && typeof action.name === 'string'));
+const validAction = (action) => action && (
+  (typeof action.spawn === 'string' && (!Object.hasOwn(action, 'room') || validRoom(action.room))) ||
+  typeof action.remove === 'string' ||
+  (typeof action.id === 'string' && typeof action.name === 'string')
+);
 
 export class EntityHost {
   #peers = new Map(); // id → { queue, received, ack, waited, full, refused }
