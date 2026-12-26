@@ -883,7 +883,8 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   const railLength = CASINO_STAIR_STEPS * CASINO_STAIR_TREAD;
   for (let i = 0; i < CASINO_STAIR_STEPS; i++) {
     const centreZ = CASINO_STAIR_START_Z - (i + 0.5) * CASINO_STAIR_TREAD;
-    const topY = (i + 1) * CASINO_STAIR_RISE;
+    // The top tread meets the upper floor slab; keep its face just below the slab's.
+    const topY = (i + 1) * CASINO_STAIR_RISE - (i === CASINO_STAIR_STEPS - 1 ? 0.004 : 0);
     const treadDepth = CASINO_STAIR_TREAD + 0.025;
     box(stairX, topY - CASINO_STAIR_RISE / 2, centreZ,
       CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, treadDepth, i % 2 ? gold : paleGold);
@@ -1070,7 +1071,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   // The mezzanine columns terminate in layered capitals and plinths, tying
   // the balcony structure into the same Art-Deco language as the entrance.
   for (const [dx, dz] of [[-28.1, -25.9], [-8.0, -25.9], [-28.1, -20.0], [-8.0, -20.0]]) {
-    upperKit.box(dx, 1.88, dz, 0.42, 3.72, 0.42, shoji.lacquer);
+    upperKit.box(dx, 1.86, dz, 0.42, 3.70, 0.42, shoji.lacquer);
     upperKit.box(dx, 3.66, dz, 0.62, 0.16, 0.62, shoji.gold);
     upperKit.box(dx, 0.16, dz, 0.62, 0.22, 0.62, shoji.gold);
     upperKit.box(dx, 3.79, dz, 0.50, 0.08, 0.50, paleGold);

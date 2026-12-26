@@ -62,6 +62,7 @@ export function cleanAction(action, { isSharedEmote = () => false,positionLimit=
     t: numberIn(action.t, 0, 10),
     blend: numberIn(action.blend, 0, 1),
     floor: action.floor === true,
+    sitHeight: numberIn(action.sitHeight, 0, 2),
     tuck: numberIn(action.tuck, 0, 1),
     avatarScale: clampAvatarHeightScale(action.avatarScale, 1),
     blink: action.blink !== false,

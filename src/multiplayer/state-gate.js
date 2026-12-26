@@ -59,6 +59,7 @@ const DEFAULTS = {
   t: (v) => !v,
   blend: (v) => !v,
   floor: (v) => !v,
+  sitHeight: (v) => !v,
   tuck: (v) => !v,
   avatarScale: (v) => Math.abs((Number.isFinite(v) ? v : 1) - 1) < 1e-6,
   blink: (v) => v !== false,

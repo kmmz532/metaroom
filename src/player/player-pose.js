@@ -19,6 +19,7 @@ export function createPlayerPose({
       tuck: movement.jumpTuck(),
       slope: gait.state.slope,
       floor: !!sitState.seat?.floor,
+      sitHeight: sitState.hipHeight,
       hipY: hipY(),
       height: avatar.height,
       hands: trackedHands,

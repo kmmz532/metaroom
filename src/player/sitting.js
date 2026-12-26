@@ -3,7 +3,9 @@
 //
 //   const state = createSitState();   // createMovement の sitting.state にも同じものを渡す
 //   createSitting({ state, actor, seats, hipY, ... })
-//     seats(): 椅子の一覧 { x, wz, seatY, faceYaw, approachYaw? }
+//     seats(): 椅子の一覧 { x, wz, seatY, faceYaw, approachYaw?, frontEdgeDistance? }
+//       座面の前端（frontEdgeDistance）は、省略すると座るときに実際の形から測る。
+//       足の置き方は、床から座面までの高さとアバターの脚の長さから決まる（pose.js の chairLegs）
 //     hipY(): 立ったときの股関節の高さ / walkSpeed: 椅子へ歩く速さ（数か、数を返す関数）
 //     movement: { jumping(), isProne(), leaveProne(), resolveCollisions(pos), advanceGait(dt, speed) }
 //     canSit(seat): 座れるか（false で取りやめる） / canStand(): 立てるか
@@ -11,6 +13,7 @@
 import * as THREE from 'three';
 import { SIT_POSE } from '../avatar/pose.js';
 import { wrapAngle } from '../util.js';
+import { measureSeatEdge } from './seat-edge.js';
 
 export const SIT_RANGE = 0.9; // 座る動作を始められる、座面の中心からの距離（m）
 const SIT_FRONT = 0.42; // 椅子の前で振り向く位置（座面中心からの距離）
@@ -31,6 +34,7 @@ export function createSitState() {
     seat: null,
     blend: 0,
     t: 0,
+    hipHeight: 0, // 椅子に座ったときの、床から股関節までの高さ（立ったときの股関節の高さに対する割合）
     front: new THREE.Vector3(),
     seatPos: new THREE.Vector3()
   };
@@ -116,6 +120,7 @@ export function createSitting({
     }
     Object.assign(sitState, { active: true, phase: 'approach', seat });
     sitState.front.set(0, actor.position.y, 0);
+    sitState.frontEdge = seat.frontEdgeDistance ?? measureSeatEdge(seat, actor);
     refreshSeatTargets(true);
     // 机の下に入り込まないよう、振り向く位置は当たり判定の外に置く
     movement.resolveCollisions(sitState.front, actor.position.y);
@@ -137,12 +142,14 @@ export function createSitting({
     sitState.front.x = front.x;
     sitState.front.z = front.z;
     // 股関節を座面中心より少し背もたれ寄りに置き、太ももの厚み分だけ浮かせる
-    const back = seat.frontEdgeDistance === undefined ? 0.05 : -Math.max(0, seat.frontEdgeDistance - Math.max(0.04, hipY() * 0.28));
+    // 奥行きのある座面では、膝が前端より先に出る位置まで前へ寄せる
+    const back = Math.min(0.05, Math.max(0.04, hipY() * 0.28) - (sitState.frontEdge ?? 0));
     sitState.seatPos.set(
       seat.x - Math.sin(seat.faceYaw) * back,
       seat.seatY + Math.max(0.035, hipY() * 0.09) - hipY(),
       seat.wz - Math.cos(seat.faceYaw) * back
     );
+    sitState.hipHeight = Math.round((sitState.seatPos.y - sitState.front.y) / hipY() * 1000) / 1000 + 1;
   }
   function standUp() {
     if (!canStand()) return;

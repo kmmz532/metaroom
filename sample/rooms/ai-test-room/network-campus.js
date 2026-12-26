@@ -71,7 +71,7 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   box(-29.25, 0.16, -69, 51.5, 0.32, 0.34, border);
   box(-30.6, 0.16, -3, 48.8, 0.32, 0.34, border);
   box(-3.5, 0.16, -63.5, 0.34, 0.32, 11, border);
-  box(-3.5, 0.16, -44.75, 0.34, 0.32, 5.5, border);
+  box(-3.5, 0.16, -44.79, 0.34, 0.32, 5.42, border);
 
   // Collision walls follow the visible border. The east side remains open at the casino approach.
   const solid = (minX, minZ, maxX, maxZ, topY = 1.2) => colliders.push({

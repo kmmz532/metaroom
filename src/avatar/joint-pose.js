@@ -18,6 +18,8 @@ const IDENTITY = new THREE.Quaternion();
 const tmpM = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
 const tmpV = new THREE.Vector3();
+const tmpFoot = new THREE.Quaternion();
+const SIDEWAYS = new THREE.Vector3(1, 0, 0);
 const worldToBody = new THREE.Matrix4();
 const ORIGIN = new THREE.Vector3();
 const frames = new WeakMap(); // rig → { root, joints: Map(名前 → { bone, base, toBody, fromBody }), contacts }
@@ -126,6 +128,11 @@ function rotateJoint(joint, rotation, weight) {
   tmpM.makeRotationFromQuaternion(rotation).premultiply(joint.fromBody).multiply(joint.toBody);
   tmpQ.setFromRotationMatrix(tmpM).normalize().multiply(joint.base);
   joint.bone.quaternion.slerp(tmpQ, Math.min(1, weight));
+}
+
+// 足首を、体の左右の軸まわりに回す（正の向きでつま先が下がる）
+export function pitchFoot(rig, root, side, angle) {
+  rotateJoint(jointFrames(rig, root).get(`${side}Foot`), tmpFoot.setFromAxisAngle(SIDEWAYS, angle), 1);
 }
 
 // 手首と足首はほかの姿勢の計算では動かさないため、毎フレーム、先に基準へ戻す

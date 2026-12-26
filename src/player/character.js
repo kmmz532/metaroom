@@ -180,6 +180,7 @@ export function createCharacter({
       t: emote.t,
       blend: emote.blend,
       floor: Boolean(sitState.seat?.floor),
+      sitHeight: sitState.active && !sitState.seat?.floor ? sitState.hipHeight : 0,
       tuck: movement.jumpTuck()
     };
   }
