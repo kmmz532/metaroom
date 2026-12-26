@@ -13,6 +13,8 @@ export const API_STABILITY = Object.freeze({
   playerControlPlugin: 'stable',
   stairsPlugin: 'experimental', // 階段の生成（段高自動・手すり・コライダー）
   createStairs: 'experimental',
+  createLStairs: 'experimental',
+  createRailing: 'experimental',
   planStairs: 'experimental',
   VERSION: 'stable',
   COMMIT: 'stable',

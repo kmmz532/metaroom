@@ -83,3 +83,120 @@ test('handrail ends flush with the stair run and has no finials', () => {
     assert.ok(box.max.y <= 2.8 + 0.95 + 0.03, `${name} top end above landing rail height: maxY=${box.max.y}`);
   }
 });
+
+test('createLStairs builds lower flight, landing and upper flight with continuous rails', async () => {
+  const { createLStairs, RAIL_HEIGHT } = await import('../src/plugins/stairs/index.js');
+  const s = createLStairs({
+    height: 2.8, steps: 26, lowerSteps: 6, tread: 0.26, width: 1.2,
+    position: [1.14, 0, 2.96], upperOuterRail: false, runner: true
+  });
+  assert.equal(s.steps.length, 26);
+  assert.equal(s.steps.filter((step) => step.flight === 'lower').length, 6);
+  assert.equal(s.steps.filter((step) => step.flight === 'upper').length, 20);
+  assert.ok(Math.abs(s.plan.lowerHeight - 6 * 2.8 / 26) < 1e-9);
+  assert.ok(Math.abs(s.topY - 2.8) < 1e-9);
+  const landing = s.colliders.find((c) => c.id === 'stairs-landing');
+  assert.ok(landing && Math.abs(landing.topY - s.plan.lowerHeight) < 1e-9);
+  assert.ok(Math.abs(landing.minX - 2.7) < 1e-9 && Math.abs(landing.maxX - 3.9) < 1e-9);
+  assert.ok(Math.abs(landing.minZ - 2.36) < 1e-9 && Math.abs(landing.maxZ - 3.56) < 1e-9);
+
+  // 内側手すり: 入口親柱 → 踊り場北西角 → 上端まで一続きで、高さは段鼻線+0.95m
+  const inner = s.railing.paths.find((p) => p.id === 'stairs-rail-inner');
+  assert.deepEqual(
+    inner.points.map((p) => [p.x, p.z]),
+    [[0, -0.6], [1.56, -0.6], [1.56, -5.8]]);
+  for (const point of inner.points)
+    assert.ok(Math.abs(point.railY - point.y - RAIL_HEIGHT) < 1e-9);
+  // 区間の接続点で上桟が途切れない（前区間の終点＝次区間の始点、親柱分だけ短縮）
+  for (let i = 1; i < inner.segments.length; i++) {
+    const prev = inner.segments[i - 1], next = inner.segments[i];
+    assert.equal(prev.to, next.from);
+    const gap = Math.hypot(next.railFrom.x - prev.railTo.x, next.railFrom.z - prev.railTo.z);
+    assert.ok(gap < 0.1, `rail gap at corner: ${gap}`);
+  }
+  // 上桟が経路の端を超えて突き出さない
+  const top = inner.segments.at(-1);
+  assert.ok(top.railTo.z >= -5.8 - 1e-9 && Math.abs(top.railTo.y - 3.75) < 1e-9);
+  // 外側は下段南側→踊り場南縁で終わり、上段の壁側には手すりがない
+  const outer = s.railing.paths.find((p) => p.id === 'stairs-rail-outer');
+  assert.equal(outer.points.length, 3);
+  assert.ok(!s.colliders.some((c) => c.id.startsWith('stairs-rail-outer-1-') && c.minY > 1),
+    'no upper outer rail collider');
+  // 縦棒の下端は段鼻線・踊り場面の上にあり、上端は上桟下面へ届く
+  for (const b of s.railing.balusters) {
+    assert.ok(Math.abs(b.topY - b.baseY - (RAIL_HEIGHT - 0.02)) < 1e-9);
+    assert.ok(b.baseY >= -1e-9 && b.baseY <= 2.8 + 1e-9);
+  }
+  assert.ok(s.group.children.some((c) => c.name === 'stairs-panel-trim'), 'side paneling exists');
+  s.dispose();
+});
+
+test('createLStairs rejects bad turn and step split with reasons', async () => {
+  const { createLStairs } = await import('../src/plugins/stairs/index.js');
+  assert.throws(() => createLStairs({ height: 2.8, steps: 26, lowerSteps: 26 }), /lowerSteps/);
+  assert.throws(() => createLStairs({ height: 2.8, steps: 26, lowerSteps: 0 }), /lowerSteps/);
+  assert.throws(() => createLStairs({ height: 2.8, steps: 26, lowerSteps: 6, turn: 'back' }), /turn/);
+  assert.throws(() => createLStairs({ height: 2.8, steps: 26, lowerSteps: 6, railing: 'left' }), /railing/);
+  // 右曲がりは上段が+Zへ伸びる
+  const s = createLStairs({ height: 2.8, steps: 26, lowerSteps: 6, tread: 0.26, width: 1.2, turn: 'right' });
+  const inner = s.railing.paths.find((p) => p.id === 'stairs-rail-inner');
+  assert.ok(inner.points.at(-1).z > 0);
+  s.dispose();
+});
+
+test('createRailing joins slope, diagonal and horizontal runs at posts', async () => {
+  const { createRailing, RAIL_HEIGHT } = await import('../src/plugins/stairs/index.js');
+  const r = createRailing([{
+    id: 'test-rail',
+    points: [
+      { x: 2.7, y: 2.8, z: -2.8, post: true },
+      { x: 2.3, y: 2.8, z: -2.4, post: true },
+      { x: -4, y: 2.8, z: -2.4, post: false }
+    ]
+  }], { idPrefix: 'test', curb: true });
+  const [path] = r.paths;
+  assert.equal(path.segments.length, 2);
+  for (const segment of path.segments) {
+    assert.ok(Math.abs(segment.railFrom.y - 2.8 - RAIL_HEIGHT) < 1e-9);
+    assert.ok(Math.abs(segment.railTo.y - 2.8 - RAIL_HEIGHT) < 1e-9);
+  }
+  // 斜め区間のコライダーはポリゴンで、面取りの縁に沿う
+  const diagonal = r.colliders.find((c) => c.id === 'test-rail-0-0');
+  assert.ok(diagonal?.polygon?.length === 4);
+  assert.equal(diagonal.minY, 2.8);
+  assert.ok(Math.abs(diagonal.topY - 3.75) < 1e-9);
+  for (const b of r.balusters) assert.equal(b.baseY, 2.8);
+  assert.throws(() => createRailing([[{ x: 0, y: 0, z: 0 }]]), /2点以上/);
+  r.dispose();
+});
+
+test('runner UV runs continuously along the path and wood UVs are metric', async () => {
+  const { createLStairs } = await import('../src/plugins/stairs/index.js');
+  const s = createLStairs({
+    height: 2.8, steps: 26, lowerSteps: 6, tread: 0.26, width: 1.2,
+    position: [1.14, 0, 2.96], runner: true
+  });
+  const mesh = (name) => s.group.children.find((c) => c.name === name);
+  // ランナー: u は幅方向0〜1、v は入口からの経路距離（メートル）で
+  // 下段・踊り場の曲がり・上段を通して単調に伸び、途切れない
+  const runnerUv = mesh('stairs-runner').geometry.attributes.uv;
+  let minV = Infinity, maxV = -Infinity;
+  for (let i = 0; i < runnerUv.count; i++) {
+    const u = runnerUv.getX(i), v = runnerUv.getY(i);
+    assert.ok(u >= -1e-6 && u <= 1 + 1e-6, `runner u out of range: ${u}`);
+    minV = Math.min(minV, v); maxV = Math.max(maxV, v);
+  }
+  const expected = 26 * (0.26 + 2.8 / 26) + 1.2; // 全段の踏み面+蹴上げ + 踊り場中心線
+  assert.ok(minV < 0.01, `runner should start at the entry, minV=${minV}`);
+  assert.ok(Math.abs(maxV - expected) < 0.05, `runner path length ${maxV} != ${expected}`);
+  // 踏み面（段鼻）のUVは実寸: 上段の上面は幅1.22m分だけuが伸びる
+  const nosing = mesh('stairs-nosing').geometry;
+  const nUv = nosing.attributes.uv, nPos = nosing.attributes.position, nNor = nosing.attributes.normal;
+  let topSpan = 0;
+  for (let i = 0; i < nUv.count; i++) {
+    if (nNor.getY(i) > 0.5 && nPos.getY(i) > 2.7)
+      topSpan = Math.max(topSpan, nUv.getX(i));
+  }
+  assert.ok(topSpan > 3.8, `nosing u should be world metres, got max ${topSpan}`);
+  s.dispose();
+});

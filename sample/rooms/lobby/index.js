@@ -4,8 +4,12 @@ import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 import { HOTEL_ENTRANCE } from './doorway.js';
 import { DOOR_OPENING, wallSpans } from '../doorway.js';
 import { createHotelChandelier } from '../hotel-chandelier.js';
-import { LOBBY_FLOOR_Y, MEZZANINE, LANDING, STAIR, STAIRWELL_RAIL, secondFloorColliders } from './second-floor.js';
-import { createStairs } from 'metaroom/plugins/stairs';
+import {
+  LOBBY_FLOOR_Y, MEZZANINE, MEZZANINE_POLYGON, MEZZANINE_RAIL_PATH,
+  STAIR, TOP_LANDING, secondFloorColliders
+} from './second-floor.js';
+import { createLStairs, createRailing } from 'metaroom/plugins/stairs';
+import { surface } from '../surfaces.js';
 
 function canvasTexture(paint, repeat = 1) {
   const canvas = document.createElement('canvas');
@@ -64,24 +68,34 @@ export function createLobby(room, half, ceiling) {
       }
     });
   }
-  const carpetTexture = () => canvasTexture((ctx) => {
+  // 階段ランナー用。u はランナー幅、v は模様1周期分で、上下端で
+  // 模様がつながる。段ごとの縁取りマットにはせず、経路に沿って流す。
+  const runnerTexture = () => canvasTexture((ctx) => {
     const rnd = seeded(31);
     ctx.fillStyle = '#6e2733'; ctx.fillRect(0, 0, 512, 512);
     for (let n = 0; n < 9000; n++) {
       ctx.fillStyle = rnd() > 0.5 ? '#7d3140' : '#5d1f2a';
       ctx.fillRect(rnd() * 512, rnd() * 512, 2, 2);
     }
-    ctx.strokeStyle = '#c6a36a'; ctx.lineWidth = 6;
-    ctx.strokeRect(26, 26, 460, 460);
-    ctx.lineWidth = 2; ctx.strokeRect(48, 48, 416, 416);
-    ctx.save(); ctx.translate(256, 256);
-    for (const [dx, dy] of [[0, 0], [-150, -150], [150, -150], [-150, 150], [150, 150]]) {
+    // 両端の金縁（幅方向の縁に沿って連続する）
+    ctx.strokeStyle = '#c6a36a';
+    ctx.lineWidth = 7;
+    for (const x of [30, 482]) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); }
+    ctx.lineWidth = 2.5;
+    for (const x of [54, 458]) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); }
+    // 菱模様は周期の境目でもつながるよう上下端に半分ずつ描く
+    const diamond = (cy) => {
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(dx, dy - 52); ctx.lineTo(dx + 38, dy); ctx.lineTo(dx, dy + 52); ctx.lineTo(dx - 38, dy);
+      ctx.moveTo(256, cy - 86); ctx.lineTo(330, cy); ctx.lineTo(256, cy + 86); ctx.lineTo(182, cy);
       ctx.closePath(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(dx, dy, 9, 0, Math.PI * 2); ctx.fillStyle = '#c6a36a'; ctx.fill();
-    }
-    ctx.restore();
+      ctx.beginPath();
+      ctx.moveTo(256, cy - 44); ctx.lineTo(294, cy); ctx.lineTo(256, cy + 44); ctx.lineTo(218, cy);
+      ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = '#c6a36a';
+      ctx.beginPath(); ctx.arc(256, cy, 10, 0, Math.PI * 2); ctx.fill();
+    };
+    diamond(256); diamond(0); diamond(512);
   });
   const plasterTexture = () => canvasTexture((ctx) => {
     const rnd = seeded(53);
@@ -100,25 +114,6 @@ export function createLobby(room, half, ceiling) {
     }
     ctx.globalAlpha = 1;
   }, 3);
-  const parquetTexture = () => canvasTexture((ctx) => {
-    const rnd = seeded(97);
-    const tones = ['#8a6242', '#7a5436', '#966e4a', '#6e4a30'];
-    for (let row = 0; row < 8; row++) for (let col = 0; col < 4; col++) {
-      const x = col * 128 + (row % 2) * 64 - 64, y = row * 64;
-      ctx.fillStyle = tones[(row * 4 + col) % 4];
-      ctx.fillRect(x, y, 128, 64);
-      for (let n = 0; n < 16; n++) {
-        ctx.strokeStyle = n % 3 ? '#5d3d24' : '#b08256';
-        ctx.globalAlpha = 0.15 + rnd() * 0.3; ctx.lineWidth = 0.7 + rnd() * 1.6;
-        const gy = y + rnd() * 64;
-        ctx.beginPath(); ctx.moveTo(x, gy);
-        ctx.bezierCurveTo(x + 40, gy + 3 - rnd() * 6, x + 90, gy - 3 + rnd() * 6, x + 128, gy);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1; ctx.strokeStyle = '#3d2817'; ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, 128, 64);
-    }
-  }, 2);
   const spineCache = new Map();
   function spineMaterial(color) {
     if (!spineCache.has(color)) {
@@ -138,8 +133,29 @@ export function createLobby(room, half, ceiling) {
   const dark = material(0xffffff, { map: woodTexture('#312721', '#1c1410', '#57463a', 13) });
   const bronze = material(0xc6a36a, { metalness: 0.72, roughness: 0.34 });
   const cream = material(0xffffff, { map: plasterTexture() });
-  const parquet = material(0xffffff, { map: parquetTexture(), roughness: 0.55 });
-  const runnerMat = material(0xffffff, { map: carpetTexture(), roughness: 0.98 });
+  // 階段と2階床は庭・ホテルと共通の木目質感（surfaces.js）。UVは
+  // 実寸（メートル）で渡るため、タイル寸法の逆数を repeat に入れる。
+  // 質感テクスチャは他部屋と共有されるので、複製してから repeat を変える。
+  const woodSurface = (color, roughness = 0.62) => {
+    const mat = surface(material(color, { roughness }), 'wood');
+    mat.normalScale.set(0.55, 0.55);
+    const { tile } = mat.userData.surface;
+    for (const key of ['map', 'normalMap']) {
+      const source = mat[key];
+      const clone = source.clone();
+      clone.repeat.set(1 / tile[0], 1 / tile[1]);
+      clone.needsUpdate = true;
+      // 描画は遅延実行される。描き終わったら複製側も更新する
+      source.userData.ready?.then(() => { clone.needsUpdate = true; });
+      mat[key] = clone;
+    }
+    return mat;
+  };
+  const floorWood = woodSurface(0x8a6845, 0.55); // 踏み面・踊り場・2階床
+  const stairBody = woodSurface(0x77543a); // 蹴上げ・側面
+  const stairTrim = woodSurface(0x4a3423); // 側面の枠・笠木
+  const runnerMat = material(0xffffff, { map: runnerTexture(), roughness: 0.98 });
+  runnerMat.map.repeat.set(1, 1 / 0.78); // 模様1周期=0.78m（vは経路距離）
   const fabric = material(0x344c46);
   const curtain = material(0x6d2c32, { roughness: 0.95 });
   const lamp = material(0xfce1b2, { emissive: 0xffbc73, emissiveIntensity: 0.7 });
@@ -381,10 +397,10 @@ export function createLobby(room, half, ceiling) {
     }
   }) });
   // 絵はドアの東側（受付の上）へ。北壁中央はHOTELドアの正面になる。
-  box(1.9, 1.82, -3.96, 1.98, 1.17, 0.07, cream);
-  frame(1.9, 1.82, -3.94, 1.94, 1.13, 0.09, 0.12, walnut);
-  frame(1.9, 1.82, -3.92, 1.81, 1.00, 0.02, 0.03, bronze);
-  box(1.9, 1.82, -3.92, 1.81, 1.00, 0.02, art);
+  box(1.65, 1.82, -3.96, 1.98, 1.17, 0.07, cream);
+  frame(1.65, 1.82, -3.94, 1.94, 1.13, 0.09, 0.12, walnut);
+  frame(1.65, 1.82, -3.92, 1.81, 1.00, 0.02, 0.03, bronze);
+  box(1.65, 1.82, -3.92, 1.81, 1.00, 0.02, art);
   // Sconces on the two middle posts.
   for (const x of [-1.25, 1.25]) {
     box(x, 1.8, 3.8, 0.09, 0.34, 0.03, bronze, false, false, northWall);
@@ -408,49 +424,94 @@ export function createLobby(room, half, ceiling) {
       for (let i = 0; i < 5; i++) rod(x + side * (0.87 - i * 0.052), 1.715, 3.8 + (i % 2) * 0.018, 0.032, 0.036, 1.43, curtain, 10, northWall);
     }
   }
-  // ---- 2階（東壁沿いの階段＋北側メザニン） ----
+  // ---- 2階（南東で曲がるL字階段＋北側メザニン） ----
   colliders.push(...secondFloorColliders());
   const FY = LOBBY_FLOOR_Y;
-  // 階段は標準 stairs プラグインで作る（段高は自動で12cm以下）
-  const stairs = createStairs({
-    height: FY, steps: STAIR.steps, tread: STAIR.tread, width: STAIR.width,
-    position: [STAIR.centerX, 0, STAIR.southEdge], railing: 'left',
-    runner: true, materials: { body: walnut, tread: dark, railTop: walnut, rail: bronze, runner: runnerMat }
+  // 階段は標準 stairs プラグインのL字。下6段を東へ、踊り場で北へ曲がって上20段。
+  // 上段の東側は壁に付くので手すりは付けず、開口側と下段南側・踊り場南縁に付ける。
+  const stairs = createLStairs({
+    height: FY, steps: STAIR.steps, lowerSteps: STAIR.lowerSteps,
+    tread: STAIR.tread, width: STAIR.width,
+    position: [STAIR.entryX, 0, STAIR.laneCenterZ], turn: 'left',
+    railing: 'both', upperOuterRail: false,
+    runner: true,
+    materials: { body: stairBody, tread: floorWood, railTop: walnut, rail: bronze, trim: stairTrim, runner: runnerMat }
   });
   group.add(stairs.group);
   colliders.push(...stairs.colliders);
-  // 手すりは階段プラグイン側（木の上桟＋真鍮中桟・縦棒）で、メザニンと同系。
-  // 2階の床スラブ（下面は梁付き）
-  for (const f of [MEZZANINE, LANDING]) {
-    const w = f.maxX - f.minX, d = f.maxZ - f.minZ;
-    const cx = (f.minX + f.maxX) / 2, cz = (f.minZ + f.maxZ) / 2;
-    box(cx, FY - 0.09, cz, w, 0.18, d, walnut);
-    box(cx, FY - 0.005, cz, w, 0.03, d, parquet);
-    box(cx, FY - 0.22, cz, w, 0.08, d, dark);
-    // 下面の梁
-    for (let bx = f.minX + 0.4; bx < f.maxX - 0.2; bx += 0.8) {
-      // HOTELドアの枠上部（高さ約2.46m）とぶつかる梁は抜く
-      if (f === MEZZANINE && Math.abs(bx - entryX) < width / 2 + 0.2) continue;
-      box(bx, FY - 0.31, cz, 0.14, 0.1, d, dark);
+  // メザニンの床スラブは南東角を45°に面取りした形そのままに押し出す。
+  // 上面は階段と共通の木目床、側面は木、下面は暗い層＋梁。
+  const slabPrism = (polygon, yBase, height, mat) => {
+    const shape = new THREE.Shape();
+    polygon.forEach(([x, z], i) => {
+      if (i === 0) shape.moveTo(x, -z);
+      else shape.lineTo(x, -z);
+    });
+    shape.closePath();
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = yBase;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+  // 押し出し形状の上面UVはメートル単位（u=x, v=-z）。vの符号を反転して
+  // 上踊り場・階段と木目の位相を揃える
+  const mezzanineFloor = slabPrism(MEZZANINE_POLYGON, FY - 0.02, 0.03, floorWood);
+  {
+    const uv = mezzanineFloor.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, -uv.getY(i));
+  }
+  slabPrism(MEZZANINE_POLYGON, FY - 0.18, 0.18, stairBody);
+  slabPrism(MEZZANINE_POLYGON, FY - 0.26, 0.08, dark);
+  // 上踊り場のスラブ（深さ1.16m）
+  {
+    const w = TOP_LANDING.maxX - TOP_LANDING.minX, d = TOP_LANDING.maxZ - TOP_LANDING.minZ;
+    const cx = (TOP_LANDING.minX + TOP_LANDING.maxX) / 2;
+    const cz = (TOP_LANDING.minZ + TOP_LANDING.maxZ) / 2;
+    box(cx, FY - 0.09, cz, w, 0.18, d, stairBody);
+    // 床上面は実寸UV（ワールド座標）でメザニン床と尺度・位相を揃える
+    const floorGeo = new THREE.BoxGeometry(w, 0.03, d);
+    {
+      const pos = floorGeo.attributes.position;
+      const nor = floorGeo.attributes.normal;
+      const uv = floorGeo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const x = cx + pos.getX(i), y = FY - 0.005 + pos.getY(i), z = cz + pos.getZ(i);
+        if (Math.abs(nor.getY(i)) > 0.5) uv.setXY(i, x, z);
+        else if (Math.abs(nor.getX(i)) > 0.5) uv.setXY(i, z, y);
+        else uv.setXY(i, x, y);
+      }
     }
+    add(floorGeo, cx, FY - 0.005, cz, floorWood, FY + 0.01);
+    box(cx, FY - 0.22, cz, w, 0.08, d, dark);
+    // 梁は上段の頭上に来ない北側だけに横へ渡す
+    box(cx, FY - 0.31, -3.7, w, 0.1, 0.14, dark);
   }
-  // メザニン南縁の手すり
-  box((MEZZANINE.minX + MEZZANINE.maxX) / 2, FY + 0.95, MEZZANINE.maxZ,
-    MEZZANINE.maxX - MEZZANINE.minX, 0.06, 0.1, walnut);
-  box((MEZZANINE.minX + MEZZANINE.maxX) / 2, FY + 0.5, MEZZANINE.maxZ,
-    MEZZANINE.maxX - MEZZANINE.minX, 0.03, 0.05, bronze);
-  for (let x = MEZZANINE.minX + 0.15; x < MEZZANINE.maxX; x += 0.42) {
-    rod(x, FY + 0.47, MEZZANINE.maxZ, 0.016, 0.016, 0.94, bronze, 8);
+  // メザニン下面の梁。面取り部では南端を斜めの縁に合わせて短くする。
+  for (const bx of [-3.6, -2.8, -2.0, -1.2, -0.4, 0.4, 1.2, 2.0, 2.45]) {
+    // HOTELドアの枠上部（高さ約2.46m）とぶつかる梁は抜く
+    if (Math.abs(bx - entryX) < width / 2 + 0.2) continue;
+    const southZ = bx <= MEZZANINE.chamfer.southEdgeEndX
+      ? MEZZANINE.maxZ
+      : MEZZANINE.maxZ - (bx - MEZZANINE.chamfer.southEdgeEndX);
+    const depth = southZ - MEZZANINE.minZ;
+    box(bx, FY - 0.31, MEZZANINE.minZ + depth / 2, 0.14, 0.1, depth, dark);
   }
-  // 吹き抜け西縁の手すり: メザニン南縁の角から階段手すりの上端までを
-  // 同じ意匠で繋ぐ。踊り場からメザニンへの口（z < -3.36）は塞がない。
-  const railLenZ = STAIRWELL_RAIL.maxZ - STAIRWELL_RAIL.minZ;
-  const railCenterZ = (STAIRWELL_RAIL.minZ + STAIRWELL_RAIL.maxZ) / 2;
-  box(STAIRWELL_RAIL.x, FY + 0.95, railCenterZ, 0.1, 0.06, railLenZ, walnut);
-  box(STAIRWELL_RAIL.x, FY + 0.5, railCenterZ, 0.05, 0.03, railLenZ, bronze);
-  for (let z = STAIRWELL_RAIL.minZ; z <= STAIRWELL_RAIL.maxZ + 1e-9; z += 0.32) {
-    rod(STAIRWELL_RAIL.x, FY + 0.47, z, 0.016, 0.016, 0.94, bronze, 8);
-  }
+  // メザニン側の手すりは階段と同じ経路ビルダーで、面取りに沿って
+  // 階段上端の親柱から南縁を西へ一続きに。笠木を床縁に敷いて縦棒を座らせる。
+  const mezzanineRail = createRailing(
+    [{ id: 'lobby-mezzanine-rail', points: MEZZANINE_RAIL_PATH }],
+    {
+      materials: { railTop: walnut, rail: bronze },
+      idPrefix: 'lobby-mezzanine',
+      curb: true
+    }
+  );
+  group.add(mezzanineRail.group);
+  colliders.push(...mezzanineRail.colliders);
   // 2階のしつらえ: 本棚・読書テーブル・椅子・ラグ・ランプ
   box(-2.6, FY + 0.02, -3.2, 2.6, 0.02, 1.3, rug);
   colliders.push({ minX: -3.9, maxX: -1.7, minZ: -3.95, maxZ: -3.62, minY: FY, topY: FY + 1.9 });

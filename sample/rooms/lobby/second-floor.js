@@ -1,53 +1,110 @@
-// ロビー2階の寸法。段高は歩いて上れる上限（12cm）以下に収める。
+// ロビー2階とL字階段の寸法。段高は歩いて上れる上限（12cm）以下に収める。
+//
+// 階段は南東で曲がるL字。下6段を東へ上り、踊り場で北へ曲がって上20段。
+// 上端の先には深さ1.16mの上踊り場があり、西へ曲がってメザニンへ入る。
+// メザニンの南東角は45°に面取りし、手すりが勾配→斜め→水平と
+// 詰まらずにつながるようにしてある。
 export const LOBBY_FLOOR_Y = 2.8;
 export const LOBBY_CEILING = 5.6;
 export const STAIR = {
-  steps: 24,
-  tread: 0.28,
-  width: 0.96,
-  centerX: 3.42,
-  southEdge: 3.36
+  steps: 26,
+  lowerSteps: 6,
+  upperSteps: 20,
+  tread: 0.26,
+  width: 1.2,
+  // 下段の手前端（入口）のxと、下段レーンの中心z
+  entryX: 1.14,
+  laneCenterZ: 2.96,
+  // 上段レーンの西縁（内側手すりの経路）と東縁
+  innerX: 2.7,
+  outerX: 3.9,
+  // 下段レーンの北縁・南縁
+  northEdgeZ: 2.36,
+  southEdgeZ: 3.56,
+  // 上段の最上段の北端
+  topEdgeZ: -2.84
 };
 export const stepHeight = LOBBY_FLOOR_Y / STAIR.steps;
+export const LANDING_Y = STAIR.lowerSteps * stepHeight;
+
+// 踊り場（下段と上段の間）
+export const TURN_LANDING = {
+  minX: STAIR.innerX, maxX: STAIR.outerX,
+  minZ: STAIR.northEdgeZ, maxZ: STAIR.southEdgeZ,
+  topY: LANDING_Y
+};
+
+// メザニン。南東角だけ45°面取り（南縁はx=2.3まで、斜めに(2.7,-2.8)へ）。
+export const MEZZANINE = {
+  minX: -4, maxX: 2.7, minZ: -4, maxZ: -2.4,
+  chamfer: { southEdgeEndX: 2.3, eastEdgeEndZ: -2.8 },
+  topY: LOBBY_FLOOR_Y
+};
+export const MEZZANINE_POLYGON = [
+  [MEZZANINE.minX, MEZZANINE.minZ],
+  [MEZZANINE.maxX, MEZZANINE.minZ],
+  [MEZZANINE.maxX, MEZZANINE.chamfer.eastEdgeEndZ],
+  [MEZZANINE.chamfer.southEdgeEndX, MEZZANINE.maxZ],
+  [MEZZANINE.minX, MEZZANINE.maxZ]
+];
+
+// 上踊り場。最上段の北側、深さ1.16m。西縁からメザニンへ入る。
+export const TOP_LANDING = {
+  minX: STAIR.innerX, maxX: STAIR.outerX,
+  minZ: -4, maxZ: STAIR.topEdgeZ,
+  topY: LOBBY_FLOOR_Y
+};
+
+// メザニン側の手すり経路（歩行面の高さで指定、上桟は+0.95m）。
+// 階段の内側手すりは上端 (2.7, -2.84) で水平になり、面取りの角の
+// 親柱 (2.7, -2.8) が受けて、斜め区間→南縁を西へと一続きになる。
+// 踊り場からメザニンへの通行口（x=2.7、z<-2.84）は塞がない。
+export const MEZZANINE_RAIL_PATH = [
+  { x: MEZZANINE.maxX, y: LOBBY_FLOOR_Y, z: MEZZANINE.chamfer.eastEdgeEndZ, post: true },
+  { x: MEZZANINE.chamfer.southEdgeEndX, y: LOBBY_FLOOR_Y, z: MEZZANINE.maxZ, post: true },
+  { x: MEZZANINE.minX, y: LOBBY_FLOOR_Y, z: MEZZANINE.maxZ, post: false }
+];
 
 export function stairSteps() {
-  return Array.from({ length: STAIR.steps }, (_, i) => ({
-    index: i,
-    topY: (i + 1) * stepHeight,
-    centerX: STAIR.centerX,
-    centerZ: STAIR.southEdge - STAIR.tread / 2 - i * STAIR.tread,
-    width: STAIR.width,
-    depth: STAIR.tread
-  }));
+  const steps = [];
+  for (let i = 0; i < STAIR.lowerSteps; i++) {
+    steps.push({
+      flight: 'lower', index: i,
+      topY: (i + 1) * stepHeight,
+      centerX: STAIR.entryX + STAIR.tread / 2 + i * STAIR.tread,
+      centerZ: STAIR.laneCenterZ,
+      width: STAIR.width, depth: STAIR.tread
+    });
+  }
+  for (let j = 0; j < STAIR.upperSteps; j++) {
+    steps.push({
+      flight: 'upper', index: j,
+      topY: LANDING_Y + (j + 1) * stepHeight,
+      centerX: (STAIR.innerX + STAIR.outerX) / 2,
+      centerZ: STAIR.northEdgeZ - STAIR.tread / 2 - j * STAIR.tread,
+      width: STAIR.width, depth: STAIR.tread
+    });
+  }
+  return steps;
 }
 
-// 2階の床。階段レーン（x >= 2.94）の上には床を張らない（上る途中で床の判定に当たるため）。
-// 踊り場だけ最上段の北側に張る。
-export const MEZZANINE = { minX: -4, maxX: 2.94, minZ: -4, maxZ: -2.4, topY: LOBBY_FLOOR_Y };
-export const LANDING = { minX: 2.94, maxX: 3.9, minZ: -4, maxZ: -3.36, topY: LOBBY_FLOOR_Y };
-// 階段吹き抜け西縁の手すり。メザニン南縁の角から階段手すりの上端までを繋ぐ区間。
-// 踊り場からメザニンへの通行口（z < LANDING.maxZ）は含まない。
-export const STAIRWELL_RAIL = { x: MEZZANINE.maxX, minZ: LANDING.maxZ, maxZ: MEZZANINE.maxZ };
-
-// 階段本体のコライダーは stairs プラグイン（createStairs）が返す。ここは床と手すりだけ。
+// 2階の床のコライダー。階段・踊り場・手すりのコライダーは
+// stairs プラグイン（createLStairs / createRailing）が返す。
+// メザニンは面取り形状そのままの凸ポリゴンで表す。
 export function secondFloorColliders() {
-  const colliders = [];
-  for (const [id, f] of [['lobby-mezzanine', MEZZANINE], ['lobby-landing', LANDING]]) {
-    colliders.push({ id, ...f, minY: f.topY - 0.18 });
-  }
-  // 2階南縁の手すり（下を通れるよう minY 付き）
-  colliders.push({
-    id: 'lobby-mezzanine-rail',
-    minX: MEZZANINE.minX, maxX: MEZZANINE.maxX,
-    minZ: MEZZANINE.maxZ - 0.05, maxZ: MEZZANINE.maxZ + 0.05,
-    minY: LOBBY_FLOOR_Y, topY: LOBBY_FLOOR_Y + 0.95
-  });
-  // 吹き抜け西縁の手すり（階段を上る側は階段手すりの判定と重なる範囲だけ）
-  colliders.push({
-    id: 'lobby-stairwell-rail',
-    minX: STAIRWELL_RAIL.x - 0.04, maxX: STAIRWELL_RAIL.x + 0.04,
-    minZ: STAIRWELL_RAIL.minZ, maxZ: STAIRWELL_RAIL.maxZ,
-    minY: LOBBY_FLOOR_Y, topY: LOBBY_FLOOR_Y + 0.95
-  });
-  return colliders;
+  return [
+    {
+      id: 'lobby-mezzanine',
+      polygon: MEZZANINE_POLYGON.map((p) => [...p]),
+      minX: MEZZANINE.minX, maxX: MEZZANINE.maxX,
+      minZ: MEZZANINE.minZ, maxZ: MEZZANINE.maxZ,
+      minY: MEZZANINE.topY - 0.18, topY: MEZZANINE.topY
+    },
+    {
+      id: 'lobby-top-landing',
+      minX: TOP_LANDING.minX, maxX: TOP_LANDING.maxX,
+      minZ: TOP_LANDING.minZ, maxZ: TOP_LANDING.maxZ,
+      minY: TOP_LANDING.topY - 0.18, topY: TOP_LANDING.topY
+    }
+  ];
 }
