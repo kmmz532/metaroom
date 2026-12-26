@@ -1,5 +1,6 @@
 // metaroom のサンプルの部屋。metaroom の部品だけで、歩ける部屋とプラグインを組み立てる
 import 'metaroom/ui/style.css';
+import 'metaroom/plugins/emote-customize/style.css';
 import './style.css';
 import { createMetaroom } from 'metaroom';
 import { createSampleNavigation } from './navigation.js';
