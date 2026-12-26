@@ -250,6 +250,8 @@ export function createViewCamera({ camera, actor, ceiling = Infinity, firstPerso
       if (target) state.yaw = target.heading;
     },
     isBodyFraming: () => frame !== null && state.mode === VIEW.SECOND,
+    // 自分以外のアバターを写しているか
+    isFramingOther: () => frame !== null && bodyTarget !== null && state.mode === VIEW.SECOND,
     focusBody,
     panBody,
     zoomBody,

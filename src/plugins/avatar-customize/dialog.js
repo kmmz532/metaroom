@@ -2,6 +2,7 @@
 // 背景のドラッグで視点を回せる。変更はその場で反映・保存する
 import * as THREE from 'three';
 import { createColorWheel } from './color-wheel.js';
+import { hideOccluders } from './occluders.js';
 import { wornZones } from '../../avatar/appearance-model.js';
 import { createElement as el } from '../../util.js';
 import { openBesideAvatar } from '../../ui/side-dialog.js';
@@ -438,48 +439,13 @@ export function openCustomizeDialog({ dialog, t, avatar, view, rotate, target, h
       }
     };
   };
-  // 対象より手前にある家具・壁・他アバターを隠す（閉じたら戻す）
-  const hiddenOccluders = new Set();
-  const occluderTimer = setInterval(() => {
-    if (!view?.camera || !avatar.root) return;
-    let scene = avatar.root;
-    while (scene.parent) scene = scene.parent;
-    const centre = new THREE.Vector3();
-    new THREE.Box3().setFromObject(avatar.root).getCenter(centre);
-    const from = view.camera.position;
-    const distance = from.distanceTo(centre);
-    const ray = new THREE.Raycaster(from, centre.clone().sub(from).normalize(), 0, distance - 0.3);
-    ray.camera = view.camera;
-    // 三角形判定ではなく境界球で判定する（家具・壁を隠すには十分）
-    if (!hiddenOccluders.meshes) {
-      hiddenOccluders.meshes = [];
-      scene.traverse((object) => { if (object.isMesh && object.geometry) hiddenOccluders.meshes.push(object); });
-    }
-    const now = new Set();
-    const sphere = new THREE.Sphere();
-    for (const object of hiddenOccluders.meshes) {
-      if (!object.visible && !hiddenOccluders.has(object)) continue;
-      let node = object;
-      let own = false;
-      while (node) { if (node === avatar.root) { own = true; break; } node = node.parent; }
-      if (own) continue;
-      if (!object.geometry.boundingSphere) object.geometry.computeBoundingSphere();
-      sphere.copy(object.geometry.boundingSphere).applyMatrix4(object.matrixWorld);
-      if (sphere.radius > 3) continue; // 床・壁全体のような大きなものは隠さない
-      if (sphere.center.distanceTo(centre) > distance + sphere.radius) continue;
-      if (ray.ray.intersectsSphere(sphere)) now.add(object);
-    }
-    for (const object of hiddenOccluders) if (!now.has(object)) { object.visible = true; hiddenOccluders.delete(object); }
-    for (const object of now) { object.visible = false; hiddenOccluders.add(object); }
-  }, 500);
-  dialog.onDialogClose(() => {
-    clearInterval(occluderTimer);
-    for (const object of hiddenOccluders) object.visible = true;
-  });
-
   const title=t('avatarCustomize.title', { name: avatar.name });
   const opened = !view ? dialog.openDialog('avatar-customize',title,body)
     : openBesideAvatar({ dialog, t, title, body, view, rotate, target, claimPointer: claimPaintPointer });
+  if (opened && view?.camera) {
+    const occluders = hideOccluders({ camera: view.camera, target: () => avatar.root });
+    dialog.onDialogClose(() => occluders.dispose());
+  }
   // ペイント中は頭がカメラに追従すると塗りにくいので止める（閉じたら戻す）
   if (opened && hooks) {
     const releaseHeadLook = hooks.guard('player:head-look', () => shown !== paintPanel);

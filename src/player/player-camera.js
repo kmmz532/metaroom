@@ -27,12 +27,13 @@ export function createPlayerCamera({
   const partPosition = (part) => avatarPartPosition(rig(), avatar.height, part);
   // 目の高さ（しゃがむ・伏せると下がる）から、視点ごとにカメラを置く。
   // 写真モードでは、ジャンプ・スニークのキーでカメラを上下に動かす（床から天井の手前まで）。
+  // ほかのアバターを写す画面では、間に立つ自分のアバターを隠す。
   // view.hideAvatar() が true の間はアバターを隠し、view.override(dt) が true を返せばカメラを置かない
   function updateCamera(dt) {
     cameraDt = dt;
     playerInput?.updateViewButton();
     playerInput?.updateTouchButtons();
-    if (avatar.root) avatar.root.visible = !firstPerson() && !options.hideAvatar?.() && hooks.check('view:avatar');
+    if (avatar.root) avatar.root.visible = !firstPerson() && !view.isFramingOther() && !options.hideAvatar?.() && hooks.check('view:avatar');
     // 視点の高さは固定の「身長×0.9」ではなく、実際の頭ボーンから求める。
     // しゃがみ・ジャンプ・着席・うつ伏せ・身長変更・アバター固有の頭の位置に追従する。
     const face = partPosition('face');

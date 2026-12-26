@@ -665,6 +665,8 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
 export const HEAD_YAW_MAX = 70 * DEG;
 export const HEAD_PITCH_UP = 35 * DEG;
 export const HEAD_PITCH_DOWN = 45 * DEG;
+const EYE_ABOVE_HEAD = 0.08; // 頭のボーン（首の付け根の近く）から目までの高さ（m）
+const LOOK_MIN_DISTANCE = 0.8; // 上下の角度を求めるときの、相手までの最短の距離（m）
 const headTmp = {
   dir: new THREE.Vector3(),
   body: new THREE.Quaternion(),
@@ -679,14 +681,16 @@ export const clampHeadLook = (yaw, pitch) => ({
   yaw: THREE.MathUtils.clamp(yaw, -HEAD_YAW_MAX, HEAD_YAW_MAX),
   pitch: THREE.MathUtils.clamp(pitch, -HEAD_PITCH_UP, HEAD_PITCH_DOWN)
 });
-// target（世界座標）の方を見る首の向き。真後ろにあるときは正面に戻す（左右に振り切れて反対側へ跳ばないように）
+// target（世界座標）の方を見る首の向き。間近では高さのわずかな差でも急な角度になるため、上下は一定の距離があるものとして求める。
+// 真後ろにあるときは正面に戻す（左右に振り切れて反対側へ跳ばないように）
 export function headLookToward(rig, actor, target) {
   if (!rig?.head || !target) return { yaw: 0, pitch: 0 };
   actor.getWorldQuaternion(headTmp.body);
   rig.head.bone.getWorldPosition(headTmp.head);
-  headTmp.dir.copy(target).sub(headTmp.head).applyQuaternion(headTmp.inverse.copy(headTmp.body).invert()).normalize();
+  headTmp.head.y += EYE_ABOVE_HEAD;
+  headTmp.dir.copy(target).sub(headTmp.head).applyQuaternion(headTmp.inverse.copy(headTmp.body).invert());
   const yaw = Math.atan2(headTmp.dir.x, headTmp.dir.z);
-  const pitch = -Math.asin(THREE.MathUtils.clamp(headTmp.dir.y, -1, 1));
+  const pitch = -Math.atan2(headTmp.dir.y, Math.max(LOOK_MIN_DISTANCE, Math.hypot(headTmp.dir.x, headTmp.dir.z)));
   return clampHeadLook(Math.abs(yaw) > 150 * DEG ? 0 : yaw, pitch);
 }
 // 首と頭のボーンに向きを分けて回す。伏せているときは頭を起こす

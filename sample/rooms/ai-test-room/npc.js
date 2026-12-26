@@ -447,7 +447,10 @@ export function installAiRoomNpc({
         const delta = Math.atan2(Math.sin(targetYaw - body.yaw), Math.cos(targetYaw - body.yaw));
         body.yaw += delta * (1 - Math.exp(-5 * Math.max(0, Math.min(dt, 0.1))));
       }
-      gazeTarget.set(visitor.x, visitor.y + 1.35, visitor.z);
+      const avatar = localPlayer.avatar;
+      const face = avatarPartPosition(avatar?.bones, avatar?.height, 'face');
+      if (face) gazeTarget.copy(face);
+      else gazeTarget.set(visitor.x, visitor.y + (avatar?.height ?? 1.5) * 0.9, visitor.z);
     }
     ring.position.set(body.position.x, 0.025, body.position.z);
     body.place(ref);

@@ -112,19 +112,6 @@ export function createPlayerInteraction(
     const distance = Math.hypot(p.x - group.position.x, p.z - group.position.z);
     return Number.isFinite(distance) ? distance - state.stopDistance : Infinity;
   };
-  function faceTarget(action) {
-    const p = reachQuery.point(action.target, action, pointB);
-    if (!p || !finitePlayerPosition()) return;
-    if (Math.hypot(p.x - group.position.x, p.z - group.position.z) < 1e-6) return;
-    const yaw = Math.atan2(p.x - group.position.x, p.z - group.position.z);
-    if (!Number.isFinite(yaw)) return;
-    group.rotation.y = yaw;
-    if (firstPerson?.()) view?.setYaw?.(yaw);
-  }
-  function execute(action) {
-    faceTarget(action);
-    action.run();
-  }
   function run() {
     if (!canAct()) return null;
     if (approaching) {
@@ -170,7 +157,7 @@ export function createPlayerInteraction(
       }
     }
     if (effectiveDistance > limit) return null;
-    execute(action);
+    action.run();
     return action;
   }
 
@@ -259,7 +246,7 @@ export function createPlayerInteraction(
           else if (left <= 0.02) {
             approaching = null;
             const distance = distanceTo(state.action.target, state.action) - (state.action.margin ?? 0);
-            if (distance <= (state.action.reach ?? activeReach()) && state.selection.isCurrent()) execute(state.action);
+            if (distance <= (state.action.reach ?? activeReach()) && state.selection.isCurrent()) state.action.run();
             else failApproach(state.action, 'out-of-reach-on-arrival');
           } else {
             state.elapsed += Math.max(0, dt);
