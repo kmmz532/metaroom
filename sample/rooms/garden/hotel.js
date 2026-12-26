@@ -5,7 +5,7 @@ import { HOTEL_SITE } from './hotel-site.js';
 import { bench, flowerBed, lamp, shrub, tileBoxUV } from './kit.js';
 import { masonryMaterial, material } from './materials.js';
 import { proceduralTexture, seededRandom } from 'metaroom/procedural-texture.js';
-import { slopeUV, surface } from '../surfaces.js';
+import { slopeUV, surface } from 'nighthotel/rooms/shared/surfaces.js';
 
 // What shows through a window: curtains drawn to the sides, and either a lamp or the reflected sky.
 function paneMaterial(light) {

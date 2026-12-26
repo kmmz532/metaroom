@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSimulationClock,simulationStep} from '../src/simulation-clock.js';
-import {createRun} from '../sample/plugins/night-hotel/game.js';
+import {createRun} from 'nighthotel/plugins/night-hotel/game.js';
 
 test('simulation ticks independently of render frames, including hidden windows',()=>{
  let now=0,hidden=false,next=null,delay=0,calls=0;

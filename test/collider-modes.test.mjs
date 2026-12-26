@@ -200,15 +200,15 @@ test('StaticObject collider stays hard', () => {
 test('sample rooms set avatarCollision per room', async () => {
   const { readFile } = await import('node:fs/promises');
   const expected = [
-    ['../sample/plugins/night-hotel/index.js', 'none'],
-    ['../sample/plugins/which-shoji/index.js', 'none'],
+    ['nighthotel/plugins/night-hotel/index.js', 'none'],
+    ['nighthotel/plugins/which-shoji/index.js', 'none'],
     ['../sample/plugins/sample-world/index.js', 'soft'],
     ['../sample/rooms/garden/install.js', 'soft'],
     ['../sample/rooms/ai-test-room/index.js', 'soft'],
     ['../sample/rooms/code-lab-room/index.js', 'hard']
   ];
   for (const [path, mode] of expected) {
-    const source = await readFile(new URL(path, import.meta.url), 'utf8');
+    const source = await readFile(new URL(path.startsWith('.') ? path : import.meta.resolve(path), import.meta.url), 'utf8');
     assert.match(source, new RegExp(`avatarCollision: '${mode}'`), `${path} should be ${mode}`);
   }
 });

@@ -28,8 +28,8 @@
 | --- | --- |
 | 共通Interaction / Portal | Which Shojiの場所選択と庭園入口を共通化、人物設定を近接限定、既定自動接近2.5m（暫定）、形状Queryを一部導入した。実機で誤表示・遷移・複数部屋/階への影響を検証。 |
 | PWA / Renderer | 復帰時の文字黒化にCPU画素保持・Canvas再転送・WebGL復元を導入。実機で原因特定と復旧/入力・最大停止・メモリを検証。複数タブの同時更新、サンプルと共通PWA実装の統合も比較。 |
-| Night Hotel / Which Shoji | 室生成・経路・隠れ動作・暗さ/音・追跡・アイテム・MetAIの修正が継続。最新の仕様は各 [Night Hotel](../sample/rooms/night-hotel/README.md) / [Which Shoji](../sample/rooms/which-shoji/README.md) とテストを確認。実機の表示・操作、実P2P、全区間の攻略、320〜430px縦/短い横画面・同時移動と操作・メニュー/結果を検証。 |
-| MetAI / Avatar | [AI Companion](../sample/plugins/ai-companion/README.md) とゲーム別制約を参照。描画・会話・推論モデル初回ロード/停止、行動選択・表情、実機/複数端末、外見編集と視点復帰を検証。推論を描画・必須のゲーム基盤から分離する。[カスタマイズと VRM 保存](plugin-api.md#avatar-customize-プラグイン)は、目の形を頂点に焼き込んだ Voxel の再読み込み、Shell の未使用衣装素材の除去、服装切替後の再描画要求をテスト済み。実ブラウザの操作と Unity での取り込みを確認する。 |
+| Night Hotel / Which Shoji | 実装の正本は [nighthotel](https://github.com/kmmz532/nighthotel)。sampleは `package.json` で固定したコミットを読み込む。室生成・経路・隠れ動作・暗さ/音・追跡・アイテム・MetAIの修正が継続。最新の仕様は各 [Night Hotel](https://github.com/kmmz532/nighthotel/blob/main/src/rooms/night-hotel/README.md) / [Which Shoji](https://github.com/kmmz532/nighthotel/blob/main/src/rooms/which-shoji/README.md) とテストを確認。実機の表示・操作、実P2P、全区間の攻略、320〜430px縦/短い横画面・同時移動と操作・メニュー/結果を検証。 |
+| MetAI / Avatar | [AI Companion](https://github.com/kmmz532/nighthotel/blob/main/src/plugins/ai-companion/README.md) とゲーム別制約を参照。描画・会話・推論モデル初回ロード/停止、行動選択・表情、実機/複数端末、外見編集と視点復帰を検証。推論を描画・必須のゲーム基盤から分離する。[カスタマイズと VRM 保存](plugin-api.md#avatar-customize-プラグイン)は、目の形を頂点に焼き込んだ Voxel の再読み込み、Shell の未使用衣装素材の除去、服装切替後の再描画要求をテスト済み。実ブラウザの操作と Unity での取り込みを確認する。 |
 | AIテストルーム | 展示は個別モジュールへ分割、店舗/カジノ・ネットワーク実習室等のゲームループを継続改善中。現状は `sample/rooms/ai-test-room/` と関連テストから確認。実機・実ネットワーク・外観、配置クリアランス、共有操作を検証。 |
 | パフォーマンス / Asset | 以前の測定値は下の履歴参照。最新の冷/温起動・renderer.info・フレーム時間・ヒッチ・メモリ・通信量・実機を測る。素材出典・利用条件、互換性、負荷を確認。 |
 

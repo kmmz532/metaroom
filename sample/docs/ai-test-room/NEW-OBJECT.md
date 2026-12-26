@@ -17,7 +17,7 @@
 
 主な実装場所:
 - `sample/rooms/ai-test-room/`: ルーム・展示
-- `sample/plugins/ai-companion/`: MetAI
+- nighthotelの `src/plugins/ai-companion/`: MetAI
 - `sample/main.js`: アプリ・プラグイン初期化
 
 ## 3. 展示の追加
@@ -151,7 +151,7 @@ hooks.on('frame', dt => {
 
 ## 6. MetAI連携
 
-MetAIは `sample/plugins/ai-companion/` のAIコンパニオン。展示の案内、ゲーム参加、共同操作などに利用できる。
+MetAIは nighthotelの `src/plugins/ai-companion/` のAIコンパニオン。展示の案内、ゲーム参加、共同操作などに利用できる。
 
 `host.plugins.get('ai-companion')` で取得するAPI:
 

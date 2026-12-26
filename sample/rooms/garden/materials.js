@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { normalMapFrom, proceduralTexture, seededRandom } from 'metaroom/procedural-texture.js';
-import { surface } from '../surfaces.js';
+import { surface } from 'nighthotel/rooms/shared/surfaces.js';
 
 // Procedural greyscale detail, tinted by the material colour. Painted when the
 // browser is idle and replaced by the downloaded PBR maps when they arrive.

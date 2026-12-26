@@ -6,7 +6,7 @@ import { plaza, flowerGarden } from '../rooms/garden/features.js';
 import { createGardenMaterials } from '../rooms/garden/materials.js';
 import { createHotelExterior } from '../rooms/garden/hotel.js';
 import { HOTEL_SITE } from '../rooms/garden/hotel-site.js';
-import { surface } from '../rooms/surfaces.js';
+import { surface } from 'nighthotel/rooms/shared/surfaces.js';
 import { createGarden } from '../rooms/garden/index.js';
 import { GARDEN, GARDEN_BOUNDS, GARDEN_ENTRY, DESTINATIONS, unreachableDestinations } from '../rooms/garden/layout.js';
 import { createMovement } from '../../src/player/movement.js';

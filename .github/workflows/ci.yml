@@ -58,7 +58,7 @@ jobs:
           # 使用しないGPU用ファイルを外部から取得しない（取得の時間切れでCIが失敗するため）
           ONNXRUNTIME_NODE_INSTALL: skip
       - name: Run ${{ matrix.shard }} tests
-        run: node --test --test-reporter=./scripts/failure-only-reporter.mjs ${{ matrix.test-glob }}
+        run: node --import ./scripts/test-modules.mjs --test --test-reporter=./scripts/failure-only-reporter.mjs ${{ matrix.test-glob }}
 
   plugin-release:
     runs-on: ubuntu-latest

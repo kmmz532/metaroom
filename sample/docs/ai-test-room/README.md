@@ -14,7 +14,7 @@ AIテストルームは、庭からポータルで入る8室の展示ギャラ�
 主な実装場所:
 
 - `sample/rooms/ai-test-room/`: ルーム本体と展示。各展示は基本的に独立したモジュール。
-- `sample/plugins/ai-companion/`: AIの仲間「MetAI」。移動・会話・表情・ゲーム参加などを担当。
+- nighthotelの `src/plugins/ai-companion/`: AIの仲間「MetAI」。移動・会話・表情・ゲーム参加などを担当。
 - `sample/main.js`: ルームやプラグインの初期化・接続。
 - `docs/architecture.md` と `docs/plugin-api.md`: metaroom全体の設計とプラグインAPI。
 
@@ -36,7 +36,7 @@ AIテストルームは、庭からポータルで入る8室の展示ギャラ�
 
 ## MetAIとゲーム
 
-MetAIは `sample/plugins/ai-companion/` のサンプル用AI。ゲームとの連携には `ai-game` レジストリを使い、ゲーム側からAIの目的地・向き・動作などを intent として返す。AIの座標や内部状態を直接書き換えるのではなく、MetAI側の通常の移動・衝突処理を通す。
+MetAIは nighthotelの `src/plugins/ai-companion/` のサンプル用AI。ゲームとの連携には `ai-game` レジストリを使い、ゲーム側からAIの目的地・向き・動作などを intent として返す。AIの座標や内部状態を直接書き換えるのではなく、MetAI側の通常の移動・衝突処理を通す。
 
 ゲーム連携の参考例は `sample/rooms/ai-test-room/meteor-strike.js`。ゲーム側がターン・判定・スコアを管理し、必要なら人間とAIを同じ判定処理に通す。マルチプレイではホストが状態を確定・配信し、ゲストは受信した状態を反映する。
 

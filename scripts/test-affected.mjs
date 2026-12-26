@@ -51,7 +51,7 @@ if (group === 'keys') {
   if (!Object.hasOwn(groups, group)) throw new Error('Unknown test group: ' + group);
   const files = groups[group];
   if (files.length) {
-    const result = spawnSync(process.execPath, ['--test', '--test-reporter=./scripts/failure-only-reporter.mjs', ...files], { stdio: 'inherit' });
+    const result = spawnSync(process.execPath, ['--import', './scripts/test-modules.mjs', '--test', '--test-reporter=./scripts/failure-only-reporter.mjs', ...files], { stdio: 'inherit' });
     process.exitCode = result.status ?? 1;
   }
 }

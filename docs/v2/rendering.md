@@ -24,7 +24,7 @@
 - `src/app.js` は `createRenderLoop()` を通じて `renderer.setAnimationLoop()` を制御する。`createRenderPacer()` は稼働中のフレームレート調整を担当し、`createRenderLoop()` は完全な停止・再開を担当する。
 - 描画対象フレームでは `update(dt)`、`frame` Hook、`render:frame` を実行する。`frame`・`player:before-update`・`player:update`・`player:render` のHookは `active()` で継続要否を明示できる。省略された旧Hookは安全のため継続扱いとなる。
 - `src/simulation-clock.js` は描画とは別のタイマーで `simulation:tick` を発火する。Multiplayer Pluginのネットワーク更新に加え、Gamepad Pluginの入力ポーリングもこのHookで行う。ゲームパッドが接続されているだけでは描画Leaseを保持せず、スティック入力がある間だけ `gamepad-input` Leaseで描画を継続する。
-- `sample/plugins/which-shoji/index.js` は、プレイ中・ドア遷移中・失敗演出中など、実際に更新が必要な間だけフレームHookを活動状態にする。部屋にいるだけでLoopを維持しない。
+- nighthotelの `src/plugins/which-shoji/index.js` は、プレイ中・ドア遷移中・失敗演出中など、実際に更新が必要な間だけフレームHookを活動状態にする。部屋にいるだけでLoopを維持しない。
 - Multiplayerの受信状態は `multiplayer:state-received` でPresentationへ通知し、`invalidate()` で次の描画を要求する。Remoteの再生バッファに補間対象が残る間に加え、Avatarの時間依存更新が続く間は `remote-presentation` Leaseを保持し、活動が止まると解放する。Network更新は引き続き `simulation:tick` で独立している。RemoteのPresentation時計は描画dtではなく単調時計でも進められるため、停止後の起床時にエモート/まばたきの時刻が遅れない。
 - `AvatarController.update()` はボーン/Transform、Morph Weight、Material opacityの実際の変化を前回フレームと比較し、揺れもの・表情のフェードなどが落ち着くまで活動中と判断する。再生中のエモート、不安時の視線、速度が設定されたMToon UVアニメーションも明示的な継続理由に含める。Avatar LODが更新を間引く間は最後の活動状態を保持し、非表示になったAvatarはLeaseを持たない。
 - 時刻に依存する見た目の更新には共通の `scheduleAt(time, reason)` / `scheduleIn(delay, reason)` を使う。まばたきは最初の利用例で、既存の決定的サンプラーを唯一の正本として次の開始時刻に予約し、ローカル/Remoteとも同じSchedulerから1回描画を起こす。動き始めた後は必要な間だけ既存のPresentation Leaseを保持する。
@@ -60,7 +60,7 @@ GitHub上の登録箇所を検索し、既知の実行時consumerに活動判定
 
 AI Test Roomの環境演出には、ローカルプレイヤーのXZ位置を使う共通 `isNearby(position, radius = 12)` 判定を追加した。Weather Dome、科学展示の定常波・ハーモノグラフ・エイリアシング車輪・共鳴彫刻、Globe Browser、Dream Aquarium、Tidal Orrery、Modular Sandboxは、該当展示から12m以内にいる間だけFrame Hookを活動状態にする。Meteor Strikeは待機中の彗星演出だけ近接時に動かし、対戦中の時計・AI手番・ホスト処理は従来どおり進める。プレイヤーが近づく/離れる際は通常のPlayer描画更新で活動条件が再評価される。ローカルPlayerが渡されないプレビュー等では従来動作を維持する。Casino、Network Lab、Flock Lanternなど、Frame Hookにゲーム進行・共有処理・複数の一時演出が混在する展示は今回の近接停止対象に含めていない。AI Test Roomの追加棚卸しでは、静的な操作パネルや操作で形状/色だけが変わる展示はイベント反映後の `invalidate()` で足り、独立した常時Frame Hookを必要としないことを確認した。振り子は減衰して停止するまで、Peg Dropは玉・フラッシュ・AIの手番待ちがある間だけ継続する。近接停止の対象にしていないNetwork LabのLED/パケット/契約シミュレーションやCasino・Flock Lanternなどは、展示表現とゲーム進行/共有処理が同じFrame Hookに混在している。これらは単純に止めるとゲーム進行や同期に影響するため、Simulationと表示更新を分離してから個別に近接条件を追加する。静止時にLoopを止めたい場合は、各展示に「一時停止」または「訪問者が近くにいる間だけ動く」仕様を別途定義してから変更する。
 
-また、Core内にも独立した `requestAnimationFrame` 利用がある。確認例は `src/ui/radial-hold.js`、`src/ui/side-dialog.js`、`src/avatar/face-tracking.js`、`src/offscreen-image.js`、`src/ui/loading-panel.js`、`src/debug.js`。Sample側にも `sample/plugins/night-hotel/index.js` の独自アニメーションループがある。これらはアプリの `renderer.setAnimationLoop` を止めても別に動くため、用途を調べず一律に置き換えない。
+また、Core内にも独立した `requestAnimationFrame` 利用がある。確認例は `src/ui/radial-hold.js`、`src/ui/side-dialog.js`、`src/avatar/face-tracking.js`、`src/offscreen-image.js`、`src/ui/loading-panel.js`、`src/debug.js`。Sample側にも nighthotelの `src/plugins/night-hotel/index.js` の独自アニメーションループがある。これらはアプリの `renderer.setAnimationLoop` を止めても別に動くため、用途を調べず一律に置き換えない。
 
 特に `frame` Hookには表示用Animationだけでなくゲーム内Clockや物体挙動も混ざる。活動判定は描画継続の可否だけを決め、Hook自体の実行は従来どおり描画フレーム内で行う。Simulation/Networkを描画停止で止めないこと、未指定Hookを安全側に扱うことを互換条件とする。
 

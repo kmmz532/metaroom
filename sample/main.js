@@ -1,6 +1,9 @@
 // metaroom のサンプルの部屋。metaroom の部品だけで、歩ける部屋とプラグインを組み立てる
 import 'metaroom/ui/style.css';
 import 'metaroom/plugins/emote-customize/style.css';
+import 'nighthotel/plugins/night-hotel/style.css';
+import 'nighthotel/plugins/night-hotel/fonts.css';
+import 'nighthotel/plugins/which-shoji/style.css';
 import './style.css';
 import { createMetaroom } from 'metaroom';
 import { createSampleNavigation } from './navigation.js';
@@ -11,7 +14,7 @@ import { installCodeLabRoom, CODE_LAB_ROOM, CODE_LAB_ORIGIN } from './rooms/code
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 import { loadPref, savePref } from 'metaroom/prefs.js';
-import aiCompanion, { lang as aiCompanionLang } from './plugins/ai-companion/index.js';
+import aiCompanion, { lang as aiCompanionLang } from 'nighthotel/plugins/ai-companion/index.js';
 import avatarCustomize, { lang as avatarCustomizeLang } from 'metaroom/plugins/avatar-customize';
 import avatarExportForVrc, { lang as avatarExportForVrcLang } from 'metaroom/plugins/avatar-export-for-vrc';
 import chat, { lang as chatLang } from 'metaroom/plugins/chat';
@@ -21,10 +24,12 @@ import emotes, { lang as emoteLang } from 'metaroom/plugins/emotes';
 import emoteCustomize, { lang as emoteCustomizeLang } from 'metaroom/plugins/emote-customize';
 import expressionCustomize, { lang as expressionCustomizeLang } from 'metaroom/plugins/expression-customize';
 import multiplayer, { lang as multiplayerLang } from 'metaroom/plugins/multiplayer';
-import surprised from './plugins/surprised/index.js';
+import surprised, { lang as surprisedLang } from 'nighthotel/plugins/surprised/index.js';
 import pwaUpdate from './plugins/pwa-update/index.js';
 import sampleWorld from './plugins/sample-world/index.js';
 import trolley, { lang as trolleyLang } from './plugins/trolley/index.js';
+import { HOTEL_ENTRANCE } from './rooms/lobby/doorway.js';
+import { RYOKAN_ENTRANCE } from './rooms/garden/ryokan-entrance.js';
 import { GATE_SITES } from './rooms/garden/gate-sites.js';
 import { FAMBIA_FACTORY_ROOM, FAMBIA_FACTORY_ORIGIN } from './rooms/fambia-factory/index.js';
 import assets, { shaders } from 'virtual:metaroom-assets';
@@ -42,9 +47,9 @@ import playerControl from 'metaroom/plugins/player-control';
 import stairsPlugin from 'metaroom/plugins/stairs';
 import shaderStyles from 'metaroom/plugins/shaders';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
-import nightHotel, { lang as hotelLang } from './plugins/night-hotel/index.js';
-import whichShoji from './plugins/which-shoji/index.js';
-import { SHOJI_ROOM } from './rooms/which-shoji/layout.js';
+import nightHotel, { lang as hotelLang } from 'nighthotel/plugins/night-hotel/index.js';
+import whichShoji, { lang as shojiLang } from 'nighthotel/plugins/which-shoji/index.js';
+import { SHOJI_ROOM } from 'nighthotel/rooms/which-shoji/layout.js';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
@@ -65,6 +70,8 @@ const app = createMetaroom({
     worldLinkLang,
     aiCompanionLang,
     hotelLang,
+    shojiLang,
+    surprisedLang,
     paintLang,
     trolleyLang
   ],
@@ -234,13 +241,18 @@ host.use(
 const mp = host.plugins.get('multiplayer');
 // AIの仲間。設定画面で有効にするまで、姿・メニュー・会話モデルは用意しない
 const balls = () => ['ball', 'garden-ball-2'].map((id) => host.plugins.get(id)).filter(Boolean);
-host.use(aiCompanion({ avatars, seats: roomSeats, balls }));
+host.use(aiCompanion({
+  avatars, seats: roomSeats, balls, prefPrefix: 'sample:ai-companion:',
+  session: { dbName: 'metaroom-sample-ai-companion', cookieName: 'metaroom_sample_ai_companion' }
+}));
 // Register AI-test-room game adapters after ai-companion defines its ai-game registry.
 aiTestSeats = installAiTestRoom(app, gardenGroup, () => autoPortal, me, avatars);
 installCodeLabRoom(app, host.registries.of('room').get(AI_TEST_ROOM).group, () => autoPortal, me);
 garden.installPlay({ player: me });
 host.use(nightHotel({
   roomGroup,
+  entrance: HOTEL_ENTRANCE,
+  returnPosition: { x: HOTEL_ENTRANCE.x, z: -2.5 },
   extraEntrances: [{
     room: 'garden',
     group: gardenGroup,
@@ -248,7 +260,7 @@ host.use(nightHotel({
     returnPosition: { x: GARDEN.x + HOTEL_SITE.x, z: GARDEN.z + HOTEL_SITE.z + 3.5 }
   }]
 }));
-host.use(whichShoji());
+host.use(whichShoji({ entrance: { ...RYOKAN_ENTRANCE, name: t('sample.portal.garden') } }));
 host.use(surprised({ player: me }));
 const roomDialog = {
   get open() {

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRoom } from '../../test/support/entity-room.mjs';
-import { closetCode, createRun, openedDrawers } from '../plugins/night-hotel/game.js';
-import { SHARED_RUN, SharedHotelRun } from '../plugins/night-hotel/shared-run.js';
-import { planRoom } from '../rooms/night-hotel/room-plan.js';
+import { closetCode, createRun, openedDrawers } from 'nighthotel/plugins/night-hotel/game.js';
+import { SHARED_RUN, SharedHotelRun } from 'nighthotel/plugins/night-hotel/shared-run.js';
+import { planRoom } from 'nighthotel/rooms/night-hotel/room-plan.js';
 
 function hotel(options) {
   const room = createRoom((place, one) => {

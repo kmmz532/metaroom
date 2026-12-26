@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { bevelledBox } from 'metaroom/shapes.js';
 import { proceduralTexture, seededRandom } from 'metaroom/procedural-texture.js';
-import { surface } from '../surfaces.js';
+import { surface } from 'nighthotel/rooms/shared/surfaces.js';
 import { GATE_SETBACK, GATE_SITES, sitePoint } from './gate-sites.js';
 import { tileBoxUV } from './kit.js';
 import { masonryMaterial, material } from './materials.js';

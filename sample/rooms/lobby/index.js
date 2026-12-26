@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
 import { HOTEL_ENTRANCE } from './doorway.js';
-import { DOOR_OPENING, wallSpans } from '../doorway.js';
-import { createHotelChandelier } from '../hotel-chandelier.js';
+import { DOOR_OPENING, wallSpans } from 'nighthotel/rooms/shared/doorway.js';
+import { createHotelChandelier } from 'nighthotel/rooms/shared/chandelier.js';
 import {
   LOBBY_FLOOR_Y, MEZZANINE, MEZZANINE_POLYGON, MEZZANINE_RAIL_PATH,
   STAIR, TOP_LANDING, secondFloorColliders
 } from './second-floor.js';
 import { createLStairs, createRailing } from 'metaroom/plugins/stairs';
-import { surface } from '../surfaces.js';
+import { surface } from 'nighthotel/rooms/shared/surfaces.js';
 
 function canvasTexture(paint, repeat = 1) {
   const canvas = document.createElement('canvas');

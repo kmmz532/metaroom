@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { surface, surfaceUV } from '../surfaces.js';
+import { surface, surfaceUV } from 'nighthotel/rooms/shared/surfaces.js';
 
 const NETWORK_CABLE_ITEM_ID = 'network-lan-cable';
 const NETWORK_CABLE_EMOTE_ID = 'network-hold-lan-cable';

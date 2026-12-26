@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { proceduralTexture } from 'metaroom/procedural-texture.js';
-import { surface } from '../surfaces.js';
-import { createEntrance, ENTRANCE_THRESHOLD_DEPTH } from '../which-shoji/entrance.js';
-import { makeSign } from '../which-shoji/materials.js';
+import { surface } from 'nighthotel/rooms/shared/surfaces.js';
+import { createEntrance, ENTRANCE_THRESHOLD_DEPTH } from 'nighthotel/rooms/which-shoji/entrance.js';
+import { makeSign } from 'nighthotel/rooms/which-shoji/materials.js';
 import { foliage } from './kit.js';
 import { material } from './materials.js';
 import { RYOKAN_SITE, RYOKAN_PORCH_STEP } from './ryokan-site.js';

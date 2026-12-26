@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRoom } from '../../test/support/entity-room.mjs';
-import { SHARED_RUN, SharedShojiRun } from '../plugins/which-shoji/shared-run.js';
+import { SHARED_RUN, SharedShojiRun } from 'nighthotel/plugins/which-shoji/shared-run.js';
 
 // Everyone stands in the first room, next to every piece of furniture.
 const at = { x: 0, y: 0, z: 0 };
