@@ -746,5 +746,8 @@
   "sample.aiTest.npc.syncing": "Syncing the host's selection…",
   "sample.aiTest.npc.loadFailed": "Could not load this avatar. Please choose again.",
   "sample.aiTest.npc.noModels": "No selectable avatars are available.",
-  "sample.aiTest.npc.customize": "Customize avatar"
+  "sample.aiTest.npc.customize": "Customize avatar",
+  "sample.factory.transferIngotToPress": "Transfer an ingot from the furnace to the press",
+  "sample.factory.transferredIngotToPress": "Transferred an ingot to the press."
+
 }
