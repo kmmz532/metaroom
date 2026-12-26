@@ -64,6 +64,26 @@ test('不正な操作と増加の要求を断り、規則は動き続ける', ()
   assert.equal(world.object('board').state.ticks, 1);
 });
 
+test('Clientは不正なackや古いSnapshotで操作結果を巻き戻さない', () => {
+  const { world, session } = setup(EntityClient);
+  assert.equal(session.receive(state()), true);
+  session.step({ pose });
+  session.step({ pose, actions: [{ id: 'board', name: 'press' }] });
+  assert.equal(session.pending, 1);
+  assert.equal(world.object('board').state.ticks, 1);
+
+  assert.equal(session.receive(state({ tick: 11, ack: '1' })), false);
+  assert.equal(session.receive(state({ tick: 11, ack: 2 })), false);
+  assert.equal(session.pending, 1, '不正な確認番号で未確定操作を消さない');
+  assert.equal(world.object('board').state.ticks, 1);
+
+  assert.equal(session.receive(state({
+    tick: 11, ack: 1, objects: { board: world.dataFor('board') }
+  })), true);
+  assert.equal(session.pending, 0);
+  assert.equal(session.receive(state({ tick: 10, ack: 1 })), false, '古いSnapshotで確定状態を戻さない');
+});
+
 test('大量の入力はためる量に上限があり、処理は止まらない', () => {
   const { world, input, run } = hostWith('bad');
   let accepted = 0;
