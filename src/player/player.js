@@ -51,6 +51,7 @@ import { createRoomWarmup } from '../world/area-warmup.js';
 import { createRooms } from '../world/areas.js';
 import { createRoomCameraCutaway } from '../world/camera-cutaway.js';
 import { createHeldAim } from './held-aim.js';
+import { createPointerHover } from './pointer-hover.js';
 import { VIEW, createViewCamera } from './view-camera.js';
 
 export function createPlayer(
@@ -256,15 +257,21 @@ export function createPlayer(
     blocked: () => isBlocked() || app.menu.state.open || lookOptions.blocked?.() || !hooks.check('look:enabled'),
     onLockChange(locked) {
       if (locked) document.body.classList.remove('top-bar-visible');
-      if (crosshair) crosshair.style.display = locked && firstPerson() ? 'block' : 'none';
+      pointerHover.update();
       lookOptions.onLockChange?.(locked);
     }
   });
-  // 1人称でポインターロックしている間に出す照準
+  // ポインターロックしている間の照準。1人称では常に、ほかの視点では押せる物がある面を狙う間に出す
   const crosshair =
     inputOptions !== false && inputOptions.crosshair !== false
       ? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'crosshair' }))
       : null;
+  const pointerHover = createPointerHover({
+    canvas: renderer.domElement, hooks, crosshair, firstPerson, listen, body: group.position,
+    locked: () => look.locked(),
+    enabled: () => !isBlocked() && !app.menu.state.open && !lookOptions.blocked?.() && !photo.state.active &&
+      !renderer.xr?.isPresenting && hooks.check('look:enabled')
+  });
   const touchUi = createTouchUi();
   listen(renderer.domElement, 'wheel', (e) => view.zoom(Math.exp(e.deltaY * 0.0012)), { passive: true });
   hookDisposers.push(hooks.on('look:rotate', ({ dx, dy }) => rotateView(dx, dy)));
@@ -598,6 +605,8 @@ export function createPlayer(
       view.state.mode === VIEW.THIRD && !photo.state.active && !renderer.xr?.isPresenting
     );
     app.renderDistance?.useRoom(currentRoom);
+    renderCamera.updateWorldMatrix?.(true, false);
+    pointerHover.update();
     hooks.emit('player:render', renderCamera);
     updateBrows();
     roomWarmup.update(dt);
@@ -691,7 +700,7 @@ export function createPlayer(
       attempt(() => facePreview.dispose?.());
       attempt(() => avatar.dispose?.());
       for (const remove of lifecycleListeners.splice(0).reverse()) attempt(remove);
-      attempt(() => crosshair?.remove());
+      attempt(() => pointerHover.dispose());
       attempt(() => group.removeFromParent());
       attempt(() => app.provide?.('player', null));
       if (failures.length) throw new AggregateError(failures, 'Player disposal was incomplete');

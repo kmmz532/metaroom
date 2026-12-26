@@ -131,6 +131,7 @@ export default function ballPlugin({ group, room, storage, bounds, colliders = (
         startThrow();
         return true;
       });
+      context.hooks.filter('input:hover', (state, at) => (at && state !== 'press' && active() && held() ? 'busy' : state));
       async function pickUp() {
         if (!hands.claim(id)) return;
         cancelKick();

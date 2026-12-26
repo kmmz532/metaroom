@@ -33,6 +33,7 @@ export const KNOWN_HOOKS = new Set([
   'input:alt-click',
   'input:cancel',
   'input:command',
+  'input:hover',
   'input:interact-click',
   'input:keydown',
   'input:move',

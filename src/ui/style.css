@@ -836,6 +836,18 @@ body.photo-mode > *:not(.metaroom-canvas):not(:has(.metaroom-canvas)):not(#photo
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
   pointer-events: none;
 }
+/* 押せる物を狙っている間 */
+.crosshair.press {
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 2px solid #fff;
+  background: radial-gradient(circle, #fff 2.5px, transparent 3.5px);
+}
+.metaroom-canvas canvas.pointer-press,
+body.look-cursor-hidden .metaroom-canvas canvas.pointer-press {
+  cursor: pointer;
+}
 
 /* 調べた物の説明 */
 .inspect-card {

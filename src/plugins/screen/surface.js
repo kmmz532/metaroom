@@ -579,6 +579,7 @@ export function createScreen(options = {}) {
 
   let content = normalizeScreenContent();
   let contentKey = null;
+  let hovered = -1; // 狙っているボタンの、配置の中での番号
   // 配置は setContent 時に1回だけ計算してキャッシュする。
   let cachedLayout = layoutNormalized(content, height / width);
   let hasVideo = false;
@@ -610,7 +611,8 @@ export function createScreen(options = {}) {
     const { x, y, z } = hit.point;
     return Math.hypot(x - body.x, y - THREE.MathUtils.clamp(y, body.y, body.y + BODY_HEIGHT), z - body.z) <= reach;
   };
-  const pick = (ndc, cam = currentCamera, body = null) => {
+  // 面に当たれば { element, rect } を返す。押せる要素の上でなければ element は null
+  const aimAt = (ndc, cam, body) => {
     if (!cam || (sides === 'front' && !facingCamera(cam))) return null;
     ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), cam);
     const hit = ray.intersectObjects(backPanel ? [panel, backPanel] : [panel], false)[0];
@@ -624,7 +626,11 @@ export function createScreen(options = {}) {
       if (u >= rect.x && u <= rect.x + rect.width && v >= rect.y && v <= rect.y + rect.height)
         return { element, rect };
     }
-    return null;
+    return { element: null, rect: null };
+  };
+  const pick = (ndc, cam = currentCamera, body = null) => {
+    const hit = aimAt(ndc, cam, body);
+    return hit?.element ? hit : null;
   };
 
   const wrap = (text, maxWidth, font) => {
@@ -984,7 +990,23 @@ export function createScreen(options = {}) {
         ctx.stroke();
       }
     }
+    const target = layout()[hovered];
+    if (target) {
+      const { x, y, width: rw, height: rh } = target.rect;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.roundRect(x * w, y * h, rw * w, rh * h, target.element.style?.radius ?? 16);
+      ctx.fill();
+      ctx.stroke();
+    }
     texture.needsUpdate = true;
+  };
+  const setHovered = (index) => {
+    if (index === hovered) return;
+    hovered = index;
+    drawContent();
   };
 
   // 浮遊はホログラムの性質。floating で on/off でき、動きを減らす設定が
@@ -1035,7 +1057,11 @@ export function createScreen(options = {}) {
       htmlEntries = cachedLayout.filter(({ element }) => element.type === 'html');
       hasHtml = htmlEntries.length > 0;
       syncResources();
-      if (changed) drawContent();
+      // 狙っている位置のボタンが押せなくなったら、強調を消す
+      const target = cachedLayout[hovered]?.element;
+      const lost = hovered >= 0 && (!target?.onClick || target.disabled);
+      if (lost) hovered = -1;
+      if (changed || lost) drawContent();
       htmlProjectionKey = null;
       projectHtml();
     },
@@ -1091,6 +1117,15 @@ export function createScreen(options = {}) {
       return true;
     });
     if (typeof off === 'function') offs.push(off);
+    // 狙っているボタンを強調し、カーソルの形を決める（src/player/pointer-hover.js）
+    const offHover = hooks.filter('input:hover', (state, ndc, body) => {
+      const usable = ndc && currentCamera && (!state || state === 'aim') && isShown() &&
+        layout().some(({ element }) => element.onClick && !element.disabled) && canClick();
+      const hit = usable ? aimAt(ndc, currentCamera, body) : null;
+      setHovered(hit?.element ? layout().findIndex(({ element }) => element === hit.element) : -1);
+      return hit ? (hit.element ? 'press' : 'aim') : state;
+    });
+    if (typeof offHover === 'function') offs.push(offHover);
   }
   drawContent();
   return api;

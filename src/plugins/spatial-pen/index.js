@@ -109,6 +109,7 @@ export default function spatialPen({ group, room, bounds, spawn = { x: bounds.mi
         }
         return true;
       });
+      context.hooks.filter('input:hover', (state, at) => (at && state !== 'press' && held() && active() ? 'busy' : state));
       context.hooks.on('input:primary-end', endDraw);
       const option = (label, run) => context.menu.add('pen', () => ({
         label: label(), visible: () => held() && active(),

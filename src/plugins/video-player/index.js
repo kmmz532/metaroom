@@ -317,6 +317,32 @@ export default function videoPlayer() {
         return ray.intersectObject(root, true).some(hit =>
           hit.distance < distance - 0.015 && opaqueHit(hit, screen));
       }
+      function operableAt(ndc) {
+        ray.setFromCamera(ndc, context.render.camera);
+        const candidates = screens.ids().map(id => screens.get(id))
+          .filter(screen => screen?.element?.interactive && isShown(screen.mesh));
+        const hit = ray.intersectObjects(candidates.map(screen => screen.mesh), false)[0];
+        if (!hit || hit.distance > 12) return null;
+        return { screen: candidates.find(item => item.mesh === hit.object), distance: hit.distance };
+      }
+      // 遮る物の検査は部屋全体を調べるため、同じ画面を狙っている間は間隔を空ける
+      const HOVER_CHECK_MS = 250;
+      let hover = { screen: null, open: false, at: 0 };
+      let hoverTimer = 0;
+      context.onDispose?.(() => clearTimeout(hoverTimer));
+      context.hooks.filter('input:hover', (state, at) => {
+        const free = at && !operating && (!state || state === 'aim') && !dialog.isOpen?.() && context.render.camera;
+        const target = free ? operableAt(at) : null;
+        if (!target) { hover.screen = null; return state; }
+        const now = performance.now();
+        if (hover.screen !== target.screen || now - hover.at >= HOVER_CHECK_MS) {
+          hover = { screen: target.screen, open: !blockedRay(target.screen, target.distance), at: now };
+        } else if (!hoverTimer) {
+          // 静止中は描画が止まるため、省いた検査を後で行う
+          hoverTimer = setTimeout(() => { hoverTimer = 0; context.invalidate?.(); }, HOVER_CHECK_MS);
+        }
+        return hover.open ? 'press' : state;
+      });
       context.hooks.filter('input:primary-start', (handled, event) => {
         if (operating) return true;
         if (handled || dialog.isOpen?.() || !context.render.camera) return handled;
@@ -327,13 +353,9 @@ export default function videoPlayer() {
           pointer.set((event.clientX - rect.left) / rect.width * 2 - 1,
             1 - (event.clientY - rect.top) / rect.height * 2);
         }
-        ray.setFromCamera(pointer, context.render.camera);
-        const candidates = screens.ids().map(id => screens.get(id))
-          .filter(screen => screen?.element?.interactive && isShown(screen.mesh));
-        const hit = ray.intersectObjects(candidates.map(screen => screen.mesh), false)[0];
-        if (!hit || hit.distance > 12) return handled;
-        const screen = candidates.find(item => item.mesh === hit.object);
-        if (!screen || blockedRay(screen, hit.distance)) return handled;
+        const target = operableAt(pointer);
+        if (!target || blockedRay(target.screen, target.distance)) return handled;
+        const { screen } = target;
         if (document.pointerLockElement) document.exitPointerLock();
         void operate(screen.id, { direct: true });
         return true;

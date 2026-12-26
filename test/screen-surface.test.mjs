@@ -198,3 +198,33 @@ test('面に届く距離は、離れて見る3人称のカメラではなくア�
     assert.equal(clicks, 1);
   });
 });
+
+test('押せるボタンを狙っている間は press、面のほかの場所では aim を返し、外れると強調を消す', () => {
+  withDocument(() => {
+    const filters = {};
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 50);
+    camera.position.set(0, 1.6, 3);
+    camera.updateMatrixWorld();
+    const group = new THREE.Group();
+    const screen = createScreen({ group, position: [0, 1.6, 0], camera,
+      hooks: { on() {}, filter: (name, run) => { filters[name] = run; } } });
+    const button = { type: 'button', label: 'Go', height: 0.4, onClick() {} };
+    const setButton = (extra) => screen.setContent({ padding: 0, elements: [{ ...button, ...extra }] });
+    setButton();
+    group.updateMatrixWorld(true);
+    const hover = (at, state = false) => filters['input:hover'](state, at, { x: 0, y: 0, z: 2 });
+    const { map } = screen.panel.material;
+    const redraws = (run) => { const before = map.version; run(); return map.version - before; };
+    const onButton = { x: 0, y: 0.2 };
+    assert.equal(redraws(() => assert.equal(hover(onButton), 'press')), 1);
+    assert.equal(redraws(() => assert.equal(hover(onButton), 'press')), 0, '同じボタンの間は描き直さない');
+    assert.equal(redraws(() => assert.equal(hover({ x: 0, y: -0.2 }), 'aim')), 1);
+    assert.equal(hover({ x: 0, y: 0.95 }), false);
+    hover(onButton);
+    assert.equal(redraws(() => assert.equal(hover(null), false)), 1, '狙えなくなったら強調を消す');
+    assert.equal(hover(onButton, 'busy'), 'busy', 'ほかの操作に使われる間は強調しない');
+    setButton({ disabled: true });
+    assert.equal(hover(onButton), false);
+    screen.dispose();
+  });
+});
