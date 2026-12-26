@@ -607,8 +607,10 @@ VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` �
 </div>
 ```
 
-ボタンの文字はそのまま書き換えてよい（「横になる」は状態に応じて
-`createPlayer` 側が「起きる」に書き換える）。
+ボタンは絵で表示し、文字は読み上げに使用する（「横になる」は状態に応じて
+`createPlayer` 側が「起きる」に書き換える）。絵は CSS 変数 `--touch-icon` で変更できる。
+`#touch-actions` に追加したボタンは、標準のボタンの上に文字で並ぶ。絵で表示する場合は
+`touch-icon` クラスを付け、`--touch-icon` に画像を指定する。使わない間は `hidden` で隠す。
 
 視点回転の感度は `createPlayer(app, { lookSensitivity: 1.5 })` で倍率
 （0.2〜3、既定 1）を指定できる。ユーザーが設定画面で変えた保存値が
