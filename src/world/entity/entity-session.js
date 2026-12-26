@@ -170,17 +170,21 @@ export class EntityClient {
 
   receive(message) {
     if (message?.type !== 'state' || !Number.isSafeInteger(message.tick) || !Number.isInteger(message.random) ||
+      !Number.isSafeInteger(message.ack) || message.ack < 0 || message.ack > this.#seq ||
       !isPlain(message.objects) || !validCounts(message.counts) ||
       !Array.isArray(message.removed) || !Array.isArray(message.players) ||
       !message.players.every((id) => typeof id === 'string') ||
       !isPlain(message.revealed) || !Array.isArray(message.refused))
+      return false;
+    // Reliable transport is ordered, but reject stale or forged acknowledgements at this boundary too.
+    if (this.#confirmed && (message.tick < this.#confirmed.tick || message.ack < this.#confirmed.ack))
       return false;
     const objects = { ...this.#confirmed?.objects, ...message.objects };
     const revealed = { ...this.#confirmed?.revealed, ...message.revealed };
     for (const id of message.removed) { delete objects[id]; delete revealed[id]; }
     if (!Object.keys(message.objects).every((id) => parentsEnd(objects, id))) return false;
     this.#confirmed = {
-      tick: message.tick, random: message.random, counts: message.counts, objects, revealed,
+      tick: message.tick, random: message.random, ack: message.ack, counts: message.counts, objects, revealed,
       players: Object.fromEntries(message.players.map((id) => [id, null]))
     };
     this.#pending = this.#pending.filter((input) => input.seq > message.ack);
