@@ -91,6 +91,24 @@ export function addMachineInput(state, machineId, item, amount = 1) {
   machine.inputs[item] = nextAmount;
   return true;
 }
+
+// Move completed items directly between compatible machine buffers.
+// This is the simulation primitive for automated machine-to-machine logistics.
+export function transferMachineOutput(state, sourceMachineId, destinationMachineId, item, amount = 1) {
+  const source = state.machines[sourceMachineId];
+  const destination = state.machines[destinationMachineId];
+  if (!source || !destination || source === destination || !Number.isSafeInteger(amount) || amount <= 0) return false;
+  const available = source.outputs[item];
+  if (!Number.isSafeInteger(available) || available < amount) return false;
+  const acceptsItem = Object.values(state.recipes).some(recipe =>
+    machineAccepts(destination, recipe.id) && recipe.inputs?.some(input => input.item === item));
+  if (!acceptsItem) return false;
+  const nextAmount = (destination.inputs[item] ?? 0) + amount;
+  if (!Number.isSafeInteger(nextAmount)) return false;
+  source.outputs[item] = available - amount;
+  destination.inputs[item] = nextAmount;
+  return true;
+}
 export function loadMachineInputFromInventory(state, machineId, item, amount = 1) {
   const machine = state.machines[machineId];
   if (!machine || !Number.isSafeInteger(amount) || amount <= 0 ||
