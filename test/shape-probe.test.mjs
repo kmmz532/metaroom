@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
+import { measureSeatEdge } from '../src/player/seat-edge.js';
 import { attachToWall, measureSeat } from '../src/world/shape-probe.js';
 
 const material = new THREE.MeshBasicMaterial();
@@ -79,6 +80,7 @@ test('回転・移動した親の中でも表面に付き、壁がなければ�
   const parent = new THREE.Group();
   parent.position.set(10, 0, 5);
   parent.rotation.y = 1.1;
+  parent.visible = false; // 組み立て中の部屋
   const plaque = sign(0, 1.5, -2.6);
   parent.add(...room().children, plaque);
   scene.add(parent);
@@ -90,4 +92,14 @@ test('回転・移動した親の中でも表面に付き、壁がなければ�
   new THREE.Scene().add(alone);
   assert.deepEqual(attachToWall(alone), [alone]);
   assert.deepEqual(alone.position.toArray(), [0, 1, 0]);
+});
+
+test('座面の前端を測るとき、すのこの隙間で止まらない', () => {
+  const scene = new THREE.Scene();
+  const actor = new THREE.Group();
+  scene.add(actor);
+  for (let i = 0; i < 4; i++) scene.add(box(1.8, 0.04, 0.13, 0, 0.52, -0.216 + i * 0.144));
+  scene.updateMatrixWorld(true);
+  const edge = measureSeatEdge({ x: 0, wz: 0, seatY: 0.54, faceYaw: 0 }, actor);
+  assert.ok(Math.abs(edge - 0.281) < 0.03, `${edge}`);
 });

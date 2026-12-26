@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { nearbyMeshes } from '../world/shape-probe.js';
 
 const STEP = 0.03;
+const GAP = STEP * 1.5; // すのこの隙間は、座面が続いているとみなす
 const MAX_DEPTH = 0.75; // 座る位置から前へ調べる範囲（m）
 const ABOVE = 0.1; // seatY からこの範囲の面を座面とみなす（クッションの厚みや丸みの分）
 const BELOW = 0.14;
@@ -21,8 +22,8 @@ export function measureSeatEdge(seat, actor) {
     ray.ray.origin.set(
       seat.x + Math.sin(seat.faceYaw) * distance, seat.seatY + ABOVE, seat.wz + Math.cos(seat.faceYaw) * distance
     );
-    if (!ray.intersectObjects(meshes, false).length) break;
-    edge = distance;
+    if (ray.intersectObjects(meshes, false).length) edge = distance;
+    else if (distance - (edge ?? 0) > GAP) break;
   }
   // 端が見つからないときは、座面ではなく同じ高さの広い台とみなす
   return edge === undefined || edge + STEP > MAX_DEPTH ? undefined : edge + STEP / 2;

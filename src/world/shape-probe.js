@@ -12,12 +12,15 @@ const MAX_SEAT_HEIGHT = 1.1; // 物の底から座面までの上限（m）。�
 const BACK_HEIGHTS = [0.14, 0.22, 0.32, 0.44, 0.56]; // 座面からこの高さに面があるかを、四方へ調べる
 const BACK_REACH = 0.75;
 
-// root の中で、中心から radius 以内に掛かる表示中のメッシュ。アバターと skip は除く
+// root の中で、中心から radius 以内に掛かる表示中のメッシュ。アバターと skip は除く。
+// 組み立て中の部屋はまだ非表示のため、root と skip の親は、非表示でも調べる
 export function nearbyMeshes(root, center, radius, skip = null) {
   const found = [];
   const sphere = new THREE.Sphere();
+  const opened = new Set([root]);
+  for (let parent = skip?.parent; parent; parent = parent.parent) opened.add(parent);
   (function collect(object) {
-    if (!object.visible || object === skip) return;
+    if (object === skip || (!object.visible && !opened.has(object))) return;
     if (object.isMesh && !object.isSkinnedMesh && object.geometry?.attributes?.position) {
       if (!object.geometry.boundingSphere) object.geometry.computeBoundingSphere();
       if (object.isInstancedMesh || object.isBatchedMesh ||
