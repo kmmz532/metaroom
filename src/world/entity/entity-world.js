@@ -30,6 +30,16 @@ function readonly(value) {
 
 // Host でない画面の規則が secret に触れたことを表す。変更を取り消し、Host の結果を待つ
 const AWAIT_HOST = new Error('この処理は Host だけが実行できます');
+
+// EntityWorld の規則は楽観実行・巻き戻し・再実行の対象なので、非同期処理を許さない。
+// Promise を成功扱いすると、journal と Math.random の保護が解除された後に処理が続いてしまう。
+function assertSynchronous(value, label, onError) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return value;
+  if (typeof value.then !== 'function') return value;
+  if (typeof value.catch === 'function')
+    value.catch((error) => { try { onError(error); } catch { /* Error reporting must not create an unhandled rejection. */ } });
+  throw new TypeError(`${label} は同期処理である必要があります。非同期処理の結果は、完了後に別の操作として反映してください`);
+}
 const secureRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 
 // following の offset を含めた位置
@@ -90,9 +100,11 @@ const secretFits = (secrets, own) => Array.isArray(secrets) && secrets.length ==
 // 部品の書き間違いは、操作が出ないだけで気付けないため、置くときに知らせる
 function checkComponents(id, object) {
   const { components, constructor } = object;
-  if (Array.isArray(components) && components.every((part) => part instanceof Component) &&
-    !(components.length === 0 && constructor.components)) return;
-  throw new Error(`${id}: components には、作った部品を並べてください（static を付けず、components = [new 部品()] と書く）`);
+  if (!Array.isArray(components) || !components.every((part) => part instanceof Component) ||
+    (components.length === 0 && constructor.components))
+    throw new Error(`${id}: components には、作った部品を並べてください（static を付けず、components = [new 部品()] と書く）`);
+  if (new Set(components).size !== components.length)
+    throw new Error(`${id}: 同じ Component インスタンスを複数回登録できません`);
 }
 
 export class EntityWorld {
@@ -190,7 +202,10 @@ export class EntityWorld {
     if (!player || !parts.some((part) => part.reveal)) return null;
     this.#revealing = true;
     try {
-      return parts.map((part) => copy(immutableData(copy(part.reveal?.(player) ?? null))));
+      return parts.map((part) => {
+        const value = assertSynchronous(part.reveal?.(player) ?? null, `${part.constructor.name}.reveal`, this.#onError);
+        return copy(immutableData(copy(value)));
+      });
     } catch (error) {
       this.#onError(error);
       return parts.map(() => null);
@@ -339,8 +354,25 @@ export class EntityWorld {
   }
   #attach(id, record, data) {
     const { object, parts } = record;
-    object.attach(this, id);
-    for (const part of object.components) part.attach(object);
+    const attachedParts = [];
+    try {
+      object.attach(this, id);
+      for (const part of object.components) {
+        // attach 自体が例外を出した場合も、その呼び出しだけを安全に取り消せるよう先に記録する。
+        attachedParts.push(part);
+        part.attach(object);
+      }
+    } catch (error) {
+      const failures = [error];
+      for (const part of attachedParts.reverse()) {
+        try { part.detach(object); } catch (cleanupError) { failures.push(cleanupError); }
+      }
+      if (object.world === this) {
+        try { object.attach(null); } catch (cleanupError) { failures.push(cleanupError); }
+      }
+      if (failures.length > 1) throw new AggregateError(failures, `${id}: EntityWorld への登録と後始末に失敗しました`);
+      throw error;
+    }
     parts.forEach((part, index) => { this.#slots.set(part, { id, index }); });
     this.#records.set(id, record);
     this.#data.set(id, data);
@@ -447,7 +479,11 @@ export class EntityWorld {
     this.#needsHost = false;
     Math.random = () => { throw new Error('ルールでは Math.random() の代わりに world.random() を使ってください'); };
     try {
-      const result = rule();
+      const result = assertSynchronous(
+        rule(),
+        'EntityWorld の操作・tick・playerLeft',
+        this.#onError
+      );
       if (this.#needsHost) throw AWAIT_HOST;
       for (const { secrets } of this.#secretsBefore.keys()) immutableData(secrets);
       for (const id of journal.keys()) {
@@ -493,7 +529,8 @@ export class EntityWorld {
         return refused('object.too-far');
     }
     return this.#attempt(() => {
-      if (spec.accepts && spec.accepts(value) !== true) return refused('object.unavailable');
+      if (spec.accepts && assertSynchronous(spec.accepts(value), `${name}.accepts`, this.#onError) !== true)
+        return refused('object.unavailable');
       const result = this.#run(() => part[name](player, value), playerId);
       return result instanceof Refusal ? refused(result.reason) : { ok: true };
     });
@@ -515,7 +552,9 @@ export class EntityWorld {
     if (this.#full) return { ok: false, reason: 'object.too-many' };
     return this.#attempt(() => {
       // 状態を指定した要求は、canSpawn で確かめる種類だけ受け付ける
-      if (entry.canSpawn ? entry.canSpawn(player, { position, yaw, state }) !== true : state !== undefined)
+      if (entry.canSpawn
+        ? assertSynchronous(entry.canSpawn(player, { position, yaw, state }), `${type}.canSpawn`, this.#onError) !== true
+        : state !== undefined)
         return { ok: false, reason: 'object.unavailable' };
       const object = this.#run(() => {
         const made = this.spawn(type, { position, yaw, state });
@@ -531,7 +570,8 @@ export class EntityWorld {
     const record = this.#records.get(id);
     if (record?.type === undefined) return { ok: false, reason: 'object.unavailable' };
     return this.#attempt(() => {
-      if (this.#types.get(record.type).canRemove?.(record.object, player) === false)
+      const canRemove = this.#types.get(record.type).canRemove;
+      if (canRemove && assertSynchronous(canRemove(record.object, player), `${record.type}.canRemove`, this.#onError) === false)
         return { ok: false, reason: 'object.unavailable' };
       this.#run(() => this.remove(record.object), player.id);
       return { ok: true };
