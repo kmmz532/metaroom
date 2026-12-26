@@ -63,13 +63,18 @@ function heightOf(root, { bone, offset }) {
   bone.updateWorldMatrix(true, false);
   return tmpV.copy(offset).applyMatrix4(bone.matrixWorld).applyMatrix4(worldToBody).y * root.scale.y;
 }
+// アバターの原点を支点に、体全体を tilt だけ前へ倒したときの高さ
+function tiltedHeightOf(root, contact, tilt) {
+  const y = heightOf(root, contact);
+  return y * Math.cos(tilt) - tmpV.z * root.scale.z * Math.sin(tilt);
+}
 
 // 床に着く点 [{ bone, offset: ボーンの座標系での位置, thickness か rest: 基準の姿勢での高さ }]
 function floorContacts(joints, root) {
   const contacts = [];
   for (const [name, { bone }] of joints) {
     const thickness = THICKNESS[name.replace(/^(left|right)/, '')];
-    if (thickness) contacts.push({ bone, offset: ORIGIN, thickness });
+    if (thickness) contacts.push({ bone, offset: ORIGIN, thickness, leg: name.endsWith('Leg') });
   }
   // 足首とつま先は、基準の姿勢での高さを床に着いた高さとする
   const posed = [...joints.values()].map(({ bone, base }) => [bone, bone.quaternion.clone(), base]);
@@ -80,7 +85,7 @@ function floorContacts(joints, root) {
     const [upper, lower, foot] = ['UpperLeg', 'LowerLeg', 'Foot'].map((part) => joints.get(side + part)?.bone);
     if (!upper || !lower) continue;
     const add = (bone, offset = ORIGIN) =>
-      contacts.push({ bone, offset, rest: Math.max(0, heightOf(root, { bone, offset })) });
+      contacts.push({ bone, offset, rest: Math.max(0, heightOf(root, { bone, offset })), leg: true, lying: 0.05 });
     if (foot) {
       add(foot);
       const toe = childJoint(foot);
@@ -135,15 +140,27 @@ export function pitchFoot(rig, root, side, angle) {
   rotateJoint(jointFrames(rig, root).get(`${side}Foot`), tmpFoot.setFromAxisAngle(SIDEWAYS, angle), 1);
 }
 
-// 足首とつま先のうち、低いほうの足が基準の姿勢（直立）より上がっている高さ（m）。曲げた脚に合わせて体を下げる量に使う
-export function footLift(rig, root) {
+// 足首とつま先のうち、低いほうの足が基準の姿勢（直立）より上がっている高さ（m）。曲げた脚に合わせて体を下げる量に使う。
+// tilt は、股関節（高さ hipY）を支点に体全体を前へ倒す角度
+export function footLift(rig, root, tilt = 0, hipY = 0) {
   jointFrames(rig, root);
   root.updateWorldMatrix(true, false);
   worldToBody.copy(root.matrixWorld).invert();
   let lowest = Number.POSITIVE_INFINITY;
   for (const contact of frames.get(rig).contacts)
-    if (contact.rest !== undefined) lowest = Math.min(lowest, heightOf(root, contact) - contact.rest);
-  return Number.isFinite(lowest) ? lowest : null;
+    if (contact.rest !== undefined) lowest = Math.min(lowest, tiltedHeightOf(root, contact, tilt) - contact.rest);
+  return Number.isFinite(lowest) ? lowest + hipY * (1 - Math.cos(tilt)) : null;
+}
+
+// 体を tilt だけ前へ倒したとき、腰と脚のいちばん低い部分が床に着く root の高さ
+export function lyingHeight(rig, root, tilt, hipY) {
+  jointFrames(rig, root);
+  root.updateWorldMatrix(true, false);
+  worldToBody.copy(root.matrixWorld).invert();
+  let lowest = Number.POSITIVE_INFINITY;
+  for (const contact of frames.get(rig).contacts)
+    if (contact.leg) lowest = Math.min(lowest, tiltedHeightOf(root, contact, tilt) - (contact.lying ?? contact.thickness) * hipY);
+  return Number.isFinite(lowest) ? -lowest : null;
 }
 
 // 手首と足首はほかの姿勢の計算では動かさないため、毎フレーム、先に基準へ戻す

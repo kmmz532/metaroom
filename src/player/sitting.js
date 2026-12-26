@@ -11,7 +11,7 @@
 //     canSit(seat): 座れるか（false で取りやめる） / canStand(): 立てるか
 //     isSeatOccupied(seat): ほかの参加者が座っているか / onSeated(seat): 腰が座面に着いたとき
 import * as THREE from 'three';
-import { SIT_POSE } from '../avatar/pose.js';
+import { FLOOR_SIT_HEIGHT } from '../avatar/pose.js';
 import { wrapAngle } from '../util.js';
 import { measureSeatEdge } from './seat-edge.js';
 
@@ -81,15 +81,6 @@ export function createSitting({
     }
     return best;
   }
-  // 床に座ったときの股関節の高さ。脚の長さ（立ったときの股関節の高さ）を太ももとすねで半分ずつとみなし、
-  // 足が床に着き、お尻も床より下に沈まない高さにする
-  function floorSitHipHeight() {
-    const { hip, knee } = SIT_POSE.floor;
-    const footDepth = ((Math.cos(hip) + Math.cos(hip - knee)) * hipY()) / 2; // 股関節から足首までの高さの差
-    const ANKLE = 0.06; // 足首から足の裏まで
-    const SEAT = 0.1; // 股関節からお尻の下まで
-    return Math.max(footDepth + ANKLE, SEAT);
-  }
   // 床に座る。その場で、今の向きのまま腰を下ろす
   function sitOnFloor({ faceYaw = actor.rotation.y, back = 0.08 } = {}) {
     // 空中では座らない（着地までジャンプの処理が高さを動かすため）
@@ -104,7 +95,7 @@ export function createSitting({
     const seatBack = fromProne ? 0 : back;
     sitState.seatPos.set(
       actor.position.x - Math.sin(faceYaw) * seatBack,
-      floorY + floorSitHipHeight() - hipY(),
+      floorY - (1 - FLOOR_SIT_HEIGHT) * hipY(),
       actor.position.z - Math.cos(faceYaw) * seatBack
     );
     movement.resolveCollisions(sitState.seatPos, floorY);

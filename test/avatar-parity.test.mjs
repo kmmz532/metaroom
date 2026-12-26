@@ -3,7 +3,7 @@ import test from 'node:test';
 import { dampSpeed } from '../src/util.js';
 import * as THREE from 'three';
 import { AvatarController } from '../src/avatar/avatar-controller.js';
-import { createTrackedHands, followBlend, createGait, applyBodyPose, reachHand, rotateBoneWorld } from '../src/avatar/pose.js';
+import { FLOOR_SIT_HEIGHT, rigHipY, createTrackedHands, followBlend, createGait, applyBodyPose, reachHand, rotateBoneWorld } from '../src/avatar/pose.js';
 
 // 棒と箱だけの人形。同じものを自分用と相手用に作り、同じ入力で同じ姿勢になるかを確かめる
 function figure() {
@@ -380,4 +380,29 @@ test('local presentation activity includes MToon UV animation on the loaded mode
   assert.equal(controller.update(1 / 60), true);
   mesh.material.uvAnimationScrollXSpeedFactor = 0;
   assert.equal(controller.update(1 / 60), false);
+});
+
+const worldY = (bone) => bone.getWorldPosition(new THREE.Vector3()).y;
+function posed(p, action, floorY = 0) {
+  const f = figure();
+  f.actor.position.y = floorY;
+  const remote = new AvatarController(f);
+  for (let i = 0; i < 10; i++) remote.update(1 / 60, { pose: p, action });
+  f.actor.updateMatrixWorld(true);
+  return f.rig;
+}
+for (const floorY of [0, 3])
+  test(`lying down rests the hips, knees and elbows on a floor at ${floorY} m`, () => {
+    const rig = posed([0, 0, 0, 1, 0, 0, 0, 0], {}, floorY);
+    for (const name of ['leftUpperLeg', 'leftLowerLeg', 'leftLowerArm', 'rightLowerArm']) {
+      const y = worldY(rig[name].bone) - floorY;
+      assert.ok(y > 0 && y < 0.2, `${name} is ${y.toFixed(3)} m above the floor`);
+    }
+  });
+
+test('sitting on the floor puts the hips and the feet on it', () => {
+  const hipY = 0.8;
+  const rig = posed([1, 0, 0, 0, 0, 0, 0, 0], { floor: true }, -(1 - FLOOR_SIT_HEIGHT) * rigHipY({}, 1.7));
+  assert.ok(Math.abs(worldY(rig.leftUpperLeg.bone)) < 0.2 * hipY);
+  assert.ok(worldY(rig.leftLowerLeg.bone) > worldY(rig.leftUpperLeg.bone), 'the knees are up');
 });

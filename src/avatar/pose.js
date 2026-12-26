@@ -5,7 +5,7 @@
 // （股関節: 屈曲約30°・伸展約10°、膝: 遊脚期に最大約60°、腕振り: 約±15°）
 import * as THREE from 'three';
 import { clampHeldAim, heldTarget } from './held.js';
-import { applyHeadPose, applyJointPose, childJoint, footLift, pitchFoot, resetExtremities } from './joint-pose.js';
+import { applyHeadPose, applyJointPose, childJoint, footLift, lyingHeight, pitchFoot, resetExtremities } from './joint-pose.js';
 
 export const DEG = Math.PI / 180;
 
@@ -123,11 +123,17 @@ export function kickReach(hipY = 0.8, height = 1.6) {
   const { hip, knee } = kickPose(KICK_CONTACT);
   return (hipY / 2) * (Math.sin(hip) + Math.sin(hip - knee)) + height * 0.09;
 }
-// 座った姿勢。椅子は太ももを水平にし、床はお尻を着けて脚を前へ伸ばし、膝を軽く立てる
+// 座った姿勢。椅子は太ももを水平にし、床はお尻を着けて膝を立てる。
+// pelvis は骨盤を後ろへ倒す角度。倒さないと、腰に付いた服の股の部分が下へとがって残る。背骨を同じだけ前へ曲げて上体を起こす
 export const SIT_POSE = {
   chair: { hip: 88 * DEG, knee: 90 * DEG, upperArm: 22 * DEG, lowerArm: 45 * DEG },
-  floor: { hip: 130 * DEG, knee: 98 * DEG, upperArm: 28 * DEG, lowerArm: 20 * DEG, lean: 14 * DEG }
+  floor: { upperArm: 28 * DEG, lowerArm: 20 * DEG, lean: 14 * DEG, pelvis: 22 * DEG }
 };
+// 床に座ったときの、床から股関節までの高さ（立ったときの股関節の高さに対する割合）
+export const FLOOR_SIT_HEIGHT = 0.12;
+// 伏せた姿勢。頭の側を少し高くし、背中を反らせて胸を起こす
+const PRONE_TILT = 82 * DEG;
+const PRONE_ARCH = 14 * DEG;
 
 // 椅子に座ったときの脚の角度。足の裏が床に着くよう、床から股関節までの高さ height と、
 // 太ももの長さ thigh・足首の高さ ankle（いずれも立ったときの股関節の高さに対する割合）から求める。
@@ -182,9 +188,9 @@ function chairFit(rig, hipY, height) {
   chairFits.set(rig, fit);
   return fit;
 }
-function refineChairFit(fit, rig, root) {
+function refineChairFit(fit, rig, root, pelvis) {
   if (fit.rounds >= CHAIR_FIT_ROUNDS) return;
-  const lift = footLift(rig, root);
+  const lift = footLift(rig, root, -pelvis, fit.hipY);
   if (lift === null) return;
   fit.rounds++;
   const gap = lift / fit.hipY - (1 - fit.height); // 床から足までの高さ（股関節の高さに対する割合）
@@ -537,6 +543,26 @@ function setFinger(entry, closed, value, weight) {
   entry.bone.quaternion.premultiply(tmpSwingQuat);
 }
 
+// 伏せたときの腕。肘を床に着け、前腕を前へ伸ばして床に置く。rise は上体が水平から起きている角度
+const ELBOW_THICKNESS = 0.08; // 袖を含めた、床から肘までの高さ（股関節の高さに対する割合）
+const armPoint = { shoulder: new THREE.Vector3(), elbow: new THREE.Vector3() };
+function layArms(rig, root, floorY, hipY, rise, weight, crawlSwing, standing) {
+  root.updateWorldMatrix(true, false);
+  for (const side of HAND_SIDES) {
+    const [upper, lower] = [rig[`${side}UpperArm`], rig[`${side}LowerArm`]];
+    if (!upper?.bone || !lower?.bone) continue;
+    upper.bone.updateWorldMatrix(true, false);
+    lower.bone.updateWorldMatrix(true, false);
+    const shoulder = armPoint.shoulder.setFromMatrixPosition(upper.bone.matrixWorld);
+    const length = shoulder.distanceTo(armPoint.elbow.setFromMatrixPosition(lower.bone.matrixWorld));
+    const drop = length > 1e-4 ? (shoulder.y - floorY - ELBOW_THICKNESS * hipY) / length : 0;
+    const slope = Math.asin(THREE.MathUtils.clamp(drop, 0, 1));
+    const swing = 15 * DEG * crawlSwing * (side === 'left' ? 1 : -1);
+    setJoint(upper, THREE.MathUtils.lerp(-standing[`${side}Upper`], -(Math.PI - slope - rise) + swing, weight));
+    setJoint(lower, THREE.MathUtils.lerp(-standing[`${side}Lower`], -slope - swing, weight));
+  }
+}
+
 // ---- 体全体の姿勢 ----
 // phase: 歩行の位相（ラジアン）。walkAmt・runAmt・sprintAmt・sitAmt: 各姿勢の混ぜ具合（0〜1）。
 // context は次の値を持つ。
@@ -572,10 +598,13 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const rest = 6 * DEG * (1 - walkAmt) * (1 - sitAmt);
 
   const mix = (walk, sit) => THREE.MathUtils.lerp(walk * walkAmt, sit, sitAmt);
-  const chair = !context.floor && sitAmt > 0 && context.sitHeight > 0 && root
-    ? chairFit(rig, context.hipY ?? 0.8, context.sitHeight) : null;
-  const sit = context.floor || !sitAmt ? { ...SIT_POSE.floor, foot: 0 }
-    : { ...SIT_POSE.chair, ...chairLegs(context.sitHeight + (chair?.offset ?? 0), legShare(rig, context.hipY ?? 0.8)) };
+  const sitHeight = context.floor ? FLOOR_SIT_HEIGHT : context.sitHeight;
+  const chair = sitAmt > 0 && sitHeight > 0 && root ? chairFit(rig, context.hipY ?? 0.8, sitHeight) : null;
+  const sit = { ...SIT_POSE[context.floor ? 'floor' : 'chair'],
+    ...chairLegs(sitHeight + (chair?.offset ?? 0), legShare(rig, context.hipY ?? 0.8)) };
+  // スカートは骨盤と一緒に前がめくれるため、着ている間は倒さない
+  const pelvis = sit.pelvis && (rig.spine || rig.torsoPivot) && !(root && wearsSkirt(rig, root)) ? sit.pelvis : 0;
+  sit.hip -= pelvis;
   // エモートでしゃがむときは、股関節と膝を曲げて腰を落とす
   const body = emoteBody(emote);
   // Cosmetic posture only; do not move the collision body or override an interaction.
@@ -613,17 +642,17 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   setJoint(rig.rightUpperLeg, proneMix(-THREE.MathUtils.lerp(mix(r.hip, sit.hip) + crouchHip + tuckHip * 0.8, crouchHip + kick.hip, kickAmt), -4 * crawlSwing));
   setJoint(
     rig.leftLowerLeg,
-    proneMix(mix(l.knee, sit.knee) + crouchKnee + tuckKnee, 12 + 13 * Math.max(0, crawlSwing))
+    proneMix(mix(l.knee, sit.knee) + crouchKnee + tuckKnee, 4 + 13 * Math.max(0, crawlSwing))
   );
   setJoint(
     rig.rightLowerLeg,
-    proneMix(THREE.MathUtils.lerp(mix(r.knee, sit.knee) + crouchKnee + tuckKnee, crouchKnee + kick.knee, kickAmt), 12 + 13 * Math.max(0, -crawlSwing))
+    proneMix(THREE.MathUtils.lerp(mix(r.knee, sit.knee) + crouchKnee + tuckKnee, crouchKnee + kick.knee, kickAmt), 4 + 13 * Math.max(0, -crawlSwing))
   );
   // 足の裏を床に合わせる（座る・しゃがむ）か、伏せたときに足首を伸ばす
   const footPitch = THREE.MathUtils.lerp(sit.foot * sitAmt + (crouchHip - crouchKnee) * (1 - sitAmt), 65 * DEG, proneAmt) * (1 - recline);
   if (footPitch && root)
     for (const side of HAND_SIDES) pitchFoot(rig, root, side, footPitch);
-  if (chair && sitAmt === 1) refineChairFit(chair, rig, root);
+  if (chair && sitAmt === 1) refineChairFit(chair, rig, root, pelvis);
   // 肘は歩行中も軽く曲げ、座ると手を膝に置く程度に曲げる
   const arms = {
     // 蹴る脚と反対側の腕を前へ出して釣り合いを取る
@@ -672,19 +701,26 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const lean = (runLean + gaitLean + (sit.lean || 0) * sitAmt + body.lean) * (1 - proneAmt) * (1 - recline);
   const spineShare = rig.chest ? 0.45 : 0.8;
   // 背骨は脚と回転の向きが逆で、正の回転で前へ曲がる
-  if (rig.spine) setJoint(rig.spine, lean * spineShare);
-  if (rig.chest) setJoint(rig.chest, lean * 0.35);
-  if (rig.torsoPivot) rig.torsoPivot.rotation.set(lean, 0, 0);
+  const roll = pelvis * sitAmt;
+  const arch = rig.spine ? PRONE_ARCH * proneAmt * (1 - recline) : 0;
+  if (rig.spine) setJoint(rig.spine, lean * spineShare + (roll - arch) * (rig.chest ? 0.6 : 1));
+  if (rig.chest) setJoint(rig.chest, lean * 0.35 + (roll - arch) * 0.4);
+  if (rig.torsoPivot) rig.torsoPivot.rotation.set(lean + roll, 0, 0);
   const standingTilt = rig.spine ? (runLean + gaitLean) * 0.2 : (runLean + gaitLean) * 0.8;
-  const tilt = proneMix(standingTilt, 88, -88);
+  const tilt = proneMix(standingTilt - roll, PRONE_TILT / DEG, -88);
   root.rotation.x = tilt;
   // 腰を支点にして体を倒し、頭と足を前後に伸ばす
-  const proneHipY = 0.18 - actor.position.y;
+  // 床に座る間は actor を床より下げるため、その分を戻して床の高さを求める
+  const floorOffset = context.floor ? (1 - FLOOR_SIT_HEIGHT) * hipY * sitAmt : 0;
+  context.floorY = actor.position.y + floorOffset;
+  const lying = proneAmt > 0 ? lyingHeight(rig, root, PRONE_TILT, hipY) : null;
+  const proneHipY = floorOffset + (lying === null ? 0.18 : lying + hipY * Math.cos(PRONE_TILT));
   const restingHipY = (context.restHeight ?? .18) - actor.position.y;
   const groundHipY = THREE.MathUtils.lerp(hipY * Math.cos(standingTilt) + standingY, proneHipY, proneAmt);
   root.position.y = THREE.MathUtils.lerp(groundHipY, restingHipY, recline) - hipY * Math.cos(tilt);
   root.position.x = 0;
   root.position.z = hipY * (Math.sin(standingTilt) * (1 - proneAmt) * (1 - recline) - Math.sin(tilt));
+  if (proneAmt > 0 && !recline) layArms(rig, root, context.floorY, hipY, Math.PI / 2 - PRONE_TILT + arch, proneAmt, crawlSwing, arms);
   // 関節ごとの回転で指定したエモート。歩いているときと座っているときは、脚を動かさない
   if (!proneAmt && !recline) applyJointPose(rig, root, emote, hipY, (1 - walkAmt) * (1 - sitAmt));
   // エモートの腕は、上体の傾きなどを反映したあとの姿勢から向きを合わせる
@@ -775,7 +811,7 @@ export function applyAvatarHeadLook(rig, actor, root, yaw, pitch, prone = 0) {
   actor.getWorldQuaternion(headTmp.body);
   if (prone > 0) {
     const proneAmt = THREE.MathUtils.smoothstep(prone, 0, 1);
-    const correction = (8 * DEG - (root?.rotation.x ?? 0)) * proneAmt;
+    const correction = (8 * DEG - (root?.rotation.x ?? 0) + (rig.spine ? PRONE_ARCH : 0)) * proneAmt;
     headTmp.axis.set(1, 0, 0).applyQuaternion(headTmp.body);
     for (const part of parts) {
       const share = parts.length === 1 ? 1 : part === rig.neck ? 0.45 : 0.55;
@@ -805,10 +841,56 @@ export function updateAvatarHeadLook(state, target, dt, context) {
 // ---- 伏せたときの接地 ----
 const floorSampleCache = new WeakMap();
 const floorSample = new THREE.Vector3();
-function getFloorSamples(root) {
+// メッシュが参照するボーン。VRM の rig は、向きをそろえた別のボーン（Normalized_ と元の名前）を指す
+function skinBone(joint, root) {
+  const bone = joint?.bone;
+  if (!bone?.name.startsWith('Normalized_')) return bone;
+  return root.getObjectByName(bone.name.slice('Normalized_'.length)) ?? bone;
+}
+// 頭と髪・腕・スカートは体を支えないため、体の高さの判断に使わない
+function looseBones(rig, root) {
+  const loose = new Set();
+  for (const joint of [rig?.leftUpperArm, rig?.rightUpperArm, rig?.head]) skinBone(joint, root)?.traverse((node) => loose.add(node));
+  for (const bone of skirtBones(rig, root)) loose.add(bone);
+  return loose;
+}
+// 腰の子のうち、背骨と脚ではないもの（スカートなど）
+function skirtBones(rig, root) {
+  const bones = new Set();
+  const body = [rig?.spine, rig?.leftUpperLeg, rig?.rightUpperLeg].map((joint) => skinBone(joint, root));
+  const hips = body[1]?.parent;
+  if (!hips || body[0]?.parent !== hips) return bones;
+  for (const child of hips.children)
+    if (!child.isMesh && !body.includes(child)) child.traverse((node) => bones.add(node));
+  return bones;
+}
+const skirtMeshes = new WeakMap(); // rig → { root, meshes }
+function wearsSkirt(rig, root) {
+  let cached = skirtMeshes.get(rig);
+  if (cached?.root !== root) {
+    cached = { root, meshes: [] };
+    const bones = skirtBones(rig, root);
+    if (bones.size) root.traverse((mesh) => {
+      if (!mesh.isSkinnedMesh) return;
+      const { count } = mesh.geometry.attributes.position;
+      for (let i = 0; i < count; i++) if (isLoose(mesh, i, bones)) { cached.meshes.push(mesh); return; }
+    });
+    skirtMeshes.set(rig, cached);
+  }
+  return cached.meshes.some((mesh) => isShown(mesh, root));
+}
+function isLoose(mesh, vertex, loose) {
+  if (!mesh.isSkinnedMesh) return loose.has(mesh);
+  const { skinIndex, skinWeight } = mesh.geometry.attributes;
+  let best = 0;
+  for (let i = 1; i < 4; i++) if (skinWeight.getComponent(vertex, i) > skinWeight.getComponent(vertex, best)) best = i;
+  return loose.has(mesh.skeleton.bones[skinIndex.getComponent(vertex, best)]);
+}
+function getFloorSamples(root, rig) {
   const cached = floorSampleCache.get(root);
   if (cached) return cached;
   const meshes = [];
+  const loose = looseBones(rig, root);
   root.traverse((mesh) => {
     if (mesh.isMesh && mesh.geometry.attributes.position?.count && !mesh.userData.isBrowOverlay) meshes.push(mesh);
   });
@@ -829,7 +911,8 @@ function getFloorSamples(root) {
       for (let i = 0; i < size; i++) {
         const offset = Math.floor((i * (range.count - 1)) / Math.max(1, size - 1));
         const vertex = range.start + offset;
-        vertices.add(index ? index.getX(vertex) : vertex);
+        const point = index ? index.getX(vertex) : vertex;
+        if (!isLoose(mesh, point, loose)) vertices.add(point);
       }
     }
     return { mesh, vertices };
@@ -847,7 +930,7 @@ function isShown(mesh, root) {
   for (let node = mesh; node && node !== root; node = node.parent) if (!node.visible) return false;
   return Array.isArray(mesh.material) || (mesh.material.visible && mesh.material.opacity !== 0);
 }
-function lowestPoint(root) {
+function lowestPoint(root, rig) {
   const scan = floorScans.get(root);
   if (scan && scan.wait > 0) {
     scan.wait--;
@@ -859,7 +942,7 @@ function lowestPoint(root) {
     return lowest;
   }
   const points = [];
-  for (const { mesh, vertices } of getFloorSamples(root)) {
+  for (const { mesh, vertices } of getFloorSamples(root, rig)) {
     if (!isShown(mesh, root)) continue;
     for (const vertex of vertices) {
       const y = floorPointY(mesh, vertex);
@@ -873,11 +956,14 @@ function lowestPoint(root) {
 // 股関節の高さ。ボーンから測れないときは身長の半分とする
 export const rigHipY = (rig, height) => rig?.hipY || height * 0.5;
 // 伏せているアバターが床に沈まないよう、いちばん低い点が床の上に来るまで root を持ち上げる。持ち上げた量を返す
-export function keepAboveFloor(root, actor) {
+// 服の裾などの柔らかい部分は、CLOTH_SINK まで床に沈んでもよい（裾の厚みで全身が浮かないようにする）
+const CLOTH_SINK = 0.035;
+export function keepAboveFloor(root, actor, rig, floorY = actor.position.y) {
   // スキンと VRM のボーンが今の姿勢を反映したあとで、床に近い点を測る
   actor.updateMatrixWorld(true);
-  const lowestY = lowestPoint(root);
-  const lift = Math.max(0, 0.012 - lowestY);
+  const lowestY = lowestPoint(root, rig);
+  const soft = getFloorSamples(root, rig).some(({ mesh }) => mesh.isSkinnedMesh);
+  const lift = Number.isFinite(lowestY) ? Math.max(0, floorY + (soft ? -CLOTH_SINK : 0.012) - lowestY) : 0;
   root.position.y += lift;
   return lift;
 }

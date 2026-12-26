@@ -320,7 +320,7 @@ export class AvatarController {
     if (typeof facialAction?.def?.facePose === 'function' && Number.isFinite(facialAction.t))
       facialAction.def.facePose(facialAction.t, context);
     // スキンと揺れものを反映した後に測る
-    this.floorLift = context?.root && context.prone ? keepAboveFloor(context.root, context.actor) : 0;
+    this.floorLift = context?.root && context.prone ? keepAboveFloor(context.root, context.actor, context.rig, context.floorY) : 0;
     const emoteActive = Boolean(
       facialAction?.def && Number.isFinite(facialAction.t) && facialAction.t < facialAction.def.duration
     );
