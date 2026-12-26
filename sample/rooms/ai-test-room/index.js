@@ -249,7 +249,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   const plaques = [];
   const { credit, nameplate } = createGalleryCredits({ x, z, group, wood, plaques });
   const shared = createSharedExhibits({ entities: app.entities });
-  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, localPlayer, isNearby, credit, nameplate, plaques, shared };
+  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, localPlayer, isNearby, credit, nameplate, plaques, shared, entities: app.entities };
   const { sculpture, display } = installCommonExhibits(context);
   installScienceExhibits({ ...context, sculpture, display });
   installWorkshopExhibits(context);
