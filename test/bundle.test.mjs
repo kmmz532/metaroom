@@ -14,6 +14,15 @@ test('bundle entry re-exports the public entry plus THREE/screen/hologram', () =
   assert.match(entry, /export \* as THREE from 'three'/);
   assert.match(entry, /createScreen/);
   assert.match(entry, /createHologram/);
+  const index = read('src/index.js');
+  assert.match(index, /export \\* as AvatarExpressions from '\\.\\/avatar\\/expression-api\\.js'/);
+  const api = read('src/avatar/expression-api.js');
+  for (const name of [
+    'adjustableExpressions', 'availableExpressions', 'CUSTOM_EXPRESSION',
+    'getActiveExpression', 'getCustomExpression', 'setCustomExpression', 'setExpression'
+  ]) assert.match(api, new RegExp(name));
+  assert.match(read('src/bundle-core.js'), /export \\* from '\\.\\/index\\.js'/,
+    '軽いScript版も同じ共有APIを含む');
 });
 
 test('bundle build is a single minified IIFE named Metaroom', () => {
