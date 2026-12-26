@@ -45,7 +45,8 @@ export default function audio({
     setup(context) {
       const { hooks, assets } = context;
       const steps = footsteps ?? splitFootsteps(assets);
-      const base = createAudio({ ...options, footsteps: steps });
+      const { dispose, ...base } = createAudio({ ...options, footsteps: steps });
+      context.onDispose?.(dispose);
       const isSound = (url) => /^data:audio\/|\.(mp3|wav|ogg|m4a)([?#]|$)/i.test(url);
       // 効果音を使える状態にする。素材の音は最初にまとめて読み込む
       const isUrl = (name) =>

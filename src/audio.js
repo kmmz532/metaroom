@@ -6,6 +6,7 @@
 //     volumeKey: 全体の音量を保存する名前（prefs.js）
 //   playLoop(name, { gain, pan, fade }): 繰り返し再生する。戻り値の set({ gain, pan }) で変更し、stop(fade) で止める（fade は秒）
 //   addEffect(name, { url, gain }): 効果音を後から加える（同じ名前があれば何もしない）
+//   dispose(): 鳴っている音を止め、操作の監視と AudioContext を解放する
 import { loadPref, savePref } from './prefs.js';
 
 // Safari treats Web Audio as ambient unless the page declares media playback.
@@ -42,13 +43,15 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
   const buffers = new Map();
   const loops = new Set();
   const decode = (name, recording) =>
-    recording.then((data) => (data ? context.decodeAudioData(data) : null)).catch((error) => unusable(name, error));
+    recording.then((data) => (data && !unavailable ? context.decodeAudioData(data) : null))
+      .catch((error) => (unavailable ? null : unusable(name, error)));
   let context = null;
   let volume = loadPref(volumeKey, 1, (v) => v >= 0 && v <= 1, { share: 'volume' });
   const lastFootstep = {};
   let primed = false;
+  let disposed = false;
   let resumePending = null;
-  let unavailable = false; // 音声機能を開始できない端末では、音なしで続ける
+  let unavailable = false; // 音声機能を開始できない端末と、破棄した後は、音なしで続ける
 
   function getContext() {
     if (!context) {
@@ -94,8 +97,8 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
     }
     for (const loop of loops) loop.begin();
   };
-  for (const event of ['touchstart','pointerdown','pointerup','touchend','click','keydown'])
-    window.addEventListener(event, unlock, { capture: true, passive: true });
+  const UNLOCK_EVENTS = ['touchstart','pointerdown','pointerup','touchend','click','keydown'];
+  for (const event of UNLOCK_EVENTS) window.addEventListener(event, unlock, { capture: true, passive: true });
 
   // An interruption may end without another tap. Do not create a new context on return.
   const recover = () => {
@@ -116,7 +119,7 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
         return true;
       }
     };
-    if (!context || volume <= 0) return handle;
+    if (!context || unavailable || volume <= 0) return handle;
     const when = context.currentTime + delay;
     const expires = performance.now() + (delay + maxWait) * 1000;
     const pending=resumePending;
@@ -155,7 +158,7 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
     };
     // 最初の操作の前に呼ばれたときは、操作の後の set で始める
     const begin = () => {
-      if (loading || stopped || !context || !buffers.has(name)) return;
+      if (loading || stopped || !context || unavailable || !buffers.has(name)) return;
       loading = true;
       void buffers.get(name).then((buffer) => {
         if (!buffer || stopped) return;
@@ -199,7 +202,19 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
     return handle;
   }
 
+  function dispose() {
+    if (disposed) return false;
+    disposed = unavailable = true;
+    for (const event of UNLOCK_EVENTS) window.removeEventListener(event, unlock, { capture: true });
+    globalThis.document?.removeEventListener('visibilitychange', recover);
+    window.removeEventListener('pageshow', recover);
+    for (const loop of [...loops]) loop.stop(0);
+    void context?.close?.().catch(() => {});
+    return true;
+  }
+
   return {
+    dispose,
     playTone({ frequency = 440, type = 'sine', duration = 0.2, gain = 0.1 } = {}) {
       if (!context || context.state !== 'running' || volume <= 0 ||
           !Number.isFinite(frequency) || frequency <= 0 ||

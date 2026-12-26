@@ -145,3 +145,53 @@ test('first touch release primes audio and unlocks footsteps without a door acti
     globalThis.fetch=oldFetch;globalThis.window=oldWindow;globalThis.AudioContext=oldAudio;globalThis.localStorage=oldStorage;
   }
 });
+
+test('破棄すると、操作の監視を外し、鳴っている音とAudioContextを止める', async () => {
+  const listeners = new Map();
+  const target = {
+    addEventListener: (name, run) => listeners.set(name, run),
+    removeEventListener: (name, run) => { if (listeners.get(name) === run) listeners.delete(name); }
+  };
+  const sources = [];
+  let closed = 0;
+  const node = (extra) => ({ connect: (to) => to, disconnect() {}, ...extra });
+  const old = Object.fromEntries(['window', 'document', 'localStorage', 'fetch', 'AudioContext'].map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, {
+    window: target,
+    document: target,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    fetch: async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) }),
+    AudioContext: class {
+      state = 'running';
+      currentTime = 0;
+      destination = {};
+      decodeAudioData = async () => ({});
+      createGain() { return node({ gain: param() }); }
+      createBufferSource() { const n = node({ stopped: 0, start() {}, stop() { n.stopped++; } }); sources.push(n); return n; }
+      async close() { closed++; }
+    }
+  });
+  try {
+    const { createAudio } = await import('../src/audio.js');
+    const audio = createAudio();
+    audio.addEffect('bed', { url: 'bed.mp3' });
+    listeners.get('pointerdown')();
+    audio.playLoop('bed');
+    await settle();
+    assert.equal(sources.length, 1);
+    assert.equal(audio.dispose(), true);
+    assert.equal(audio.dispose(), false);
+    assert.equal(listeners.size, 0);
+    assert.equal(sources[0].stopped, 1);
+    assert.equal(closed, 1);
+    audio.playSfx('bed');
+    audio.playLoop('bed');
+    await settle();
+    assert.equal(sources.length, 1);
+  } finally {
+    for (const [name, value] of Object.entries(old)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  }
+});

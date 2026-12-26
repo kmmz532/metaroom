@@ -14,8 +14,26 @@ export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 // run({ send, evaluate, until, goTo, errors }) を呼び、終わればChromeと配信を止める。
 // errors には、ページで捕捉されなかった例外と console.error の内容が入る。timeout は until が待つ時間の上限（ms）。
 // failFast が true なら、エラーが出た時点で待つことをやめる
-export async function withSample({ outDir, query, plugins = [], timeout = 20000, failFast = false }, run) {
+export async function withSample({ outDir, query, plugins = [], ...options }, run) {
   const server = await preview({ configFile: false, plugins, build: { outDir }, preview: { host: 'localhost', port: 0 } });
+  try {
+    await withChrome({ url: `http://localhost:${server.httpServer.address().port}/?${query}`, ...options }, async (page) => {
+      await page.until('起動', () => Boolean(globalThis.metaroomSample?.player) &&
+        Object.values(globalThis.metaroomSample.performance.data().places).some((place) => place.calls?.max > 0));
+      const goTo = (room) => page.evaluate((index) => {
+        const { host } = globalThis.metaroomSample;
+        const [menu] = host.hooks.applyFilters('menu:items', [{ icon: 'video' }]);
+        menu.children()[index].run();
+      }, ROOMS.indexOf(room));
+      await run({ ...page, goTo });
+    });
+  } finally {
+    await server.close();
+  }
+}
+
+// url をChromeで開き、run({ send, evaluate, until, errors }) を呼ぶ。終わればChromeを止める
+export async function withChrome({ url, timeout = 20000, failFast = false }, run) {
   const profile = await mkdtemp(join(tmpdir(), 'metaroom-sample-'));
   const browser = spawn(process.env.CHROME ?? DEFAULT_CHROME, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=960,540',
@@ -68,18 +86,11 @@ export async function withSample({ outDir, query, plugins = [], timeout = 20000,
       }
       throw new Error(`${label} を待つ間に時間切れになりました\n${[...new Set(errors)].join('\n')}`);
     };
-    const goTo = (room) => evaluate((index) => {
-      const { host } = globalThis.metaroomSample;
-      const [menu] = host.hooks.applyFilters('menu:items', [{ icon: 'video' }]);
-      menu.children()[index].run();
-    }, ROOMS.indexOf(room));
 
     await send('Runtime.enable');
     await send('Page.enable');
-    await send('Page.navigate', { url: `http://localhost:${server.httpServer.address().port}/?${query}` });
-    await until('起動', () => Boolean(globalThis.metaroomSample?.player) &&
-      Object.values(globalThis.metaroomSample.performance.data().places).some((place) => place.calls?.max > 0));
-    await run({ send, evaluate, until, goTo, errors });
+    await send('Page.navigate', { url });
+    await run({ send, evaluate, until, errors });
   } finally {
     socket?.close();
     if (browser.exitCode === null) {
@@ -87,7 +98,6 @@ export async function withSample({ outDir, query, plugins = [], timeout = 20000,
       browser.kill();
       await closed;
     }
-    await server.close();
     await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch((error) => console.warn(error.message));
   }
 }

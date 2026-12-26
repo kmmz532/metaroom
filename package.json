@@ -30,6 +30,7 @@
     "sample": "vite --config sample/vite.config.js",
     "sample:build": "vite build --config sample/vite.config.js && vite build experiments/v2-baseline --base=./ --outDir ../../dist-sample/test --emptyOutDir && vite build --config vite.bundle.config.js --outDir dist-sample && vite build --config vite.bundle-core.config.js --outDir dist-sample && vite build --config vite.default-avatars.config.js --outDir dist-sample && node scripts/copy-versioned-bundle.mjs dist-sample && node scripts/check-bundle-css.mjs dist-sample",
     "sample:verify": "node scripts/verify-sample-browser.mjs",
+    "plugins:verify": "node scripts/verify-plugin-release-browser.mjs",
     "sample:measure": "node scripts/measure-sample-browser.mjs",
     "sample:assets": "node sample/fetch-garden-assets.mjs",
     "portal:views": "node scripts/portal-views.mjs",
