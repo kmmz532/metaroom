@@ -187,7 +187,8 @@ export function attach(target, options = {}) {
     return attachment.applyTo(target, { followYaw });
   };
   update();
-  const off = hooks ? hooks.on('frame', update) : null;
+  // 親が動く間は親の側が描画を続けるため、追従だけのために描き続けない
+  const off = hooks ? hooks.on('frame', update, { active: () => false }) : null;
   return {
     attachment,
     target,

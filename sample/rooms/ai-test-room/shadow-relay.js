@@ -263,5 +263,5 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       pad.material.emissive.setHex(phase === 'won' ? 0x36c878 :
         visitor && echo ? 0xffffff : visitor ? 0xffb74d : echo ? 0x287fbb : 0);
     });
-  });
+  }, { active: () => group.visible && (phase === 'record' || phase === 'replay') && Boolean(inside(localPlayer?.group?.position)) });
 }

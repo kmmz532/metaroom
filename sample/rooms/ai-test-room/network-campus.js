@@ -15,7 +15,7 @@ const rectHole = (minX, minZ, maxX, maxZ) => {
   return hole;
 };
 
-export function installNetworkCampus({ x, z, group, box, material, canvasTexture, hooks, colliders, seats, nameplate }) {
+export function installNetworkCampus({ x, z, group, box, material, canvasTexture, hooks, colliders, seats, nameplate, isNearby = () => true }) {
   const inset = material(0x485b5a);
   const border = material(0x263c43);
   const brass = material(0xc9a45f);
@@ -243,7 +243,7 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
       ripple.material.opacity = 0.55 * (1 - phase);
     });
     guideGlow.emissiveIntensity = 1.0 + Math.sin(campusElapsed * 2.4) * 0.3;
-  });
+  }, { active: () => group.visible && isNearby(nodeOrb.position, 24) });
   nameplate?.(-6.35, 1.25, -9.3, Math.PI / 2, 'Muse 改装');
 
   // A two-sided directory faces the open court; building positions are now intentionally spaced.
