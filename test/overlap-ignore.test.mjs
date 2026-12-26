@@ -14,6 +14,12 @@ test('意図した重なりだけを除き、該当のない除外を報告す�
   assert.deepEqual(result.unused, [stale]);
 });
 
+test('範囲と種類で除外を指定できる', () => {
+  const area = { room: 'a', kind: 'sign', min: [0, 0, 0], max: [6, 6, 6], reason: '回転するリール' };
+  assert.deepEqual(applyIgnores('a', found, [area]).issues, [found[0]]);
+  assert.throws(() => applyIgnores('a', found, [{ room: 'a', min: [0, 0, 0], reason: '範囲の不足' }]));
+});
+
 test('理由のない除外は受け付けない', () => {
   assert.throws(() => applyIgnores('a', found, [{ room: 'a', at: [1, 2, 3] }]));
 });

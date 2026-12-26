@@ -464,14 +464,15 @@ export function createLobby(room, half, ceiling) {
     const uv = mezzanineFloor.geometry.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setY(i, -uv.getY(i));
   }
-  slabPrism(MEZZANINE_POLYGON, FY - 0.18, 0.18, stairBody);
+  // 木目床の厚みと側面が重ならないよう、上端を床の下面に合わせる
+  slabPrism(MEZZANINE_POLYGON, FY - 0.18, 0.16, stairBody);
   slabPrism(MEZZANINE_POLYGON, FY - 0.26, 0.08, dark);
   // 上踊り場のスラブ（深さ1.16m）
   {
     const w = TOP_LANDING.maxX - TOP_LANDING.minX, d = TOP_LANDING.maxZ - TOP_LANDING.minZ;
     const cx = (TOP_LANDING.minX + TOP_LANDING.maxX) / 2;
     const cz = (TOP_LANDING.minZ + TOP_LANDING.maxZ) / 2;
-    box(cx, FY - 0.09, cz, w, 0.18, d, stairBody);
+    box(cx, FY - 0.1, cz, w, 0.16, d, stairBody);
     // 床上面は実寸UV（ワールド座標）でメザニン床と尺度・位相を揃える
     const floorGeo = new THREE.BoxGeometry(w, 0.03, d);
     {

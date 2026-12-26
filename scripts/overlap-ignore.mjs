@@ -3,11 +3,13 @@ const RADIUS = 0.3;
 
 export function applyIgnores(room, found, ignores) {
   const here = ignores.filter((entry) => entry.room === room);
-  for (const { at, reason } of here)
-    if (at?.length !== 3 || !reason) throw new Error(`${room} の除外には at と reason が必要です`);
+  for (const { at, min, max, reason } of here)
+    if (!reason || !(at?.length === 3 || (min?.length === 3 && max?.length === 3)))
+      throw new Error(`${room} の除外には at（または min と max）と reason が必要です`);
   const used = new Set();
   const issues = found.filter((issue) => {
-    const entry = here.find(({ at, radius = RADIUS }) => Math.hypot(...at.map((v, i) => v - issue.at[i])) <= radius);
+    const entry = here.find(({ kind, at, radius = RADIUS, min, max }) => (!kind || kind === issue.kind) &&
+      (at ? Math.hypot(...at.map((v, i) => v - issue.at[i])) <= radius : issue.at.every((v, i) => v >= min[i] && v <= max[i])));
     if (entry) used.add(entry);
     return !entry;
   });

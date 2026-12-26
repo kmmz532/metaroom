@@ -36,7 +36,7 @@ async function inspect(withImage) {
     player.sitting.reset();
     player.group.position.set(front.x, floor, front.z);
     player.sitting.sitDown(seat);
-    for (let i = 0; i < 50 && player.sitState.phase !== 'seated'; i++) await sleep(100);
+    for (let i = 0; i < 200 && player.sitState.phase !== 'seated'; i++) await sleep(100);
     await sleep(300);
     const problems = [];
     let detail = '';
@@ -76,12 +76,12 @@ async function inspect(withImage) {
 }
 
 let total = 0;
-await withSample({ outDir, query: 'debug', timeout: 60000 }, async ({ evaluate, goTo, until }) => {
+await withSample({ outDir, query: 'debug', timeout: 90000 }, async ({ evaluate, enter, until }) => {
   await until('アバター', () => Boolean(globalThis.metaroomSample.player.avatar.bones?.leftLowerLeg));
   await wait(1500);
   for (const room of names.length ? names : ROOMS) {
-    await goTo(room);
-    await wait(room === 'ai-test-room' ? 5000 : 3000);
+    await enter(room);
+    await wait(1500);
     const results = await evaluate(inspect, Boolean(shots));
     console.log(`${room}: ${results.length}種類`);
     for (const [index, { label, height, at, problems, detail, image }] of results.entries()) {

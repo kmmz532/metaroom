@@ -11,7 +11,7 @@ const DEFAULT_CHROME = process.platform === 'win32' ? 'C:/Program Files/Google/C
 export const ROOMS = ['garden', 'room', 'ai-test-room', 'code-lab', 'fambia-factory', 'night-hotel', 'which-shoji'];
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-// run({ send, evaluate, until, goTo, errors }) を呼び、終わればChromeと配信を止める。
+// run({ send, evaluate, until, enter, errors }) を呼び、終わればChromeと配信を止める。
 // errors には、ページで捕捉されなかった例外と console.error の内容が入る。timeout は until が待つ時間の上限（ms）。
 // failFast が true なら、エラーが出た時点で待つことをやめる
 export async function withSample({ outDir, query, plugins = [], ...options }, run) {
@@ -25,7 +25,22 @@ export async function withSample({ outDir, query, plugins = [], ...options }, ru
         const [menu] = host.hooks.applyFilters('menu:items', [{ icon: 'video' }]);
         menu.children()[index].run();
       }, ROOMS.indexOf(room));
-      await run({ ...page, goTo });
+      // 場所へ移り、その場所を frames 回描くまで待つ。GPUのない環境では時間がかかるため、決まった時間ではなく描画で判断する
+      const enter = async (room, frames = 3) => {
+        await goTo(room);
+        await page.until(`${room} への移動`, (name) => {
+          const { player, performance: monitor } = globalThis.metaroomSample;
+          if (!player.rooms.currentId()?.startsWith(name)) return false;
+          monitor.reset(); // 移動の後に計測を消し、その場所で描いたフレームだけを数える
+          return true;
+        }, room);
+        await page.until(`${room} の描画`, (name, count) => {
+          const app = globalThis.metaroomSample;
+          app.invalidate?.();
+          return Object.entries(app.performance.data().places).some(([id, place]) => id.startsWith(name) && place.frames >= count && place.calls?.max > 0);
+        }, room, frames);
+      };
+      await run({ ...page, goTo, enter });
     });
   } finally {
     await server.close();

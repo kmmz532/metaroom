@@ -42,7 +42,7 @@ export function installCodeLabRoom(app, aiTestGroup, auto = true, localPlayer = 
     });
     return object;
   };
-  box(x + 28, -0.1, z - 2.5, 16, 0.2, 12, floor);
+  box(x + 28, -0.1, z - 2.5, 16, 0.2, 11.99, floor); // 端の面を壁の側面に重ねない
   wallBox(x + 28, 3, z - 8.5, 16, 6, 0.2);
   wallBox(x + 36, 1.5, z - 2.5, 0.2, 3, 12);
   wallBox(x + 28, 1.5, z + 3.5, 16, 3, 0.2);

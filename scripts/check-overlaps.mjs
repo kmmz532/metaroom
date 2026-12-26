@@ -2,7 +2,8 @@
 //   npm run sample:build
 //   npm run sample:overlaps -- [ビルド先] [部屋...]
 // 意図した重なりは sample/overlap-ignore.json に { room, at: [x, y, z], radius?, reason } を書いて除外する。
-// at は報告された位置（部屋を置いた後のワールド座標）、radius は既定で 0.3 m。該当のない行は「不要な除外」として報告する。
+// at は報告された位置（部屋を置いた後のワールド座標）、radius は既定で 0.3 m。
+// 同じ理由のものが並ぶ場所は、at の代わりに min・max で範囲を指定する。kind（'face'・'sign'）で種類を限定できる。該当のない行は「不要な除外」として報告する。
 // 軸に沿った箱と平面だけを調べる。曲面、斜めの物、インスタンス描画、動く物の途中の位置は対象外。
 import { readFile } from 'node:fs/promises';
 import { ROOMS, wait, withSample } from './sample-browser.mjs';
@@ -115,10 +116,10 @@ function inspect() {
 }
 
 let total = 0;
-await withSample({ outDir, query: 'debug&noavatar', timeout: 60000 }, async ({ evaluate, goTo }) => {
+await withSample({ outDir, query: 'debug&noavatar', timeout: 90000 }, async ({ evaluate, enter }) => {
   for (const room of rooms) {
-    await goTo(room);
-    await wait(room === 'ai-test-room' ? 5000 : 3500);
+    await enter(room);
+    await wait(1500);
     const { issues, ignored, unused } = applyIgnores(room, await evaluate(inspect), ignores);
     total += issues.length;
     console.log(`${room}: ${issues.length}件（除外 ${ignored}件）`);
@@ -126,7 +127,7 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 60000 }, async ({ e
       console.log(kind === 'face'
         ? `  面の重なり [${at}] ${size} m² ${what.join(' と ')}`
         : `  遮られた看板 [${at}] ${Math.round(size * 100)}% ${what[0]} の前に ${what.slice(1).join('・')}`);
-    for (const { at, reason } of unused) console.log(`  不要な除外 [${at}] ${reason}`);
+    for (const { at, min, max, reason } of unused) console.log(`  不要な除外 [${at ?? `${min} 〜 ${max}`}] ${reason}`);
   }
 });
 process.exit(total ? 1 : 0);

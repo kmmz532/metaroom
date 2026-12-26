@@ -104,6 +104,14 @@ jobs:
         env:
           # GPUがないため、ソフトウェアで描画する
           CHROME_FLAGS: --use-angle=swiftshader --enable-unsafe-swiftshader
+      # 椅子に座れない・足が埋まる、面が重なる・看板が隠れる問題を検出する。意図した重なりは sample/overlap-ignore.json で除外する
+      - name: Check seats and overlaps
+        timeout-minutes: 10
+        run: |
+          npm run sample:overlaps
+          npm run sample:seats -- dist-sample garden room ai-test-room
+        env:
+          CHROME_FLAGS: --use-angle=swiftshader --enable-unsafe-swiftshader
       - name: Verify emitted sample integrity manifest
         run: |
           node --input-type=module <<'JS'
