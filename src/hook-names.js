@@ -46,6 +46,8 @@ export const KNOWN_HOOKS = new Set([
   'menu:movement-key',
   'menu:open',
   'menu:relock',
+  'midi:event',
+  'midi:state',
   'modal:change',
   'multiplayer:action',
   'multiplayer:event',

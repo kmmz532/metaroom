@@ -752,6 +752,46 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 - `vr` は、VR に対応した環境でだけ、設定画面に VR を開始・終了する節を加える。`settings: false` で加えない。
 - `input:sprint`（書き換え）: 走るキーのほかに走るか。既定は `false`
 
+## midi プラグイン
+
+`midi` は MIDI キーボードなどの入力を受ける標準プラグイン（`metaroom/plugins/midi`、script版では `Metaroom.midiPlugin`）。`gamepad` と同じ汎用入力で、楽器や部屋に依存しないため `src/plugins/` に置く。既定プラグインセットには入れない（使う側が任意登録する）。許可要求（`navigator.requestMIDIAccess`）は登録時には行わず、`ensureConnected()` を呼んだとき（利用者が楽器を操作したとき）に遅延する。未対応ブラウザ・許可拒否・機器なしでも例外を投げず、状態を返すだけにする。機器の抜き差しにも追従し、後から挿した機器も使える。
+
+```js
+import midiPlugin from 'metaroom/plugins/midi';
+host.use(midiPlugin());
+const midi = host.plugins.get('midi');
+midi.onEvent((event, inputName) => { /* noteOn / noteOff / pedal */ });
+await midi.ensureConnected(); // 'connected' | 'unavailable' | 'denied'
+midi.state(); // { state: 'idle'|'connecting'|'connected'|'unavailable'|'denied', inputs: [名前] }
+```
+
+イベントは `{ type: 'noteOn', channel, note, velocity }`・`{ type: 'noteOff', channel, note, velocity }`（ベロシティ0の note on も note off）・`{ type: 'pedal', channel, down, value }`（CC64）の3種とする。フック `midi:event`（イベントと入力名）と `midi:state`（状態）でも受けられる。部品だけ使う場合は `parseMidiMessage(data)` と `connectMidiInput({ navigatorLike, onEvent, onState })` を個別に import できる。
+
+## piano プラグイン
+
+`piano` はグランドピアノを置いて弾けるようにする標準プラグイン（`metaroom/plugins/piano`、script版では `Metaroom.pianoPlugin` / `Metaroom.createGrandPiano`）。sample プラグインに置くと `package.json` の `files: ["src"]` と `exports`（`./plugins/*` → `src/plugins/*/index.js`）の外になり、ほかのリポジトリ（部屋だけを持つ利用側）から import できないため、標準プラグインとして `src/plugins/` に置く。既定プラグインセットには入れない（置く場所が部屋ごとに違うため任意登録）。
+
+造形だけなら `createGrandPiano({ position, yaw })` で、輪郭から押出成形した本体・開いた大屋根・響板と弦・白鍵36鍵と2-3の組の黒鍵・脚とペダル・椅子を持つ `group` と、`colliders`（本体と椅子）・`seat`（座席）・鍵の更新（`update(dt)`・`pressKey(midi, velocity)`・`releaseKey(midi)`・`setPedal(down)`・`playMelody()`・`liveMidis()`・`isAnimating()`）を返す。ローカル座標は鍵盤が -z 側、尾が +z 側で、奏者は -z 側に座って +z を向き、低音は左手側（+x）、高音は右手側（-x）に置く（逆だと両手が交差する）。
+
+`pianoPlugin(options)` は造形に加えて操作と入力を配線する。触ると旋律が鳴って鍵が沈み、両手が鍵盤の上を動く（`avatar-action` として登録するので相手の画面でも同じ動きになる。左手は低音側、右手は高音側を受け持ち、最低間隔を保証して交差しない）。椅子に座ったまま操作できるよう `seatedOk` を付け、座っている間は MIDI キーボード（`midi` プラグインがある場合。許可要求はピアノを操作したときに遅延する）と PC キーボード（A〜K が白鍵、W・E・T・Y・U が黒鍵、Z/X でオクターブ、Space がペダル）でも直接弾ける。音は外部アセットなしで弦の倍音列から合成し、`audio` プラグインの `playSfx` で位置つきに鳴らす。直接演奏は音そのものではなく音高イベント（既定 `piano:note`、データに `piano: id` を含める）を `multiplayer:send` で送り、相手側で合成して鍵も沈める。`midi` プラグインが無くても旋律演奏と PC キーボードで成立し、`audio` プラグインが無くても鍵と手だけは動く。
+
+```js
+import midiPlugin from 'metaroom/plugins/midi';
+import pianoPlugin from 'metaroom/plugins/piano';
+host.use(midiPlugin()); // 任意。無ければ MIDI 入力だけ無効
+host.use(pianoPlugin({
+  position: [2, 0, -3], yaw: Math.PI / 2, parent: roomGroup,
+  // 部屋判定は利用側が渡す（portal の部屋が合う間だけ操作できる）
+  activeWhen: (context) => context.plugin('portal').room() === 'room'
+}));
+const { piano } = host.plugins.get('piano');
+colliders.push(...piano.colliders);
+seats.push(piano.seat);
+```
+
+options は `id`（複数置くときの接頭辞）・`piano`（`createGrandPiano` の戻り値）・`position` / `yaw` / `melody` / `bench` / `color`・`parent`・`activeWhen(context)`・`audio`（省略時は `audio` プラグインを任意依存で取る。`null` で無音、関数やオブジェクトで差し替え）・`name` / `verb`・`reach`・`midi` / `keyboard` / `share`（各 `false` で無効）・`eventName`・`seatRoom`（指定すると椅子を `seat` 登録先へ登録する）とする。知らないオプションは理由付きエラーになる。
+
+
 ## 設定画面
 
 設定画面は次の節で構成する。プラグインは同じ並び順（`order`）の考え方で節を追加する。既存の節を消す・書き換える場合は、フック `settings:sections` で開くたびに節の配列を受け取り、除いたり差し替えたりして返す。
@@ -1128,11 +1168,13 @@ chat 自身は `chat:input` フィルター（文字列を変換し、null で�
 | `emotes` | 設定から有効化した標準エモートの登録 |
 | `expression-customize` | 表情の調整とプリセット |
 | `gamepad` | Gamepad API によるコントローラー入力 |
+| `midi` | MIDIキーボードなどの入力（許可は操作時に遅延） |
 | `mirror` | アバターなどを映す鏡 |
 | `monitor` | screen と連携するモニター設定・URL・画面共有の管理。画面表示そのものは `screen` が担当する |
 | `multiplayer` | P2P参加者、アバター・動作の同期、共有する物の配信 |
 | `object-move` | 対象オブジェクトの配置変更・持ち運びと位置共有 |
 | `paint` | キャンバスへの描画と、参加者間での共有 |
+| `piano` | グランドピアノ（旋律演奏・MIDI/PC直接演奏・音高共有） |
 | `hologram` | screen 共通土台の派生（浮遊・半透明・発光・投影台座）。要素とクリックは screen と同じ |
 | `portal` | 部屋間の出入口、移動、部屋切り替え |
 | `screen` | 表示面の共通土台。物体表面への映像・HTML要素・URLの表示と、要素（text / button / row / column / video / html 等）を貼れる表示面（createScreen） |

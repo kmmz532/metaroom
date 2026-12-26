@@ -16,6 +16,11 @@ export const API_STABILITY = Object.freeze({
   createLStairs: 'experimental',
   createRailing: 'experimental',
   planStairs: 'experimental',
+  midiPlugin: 'experimental', // MIDI入力（許可は操作時に遅延）
+  parseMidiMessage: 'experimental',
+  connectMidiInput: 'experimental',
+  pianoPlugin: 'experimental', // グランドピアノ（造形・旋律・MIDI/PC直接演奏・共有）
+  createGrandPiano: 'experimental',
   VERSION: 'stable',
   COMMIT: 'stable',
   VERSION_INFO: 'stable',
@@ -68,6 +73,7 @@ export const API_STABILITY = Object.freeze({
   createAvatarLoader: 'stable',
   AVATAR_FILE_ACCEPT: 'experimental',
   createDefaultAvatars: 'experimental',
+  AvatarExpressions: 'experimental', // Script版とES Modulesの外部プラグインで表情状態を共有する
   // スクリーン／ホログラム（script版の追加分。APIはまだ育てている）
   createScreen: 'experimental',
   portalPlugin: 'experimental',
@@ -75,7 +81,6 @@ export const API_STABILITY = Object.freeze({
   Rolling: 'experimental',
   createHologram: 'experimental',
   THREE: 'experimental',
-  modules: 'experimental', // script版のプラグインが共通の部品を参照する入口
   // 設定・言語
   fetchJson: 'experimental',
   loadPluginConfig: 'experimental',

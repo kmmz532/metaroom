@@ -11,7 +11,7 @@ import {
 } from '../rooms/ai-test-room/npc.js';
 import { AvatarEntity } from '../../src/player/avatar-entity.js';
 import { createCodeLabRuntime, evaluateCodeLabChallenge, getCodeLabErrorLine, getCodeLabCompletions, getCodeLabSignatureHelp, highlightCodeLabSyntax, applyCodeLabEditorKey } from '../rooms/ai-test-room/code-lab.js';
-import { createHooks } from '../../src/plugins.js';
+import { createHooks, createPluginHost } from '../../src/plugins.js';
 import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
@@ -389,8 +389,7 @@ test('every exhibit can be operated and has its text in both languages', () => {
   });
   globalThis.document = { createElement: fakeElement, body: fakeElement('body') };
   try {
-    const exhibits = new Map(), aiGames = new Map(), frames = [], keys = new Set(), portals = [];
-    let gallery;
+    const frames = [], keys = new Set(), portals = [];
     let room = AI_TEST_ROOM;
     const localPlayer = { group: new THREE.Group() };
     const upperArm = new THREE.Bone();
@@ -420,12 +419,26 @@ test('every exhibit can be operated and has its text in both languages', () => {
       multiplayer: { isConnected: () => false }
     };
     const screen = createScreen();
+    // 展示が標準プラグイン（piano / midi）を登録するので、偽物ではなく
+    // 実物のプラグインホストで受け、周りのプラグインだけ差し替える。
+    const host = createPluginHost({ player: localPlayer, render: { scene: new THREE.Scene() } });
+    host.registries.define('ai-game');
+    for (const [id, api] of Object.entries(plugins)) host.use({ id, setup: () => api });
     const roomSeats = installAiTestRoom({
       entities: screen.service,
       scene: new THREE.Scene(), t: (key) => { keys.add(key); return key; },
-      hooks: { on: (name, run) => { if (name === 'frame') frames.push(run); }, filter() {} },
-      host: { plugins: { get: (id) => plugins[id] }, registries: { register: (kind, id, entry) => { if (kind === 'interactable') { assert.ok(!exhibits.has(id), id); exhibits.set(id, entry); } else if (kind === 'ai-game') aiGames.set(id, entry); else if (kind === 'room' && id === AI_TEST_ROOM) gallery = entry; } } }
+      hooks: {
+        on: (name, run, options) => {
+          if (name === 'frame') frames.push(run);
+          return host.hooks.on(name, run, options);
+        },
+        filter: (name, run, options) => host.hooks.filter(name, run, options)
+      },
+      host
     }, new THREE.Group(), true, localPlayer);
+    const exhibits = new Map(host.registries.of('interactable').entries());
+    const aiGames = new Map(host.registries.of('ai-game').entries());
+    const gallery = host.registries.of('room').get(AI_TEST_ROOM);
     assert.ok(exhibits.size >= 20);
     assert.equal(gallery.group.visible, false);
     assert.deepEqual(gallery.bounds, AI_TEST_BOUNDS);

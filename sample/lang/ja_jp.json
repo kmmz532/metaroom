@@ -160,6 +160,8 @@
   "sample.aiTest.diary.2": "2日目：次に来る人のために、椅子を1脚置いた。",
   "sample.aiTest.diary.3": "3日目：この部屋は、使い道が決まるのを待っているのかもしれない。",
   "sample.aiTest.diary.turn": "日記をめくる",
+  "sample.aiTest.grandPiano.name": "グランドピアノ",
+  "sample.aiTest.grandPiano.verb": "弾く",
   "sample.aiTest.lamp": "読書灯",
   "sample.aiTest.lamp.off": "消す",
   "sample.aiTest.lamp.on": "点ける",

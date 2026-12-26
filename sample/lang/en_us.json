@@ -160,6 +160,8 @@
   "sample.aiTest.diary.2": "Day 2: I left a chair here for whoever arrives next.",
   "sample.aiTest.diary.3": "Day 3: Perhaps the room is waiting for us to invent its purpose.",
   "sample.aiTest.diary.turn": "Turn diary page",
+  "sample.aiTest.grandPiano.name": "Grand piano",
+  "sample.aiTest.grandPiano.verb": "Play",
   "sample.aiTest.lamp": "Reading lamp",
   "sample.aiTest.lamp.off": "Turn off",
   "sample.aiTest.lamp.on": "Turn on",

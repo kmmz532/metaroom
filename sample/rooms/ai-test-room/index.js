@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import { createLiveBatches } from 'metaroom/live-batch.js';
 import { installShadowRelay } from './shadow-relay.js';
+import { installGrandPiano } from './grand-piano.js';
 import { buildLayout } from './layout.js';
 import { GATE_SITES, sitePoint } from '../garden/gate-sites.js';
 import { GARDEN } from '../garden/layout.js';
@@ -246,6 +247,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installNetworkLab(context);
   installCasino(casinoContext);
   installShadowRelay(context);
+  installGrandPiano({ ...context, roomId: AI_TEST_ROOM });
   installGallerySigns(context);
   installAiRoomNpc({
     ...context, roomId: AI_TEST_ROOM, renderer, camera, invalidate, showToast,
