@@ -307,5 +307,12 @@ export function buildLayout({ x, z, box, material }) {
       0.12, 0.12, 0.85, timber);
     brace.rotation.x = -0.55;
   }
+  // Extend the planted loggia with a slatted rear screen above the wall.
+  // The alternating gaps preserve views of the sky and the hanging foliage.
+  for (let i = -4; i <= 4; i++) {
+    box(loggia.x + i * 0.95, 3.48, loggia.z - 5.55,
+      0.12, 0.56, 0.12, timber);
+  }
+  box(loggia.x, 3.78, loggia.z - 5.55, 8.0, 0.12, 0.16, timber);
   return { partitions, cameraCutaways };
 }
