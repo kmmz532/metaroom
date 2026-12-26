@@ -116,6 +116,16 @@ test('waits for shaders that something else started', () => {
   assert.equal(frame(), true);
 });
 
+test('does not wait for shaders discarded while waiting', () => {
+  const { renderer, state, frame } = setup();
+  const discarded = { isReady: () => false, getUniforms() {}, getAttributes() {} };
+  renderer.info.programs.push(discarded);
+  state.ready = true;
+  assert.equal(frame(), false);
+  renderer.info.programs.splice(renderer.info.programs.indexOf(discarded), 1);
+  assert.equal(frame(), true);
+});
+
 test('never holds photos or VR', () => {
   const { renderer, frame } = setup();
   assert.equal(frame({ arm: false }), true);

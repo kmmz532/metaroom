@@ -2,6 +2,10 @@
 // renderer.compile は影の分を作らないため、そのままでは、影を落とす物が現れた瞬間に描画が止まる
 import * as THREE from 'three';
 
+// 完成を待つシェーダーが残っているか。待つ間に破棄されたものは完成にならないため、数えない
+export const isCompiling = (renderer, programs) =>
+  programs.some((program) => renderer.info.programs.includes(program) && !program.isReady());
+
 const SHADOW_SIDE = {
   [THREE.FrontSide]: THREE.BackSide,
   [THREE.BackSide]: THREE.FrontSide,
@@ -70,7 +74,7 @@ export function resetLights(renderer, scene, camera) {
 // 作り始めたシェーダーの完了を待ち、少しずつ使える状態にする。1回の処理が長引かないよう、フレームを空けながら進める
 export async function settlePrograms(renderer, programs, nextFrame, timeout = 8000, signal = null) {
   const until = performance.now() + timeout;
-  while (!signal?.aborted && performance.now() < until && programs.some((program) => !program.isReady())) await nextFrame();
+  while (!signal?.aborted && performance.now() < until && isCompiling(renderer, programs)) await nextFrame();
   if (signal?.aborted) return false;
   for (const program of programs) {
     if (signal?.aborted) return false;

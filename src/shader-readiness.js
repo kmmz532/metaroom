@@ -3,7 +3,7 @@
 // 待つ間は前の画面が残る。包んだ関数は、描かなかったときに false を返す（レンダーターゲットに描いて画面へ写す効果は、false なら写さない）。
 // createMetaroom が組み込み、起動時と、表示する部屋（登録先 room の group）が変わったときに働く。
 import * as THREE from 'three';
-import { compileShadows, resetLights } from './shader-warmup.js';
+import { compileShadows, isCompiling, resetLights } from './shader-warmup.js';
 
 const WAIT_SECONDS = 6; // 待つ時間の上限。過ぎたら、揃っていなくても描く
 const LOAD_SECONDS = 2; // 素材の読み込みを待つ時間の上限。過ぎたら先に描き、届いてから調べ直す
@@ -88,7 +88,7 @@ const texturesOf = (objects) => {
 // 作り始めたシェーダーの完成を待ち、描く前の仕上げとテクスチャの GPU 転送を少しずつ進める。
 // 次のフレームまで待つ必要があるときだけ 'wait' を yield する
 export function* settleSteps(renderer, programs, objects) {
-  while (programs.some((program) => !program.isReady())) yield 'wait';
+  while (isCompiling(renderer, programs)) yield 'wait';
   for (const program of programs) {
     if (!renderer.info.programs.includes(program)) continue;
     program.getUniforms();
