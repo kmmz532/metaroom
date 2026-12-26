@@ -295,7 +295,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     new THREE.PlaneGeometry(0.9, 0.28),
     new THREE.MeshBasicMaterial({ map: plateTexture, side: THREE.DoubleSide })
   );
-  const plateBaseY = 0.95;
+  const plateBaseY = top.y + 0.2; // The text must clear the table top, even at the bottom of the bobbing motion.
   plate.position.set(x + table.x, plateBaseY, z + table.z - top.d / 2 - 0.12);
   plate.rotation.x = -0.25;
   group.add(plate);
