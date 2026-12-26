@@ -134,6 +134,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       const automatic = resonance.toggleAutoEcho();
       modeButton.material.color.setHex(automatic ? 0x81c784 : 0x9575cd);
       modeButton.material.emissive.setHex(automatic ? 0x81c784 : 0x9575cd);
+      invalidate();
     },
   }));
   const tempoButton = new THREE.Mesh(
