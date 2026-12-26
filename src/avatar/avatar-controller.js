@@ -55,24 +55,29 @@ function sanitizeTransformTree(root) {
   }
   root.updateWorldMatrix(true, true);
 }
+// 毎フレーム全ノードを調べるため、配列や関数を作らずに調べる。
+// 有限でない値が1つでもあれば、差し引きしても 0 にならない（NaN になる）
+function hasFiniteTransform(object) {
+  const { position: p, quaternion: q, scale: s, morphTargetInfluences: morphs } = object;
+  if ((p.x - p.x) + (p.y - p.y) + (p.z - p.z) + (q.x - q.x) + (q.y - q.y) + (q.z - q.z) + (q.w - q.w) +
+      (s.x - s.x) + (s.y - s.y) + (s.z - s.z) !== 0) return false;
+  if (object.matrixAutoUpdate === false && !hasFiniteElements(object.matrix.elements)) return false;
+  return !morphs || hasFiniteElements(morphs);
+}
+function hasFiniteElements(values) {
+  for (let i = 0; i < values.length; i++) if (!Number.isFinite(values[i])) return false;
+  return true;
+}
+function hasFiniteSubtree(object) {
+  if (!hasFiniteTransform(object)) return false;
+  const { children } = object;
+  for (let i = 0; i < children.length; i++) if (!hasFiniteSubtree(children[i])) return false;
+  return true;
+}
 function hasFiniteTransformTree(root) {
   if (!root?.isObject3D) return false;
-  let valid = true;
-  const finiteObject = object => {
-    const finite = value => Number.isFinite(value);
-    return [object.position.x, object.position.y, object.position.z,
-      object.quaternion.x, object.quaternion.y, object.quaternion.z, object.quaternion.w,
-      object.scale.x, object.scale.y, object.scale.z].every(finite) &&
-      (object.matrixAutoUpdate !== false || object.matrix.elements.every(finite)) &&
-      (!object.morphTargetInfluences || object.morphTargetInfluences.every(finite));
-  };
-  for (let object = root; object; object = object.parent) {
-    if (!finiteObject(object)) return false;
-  }
-  root.traverse(object => {
-    if (valid && !finiteObject(object)) valid = false;
-  });
-  return valid;
+  for (let object = root.parent; object; object = object.parent) if (!hasFiniteTransform(object)) return false;
+  return hasFiniteSubtree(root);
 }
 
 const MOTION_EPSILON = 1e-5;
@@ -341,7 +346,7 @@ export class AvatarController {
   }
 
   updateSpringRuntime(dt, actor, manager, update, model = manager) {
-    if (!Number.isFinite(dt) || !hasFiniteTransformTree(actor)) return false;
+    if (!Number.isFinite(dt)) return false;
     const reset = this.prepareSpringFrame(actor, model);
     if (reset === null) return false;
     if (reset) manager?.reset?.();
@@ -356,17 +361,15 @@ export class AvatarController {
 
   prepareSpringFrame(actor, model) {
     if (!hasFiniteTransformTree(actor)) return null;
-    actor.updateWorldMatrix(true, true);
-    let finiteWorld = true;
-    actor.traverse(object => {
-      if (!object.matrixWorld.elements.every(Number.isFinite)) finiteWorld = false;
-    });
-    if (!finiteWorld) return null;
+    // 子の行列は、揺れものの更新（stabilizeSprings）が全体をそろえるため、ここでは actor までを求める
+    actor.updateWorldMatrix(true, false);
+    if (!hasFiniteElements(actor.matrixWorld.elements)) return null;
     const position = actor.getWorldPosition(this.springProbe || actor.position.clone());
     const rotation = actor.getWorldQuaternion(this.rotationProbe || actor.quaternion.clone());
     const reset = this.springModel !== model || !this.springPosition ||
       this.springPosition.distanceToSquared(position) > 0.25 ||
       !this.springRotation || this.springRotation.angleTo(rotation) > Math.PI / 3;
+    if (reset) actor.updateWorldMatrix(false, true);
     this.springProbe = this.springPosition;
     this.rotationProbe = this.springRotation;
     this.springPosition = position;
@@ -377,8 +380,7 @@ export class AvatarController {
 
   // 相手のアバター。共有用のモデルから作り直した視線・表情・揺れものを更新する
   updateSharedModel(dt, action, actionAge) {
-    if (hasFiniteTransformTree(this.actor)) this.humanoid?.update();
-    if (!hasFiniteTransformTree(this.actor)) return;
+    this.humanoid?.update(); // 直前に update が値を確かめている
     const reduced=reducedMotion.matches;
     const strength=gazeStrength(action.hotelGaze??action.hotelFear??0,reduced);
     this.gazeTime=strength>0?(gazeSampleTime(action.hotelGazeTime,actionAge)??this.gazeTime+Math.max(0,Math.min(dt,.1))):0;

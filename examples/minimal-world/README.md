@@ -8,7 +8,7 @@ npm版で新しいワールドを始めるための雛形。参加者全員で�
 npm init -y
 npm pkg set type=module scripts.dev=vite "scripts.build=vite build --base=./"
 npm install github:kmmz532/metaroom three@^0.168.0
-npm install @pixiv/three-vrm@^3.1.5 peerjs@1.5.5 github:kmmz532/metaroom-avatar#ab3717d8c89991b0869fe49c5dfc3b4e83bc10f0 github:kmmz532/metaroom-p2p#5d13031a0646732924e4599dea3bb7bbf0a24c99
+npm install @pixiv/three-vrm@^3.1.5 peerjs@1.5.5 github:kmmz532/metaroom-avatar#4b753bbf583e6878962b3612eccd4024fb5fdca8 github:kmmz532/metaroom-p2p#5d13031a0646732924e4599dea3bb7bbf0a24c99
 npm install --save-dev vite@^6.4.6
 npm run dev      # 開発用サーバーで起動
 npm run build    # dist/ にビルド。そのまま静的配信できる
