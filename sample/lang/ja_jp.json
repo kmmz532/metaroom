@@ -746,5 +746,8 @@
   "sample.aiTest.npc.syncing": "ホストの選択を同期中…",
   "sample.aiTest.npc.loadFailed": "アバターを読み込めませんでした。もう一度選択してください。",
   "sample.aiTest.npc.noModels": "選択できるアバターがありません。",
-  "sample.aiTest.npc.customize": "アバターをカスタマイズ"
+  "sample.aiTest.npc.customize": "アバターをカスタマイズ",
+  "sample.factory.transferIngotToPress": "炉からプレスへインゴットを搬送する",
+  "sample.factory.transferredIngotToPress": "インゴットをプレスへ搬送した。"
+
 }
