@@ -147,8 +147,29 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     reach: 0.8,
     name: resonanceText('speedName') + ': ' + resonance.getPlaybackRate() + '×',
     verb: resonanceText('changeSpeed'),
-    run: () => resonance.cyclePlaybackRate(),
+    run: () => {
+      resonance.cyclePlaybackRate();
+      updateTempoIndicator();
+    },
   }));
+  // Four illuminated ticks expose the selected speed before approaching the control.
+  const tempoTicks = [0.5, 1, 1.5, 2].map((rate, i) => {
+    const tick = new THREE.Mesh(
+      new THREE.BoxGeometry(0.075, 0.025, 0.075),
+      new THREE.MeshBasicMaterial({ color: 0x526a72 })
+    );
+    tick.position.set(tempoButton.position.x + (i - 1.5) * 0.095, 0.955, tempoButton.position.z);
+    resonance.group.add(tick);
+    return { rate, tick };
+  });
+  function updateTempoIndicator() {
+    const rate = resonance.getPlaybackRate();
+    for (const entry of tempoTicks) {
+      entry.tick.material.color.setHex(entry.rate <= rate ? 0xffd54f : 0x526a72);
+    }
+    invalidate();
+  }
+  updateTempoIndicator();
   // Label the two outer controls just like the central editing buttons.
   for (const [button, title] of [[modeButton, resonanceText('mode')], [tempoButton, resonanceText('speed')]]) {
     addControlLabel(button, title);
