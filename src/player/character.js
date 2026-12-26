@@ -45,6 +45,7 @@ const UNATTENDED = {
 export function createCharacter({
   actor = new THREE.Group(),
   hipY = () => 0.8,
+  body = () => null,
   resolveEmote = () => null,
   onStep = noop,
   movement: movementOptions = {},
@@ -66,6 +67,7 @@ export function createCharacter({
     state: sitState,
     actor,
     hipY,
+    body,
     movement: {
       jumping: () => movement.jump.active,
       isProne: () => movement.isProne(),

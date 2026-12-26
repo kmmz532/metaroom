@@ -6,17 +6,20 @@
 //     seats(): 椅子の一覧 { x, wz, seatY, faceYaw, approachYaw?, frontEdgeDistance? }
 //       座面の前端（frontEdgeDistance）は、省略すると座るときに実際の形から測る。
 //       足の置き方は、床から座面までの高さとアバターの脚の長さから決まる（pose.js の chairLegs）
+//     body(): アバターの { rig, root }。尻と太ももの厚みを測り、座面に沈まない位置へ座る。省略すると脚の長さから見積もる
 //     hipY(): 立ったときの股関節の高さ / walkSpeed: 椅子へ歩く速さ（数か、数を返す関数）
 //     movement: { jumping(), isProne(), leaveProne(), resolveCollisions(pos), advanceGait(dt, speed) }
 //     canSit(seat): 座れるか（false で取りやめる） / canStand(): 立てるか
 //     isSeatOccupied(seat): ほかの参加者が座っているか / onSeated(seat): 腰が座面に着いたとき
 import * as THREE from 'three';
 import { FLOOR_SIT_HEIGHT } from '../avatar/pose.js';
+import { seatFit } from '../avatar/seat-fit.js';
 import { wrapAngle } from '../util.js';
-import { measureSeatEdge } from './seat-edge.js';
+import { measureSeatShape } from './seat-edge.js';
 
 export const SIT_RANGE = 0.9; // 座る動作を始められる、座面の中心からの距離（m）
 const SIT_FRONT = 0.42; // 椅子の前で振り向く位置（座面中心からの距離）
+const SEAT_BACK = 0.05; // 座面の中心から後ろへ下がって座る距離の上限
 const SIT_DURATION = 0.9;
 const SIT_CONTACT = 0.72; // 腰が座面に触れ始める時点（SIT_DURATION に対する割合）
 const RISE_DURATION = 0.75;
@@ -45,6 +48,7 @@ export function createSitting({
   actor,
   seats = () => [],
   hipY = () => 0.8,
+  body = () => null,
   walkSpeed = 1.6,
   movement,
   spatial = null,
@@ -111,7 +115,13 @@ export function createSitting({
     }
     Object.assign(sitState, { active: true, phase: 'approach', seat });
     sitState.front.set(0, actor.position.y, 0);
-    sitState.frontEdge = seat.frontEdgeDistance ?? measureSeatEdge(seat, actor);
+    const { edge, rise = 0 } = measureSeatShape(seat, actor);
+    sitState.frontEdge = seat.frontEdgeDistance ?? edge;
+    // 股関節を座面中心より少し背もたれ寄りに置く。奥行きのある座面では、膝が前端より先に出る位置まで前へ寄せる
+    const reach = (sitState.frontEdge ?? Infinity) + SEAT_BACK;
+    const { lift, inset } = seatFit({ ...body(), hipY: hipY(), height: seat.seatY + rise - actor.position.y, reach });
+    sitState.seatBack = Math.min(SEAT_BACK, inset - (sitState.frontEdge ?? 0));
+    sitState.hipRise = rise + lift;
     refreshSeatTargets(true);
     // 机の下に入り込まないよう、振り向く位置は当たり判定の外に置く
     movement.resolveCollisions(sitState.front, actor.position.y);
@@ -132,13 +142,10 @@ export function createSitting({
     const front = seatFront(seat);
     sitState.front.x = front.x;
     sitState.front.z = front.z;
-    // 股関節を座面中心より少し背もたれ寄りに置き、太ももの厚み分だけ浮かせる
-    // 奥行きのある座面では、膝が前端より先に出る位置まで前へ寄せる
-    const back = Math.min(0.05, Math.max(0.04, hipY() * 0.28) - (sitState.frontEdge ?? 0));
     sitState.seatPos.set(
-      seat.x - Math.sin(seat.faceYaw) * back,
-      seat.seatY + Math.max(0.035, hipY() * 0.09) - hipY(),
-      seat.wz - Math.cos(seat.faceYaw) * back
+      seat.x - Math.sin(seat.faceYaw) * sitState.seatBack,
+      seat.seatY + sitState.hipRise - hipY(),
+      seat.wz - Math.cos(seat.faceYaw) * sitState.seatBack
     );
     sitState.hipHeight = Math.round((sitState.seatPos.y - sitState.front.y) / hipY() * 1000) / 1000 + 1;
   }

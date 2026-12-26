@@ -141,15 +141,20 @@ const PRONE_ARCH = 14 * DEG;
 const DEFAULT_LEG = { thigh: 0.48, ankle: 0.1 };
 const SHIN_FORWARD_MAX = 32 * DEG;
 const THIGH_LOWEST = 55 * DEG;
+const THIGH_DANGLING = 65 * DEG; // 足が床に届かない高さの座面での角度
 const THIGH_HIGHEST = 125 * DEG;
-export function chairLegs(height, { thigh, ankle } = DEFAULT_LEG) {
+// offset は実測した足の高さのずれを補正する量（chairFit）
+export function chairLegs(seatHeight, { thigh, ankle } = DEFAULT_LEG, offset = 0) {
+  const height = seatHeight + offset;
   const { hip: level } = SIT_POSE.chair;
   if (!(height > 0)) return { hip: level, knee: SIT_POSE.chair.knee, foot: 0 };
   const shin = 1 - thigh - ankle;
   const angle = (cos) => Math.acos(THREE.MathUtils.clamp(cos, -1, 1));
   const spare = height - ankle - shin; // すねを垂直にしたときに、膝から股関節までに残る高さ
   if (spare >= thigh * Math.cos(level)) {
-    const hip = Math.max(THIGH_LOWEST, angle(spare / thigh));
+    // 太ももを限界まで下げても足が届かなければ、座面に沿わせて足を浮かせる
+    const beyond = (spare - offset) / thigh - Math.cos(THIGH_LOWEST);
+    const hip = beyond > 0 ? THREE.MathUtils.lerp(THIGH_LOWEST, THIGH_DANGLING, Math.min(1, beyond / 0.1)) : Math.max(THIGH_LOWEST, angle(spare / thigh));
     return { hip, knee: hip, foot: 0 };
   }
   const forwardAt = (hip) => angle((height - ankle - thigh * Math.cos(hip)) / shin);
@@ -630,7 +635,7 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   const sitHeight = context.floor ? FLOOR_SIT_HEIGHT : context.sitHeight;
   const chair = sitAmt > 0 && sitHeight > 0 && root ? chairFit(rig, context.hipY ?? 0.8, sitHeight) : null;
   const sit = { ...SIT_POSE[context.floor ? 'floor' : 'chair'],
-    ...chairLegs(sitHeight + (chair?.offset ?? 0), legShare(rig, context.hipY ?? 0.8)) };
+    ...chairLegs(sitHeight, legShare(rig, context.hipY ?? 0.8), chair?.offset) };
   // エモートでしゃがむときは、股関節と膝を曲げて腰を落とす
   const body = emoteBody(emote);
   // Cosmetic posture only; do not move the collision body or override an interaction.

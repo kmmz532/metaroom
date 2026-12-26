@@ -148,7 +148,7 @@ host.use(avatarLoaderPlugin());
 const { avatar } = me;
 const player = me.group;
 host.registries.register('debug-pick', 'avatar', () => avatar.root);
-if (globalThis.metaroomSample) globalThis.metaroomSample.player = me;
+if (globalThis.metaroomSample) Object.assign(globalThis.metaroomSample, { player: me, Raycaster: THREE.Raycaster });
 host.use(avatarCustomize({ player: me, storageKey: 'sample:avatar-custom' }));
 host.use(avatarExportForVrc({ player: me }));
 // エモートと表情のカスタマイズ（メニューの「エモート」「表情」に項目を加える）

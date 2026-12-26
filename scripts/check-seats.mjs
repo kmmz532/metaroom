@@ -1,4 +1,4 @@
-// サンプルの各部屋で、形の違う椅子に実際に座り、座れること、足が床に埋まらないこと、すねが座面に埋まらないことを確かめる。
+// サンプルの各部屋で、形の違う椅子に実際に座り、座れること、足が床に埋まらないこと、尻・太もも・すねが座面に埋まらず、尻が座面から離れないことを確かめる。
 //   npm run sample:build
 //   npm run sample:seats -- [ビルド先] [部屋...]
 // CHECK_SEATS_SHOTS にフォルダーを指定すると、座った様子を横から撮った画像を保存する。
@@ -11,7 +11,7 @@ const shots = process.env.CHECK_SEATS_SHOTS;
 
 // ページの中で実行する。椅子ごとの { label, at, problems, detail, image? } を返す
 async function inspect(withImage) {
-  const { player, scene, camera: source, renderer } = metaroomSample;
+  const { player, scene, camera: source, renderer, Raycaster } = metaroomSample;
   const Vector3 = scene.position.constructor;
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
   const { leftUpperLeg, leftLowerLeg } = player.avatar.bones ?? {};
@@ -22,6 +22,51 @@ async function inspect(withImage) {
   player.sitting.reset();
   await sleep(500);
   const restAnkle = worldOf(ankle).y - player.group.position.y;
+  // 尻と太ももの頂点が座面より下にある深さの最大（m）。負なら浮いている。座面の高さは、頂点の周りの面を調べて求める
+  const plain = (bone) => bone.name.replace('Normalized_', '');
+  const { rightUpperLeg } = player.avatar.bones;
+  const body = new Set([leftUpperLeg.bone, rightUpperLeg.bone, leftUpperLeg.bone.parent].map(plain));
+  const seatDepth = (seat, edge = Infinity) => {
+    const CELL = 0.03, HALF = 0.45;
+    const cellOf = (x, z) => `${Math.floor((x - seat.x) / CELL)},${Math.floor((z - seat.wz) / CELL)}`;
+    const lowest = new Map(); // 升目 → いちばん低い頂点
+    const vertex = new Vector3();
+    player.group.updateMatrixWorld(true);
+    player.group.traverseVisible((mesh) => {
+      if (!mesh.isSkinnedMesh) return;
+      const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+      const bones = mesh.skeleton.bones.map((bone) => body.has(plain(bone)));
+      for (let i = 0; i < position.count; i++) {
+        let weight = 0;
+        for (let k = 0; k < 4; k++) if (bones[skinIndex.getComponent(i, k)]) weight += skinWeight.getComponent(i, k);
+        if (weight < 0.7) continue;
+        mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld);
+        if (Math.max(Math.abs(vertex.x - seat.x), Math.abs(vertex.z - seat.wz)) > HALF) continue;
+        const cell = cellOf(vertex.x, vertex.z);
+        if (!(lowest.get(cell)?.y <= vertex.y)) lowest.set(cell, vertex.clone());
+      }
+    });
+    const meshes = [];
+    const center = new Vector3(seat.x, seat.seatY, seat.wz);
+    (function collect(object) {
+      if (!object.visible || object === player.group) return;
+      if (object.isMesh && !object.isSkinnedMesh && object.geometry.attributes.position) {
+        const owner = object.isInstancedMesh || object.isBatchedMesh ? object : object.geometry;
+        if (!owner.boundingSphere) owner.computeBoundingSphere();
+        if (owner.boundingSphere.clone().applyMatrix4(object.matrixWorld).distanceToPoint(center) < HALF * 1.5) meshes.push(object);
+      }
+      object.children.forEach(collect);
+    })(scene);
+    const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 0.2);
+    let depth;
+    for (const point of lowest.values()) {
+      if ((point.x - seat.x) * Math.sin(seat.faceYaw) + (point.z - seat.wz) * Math.cos(seat.faceYaw) > edge) continue;
+      ray.ray.origin.set(point.x, seat.seatY + 0.1, point.z);
+      const [hit] = ray.intersectObjects(meshes, false);
+      if (hit) depth = Math.max(depth ?? -Infinity, hit.point.y - point.y);
+    }
+    return depth;
+  };
   const kinds = new Map();
   for (const seat of player.seats()) {
     const key = [seat.kind, seat.label, seat.seatY.toFixed(2), seat.frontEdgeDistance].join();
@@ -52,7 +97,10 @@ async function inspect(withImage) {
       const calf = knee.clone().lerp(foot, 0.4);
       if (edge !== undefined && calf.y < seat.seatY && ahead(calf) < edge + 0.02)
         problems.push(`すねが座面の前端より ${((edge - ahead(calf)) * 100).toFixed(1)} cm 内側にある`);
-      detail = `足の浮き ${(lift * 100).toFixed(1)} cm、前端 ${edge?.toFixed(2) ?? '不明'}`;
+      const depth = seatDepth(seat, edge);
+      if (depth > 0.035) problems.push(`尻・太ももが座面に ${(depth * 100).toFixed(1)} cm 埋まる`);
+      if (depth < -0.03) problems.push(`尻・太ももが座面から ${(-depth * 100).toFixed(1)} cm 浮く`);
+      detail = `尻・太ももの沈み ${depth === undefined ? '不明' : `${(depth * 100).toFixed(1)} cm`}、足の浮き ${(lift * 100).toFixed(1)} cm、前端 ${edge?.toFixed(2) ?? '不明'}`;
     }
     const result = {
       label: seat.label ?? seat.kind ?? '椅子', height: +(seat.seatY - floor).toFixed(2),

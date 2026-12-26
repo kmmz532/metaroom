@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { applyBodyPose, chairLegs } from '../src/avatar/pose.js';
-import { measureSeatEdge } from '../src/player/seat-edge.js';
+import { seatFit } from '../src/avatar/seat-fit.js';
+import { measureSeatShape } from '../src/player/seat-edge.js';
 import { createSitting } from '../src/player/sitting.js';
 import { createSpatialQuery } from '../src/player/spatial.js';
 
@@ -40,7 +41,7 @@ function room() {
 
 test('座面の前端を実際の形から測り、奥行きがあれば膝が前端を越える位置まで前へ寄せる', () => {
   const { actor, seatMesh, seat } = room();
-  assert.ok(Math.abs(measureSeatEdge(seat, actor) - 0.4) < 0.03);
+  assert.ok(Math.abs(measureSeatShape(seat, actor).edge - 0.4) < 0.03);
   const sitting = createSitting({
     actor, seats: () => [seat], hipY: () => 0.8,
     movement: { jumping: () => false, isProne: () => false, resolveCollisions: () => {}, advanceGait: () => {} }
@@ -52,7 +53,7 @@ test('座面の前端を実際の形から測り、奥行きがあれば膝が�
   assert.ok(actor.position.z + 0.48 * 0.8 > 0.4 + 0.08, '膝が座面の前端より前に出る');
   assert.ok(Math.abs(sitting.state.hipHeight * 0.8 - (0.45 + 0.8 * 0.09)) < 0.002);
   seatMesh.visible = false;
-  assert.equal(measureSeatEdge(seat, actor), undefined, '見えない物は座面とみなさない');
+  assert.equal(measureSeatShape(seat, actor).edge, undefined, '見えない物は座面とみなさない');
 });
 
 test('座面の高さが0.45 mと異なる椅子にも座れ、別の段の椅子には座れない', () => {
@@ -105,4 +106,67 @@ test('関節の位置がずれたモデルでも、椅子に座ると足が床�
     for (let i = 0; i < 5; i++) applyBodyPose(0, 0, 0, 0, 1, 1 / 60, { actor, root, rig, hipY: 0.7, sitHeight });
     assert.ok(Math.abs(lowest()) < 0.006, `${sitHeight}: ${lowest()}`);
   }
+});
+
+// 太さ radius の太ももと腰を持つ、スキン付きの脚
+function skinnedLegs(radius) {
+  const root = new THREE.Group();
+  const bones = {};
+  const bone = (name, parent, x, y) => {
+    bones[name] = new THREE.Bone();
+    bones[name].name = name;
+    bones[name].position.set(x, y, 0);
+    parent.add(bones[name]);
+  };
+  bone('hips', root, 0, 0.7);
+  for (const [side, x] of [['left', 0.1], ['right', -0.1]]) {
+    bone(`${side}UpperLeg`, bones.hips, x, 0);
+    bone(`${side}LowerLeg`, bones[`${side}UpperLeg`], 0, -0.32);
+    bone(`${side}Foot`, bones[`${side}LowerLeg`], 0, -0.3);
+  }
+  const list = Object.values(bones);
+  const positions = [], indices = [], weights = [];
+  for (const [side, x] of [['left', 0.1], ['right', -0.1]])
+    for (let down = 0; down <= 0.3; down += 0.02)
+      for (const z of [-radius, radius]) {
+        positions.push(x, 0.7 - down, z);
+        indices.push(list.indexOf(bones[`${side}UpperLeg`]), 0, 0, 0);
+        weights.push(1, 0, 0, 0);
+      }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(indices, 4));
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
+  const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
+  root.add(mesh);
+  root.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(list));
+  const rig = Object.fromEntries(list.map((object) => [object.name, { bone: object }]));
+  return { root, rig };
+}
+
+test('腰の高さは、アバターの太ももの厚みから決まり、姿勢や拡大率に影響されない', () => {
+  const lift = (body, hipY = 0.7) => seatFit({ ...body, hipY, height: 0.4 * hipY, reach: 0.4 }).lift;
+  for (const radius of [0.05, 0.08]) {
+    const body = skinnedLegs(radius);
+    const expected = lift(body);
+    assert.ok(Math.abs(expected - (radius - 0.01)) < 0.012, `厚み ${radius}: ${expected}`);
+    body.rig.leftUpperLeg.bone.rotation.x = -1;
+    assert.ok(Math.abs(lift(body) - expected) < 1e-6, '姿勢を変えても同じ');
+    body.root.scale.setScalar(2);
+    assert.ok(Math.abs(lift(body, 1.4) - (expected * 2 + 0.01)) < 0.012, '拡大すると比例して厚くなる');
+  }
+});
+
+test('脚が届かない高さの座面では、太ももが前端に当たらないよう浅く腰掛ける', () => {
+  const body = { ...skinnedLegs(0.07), hipY: 0.7 };
+  const low = seatFit({ ...body, height: 0.28, reach: 0.4 });
+  const high = seatFit({ ...body, height: 0.7, reach: 0.4 });
+  assert.ok(high.inset < low.inset - 0.05, `${low.inset} → ${high.inset}`);
+  assert.ok(high.lift < 0.12, `${high.lift}`);
+});
+
+test('クッションの膨らみの分も含めて座る', () => {
+  const { actor, seat } = room();
+  assert.ok(Math.abs(measureSeatShape({ ...seat, seatY: 0.42 }, actor).rise - 0.03) < 1e-6);
 });

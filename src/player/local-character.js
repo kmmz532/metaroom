@@ -74,6 +74,7 @@ export function createLocalCharacter({
   const character = createCharacter({
     actor,
     hipY,
+    body: () => ({ rig: avatar.bones, root: avatar.root }),
     resolveEmote,
     // 片足が着くたびに pose.footstep(run, side) を呼び、フック player:footstep で知らせる（足音）
     onStep(run, side) {

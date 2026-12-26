@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { measureSeatEdge } from '../src/player/seat-edge.js';
+import { measureSeatShape } from '../src/player/seat-edge.js';
 import { attachToWall, measureSeat } from '../src/world/shape-probe.js';
 
 const material = new THREE.MeshBasicMaterial();
@@ -100,6 +100,6 @@ test('座面の前端を測るとき、すのこの隙間で止まらない', ()
   scene.add(actor);
   for (let i = 0; i < 4; i++) scene.add(box(1.8, 0.04, 0.13, 0, 0.52, -0.216 + i * 0.144));
   scene.updateMatrixWorld(true);
-  const edge = measureSeatEdge({ x: 0, wz: 0, seatY: 0.54, faceYaw: 0 }, actor);
+  const edge = measureSeatShape({ x: 0, wz: 0, seatY: 0.54, faceYaw: 0 }, actor).edge;
   assert.ok(Math.abs(edge - 0.281) < 0.03, `${edge}`);
 });
