@@ -5,7 +5,10 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_ROOM, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { ROOMS, roomPoint, buildLayout } from '../rooms/ai-test-room/layout.js';
-import { isNpcWithinRange, npcFacingYaw } from '../rooms/ai-test-room/npc.js';
+import {
+  isNpcWithinRange, npcFacingYaw,
+  npcExpressionsForGesture, npcGesturesForExpression
+} from '../rooms/ai-test-room/npc.js';
 import { AvatarEntity } from '../../src/player/avatar-entity.js';
 import { createCodeLabRuntime, evaluateCodeLabChallenge, getCodeLabErrorLine, getCodeLabCompletions, getCodeLabSignatureHelp, highlightCodeLabSyntax, applyCodeLabEditorKey } from '../rooms/ai-test-room/code-lab.js';
 import { createHooks } from '../../src/plugins.js';
@@ -32,6 +35,22 @@ test('AI room NPC turns toward the visitor without moving its position', () => {
   assert.equal(npcFacingYaw({ x: 0, z: 0 }, { x: 1, z: 0 }), Math.PI / 2);
   assert.equal(npcFacingYaw({ x: 0, z: 0 }, { x: 0, z: 1 }), 0);
   assert.equal(npcFacingYaw({ x: 0, z: 0 }, { x: 0, z: 0 }), null);
+});
+
+test('AI room NPC keeps facial expression and social gesture meanings aligned', () => {
+  const expressions = new Set([
+    'happy', 'joy', 'fun', 'relaxed', 'surprised', 'sad', 'angry', 'jito'
+  ]);
+  const emotes = new Set(['wave', 'cheer', 'clap']);
+
+  assert.deepEqual(npcExpressionsForGesture('wave', expressions), ['happy', 'joy', 'fun', 'relaxed']);
+  assert.deepEqual(npcExpressionsForGesture('cheer', expressions), ['happy', 'joy', 'fun']);
+  assert.deepEqual(npcExpressionsForGesture('clap', expressions), ['happy', 'joy', 'fun', 'relaxed']);
+  assert.deepEqual(npcGesturesForExpression('happy', emotes), ['wave', 'cheer', 'clap']);
+  assert.deepEqual(npcGesturesForExpression('joy', emotes), ['cheer', 'clap', 'wave']);
+  assert.deepEqual(npcGesturesForExpression('relaxed', emotes), ['wave']);
+  for (const mood of ['surprised', 'sad', 'angry', 'jito', null])
+    assert.deepEqual(npcGesturesForExpression(mood, emotes), []);
 });
 
 test('AI room NPC uses a pushable soft collider', () => {

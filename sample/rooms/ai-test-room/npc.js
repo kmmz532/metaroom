@@ -25,6 +25,28 @@ export function npcFacingYaw(position, target) {
   return Math.hypot(dx, dz) < 0.001 ? null : Math.atan2(dx, dz);
 }
 
+const EXPRESSIONS_FOR_GESTURE = Object.freeze({
+  wave: ['happy', 'joy', 'fun', 'relaxed'],
+  cheer: ['happy', 'joy', 'fun'],
+  clap: ['happy', 'joy', 'fun', 'relaxed']
+});
+const GESTURES_FOR_EXPRESSION = Object.freeze({
+  happy: ['wave', 'cheer', 'clap'],
+  joy: ['cheer', 'clap', 'wave'],
+  fun: ['cheer', 'clap'],
+  relaxed: ['wave']
+});
+
+export function npcExpressionsForGesture(gesture, availableExpressions) {
+  return (EXPRESSIONS_FOR_GESTURE[gesture] ?? [])
+    .filter(id => availableExpressions?.has?.(id));
+}
+
+export function npcGesturesForExpression(expression, availableEmotes) {
+  return (GESTURES_FOR_EXPRESSION[expression] ?? [])
+    .filter(id => availableEmotes?.has?.(id));
+}
+
 export function isNpcWithinRange(playerPosition, npcPosition, radius = SHOW_RADIUS, verticalRange = VERTICAL_RANGE) {
   if (!playerPosition || !npcPosition ||
       ![playerPosition.x, playerPosition.y, playerPosition.z,
@@ -97,7 +119,7 @@ export function installAiRoomNpc({
     appearance: () => hooks.applyFilters('avatar:appearance', null),
     prepare: () => ({ textures, anisotropy: renderer.capabilities.getMaxAnisotropy() })
   });
-  const expressionOptions = ['joy', 'happy', 'relaxed', 'surprised', 'sad', 'angry', 'jito'];
+  const expressionOptions = ['joy', 'happy', 'fun', 'relaxed', 'surprised', 'sad', 'angry', 'jito'];
   const createController = createControllerFactory({ ...(localPlayer ?? {}), resolveEmote });
   const multiplayer = () => host.plugins.get('multiplayer');
   const connected = () => multiplayer()?.isConnected?.() === true;
@@ -284,29 +306,36 @@ export function installAiRoomNpc({
     return true;
   }
 
-  function chooseExpression(duration = 2.4) {
-    const available = expressionOptions.filter(id => ref?.controller?.expressionTargets?.has(id));
+  function chooseExpression(duration = 2.4, options = expressionOptions) {
+    const targets = ref?.controller?.expressionTargets;
+    const available = options.filter(id => targets?.has(id));
     activeExpression = available.length
       ? available[Math.floor(Math.random() * available.length)]
       : null;
-    expressionRemaining = duration;
+    expressionRemaining = activeExpression ? duration : 0;
+    return activeExpression;
   }
 
   function updateSocial(dt, visitor) {
     const attentive = Boolean(visitor && isNpcWithinRange(visitor, body.position, 7, VERTICAL_RANGE));
     if (attentive && !wasAttended) {
       playNpcEmote('wave');
-      chooseExpression(2.8);
+      chooseExpression(2.6, npcExpressionsForGesture(
+        'wave', new Set(expressionOptions)
+      ));
       socialClock = 0;
       nextSocialAt = 12 + Math.random() * 8;
     }
-    wasAttended = attentive;
+
     if (!attentive) {
+      if (wasAttended) body.act(null);
+      wasAttended = false;
       socialClock = 0;
       activeExpression = null;
       expressionRemaining = 0;
       return;
     }
+    wasAttended = true;
 
     expressionRemaining = Math.max(0, expressionRemaining - dt);
     if (expressionRemaining === 0) activeExpression = null;
@@ -316,9 +345,19 @@ export function installAiRoomNpc({
     socialClock = 0;
     nextSocialAt = 14 + Math.random() * 13;
     chooseExpression(2 + Math.random() * 2);
-    const gestures = ['wave', 'cheer', 'clap'].filter(id => Boolean(resolveEmote(id)));
-    if (gestures.length && Math.random() < 0.65)
-      playNpcEmote(gestures[Math.floor(Math.random() * gestures.length)]);
+    const availableEmotes = new Set(
+      ['wave', 'cheer', 'clap'].filter(id => Boolean(resolveEmote(id)))
+    );
+    // Gestures only accompany a compatible positive expression. Sad, angry,
+    // surprised, and side-eye moods remain facial reactions, never happy emotes.
+    const gestures = npcGesturesForExpression(activeExpression, availableEmotes);
+    if (gestures.length && Math.random() < 0.65) {
+      const gesture = gestures[Math.floor(Math.random() * gestures.length)];
+      if (playNpcEmote(gesture)) {
+        const duration = resolveEmote(gesture)?.duration;
+        if (activeExpression && Number.isFinite(duration)) expressionRemaining = duration;
+      }
+    }
   }
 
   hooks.on('frame', dt => {
