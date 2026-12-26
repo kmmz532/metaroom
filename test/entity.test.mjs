@@ -124,10 +124,10 @@ test('操作名の重複とメソッドの書き忘れは、置いた時点で�
 test('EntityのRoom所属は保存され、親子グループごと移動し、別Roomの操作を拒否する', () => {
   class Carrier extends EntityObject {
     static actions = {
-      attach: { accepts: (id) => typeof id === 'string' },
+      link: { accepts: (id) => typeof id === 'string' },
       transfer: {}
     };
-    attach(_player, id) { this.world.object(id).attachTo(this); }
+    link(_player, id) { this.world.object(id).attachTo(this); }
     transfer() { this.room = 'lobby'; }
   }
 
@@ -144,7 +144,7 @@ test('EntityのRoom所属は保存され、親子グループごと移動し、�
   assert.equal(world.perform('p', { id: 'carrier', name: 'transfer' }).reason, 'object.wrong-room');
 
   world.join('p', pose('hall'));
-  assert.equal(world.perform('p', { id: 'carrier', name: 'attach', value: 'child' }).ok, true);
+  assert.equal(world.perform('p', { id: 'carrier', name: 'link', value: 'child' }).ok, true);
   assert.equal(child.parent, carrier);
   assert.throws(() => { carrier.room = 'lobby'; }, /ルールの外/);
   assert.equal(world.perform('p', { id: 'carrier', name: 'transfer' }).ok, true);

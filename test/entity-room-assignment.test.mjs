@@ -12,3 +12,11 @@ test('置かれていない EntityObject の setRoom は、指定を黙って捨
   world.add('box', box, { room: 'hall' });
   assert.equal(box.room, 'hall');
 });
+
+test('EntityObject が使う名前を操作に付けると、置いた時点で理由を示して断る', () => {
+  class Hook extends EntityObject {
+    static actions = { attach: {} };
+    attach() {}
+  }
+  assert.throws(() => new EntityWorld().add('hook', new Hook()), /操作 attach は、EntityObject が使う名前/);
+});

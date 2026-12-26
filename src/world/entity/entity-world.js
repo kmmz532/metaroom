@@ -354,6 +354,8 @@ export class EntityWorld {
     for (const part of parts)
       for (const [name, spec] of Object.entries(actionsOf(part))) {
         if (actions.has(name)) throw new Error(`${id}: 操作 ${name} が重複しています`);
+        if (name in (part === object ? EntityObject : Component).prototype)
+          throw new Error(`${id}: 操作 ${name} は、${part === object ? 'EntityObject' : 'Component'} が使う名前と重なります。別の名前にしてください`);
         if (typeof part[name] !== 'function')
           throw new Error(`${id}: 操作 ${name} のメソッドが ${part.constructor.name} にありません`);
         actions.set(name, { part, spec });
