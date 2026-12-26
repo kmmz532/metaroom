@@ -1,7 +1,6 @@
 // プレイヤー（自分のアバターと、移動・座る・視点・写真・入力）をまとめて作る。
-// createMetaroom の戻り値 app を受け取り、各部品（createAvatarLoader・createMovement・createSitting・
-// createViewCamera・createLookInput・createTouchUi・createKeyboardInput・createJoystick・createPhotoMode・
-// createFaceTracking）を組み合わせる。部品ごとのオプションは、同じ名前のオプションで上書きできる。
+// createMetaroom の戻り値 app を受け取り、このフォルダーの部品を組み合わせて、毎フレームの更新の順序を決める。
+// 部品ごとのオプションは、同じ名前のオプションで上書きできる。
 //
 //   const player = createPlayer(app, { world, seats, bounds, ceiling });
 //   app.start(); // 毎フレームの更新（autoUpdate）とタッチ操作要素（touchControls）は既定でオン。
@@ -15,10 +14,9 @@ import { updateBrowOverlays } from '../avatar/brow-overlay.js';
 import { createFaceTracking } from '../avatar/face-tracking.js';
 import { createFirstPersonArms } from '../avatar/first-person.js';
 import { createFacePreview } from './face-preview.js';
-import { AVATAR_ACTION_IDS, createAvatarActions } from '../avatar/actions.js';
+import { createAvatarActions } from '../avatar/actions.js';
 import { AvatarController } from '../avatar/avatar-controller.js';
 import {
-  applyBodyPose,
   applyEmoteAim,
   createTrackedHands,
   rigHipY,
@@ -30,13 +28,16 @@ import { matchesBinding } from '../input/key-bindings.js';
 import { createKeyboardLock, createLookInput, createTouchUi } from '../input/look.js';
 import { createJoystick } from '../input/touch.js';
 import { ensureTouchControls } from '../input/touch-controls.js';
-import { loadPref, savePref } from '../prefs.js';
 import { AvatarEntity } from './avatar-entity.js';
-import { createCharacter } from './character.js';
 import { createSpatialQuery } from './spatial.js';
 import { createSurroundings } from './surroundings.js';
 import { createPhotoMode } from './photo.js';
-import { bindPlayerInput, showCrouchButton, showProneButton } from './player-input.js';
+import { createDisplaySettings } from './display-settings.js';
+import { createLocalCharacter } from './local-character.js';
+import { createFullscreenToggle, registerPlayerCommands } from './player-commands.js';
+import { createPlayerEmotes } from './player-emotes.js';
+import { bindPlayerInput } from './player-input.js';
+import { createPlayerPose } from './player-pose.js';
 import { createHeadLook } from './head-look.js';
 import { registerKeybinds } from './keybinds.js';
 import { createLocalAvatar } from './local-avatar.js';
@@ -267,24 +268,7 @@ export function createPlayer(
   const touchUi = createTouchUi();
   listen(renderer.domElement, 'wheel', (e) => view.zoom(Math.exp(e.deltaY * 0.0012)), { passive: true });
   hookDisposers.push(hooks.on('look:rotate', ({ dx, dy }) => rotateView(dx, dy)));
-  // 透け眉（前髪越しに眉毛を見せる）と、1人称の腕の表示
-  const display = {
-    brow: loadPref(pref('brow-overlay'), false, undefined, { share: 'brow-overlay' }),
-    arms: loadPref(pref('first-person-hands'), showArms, undefined, { share: 'first-person-hands' }),
-    // 2人称・3人称で、顔をカメラの方へ向ける
-    headLook: loadPref(pref('head-look'), true, undefined, { share: 'head-look' })
-  };
-  function toggleBrowOverlay() {
-    savePref(pref('brow-overlay'), (display.brow = !display.brow));
-    showToast(t(display.brow ? 'metaroom.player.brow.on' : 'metaroom.player.brow.off'));
-  }
-  function toggleHeadLook() {
-    savePref(pref('head-look'), (display.headLook = !display.headLook));
-    showToast(t(display.headLook ? 'metaroom.player.headLook.on' : 'metaroom.player.headLook.off'));
-  }
-  function setArms(on) {
-    savePref(pref('first-person-hands'), (display.arms = on));
-  }
+  const { display, toggleBrowOverlay, toggleHeadLook, setArms } = createDisplaySettings({ t, showToast, pref, showArms });
   const renderArms = createFirstPersonArms(avatar);
 
   // ---- アバターの動き（歩行・エモート・動作・首の向き・手の追跡） ----
@@ -301,62 +285,13 @@ export function createPlayer(
     firstPerson,
     prone: () => movement.state.proneBlend
   });
-  const emotes = () => (host.registries.has('emote') ? host.registries.of('emote') : null);
-  // プラグインが登録した動作（エモートの一覧には出さず、マルチプレイで共有する）。値は (params) => 定義
-  const avatarActions = () => (host.registries.has('avatar-action') ? host.registries.of('avatar-action') : null);
-  // エモート・動作の定義（相手のアバターにも使う）
-  function resolveEmote(id, params) {
-    if (typeof id !== 'string') return null;
-    return actions.resolve(id, params) ?? avatarActions()?.get(id)?.(params || {}) ?? emotes()?.get(id) ?? null;
-  }
-  const isSharedEmote = (id) =>
-    AVATAR_ACTION_IDS.includes(id) || Boolean(avatarActions()?.has(id)) || Boolean(emotes()?.has(id));
-  function playEmote(id, def = resolveEmote(id), params = null) {
-    if (id) heldAim.setManual(false);
-    character.playEmote(id, def, params);
-  }
-  // 腕を振る。2人称・3人称では顔の向いている方へ振る
-  function startSwing() {
-    if (emote.id === 'pickup' || emote.id === 'swing') return;
-    const face = !firstPerson() && avatar.bones?.head ? headLook : null;
-    actions.swingFacing.yaw = face?.yaw ?? 0;
-    actions.swingFacing.pitch = face?.pitch ?? 0;
-    playEmote('swing', actions.swing, { facing: [actions.swingFacing.yaw, actions.swingFacing.pitch] });
-  }
-  const isFirstPersonSwing = () => firstPerson() && emote.id === 'swing';
-  // 姿勢の計算に渡す状態。pose.context() の値を加える（家具を持つ姿勢など）
-  function poseContext() {
-    const context = hooks.applyFilters('player:pose-context', {
-      root: avatar.root,
-      actor: group,
-      rig: rig(),
-      emote,
-      crouch: movement.state.crouchBlend,
-      deep: movement.state.deepCrouchBlend,
-      prone: movement.state.proneBlend,
-      tuck: movement.jumpTuck(),
-      slope: gait.state.slope,
-      floor: !!sitState.seat?.floor,
-      hipY: hipY(),
-      height: avatar.height,
-      hands: trackedHands,
-      local: true,
-      firstPersonSwing: isFirstPersonSwing(),
-      heldAim: heldAim.value(),
-      ...poseOptions.context?.()
-    });
-    return heldAim.manualActive() && !emote.id && !(context.heldRight > 0) && !context.carryPose
-      ? { ...context, heldRight: 1, manualArm: true }
-      : context;
-  }
-  // 参加者のアバターの姿勢に渡す状態。player:remote-pose-context で、受け取った動作（action）から項目を加える
-  const remotePoseContext = (context, action) => hooks.applyFilters('player:remote-pose-context', context, action);
-  // 姿勢を当てる。pose.apply で置き換えられる（相手のアバターにも使う）
-  function applyPose(phase, walk, run, sprint, sit, dt, context = poseContext()) {
-    if (context.local) shownHands.length = 0;
-    const apply = poseOptions.apply ?? applyBodyPose;
-    apply(phase, walk, run, sprint, sit, dt, { ...context, shownHands: context.local ? shownHands : null });
-  }
+  const { emotes, resolveEmote, isSharedEmote, playEmote, startSwing, isFirstPersonSwing } = createPlayerEmotes({
+    host, actions, avatar, headLook, heldAim, firstPerson, character: () => character
+  });
+  const { poseContext, remotePoseContext, applyPose } = createPlayerPose({
+    hooks, actor: group, avatar, rig, hipY: () => hipY(), heldAim, trackedHands, shownHands, isFirstPersonSwing,
+    character: () => character, options: poseOptions
+  });
   const { lookTarget, sharedLook } = createHeadLook({
     hooks, camera, actor: group, avatar, view, firstPerson, display, tracked, emote: () => emote, gait: () => gait,
     prone: () => movement.state.proneBlend > 0, swingFacing: actions.swingFacing, lookAt: poseOptions.lookAt, headLook
@@ -374,81 +309,13 @@ export function createPlayer(
   let floorLift = 0;
 
   // ---- 移動・座る ----
-  // 移動・姿勢・着席・歩行・エモートは、ほかの参加者やAIと共通の createCharacter が扱い、ここでは入力と条件を渡す
-  const { input: movementInput = {}, ...movementRest } = movementOptions;
-  // 当たり判定と乗れる箱は、フック player:colliders・player:supports（書き換え）で加えられる
-  // 床の種類（足音を変える）は、フック floor:surface（書き換え）で部屋が答える
-  const emitFootstep = (run, side) =>
-    hooks.emit('player:footstep', run, side, hooks.applyFilters('floor:surface', null, group.position));
+  const hipY = () => rigHipY(avatar.bones || avatar.defaultParts, avatar.height);
   const { colliders, supports, currentSeats } = createSurroundings({ host, hooks, rooms, world, seats });
   const spatial = createSpatialQuery({ actor: group, supports });
-  const characterMovement = {
-    radius,
-    spatial,
-    world: {
-      ceiling: ceilingAt,
-      clampToRoom: (pos, r) => (rooms.clamp(pos, r), true),
-      ...world,
-      ceiling: ceilingAt,
-      colliders,
-      supports
-    },
-    avatarHeight: () => avatar.height,
-    view: { firstPerson, secondPerson: () => view.state.mode === VIEW.SECOND, yaw: () => view.state.yaw },
-    input: {
-      // フック input:sprint（書き換え）で、ゲームコントローラーなどからも走れる
-      sprintHeld: () =>
-        keyboard.state.sprintHeld ||
-        inputModes.read('sprint', keyboard.bindingHeld('sprint')) ||
-        (!isBlocked() && !app.isPreparing() && Boolean(joystick?.sprint)) ||
-        hooks.applyFilters('input:sprint', false),
-      setSprintHeld: (on) => (keyboard.state.sprintHeld = on),
-      // 座っている間は、キーで立ち上がるだけにし、しゃがみの切り替えを残さない
-      sneakHeld: () =>
-        !movesCamera() && (sitState.active ? inputModes.reset('sneak', keyboard.bindingHeld('sneak')) : inputModes.read('sneak', keyboard.bindingHeld('sneak'))),
-      showCrouch: showCrouchButton,
-      showProne: (active) => showProneButton(active, t),
-      ...movementInput
-    },
-    playFootstep: emitFootstep,
-    showToast,
-    t,
-    hooks,
-    controllers: host.registries.of('movement'),
-    ...movementRest,
-    // 姿勢を変えられるか・うつ伏せになれるか・うつ伏せから起きられるかは、フック（判定）でも止められる
-    canChangePosture: () =>
-      !isBlocked() && (movementRest.canChangePosture?.() ?? true) && hooks.check('player:posture'),
-    canLieDown: () => (movementRest.canLieDown?.() ?? true) && hooks.check('player:lie-down'),
-    canStandFromProne: () => (movementRest.canStandFromProne?.() ?? true) && hooks.check('player:stand-from-prone')
-  };
-  const hipY = () => rigHipY(avatar.bones || avatar.defaultParts, avatar.height);
-  const characterSitting = {
-    seats: currentSeats,
-    spatial,
-    showToast,
-    t,
-    ...sittingOptions,
-    onSeated: (seat) => hooks.emit('player:seated', seat, group.position.clone()),
-    onStood: (seat) => hooks.emit('player:stood', seat, group.position.clone()),
-    // 座れるか（椅子なら player:sit、床なら seat が null）・立てるかはフック（判定）、
-    // ほかの参加者が座っている椅子かはフック player:seat-occupied（書き換え）でも決められる
-    canSit: (seat) => (sittingOptions.canSit?.(seat) ?? true) && hooks.check('player:sit', seat),
-    canStand: () => (sittingOptions.canStand?.() ?? true) && hooks.check('player:stand'),
-    isSeatOccupied: (seat) =>
-      hooks.applyFilters('player:seat-occupied', sittingOptions.isSeatOccupied?.(seat) ?? false, seat)
-  };
-  const character = createCharacter({
-    actor: group,
-    hipY,
-    resolveEmote,
-    // 片足が着くたびに pose.footstep(run, side) を呼び、フック player:footstep で知らせる（足音）
-    onStep(run, side) {
-      poseOptions.footstep?.(run, side);
-      emitFootstep(run, side);
-    },
-    movement: characterMovement,
-    sitting: characterSitting
+  const { character, collisions } = createLocalCharacter({
+    app, actor: group, avatar, radius, rooms, world, ceilingAt, colliders, supports, currentSeats, spatial, hipY, resolveEmote,
+    view, firstPerson, keyboard, joystick, inputModes, isBlocked, movesCamera: () => movesCamera(),
+    movementOptions, sittingOptions, footstep: (run, side) => poseOptions.footstep?.(run, side)
   });
   const { movement, sitting, sitState, gait, emote } = character;
   // 身体は AvatarEntity（WorldObject > EntityObject > AvatarEntity）。
@@ -502,37 +369,13 @@ export function createPlayer(
   const movesCamera = () => photo.state.active && !photo.state.movesAvatar && !keyboard.bindingHeld('photoAvatar');
   hookDisposers.push(hooks.filter('input:command', (ok, id) => ok && !(id === 'jump' && movesCamera())));
 
-  // ---- 操作（command） ----
-  const COMMANDS = {
-    jump: () => movement.startJump(),
-    sit: () => sitting.toggle(),
-    prone: () => movement.toggleProne(),
-    cycleView: () => view.cycle(),
-    firstView: () => view.setMode(VIEW.FIRST),
-    secondView: () => view.setMode(VIEW.SECOND),
-    thirdView: () => view.setMode(VIEW.THIRD),
-    photo: () => photo.toggle(),
-    brow: toggleBrowOverlay,
-    crouch: () => movement.toggleDeepCrouch(),
-    fullscreen: () => toggleFullscreen()
-  };
-  // commands にオブジェクトを渡すと、同じ ID の操作を差し替える（null で登録しない）
-  if (commands) {
-    const overrides = typeof commands === 'object' ? commands : {};
-    for (const [id, run] of Object.entries({ ...COMMANDS, ...overrides })) {
-      if (run && !host.registries.of('command').has(id)) registrationDisposers.push(host.registries.register('command', id, run));
-    }
-  }
-
   // ---- キー・Esc・右クリック・タッチのボタン ----
-  // 全画面にして、Ctrl+W などのキーも部屋の操作に使えるようキーボードを確保する
   const keyboardLock = createKeyboardLock();
-  async function toggleFullscreen() {
-    const codes = Object.keys(keyboard.arrowKeys).flatMap(keyboard.movementKeys);
-    const modifiers = ['Control', 'Shift', 'Alt'];
-    const result = await keyboardLock.toggle(['KeyW', ...codes.filter((code) => !modifiers.includes(code))]);
-    if (['locked', 'unsupported', 'failed'].includes(result)) showToast(t(`metaroom.player.fullscreen.${result}`));
-  }
+  const toggleFullscreen = createFullscreenToggle({ keyboard, keyboardLock, showToast, t });
+  if (commands)
+    registrationDisposers.push(...registerPlayerCommands({
+      host, movement, sitting, view, photo, toggleBrowOverlay, toggleFullscreen, overrides: typeof commands === 'object' ? commands : {}
+    }));
   const playerInput =
     inputOptions === false
       ? null
@@ -547,7 +390,7 @@ export function createPlayer(
             host, hooks, t, bindings, group, sitState, sitting, seats: currentSeats, spatial, isBlocked, camera, view, firstPerson,
             addButton: app.frame?.addButton,
             secondPerson: () => view.state.mode === VIEW.SECOND,
-            colliders: () => characterMovement.world.colliders(),
+            colliders: collisions,
             radius,
             reachHeight: () => avatar.height * (movement.isProne() ? 0.15 : 0.65 - 0.25 * movement.state.crouchBlend)
           },
