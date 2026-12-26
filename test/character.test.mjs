@@ -94,13 +94,15 @@ test('AIも、プレイヤーと同じジャンプをする', () => {
 
 test('状態が毎秒10回しか届かなくても、足の運びは一定の速さに見え、止まれば止まる', () => {
   const sender = createCharacter();
-  const remote = createCharacter();
+  let clock = 0;
+  const remote = createCharacter({ now: () => clock });
   const rates = [];
   let last = 0;
   let before = 0;
   let actual = 0;
   const frame = (i, move) => {
     sender.animate(1 / 60, sender.step(1 / 60, move));
+    clock = (i * 1000) / 60;
     const pose = sender.pose();
     actual = pose[7] - before;
     before = pose[7];
@@ -126,7 +128,8 @@ test('届く間隔が揺れて一部が欠けても、歩いている人は一�
   let seed = 5;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const sender = createCharacter();
-  const remote = createCharacter();
+  // dt だけで進める。実時計を使うと、実行の遅さで結果が変わる
+  const remote = createCharacter({ now: () => 0 });
   const queue = [];
   let due = 0;
   let last = null;

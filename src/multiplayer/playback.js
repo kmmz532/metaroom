@@ -68,7 +68,8 @@ export function createPlayback({ now = () => performance.now() } = {}) {
     return { from, to, mix: span ? Math.max(0, Math.min(1, (play - from.time) / span)) : 0, age: Math.max(0, (play === end ? goal : play) - from.time) / 1000, advanced };
   }
   function advance(dt) {
-    clock += Math.max(0, Number.isFinite(dt) ? dt : 0) * 1000;
+    // 前回の表示から dt 進める。その間に push が進めた分は dt に含まれるため、重ねて足さない
+    clock = Math.max(clock, lastPresentedClock + Math.max(0, Number.isFinite(dt) ? dt : 0) * 1000);
     lastNow = now();
     return present();
   }

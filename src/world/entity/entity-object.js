@@ -89,6 +89,11 @@ export class EntityObject extends WorldObject {
   // roomの変更は操作ルール内で行い、Host確定後に全員へ反映する。
   get room() { return this.#world ? this.#world.roomOf(this) : null; }
   set room(value) { this.#home.setRoom(this, value); }
+  // 基底の setRoom は配置前に自分の欄へ書くため、ここで置き換えないと指定が黙って失われる
+  setRoom(room) {
+    this.room = room;
+    return this;
+  }
 
   get #home() {
     if (!this.#world) throw new Error(`${this.constructor.name} は置かれていないか、取り除かれています`);

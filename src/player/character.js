@@ -125,7 +125,7 @@ export function createCharacter({
   let realtimeFollow = false;
   const playback = createPlayback({ now });
   const footsteps = {};
-  function receive({ p, pose, action, time = performance.now() }, at = performance.now()) {
+  function receive({ p, pose, action, time = now() }, at = now()) {
     const first = !received;
     received = { position: { x: p[0], y: p[1], z: p[2] }, heading: p[3], pose: pose ?? received?.pose ?? null, action, at, time };
     playback.push(received);
