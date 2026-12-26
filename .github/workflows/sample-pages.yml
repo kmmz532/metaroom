@@ -39,59 +39,6 @@ jobs:
           # 使用しないGPU用ファイルを外部から取得しない（取得の時間切れでCIが失敗するため）
           ONNXRUNTIME_NODE_INSTALL: skip
       - run: npm run lint
-      - name: Test Pages recovery policy
-        run: python3 -m unittest discover -s .github/actions/resilient-pages -p 'test_*.py'
-      - name: Compute test fingerprints
-        id: test-keys
-        run: node scripts/test-affected.mjs keys
-      - uses: actions/cache/restore@v5
-        id: test-garden
-        with:
-          path: .test-cache/garden
-          key: test-result-v1-${{ steps.test-keys.outputs.garden }}
-      - name: Test garden
-        if: steps.test-garden.outputs.cache-hit != 'true' || github.event_name == 'workflow_dispatch'
-        run: |
-          node scripts/test-affected.mjs garden
-          mkdir -p .test-cache
-          touch .test-cache/garden
-      - uses: actions/cache/save@v5
-        if: steps.test-garden.outputs.cache-hit != 'true'
-        with:
-          path: .test-cache/garden
-          key: test-result-v1-${{ steps.test-keys.outputs.garden }}
-      - uses: actions/cache/restore@v5
-        id: test-core
-        with:
-          path: .test-cache/core
-          key: test-result-v1-${{ steps.test-keys.outputs.core }}
-      - name: Test core
-        if: steps.test-core.outputs.cache-hit != 'true' || github.event_name == 'workflow_dispatch'
-        run: |
-          node scripts/test-affected.mjs core
-          mkdir -p .test-cache
-          touch .test-cache/core
-      - uses: actions/cache/save@v5
-        if: steps.test-core.outputs.cache-hit != 'true'
-        with:
-          path: .test-cache/core
-          key: test-result-v1-${{ steps.test-keys.outputs.core }}
-      - uses: actions/cache/restore@v5
-        id: test-hotel
-        with:
-          path: .test-cache/hotel
-          key: test-result-v1-${{ steps.test-keys.outputs.hotel }}
-      - name: Test hotel
-        if: steps.test-hotel.outputs.cache-hit != 'true' || github.event_name == 'workflow_dispatch'
-        run: |
-          node scripts/test-affected.mjs hotel
-          mkdir -p .test-cache
-          touch .test-cache/hotel
-      - uses: actions/cache/save@v5
-        if: steps.test-hotel.outputs.cache-hit != 'true'
-        with:
-          path: .test-cache/hotel
-          key: test-result-v1-${{ steps.test-keys.outputs.hotel }}
       - run: npm run sample:build
       - name: Add released script-tag bundles
         run: node scripts/copy-versioned-bundle.mjs dist-sample --released
@@ -122,6 +69,51 @@ jobs:
         with:
           path: dist-sample
           include-hidden-files: true
+  # ビルドと並列に行い、合格するまで公開しない。前回から変わっていない範囲は省く
+  test:
+    concurrency:
+      group: pages-test-${{ matrix.scope }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [garden, core, hotel]
+    name: test (${{ matrix.scope }})
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip
+      - name: Test Pages recovery policy
+        if: matrix.scope == 'garden'
+        run: python3 -m unittest discover -s .github/actions/resilient-pages -p 'test_*.py'
+      - name: Compute test fingerprints
+        id: test-keys
+        run: node scripts/test-affected.mjs keys
+      - uses: actions/cache/restore@v5
+        id: result
+        with:
+          path: .test-cache/${{ matrix.scope }}
+          key: test-result-v1-${{ steps.test-keys.outputs[matrix.scope] }}
+      - name: Test
+        if: steps.result.outputs.cache-hit != 'true' || github.event_name == 'workflow_dispatch'
+        run: |
+          node scripts/test-affected.mjs ${{ matrix.scope }}
+          mkdir -p .test-cache
+          touch .test-cache/${{ matrix.scope }}
+      - uses: actions/cache/save@v5
+        if: steps.result.outputs.cache-hit != 'true'
+        with:
+          path: .test-cache/${{ matrix.scope }}
+          key: test-result-v1-${{ steps.test-keys.outputs[matrix.scope] }}
   # 椅子に座れない・足が埋まる、面が重なる・看板が隠れる、Contextの復帰・撮影・VRの後に表示が戻らない問題を検出する。時間がかかるため公開は待たせない。
   # 意図した重なりは sample/overlap-ignore.json で除外する
   inspect:
@@ -166,7 +158,7 @@ jobs:
   # 公開に進んだものは、新しい push が来ても最後まで続ける
   deploy:
     if: github.event_name != 'pull_request'
-    needs: build
+    needs: [build, test]
     concurrency:
       group: pages-deploy
       cancel-in-progress: false
