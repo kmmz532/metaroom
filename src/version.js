@@ -2,7 +2,7 @@
 // （test/script-tag-feedback.test.mjs が食い違いを検出する）。
 // COMMIT はビルド時に vite の define で埋め込まれるコミットハッシュ。
 // ビルドを通さない読み込み（開発時など）では 'dev' になる。
-export const VERSION = '0.0.1';
+export const VERSION = '0.0.2';
 export const COMMIT =
   typeof __METAROOM_COMMIT__ === 'string' && __METAROOM_COMMIT__ ? __METAROOM_COMMIT__ : 'dev';
 // 表示用ラベル。例: v0.0.1 (36b46a61)

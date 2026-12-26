@@ -242,7 +242,7 @@ export default function myPlugin(options = {}) {
 
 `manifest` はURLプラグインには要らない（書いてもよい）。
 `manifest.metaroomApi` の版（`^2.0.0` 等）はプラグインAPIの版で、
-script版の配布物の版（`Metaroom.VERSION`、現在 `0.0.1`）とは別の番号。
+script版の配布物の版（`Metaroom.VERSION`、現在 `0.0.2`）とは別の番号。
 
 安全面の注意:
 
@@ -499,9 +499,9 @@ HTMLに `btn-view` 要素を書く必要はない（既にあればそれを使�
 
 - `https://kmmz.jp/metaroom/metaroom.min.js` … ルート。常に最新
 - `https://kmmz.jp/metaroom/latest/metaroom.min.js` … 最新であることを明示
-- `https://kmmz.jp/metaroom/0.0.1/metaroom.min.js` … 版番号で固定。公開後に内容は変わらない
+- `https://kmmz.jp/metaroom/0.0.2/metaroom.min.js` … 版番号で固定。公開後に内容は変わらない
 - 軽い版も同じ並び（`metaroom-core.min.js` / `latest/metaroom-core.min.js` /
-  `0.0.1/metaroom-core.min.js`）
+  `0.0.2/metaroom-core.min.js`）
   （番号は `package.json` の `version`。現在の版は `Metaroom.VERSION` で確認できる）
 
 公開中のページでは版を固定する。ルートと `latest/` は `main` への変更のたびに更新され、
@@ -521,7 +521,7 @@ HTMLに `btn-view` 要素を書く必要はない（既にあればそれを使�
    （テストが `package.json` と `VERSION` の食い違いを検出する）。
 2. その変更を `main` に入れる。
 3. そのコミットに `v<版番号>` の git tag を付けて push する
-   （例: `git tag v0.0.1 && git push origin v0.0.1`）。
+   （例: `git tag v0.0.2 && git push origin v0.0.2`）。
    tag は後から動かさない。直しが要る場合は次の版番号を上げる。
 4. tag を push すると GitHub Actions（`.github/workflows/release.yml`）が
    tag と `package.json` / `src/version.js` の版番号が揃っているか確かめ、
@@ -532,7 +532,7 @@ HTMLに `btn-view` 要素を書く必要はない（既にあればそれを使�
 `Metaroom.COMMIT`（ビルドしたコミットハッシュ。開発時は `dev`）、
 `Metaroom.VERSION_INFO` と `app.config`（どちらも `{ version, commit, label }`）。
 表示用ラベルは `Metaroom.VERSION_LABEL` / `app.config.label` で、
-`v0.0.1 (36b46a61)` の形（コミットハッシュは先頭8文字）。
+`v0.0.2 (36b46a61)` の形（コミットハッシュは先頭8文字）。
 
 版番号フォルダには、GitHub Releaseで公開した版だけを置く。公開後に `main` を変更しても内容は変わらない。
 ルートと `latest/` は常時最新で、tag の有無によらず更新される。
