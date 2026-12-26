@@ -91,6 +91,10 @@ jobs:
           path: .test-cache/hotel
           key: test-result-v1-${{ steps.test-keys.outputs.hotel }}
       - run: npm run sample:build
+      - name: Add released script-tag bundles
+        run: node scripts/copy-versioned-bundle.mjs dist-sample --released
+        env:
+          GH_TOKEN: ${{ github.token }}
       # 起動しない版を公開しないよう、成果物をアップロードする前に確認する
       - name: Verify the sample starts in Chrome
         timeout-minutes: 8
@@ -119,7 +123,7 @@ jobs:
   # アップロードの直後は成果物が見つからないことがあるため、公開は別のジョブで行う
   # 公開に進んだものは、新しい push が来ても最後まで続ける
   deploy:
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     needs: build
     concurrency:
       group: pages-deploy

@@ -6,8 +6,11 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  # tag-release.yml が、作成した tag を指定して起動する
+  workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -44,3 +47,8 @@ jobs:
             dist-bundle/metaroom-default-avatars.min.js \
             --title "metaroom $GITHUB_REF_NAME" \
             --notes "script タグ版の配布物。版番号フォルダ配信: https://kmmz.jp/metaroom/${GITHUB_REF_NAME#v}/metaroom.min.js （commit $GITHUB_SHA）"
+      # 版番号フォルダーは、公開した配布物からPagesのビルド時に作る
+      - name: Deploy the version folder
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run sample-pages.yml --ref main

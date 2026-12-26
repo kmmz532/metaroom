@@ -502,12 +502,14 @@ HTMLに `btn-view` 要素を書く必要はない（既にあればそれを使�
 
 - `https://kmmz.jp/metaroom/metaroom.min.js` … ルート。常に最新
 - `https://kmmz.jp/metaroom/latest/metaroom.min.js` … 最新であることを明示
-- `https://kmmz.jp/metaroom/0.0.1/metaroom.min.js` … 版番号で固定
+- `https://kmmz.jp/metaroom/0.0.1/metaroom.min.js` … 版番号で固定。公開後に内容は変わらない
 - 軽い版も同じ並び（`metaroom-core.min.js` / `latest/metaroom-core.min.js` /
   `0.0.1/metaroom-core.min.js`）
   （番号は `package.json` の `version`。現在の版は `Metaroom.VERSION` で確認できる）
 
-版を固定したい場合は、JS・CSS・別タグすべて同じ版番号フォルダから読む。
+公開中のページでは版を固定する。ルートと `latest/` は `main` への変更のたびに更新され、
+ページが動作しなくなる可能性がある。版を固定する場合は、JS・CSS・別タグすべてを同じ版番号フォルダから読む。
+デフォルトアバターのVRM（`avatars/`）は全版で共通であり、固定の対象に含まない。
 配信ファイルは更新されるので、ルート／latest ではブラウザキャッシュで
 古い版を掴むことがある。最新を確実に読ませたい場合は URL に版や日付を
 付ける（例: `latest/metaroom.min.js?v=20261223`。CSSも同じ値を付ける）。
@@ -527,7 +529,7 @@ HTMLに `btn-view` 要素を書く必要はない（既にあればそれを使�
 4. tag を push すると GitHub Actions（`.github/workflows/release.yml`）が
    tag と `package.json` / `src/version.js` の版番号が揃っているか確かめ、
    配布物（JS 2種・CSS・デフォルトアバター別タグ）を GitHub Release に公開する。
-   版番号フォルダへの配信は通常のデプロイ（main への push）で行われる。
+   続いてPagesを更新し、公開した配布物をそのまま版番号フォルダに配信する。
 
 版情報は実行時にも見える。`Metaroom.VERSION`（版番号）、
 `Metaroom.COMMIT`（ビルドしたコミットハッシュ。開発時は `dev`）、
@@ -535,8 +537,7 @@ HTMLに `btn-view` 要素を書く必要はない（既にあればそれを使�
 表示用ラベルは `Metaroom.VERSION_LABEL` / `app.config.label` で、
 `v0.0.1 (36b46a61)` の形（コミットハッシュは先頭8文字）。
 
-版フォルダ（例: `0.0.1/`）の中身は、その版番号でビルドされた最新になる。
-固定として効かせるには、配布物が変わる変更では版番号を上げて tag を付ける。
+版番号フォルダには、GitHub Releaseで公開した版だけを置く。公開後に `main` を変更しても内容は変わらない。
 ルートと `latest/` は常時最新で、tag の有無によらず更新される。
 
 ## アバター

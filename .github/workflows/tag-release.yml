@@ -8,6 +8,7 @@ on:
         type: string
 permissions:
   contents: write
+  actions: write
 jobs:
   create-tag:
     runs-on: ubuntu-latest
@@ -48,3 +49,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "v${VERSION_INPUT}" -m "Release v${VERSION_INPUT}"
           git push origin "v${VERSION_INPUT}"
+      # GITHUB_TOKEN で push した tag は、ほかのワークフローを起動しない
+      - name: Start the release workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_INPUT: ${{ inputs.version }}
+        run: gh workflow run release.yml --ref "v${VERSION_INPUT}"

@@ -118,27 +118,40 @@ test('default-avatars build is a separate tag and copies VRMs to avatars/', () =
   assert.match(config, /join\(outDir, 'avatars'\)/);
 });
 
-test('versioned bundle URLs copy js/css/default-avatars to latest and version dirs', async () => {
-  const { mkdtempSync, writeFileSync, readFileSync: readFs } = await import('node:fs');
+test('latest/ にはビルドの写しを、版番号のフォルダーには公開した配布物を置く', async () => {
+  const { mkdtempSync, writeFileSync, existsSync, readFileSync: readFs } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
-  const { copyVersionedBundle, BUNDLE_FILES } = await import(
-    '../scripts/copy-versioned-bundle.mjs'
-  );
+  const { createHash } = await import('node:crypto');
+  const { addReleasedBundles, copyLatestBundle, BUNDLE_FILES } = await import('../scripts/copy-versioned-bundle.mjs');
   const pkg = JSON.parse(read('package.json'));
   assert.match(pkg.scripts['bundle:build'], /copy-versioned-bundle\.mjs dist-bundle/);
   assert.match(pkg.scripts['sample:build'], /copy-versioned-bundle\.mjs dist-sample/);
+  assert.match(read('.github/workflows/sample-pages.yml'), /copy-versioned-bundle\.mjs dist-sample --released/);
   const dir = mkdtempSync(join(tmpdir(), 'metaroom-bundle-'));
   for (const file of BUNDLE_FILES) writeFileSync(join(dir, file), file);
-  const copied = copyVersionedBundle(dir, pkg.version);
-  assert.equal(copied.length, BUNDLE_FILES.length * 2);
-  for (const sub of ['latest', pkg.version])
-    for (const file of BUNDLE_FILES)
-      assert.equal(readFs(join(dir, sub, file), 'utf8'), file);
-  // ルートのファイルはそのまま残る
-  for (const file of BUNDLE_FILES)
-    assert.equal(readFs(join(dir, file), 'utf8'), file);
-  assert.throws(() => copyVersionedBundle(dir, '../evil'), /invalid version/);
+  copyLatestBundle(dir);
+  for (const file of BUNDLE_FILES) assert.equal(readFs(join(dir, 'latest', file), 'utf8'), file);
+  // 公開していない版のフォルダーは作らない
+  assert.equal(existsSync(join(dir, pkg.version)), false);
+
+  const digest = (text) => `sha256:${createHash('sha256').update(text).digest('hex')}`;
+  const release = (tag, extra) => ({
+    tag_name: tag,
+    assets: BUNDLE_FILES.map((name) => ({ name, digest: digest(`${tag}/${name}`), browser_download_url: `https://files/${tag}/${name}` })),
+    ...extra
+  });
+  const serve = (releases, body = (path) => path) => async (url) =>
+    url.startsWith('https://api.') ? Response.json(releases) : new Response(body(url.replace('https://files/', '')));
+  const releases = [release('v9.1.0'), release('v9.0.0'), release('v9.2.0', { draft: true }), release('v../evil'), release('other')];
+  assert.deepEqual(await addReleasedBundles(dir, { request: serve(releases) }), ['9.1.0', '9.0.0']);
+  for (const file of BUNDLE_FILES) assert.equal(readFs(join(dir, '9.0.0', file), 'utf8'), `v9.0.0/${file}`);
+  assert.equal(readFs(join(dir, 'metaroom.min.js'), 'utf8'), 'metaroom.min.js');
+
+  // 公開済みの版を配信から欠けさせない
+  await assert.rejects(addReleasedBundles(dir, { request: serve(releases, () => '別の内容') }), /内容が一致しません/);
+  await assert.rejects(addReleasedBundles(dir, { request: serve([release('v9.0.0', { assets: [] })]) }), /がありません/);
+  await assert.rejects(addReleasedBundles(dir, { request: async () => new Response('', { status: 503 }) }), /HTTP 503/);
 });
 
 test('core bundle is the light build without default plugins', async () => {
@@ -198,14 +211,14 @@ test('built bundle css is checked for default-plugin styles after overwrite', as
   writeFileSync(join(dir, 'metaroom.min.css'), withChat);
   mkdirSync(join(dir, 'latest'));
   writeFileSync(join(dir, 'latest', 'metaroom.min.css'), withChat);
-  assert.equal(checkBundleCss(dir, pkg.version), withChat.length);
+  assert.equal(checkBundleCss(dir), withChat.length);
 
   // chat分が上書きで消えたら理由付きで失敗する
   writeFileSync(join(dir, 'metaroom.min.css'), '.side-dialog{display:block}');
   writeFileSync(join(dir, 'latest', 'metaroom.min.css'), '.side-dialog{display:block}');
-  assert.throws(() => checkBundleCss(dir, pkg.version), /chat-overlay/);
+  assert.throws(() => checkBundleCss(dir), /chat-overlay/);
 
   // latest/ の写しだけ古い場合も失敗する
   writeFileSync(join(dir, 'metaroom.min.css'), withChat);
-  assert.throws(() => checkBundleCss(dir, pkg.version), /食い違います/);
+  assert.throws(() => checkBundleCss(dir), /食い違います/);
 });
