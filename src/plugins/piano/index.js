@@ -173,6 +173,7 @@ export default function pianoPlugin(options = {}) {
         if (!atPiano()) return false;
         localHeld.add(note);
         piano.pressKey(note, velocity);
+        context.invalidate?.();
         localVoices.noteOn(note, velocity);
         startHands(true);
         sendEvent({ type: 'noteOn', note, velocity });
@@ -181,6 +182,7 @@ export default function pianoPlugin(options = {}) {
       const noteOff = (note) => {
         localHeld.delete(note);
         piano.releaseKey(note);
+        context.invalidate?.();
         localVoices.noteOff(note);
         sendEvent({ type: 'noteOff', note });
       };
@@ -192,6 +194,7 @@ export default function pianoPlugin(options = {}) {
       };
       const playMelody = () => {
         if (!piano.playMelody()) return false;
+        context.invalidate?.();
         startHands(false);
         audioApi()?.playSfx(pianoMelodyUrl(piano.melody), {
           volume: 0.5, at: soundAt(), shared: share
@@ -202,6 +205,7 @@ export default function pianoPlugin(options = {}) {
       };
       context.hooks.on('multiplayer:event', (event, data, meta = {}) => {
         if (event !== eventName || !data || data.piano !== id) return;
+        context.invalidate?.();
         if (data.type === 'melody') {
           piano.playMelody();
           return;
@@ -284,13 +288,16 @@ export default function pianoPlugin(options = {}) {
       // 鍵の沈みを進め、ピアノから離れたら自分の残した音と鍵を片付ける
       // （相手が弾いている音には触らない）。
       context.hooks.on('frame', (dt) => {
+        const playing = piano.isAnimating();
         piano.update(dt);
+        // 鍵が戻った姿は次のフレームに描かれる
+        if (playing && !piano.isAnimating()) context.invalidate?.();
         if (!atPiano() && (localHeld.size || localPedal)) {
           for (const note of [...localHeld]) noteOff(note);
           keyboardHeld.clear();
           if (localPedal) setPedal(false);
         }
-      });
+      }, { active: () => piano.isAnimating() || localPedal });
       context.hooks.filter('render:rate', (rate) =>
         piano.isAnimating() ? Math.max(rate, 60) : rate);
       context.onDispose(() => {
