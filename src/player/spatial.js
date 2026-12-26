@@ -117,8 +117,7 @@ export function createSpatialQuery({
   function canReachSeat(seat, {
     horizontalRange = 0.9,
     maxSeatRise = 1.1,
-    minSeatRise = 0.15,
-    seatHeight = 0.45
+    minSeatRise = 0.15
   } = {}) {
     if (!seat || !actor?.position) return false;
     const x = seat.x ?? seat.position?.x;
@@ -130,22 +129,21 @@ export function createSpatialQuery({
     if (rise < minSeatRise || rise > maxSeatRise) return false;
     if (Math.hypot(x - origin.x, z - origin.z) > horizontalRange) return false;
 
-    const seatFloorY = Number.isFinite(seat.floorY)
-      ? seat.floorY
-      : Number.isFinite(seat.supportY)
-        ? seat.supportY
-        : seatY - (seat.cushionHeight ?? seatHeight);
-    const targetFloorPoint = { x, y: seatFloorY + 0.02, z };
     const current = getSupportAt(origin, { maxRise: 0.12, maxDrop: 0.35 });
-    const target = getSupportAt(targetFloorPoint, { maxRise: 0.12, maxDrop: 0.12 });
-    // 床面メタデータがある場合は面の同一性を優先。旧形式の部屋では高さ差で互換判定する。
     if (current && seat.supportId !== undefined && seat.supportId !== null) return current.id === seat.supportId;
+    // 椅子が立っている床。指定がなければ座面の下で最も高い面とする（座面の高さは椅子ごとに異なるため、決まった高さを引いて求めない）
+    const floorY = [seat.floorY, seat.supportY].find(Number.isFinite) ??
+      (Number.isFinite(seat.cushionHeight) ? seatY - seat.cushionHeight : undefined);
+    const target = floorY === undefined
+      ? getSupportAt({ x, y: seatY - minSeatRise, z }, { maxRise: 0, maxDrop: maxSeatRise })
+      : getSupportAt({ x, y: floorY + 0.02, z }, { maxRise: 0.12, maxDrop: 0.12 });
+    // 床面メタデータがある場合は面の同一性を優先し、なければ高さの差で判定する
     if (current && target) {
       if (current.id !== null && target.id !== null) return current.id === target.id ||
         (current.levelId !== null && target.levelId !== null && current.levelId === target.levelId);
       return current.support === target.support || Math.abs(current.y - target.y) <= 0.12;
     }
-    return Math.abs((current?.y ?? origin.y) - seatFloorY) <= 0.12;
+    return floorY === undefined || Math.abs((current?.y ?? origin.y) - floorY) <= 0.12;
   }
 
   return {

@@ -135,6 +135,7 @@ export const SIT_POSE = {
 // foot は足の裏を水平に保つための足首の角度
 const SHIN_FORWARD_MAX = 32 * DEG;
 const THIGH_LOWEST = 55 * DEG;
+const THIGH_HIGHEST = 125 * DEG;
 export function chairLegs(height, { thigh = 0.48, ankle = 0.1 } = {}) {
   const { hip: level } = SIT_POSE.chair;
   if (!(height > 0)) return { hip: level, knee: SIT_POSE.chair.knee, foot: 0 };
@@ -145,8 +146,11 @@ export function chairLegs(height, { thigh = 0.48, ankle = 0.1 } = {}) {
     const hip = Math.max(THIGH_LOWEST, angle(spare / thigh));
     return { hip, knee: hip, foot: 0 };
   }
-  const forward = Math.min(SHIN_FORWARD_MAX, angle((height - ankle - thigh * Math.cos(level)) / shin));
-  const hip = THREE.MathUtils.clamp(angle((height - ankle - shin * Math.cos(forward)) / thigh), level, 125 * DEG);
+  const forwardAt = (hip) => angle((height - ankle - thigh * Math.cos(hip)) / shin);
+  let forward = Math.min(SHIN_FORWARD_MAX, forwardAt(level));
+  const hip = THREE.MathUtils.clamp(angle((height - ankle - shin * Math.cos(forward)) / thigh), level, THIGH_HIGHEST);
+  // 膝を上げても足りないほど低ければ、すねをさらに前へ出す
+  if (hip === THIGH_HIGHEST) forward = Math.max(forward, forwardAt(hip));
   return { hip, knee: hip - forward, foot: forward };
 }
 // 立ったときの股関節の高さに対する、太ももの長さと足首の高さの割合。脚の長さの配分はモデルごとに異なる
