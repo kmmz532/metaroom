@@ -185,9 +185,11 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     };
   });
   let wasNearby = false;
+  let lastPad = -1;
   hooks.on('frame', dt => {
     const p = localPlayer?.group?.position;
     wasNearby = group.visible && Boolean(inside(p));
+    lastPad = wasNearby ? pads.findIndex(pad => onPad(p, pad)) : -1;
     if (!wasNearby) {
       // An unfinished recording cannot include positions outside the exhibit.
       // Completed recordings survive a short excursion; replay time is frozen.
@@ -270,6 +272,8 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
     // Run once on departure to cancel recording or freeze replay, and once
     // on arrival to restore the completed display. Idle exhibits stay asleep.
     return (nearby && (phase === 'record' || phase === 'replay')) ||
-      nearby !== wasNearby || (nearby && phase === 'won' && !link.visible);
+      nearby !== wasNearby || (nearby && phase === 'idle' &&
+        pads.findIndex(pad => onPad(localPlayer?.group?.position, pad)) !== lastPad) ||
+      (nearby && phase === 'won' && !link.visible);
   } });
 }
