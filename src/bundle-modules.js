@@ -26,6 +26,7 @@ import * as offscreenImage from './offscreen-image.js';
 import * as collision from './physics/collision.js';
 import * as avatarEntity from './player/avatar-entity.js';
 import * as character from './player/character.js';
+import * as characterAvatar from './player/character-avatar.js';
 import * as movement from './player/movement.js';
 import * as sitting from './player/sitting.js';
 import * as viewCamera from './player/view-camera.js';
@@ -67,6 +68,7 @@ export const coreModules = Object.freeze({
   'metaroom/physics/collision.js': collision,
   'metaroom/player/avatar-entity.js': avatarEntity,
   'metaroom/player/character.js': character,
+  'metaroom/player/character-avatar.js': characterAvatar,
   'metaroom/player/movement.js': movement,
   'metaroom/player/sitting.js': sitting,
   'metaroom/player/view-camera.js': viewCamera,

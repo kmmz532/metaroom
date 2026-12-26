@@ -33,6 +33,7 @@
     "./physics/collision.js": "./src/physics/collision.js",
     "./player/avatar-entity.js": "./src/player/avatar-entity.js",
     "./player/character.js": "./src/player/character.js",
+    "./player/character-avatar.js": "./src/player/character-avatar.js",
     "./player/movement.js": "./src/player/movement.js",
     "./player/player-menu.js": "./src/player/player-menu.js",
     "./player/sitting.js": "./src/player/sitting.js",

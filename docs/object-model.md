@@ -33,6 +33,17 @@ WorldObject
 
 階層と同期経路は別である。AvatarEntity が EntityObject の子でも、プレイヤーと遠隔は共有Entity（EntityWorld）には登録しない。姿勢は参加者と同じ経路で共有し、共有Entityとして二重に権威化しない。実装もこの形である：プレイヤー（`src/player/player.js`）、遠隔参加者（`src/plugins/multiplayer/multiplayer.js`、`participantId` で識別）、ai-companion の仲間（`extrapack/src/plugins/ai-companion/body.js`、参加者のいないNPC）の身体はすべて AvatarEntity で、ネットワーク受信は `entity.receive(state)` / `entity.follow(dt)` を通る。
 
+AIやNPCが表示するアバターの読み込み・差し替え・破棄は、`metaroom/player/character-avatar.js` の `createCharacterAvatar` が行う。座る高さなどに使用する体の寸法は、`entity.place(avatar.ref)` で渡したアバターから自動で求める。
+
+```js
+const avatar = createCharacterAvatar({ models, parent: scene, renderer, player });
+await avatar.show('pixel');       // 準備が終わるまで前の姿を保つ。null は箱型のアバター
+avatar.object.visible = true;
+entity.place(avatar.ref);         // 以下は毎フレーム
+entity.render(avatar.ref, dt);
+avatar.update(dt);
+```
+
 ## 当たり判定の設計（確定）
 
 当たり判定は枝ごとに設計が決まっている。例外の土台を作らない。

@@ -6,11 +6,12 @@
 //         receive(state, at)      通信で届いた { p: [x, y, z, 向き], pose, action, time }。以後は follow(dt) で追う。
 //                                 time は送り手の時計（ミリ秒）
 //   出力  pose()・action()        アバターの姿勢と、ほかの参加者へ送る動作（どの入力でも同じ形）
-//         place(ref)・render(ref, dt, action)   アバター（{ actor, controller }）の位置と、姿勢・表情の更新
+//         place(ref)・render(ref, dt, action)   アバター（{ actor, controller }）の位置と、姿勢・表情の更新。
+//                                 体の寸法（hipY・body・身長）は、省略すると place に渡したアバターから求める
 //
 // 毎フレームの順は step（または follow）→ animate → render とする。follow の後の animate は不要。
 import * as THREE from 'three';
-import { advanceEmote, createEmoteState, createGait, startEmote, stopEmote } from '../avatar/pose.js';
+import { advanceEmote, createEmoteState, createGait, rigHipY, startEmote, stopEmote } from '../avatar/pose.js';
 import { createPlayback } from '../avatar/playback.js';
 import { nextRemoteFootstep } from '../avatar/footsteps.js';
 import { wrapAngle } from '../util.js';
@@ -31,7 +32,6 @@ export function worldMove(dx, dz, options = {}) {
 const UNATTENDED = {
   radius: 0.25,
   world: { ceiling: Infinity, clampToRoom: () => true, colliders: () => [], supports: () => [] },
-  avatarHeight: () => 1.6,
   view: { firstPerson: () => false, secondPerson: () => false, yaw: () => 0 },
   input: { sprintHeld: () => false, setSprintHeld: noop, sneakHeld: () => false, showCrouch: noop, showProne: noop },
   canChangePosture: () => true,
@@ -44,19 +44,25 @@ const UNATTENDED = {
 
 export function createCharacter({
   actor = new THREE.Group(),
-  hipY = () => 0.8,
-  body = () => null,
+  // 体の寸法 { rig, root } と股関節の高さ。省略すると、place で最後に渡したアバターから求める
+  hipY,
+  body,
   resolveEmote = () => null,
   onStep = noop,
   movement: movementOptions = {},
   sitting: sittingOptions = {},
   now = () => performance.now()
 } = {}) {
+  let placed = null;
+  const placedRig = () => placed?.controller?.rig ?? placed?.rig;
+  hipY ??= () => (placed ? rigHipY(placedRig(), placed.height) : 0.8);
+  body ??= () => (placed ? { rig: placedRig(), root: placed.root } : null);
   const gait = createGait({ onStep });
   const emote = createEmoteState();
   const sitState = createSitState();
   const movement = createMovement({
     ...UNATTENDED,
+    avatarHeight: () => placed?.height ?? 1.6,
     player: actor,
     playFootstep: onStep,
     sitting: { state: sitState, standUp: () => sitting.standUp() },
@@ -190,6 +196,7 @@ export function createCharacter({
   const actionAge = () =>
     shown ? shown.age + (realtimeFollow ? Math.max(0, now() - shownAt) / 1000 : 0) : 0;
   function place(ref) {
+    placed = ref;
     const target = ref.actor || ref.root;
     target.position.copy(actor.position);
     target.rotation.y = actor.rotation.y;

@@ -1,12 +1,9 @@
 import * as THREE from 'three';
-import { prepareRemoteAvatar } from '@metaroom/avatar/avatar-remote.js';
-import { createAvatarTextures } from '@metaroom/avatar/avatar-textures.js';
-import { createControllerFactory } from 'metaroom/avatar/avatar-controller.js';
-import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
 import { EMOTE_DEFINITIONS } from 'metaroom/plugins/emotes/emotes.js';
 import { headLookToward } from 'metaroom/avatar/pose.js';
 import { AvatarEntity } from 'metaroom/player/avatar-entity.js';
 import { createCharacter } from 'metaroom/player/character.js';
+import { createCharacterAvatar } from 'metaroom/player/character-avatar.js';
 import { createHologram } from 'metaroom/plugins/hologram';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { roomPoint } from './layout.js';
@@ -60,12 +57,6 @@ export function isNpcWithinRange(playerPosition, npcPosition, radius = SHOW_RADI
     Math.abs(playerPosition.y - npcPosition.y) <= verticalRange;
 }
 
-function discardAvatar(ref) {
-  if (!ref) return;
-  (ref.actor || ref.root)?.removeFromParent?.();
-  ref.release?.();
-}
-
 export function installAiRoomNpc({
   roomId, x, z, group, hooks, host, localPlayer, renderer, camera,
   invalidate, showToast, text, t, dialog, view, avatarModels = []
@@ -81,7 +72,6 @@ export function installAiRoomNpc({
   let loadedId = null, loadingId = null, failedId = null;
   let pendingId = null, pendingKind = null;
   let loadVersion = 0, npcVisible = false, selectionSynced = true, disposed = false;
-  let ref = null;
 
   const npcSpot = roomPoint('K', 2, -1.5);
   const pickerSpot = roomPoint('K', 0.1, 1.2);
@@ -116,16 +106,11 @@ export function installAiRoomNpc({
   ring.visible = false;
   group.add(ring);
 
-  const textures = createAvatarTextures({
-    anisotropy: () => renderer.capabilities.getMaxAnisotropy()
-  });
-  const pool = createDefaultAvatars({
-    models,
-    appearance: () => hooks.applyFilters('avatar:appearance', null),
-    prepare: () => ({ textures, anisotropy: renderer.capabilities.getMaxAnisotropy() })
+  const npcAvatar = createCharacterAvatar({
+    models, parent: group, renderer, player: localPlayer, resolveEmote,
+    appearance: () => hooks.applyFilters('avatar:appearance', null)
   });
   const expressionOptions = ['joy', 'happy', 'fun', 'relaxed', 'surprised', 'sad', 'angry', 'jito'];
-  const createController = createControllerFactory({ ...(localPlayer ?? {}), resolveEmote });
   const multiplayer = () => host.plugins.get('multiplayer');
   const connected = () => multiplayer()?.isConnected?.() === true;
   const isHost = () => !connected() || multiplayer()?.isHost?.() === true;
@@ -190,32 +175,19 @@ export function installAiRoomNpc({
     pendingId = id;
     pendingKind = 'loading';
     drawPicker();
-    let next = null;
     try {
-      next = await pool.acquire(id);
-      await next.customize(customizations[id] ?? hooks.applyFilters('avatar:custom', null, id));
-      prepareRemoteAvatar(next, { createController });
-      const nextRoot = next.actor || next.root;
-      nextRoot.visible = false;
-      group.add(nextRoot);
-      await localPlayer?.avatar?.prepare?.(nextRoot);
-      if (disposed || version !== loadVersion || selectedId !== id || !selectionSynced) {
-        discardAvatar(next);
-        next = null;
-        return;
-      }
-      const previous = ref;
-      ref = next;
-      next = null;
+      const shown = await npcAvatar.show(id, {
+        custom: customizations[id] ?? hooks.applyFilters('avatar:custom', null, id),
+        wanted: () => !disposed && version === loadVersion && selectedId === id && selectionSynced
+      });
+      if (!shown) return;
       loadedId = id;
       loadingId = failedId = pendingId = pendingKind = null;
-      body.place(ref);
-      (ref.actor || ref.root).visible = npcVisible && group.visible;
-      discardAvatar(previous);
+      body.place(npcAvatar.ref);
+      npcAvatar.object.visible = npcVisible && group.visible;
       drawPicker();
       invalidate?.();
     } catch (error) {
-      discardAvatar(next);
       if (version !== loadVersion || disposed) return;
       loadingId = null;
       failedId = id;
@@ -245,7 +217,7 @@ export function installAiRoomNpc({
   }
 
   async function customizeAvatar() {
-    const targetRef = ref;
+    const targetRef = npcAvatar.ref;
     const original = targetRef?.customization;
     if (!targetRef || !original || !dialog || typeof t !== 'function') return false;
     const id = selectedId;
@@ -253,7 +225,7 @@ export function installAiRoomNpc({
       definition: original.definition,
       get value() { return original.value; },
       set(value) {
-        if (ref !== targetRef || targetRef.customization !== original) return;
+        if (npcAvatar.ref !== targetRef || targetRef.customization !== original) return;
         original.set(value);
         customizations = { ...customizations, [id]: original.value };
         savePref(CUSTOM_PREF_KEY, customizations);
@@ -264,24 +236,10 @@ export function installAiRoomNpc({
       name: text('npc.name'),
       root: targetRef.root || targetRef.actor,
       get customization() {
-        return ref === targetRef && targetRef.customization === original ? editor : null;
+        return npcAvatar.ref === targetRef && targetRef.customization === original ? editor : null;
       }
     };
-    const focus = () => {
-      if (ref !== targetRef || !npcVisible) return null;
-      const shown = targetRef.actor || targetRef.root;
-      const base = shown.getWorldPosition(new THREE.Vector3());
-      const height = targetRef.height ?? 1.6;
-      const head = base.clone();
-      head.y += height * 0.9;
-      return {
-        head,
-        baseY: base.y,
-        height,
-        heading: shown.rotation.y,
-        partPosition: part => avatarPartPosition(targetRef.rig, height, part)
-      };
-    };
+    const focus = () => (npcAvatar.ref === targetRef && npcVisible ? npcAvatar.viewTarget() : null);
     const rotate = (dx, dy) => hooks.emit('look:rotate', { dx, dy });
     // The customization UI imports CSS; defer it until a visitor actually opens it
     // so Node-side room tests can import this room without browser-only CSS loaders.
@@ -293,7 +251,7 @@ export function installAiRoomNpc({
 
   const unregisterInteraction = host.registries.register('interactable', 'ai-room-npc', {
     stage: 'fallback',
-    action: () => npcVisible && group.visible && selectionSynced && ref?.customization
+    action: () => npcVisible && group.visible && selectionSynced && npcAvatar.ref?.customization
       ? {
           target: body.position,
           reach: 1.4,
@@ -333,6 +291,9 @@ export function installAiRoomNpc({
     adoptSelection(data.avatarId);
   });
 
+  const hideAvatar = () => {
+    if (npcAvatar.object) npcAvatar.object.visible = false;
+  };
   hooks.on('room:enter', ({ id } = {}) => {
     if (id !== roomId) return;
     if (connected() && !isHost()) {
@@ -340,7 +301,7 @@ export function installAiRoomNpc({
       npcVisible = false;
       loadVersion++;
       loadingId = null;
-      if (ref) (ref.actor || ref.root).visible = false;
+      hideAvatar();
       drawPicker();
       hooks.emit('multiplayer:send', 'ai-room-npc:request-sync', {});
     } else {
@@ -352,7 +313,7 @@ export function installAiRoomNpc({
     if (id !== roomId) return;
     npcVisible = false;
     ring.visible = false;
-    if (ref) (ref.actor || ref.root).visible = false;
+    hideAvatar();
   });
 
   let wasAttended = false;
@@ -374,7 +335,7 @@ export function installAiRoomNpc({
   }
 
   function chooseExpression(duration = 2.4, options = expressionOptions) {
-    const targets = ref?.controller?.expressionTargets;
+    const targets = npcAvatar.ref?.controller?.expressionTargets;
     const available = options.filter(id => targets?.has(id));
     activeExpression = available.length
       ? available[Math.floor(Math.random() * available.length)]
@@ -430,7 +391,8 @@ export function installAiRoomNpc({
   hooks.on('frame', dt => {
     npcVisible = selectionSynced && nearNpc(npcVisible ? HIDE_RADIUS : SHOW_RADIUS);
     ring.visible = npcVisible;
-    if (ref) (ref.actor || ref.root).visible = npcVisible;
+    const { ref, object: shown } = npcAvatar;
+    if (shown) shown.visible = npcVisible;
     if (!npcVisible) {
       wasAttended = false;
       return;
@@ -454,7 +416,6 @@ export function installAiRoomNpc({
     }
     ring.position.set(body.position.x, 0.025, body.position.z);
     body.place(ref);
-    const shown = ref.actor || ref.root;
     const gaze = visitor ? headLookToward(ref.rig, shown, gazeTarget) : { yaw: 0, pitch: 0 };
     gazeYaw = THREE.MathUtils.damp(gazeYaw, gaze.yaw, 6, dt);
     gazePitch = THREE.MathUtils.damp(gazePitch, gaze.pitch, 6, dt);
@@ -465,7 +426,7 @@ export function installAiRoomNpc({
       ...body.action(),
       expression: activeExpression
     });
-    for (const material of ref.animatedMaterials ?? []) material.update(dt);
+    npcAvatar.update(dt);
   }, {
     active: () => group.visible && selectionSynced &&
       (npcVisible || nearNpc(SHOW_RADIUS))
@@ -480,14 +441,11 @@ export function installAiRoomNpc({
       loadVersion++;
       picker.dispose();
       unregisterInteraction?.();
-      discardAvatar(ref);
-      ref = null;
+      npcAvatar.dispose();
       body.dispose();
       group.remove(ring);
       ring.geometry.dispose();
       ring.material.dispose();
-      textures.retire();
-      textures.release();
       invalidate?.();
       return true;
     }
