@@ -426,6 +426,7 @@ test('every exhibit can be operated and has its text in both languages', () => {
     for (const [id, api] of Object.entries(plugins)) host.use({ id, setup: () => api });
     const roomSeats = installAiTestRoom({
       entities: screen.service,
+      invalidate() {},
       scene: new THREE.Scene(), t: (key) => { keys.add(key); return key; },
       hooks: {
         on: (name, run, options) => {

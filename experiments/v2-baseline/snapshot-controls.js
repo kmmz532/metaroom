@@ -1,5 +1,5 @@
-import { WorldSnapshotStore } from 'metaroom/platform/world-snapshot-store.js';
-import { createWorldSnapshot, decodeWorldSnapshot, encodeWorldSnapshot, MAX_SNAPSHOT_TEXT_LENGTH } from 'metaroom/world/world-snapshot.js';
+import { WorldSnapshotStore } from '../../src/platform/world-snapshot-store.js';
+import { createWorldSnapshot, decodeWorldSnapshot, encodeWorldSnapshot, MAX_SNAPSHOT_TEXT_LENGTH } from '../../src/world/world-snapshot.js';
 import { BASELINE_WORLD_ID } from './device-state.js';
 
 const DEFINITION_VERSION = 1;

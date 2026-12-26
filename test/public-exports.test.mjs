@@ -9,7 +9,7 @@ import { publicExports, publicTarget } from '../scripts/public-exports.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => readFileSync(root + path, 'utf8');
-const files = execFileSync('git', ['ls-files', '-z', '--recurse-submodules', 'src', 'sample', 'examples', 'extrapack', 'docs'], { cwd: root, encoding: 'utf8' })
+const files = execFileSync('git', ['ls-files', '-z', '--recurse-submodules', 'src', 'sample', 'examples', 'experiments', 'extrapack', 'docs'], { cwd: root, encoding: 'utf8' })
   .split('\0').filter((path) => path && existsSync(root + path));
 const imports = (source) => [...source.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"]([^'"]+)['"]/g)].map(([, spec]) => spec);
 const isPublic = (spec) => {
@@ -23,9 +23,9 @@ test('公開する入口は1つずつ記載し、src/ 全体を公開しない',
   assert.equal(publicTarget('metaroom/plugins/screen/clip-path.js'), null);
 });
 
-test('sample・examples・extrapack・文書は、公開した入口だけを使用する', () => {
+test('sample・examples・experiments・extrapack・文書は、公開した入口だけを使用する', () => {
   const internal = [];
-  for (const file of files.filter((path) => /^(sample|examples|extrapack|docs)\/.*\.(m?js|md)$/.test(path)))
+  for (const file of files.filter((path) => /^(sample|examples|experiments|extrapack|docs)\/.*\.(m?js|md)$/.test(path)))
     for (const spec of imports(read(file)))
       if (/^metaroom(\/|$)/.test(spec) && !isPublic(spec)) internal.push(`${file} -> ${spec}`);
   assert.deepEqual(internal, []);

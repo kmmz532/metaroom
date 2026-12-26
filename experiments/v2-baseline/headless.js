@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { createPluginHost } from 'metaroom/plugins.js';
-import { createSpatialQuery } from 'metaroom/player/spatial.js';
-import { createPlayerInteraction } from 'metaroom/player/player-interaction.js';
+import { createPluginHost } from 'metaroom/plugin-host';
+import { createSpatialQuery } from '../../src/player/spatial.js';
+import { createPlayerInteraction } from '../../src/player/player-interaction.js';
 import { createMovement } from 'metaroom/player/movement.js';
 import { createSitState } from 'metaroom/player/sitting.js';
-import { createEntityService } from 'metaroom/world/entity/entity-service.js';
-import { TICK } from 'metaroom/world/entity/entity-world.js';
-import { createRooms } from 'metaroom/world/areas.js';
+import { createEntityService } from '../../src/world/entity/entity-service.js';
+import { TICK } from '../../src/world/entity/entity-world.js';
+import { createRooms } from '../../src/world/areas.js';
 import portal from 'metaroom/plugins/portal';
 import { createBaselineWorld, registerBaselineRooms, baselineDevice, portalDefinitions, SPAWNS } from './world.js';
 
