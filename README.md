@@ -82,8 +82,8 @@ node --import ./scripts/test-modules.mjs --test sample/test/garden-layout.test.m
 
 | ファイル | 名前 |
 | --- | --- |
-| `pixel.vrm` | 紬 |
-| `voxel.vrm` | 凪 |
+| `pixel.vrm` | ピクセル |
+| `voxel.vrm` | ボクセル |
 | `kernel.vrm` | カーネル |
 | `shell.vrm` | シェル |
 

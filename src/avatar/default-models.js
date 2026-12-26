@@ -14,8 +14,8 @@
 export const DEFAULT_AVATAR_BASE_URL = 'https://kmmz.jp/metaroom/avatars/';
 
 const MODELS = [
-  { id: 'pixel', name: '紬', height: 1.545 },
-  { id: 'voxel', name: '凪', height: 1.545 },
+  { id: 'pixel', name: 'ピクセル', height: 1.545 },
+  { id: 'voxel', name: 'ボクセル', height: 1.545 },
   { id: 'kernel', name: 'カーネル (Clubroom)', height: 1.545 },
   { id: 'shell', name: 'シェル (Clubroom)', height: 1.545 }
 ];

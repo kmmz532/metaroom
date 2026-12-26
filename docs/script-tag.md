@@ -576,7 +576,7 @@ VRMのURLを直接指定できる。`createPlayer` の `avatar.defaultModels` �
 ```
 
 デフォルトVRM自体は安定したURLでも配信している
-（https://kmmz.jp/metaroom/avatars/pixel.vrm など。紬・凪・カーネル・シェル）。
+（https://kmmz.jp/metaroom/avatars/pixel.vrm など。ピクセル・ボクセル・カーネル・シェル）。
 別の場所に置いた場合は
 `MetaroomDefaultAvatars.defaultAvatarModels('https://example.com/avatars/')` で
 置き場所だけ差し替えられる。npm利用時は `metaroom/default-avatars` 入口から
