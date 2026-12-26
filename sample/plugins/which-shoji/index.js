@@ -234,7 +234,8 @@ export default function whichShoji() {
       });
       // The same doors stand on the façade in the garden and at the back of the reception.
       let facade = null;
-      const outer = () => (facade ??= scene.getObjectByName('ryokan-garden-entrance')?.userData.entrance ?? null);
+      // 庭を組み立てるまでは見つからず毎フレーム探すため、範囲を庭に絞る
+      const outer = () => (facade ??= context.registries.of('room').get('garden')?.group?.getObjectByName('ryokan-garden-entrance')?.userData.entrance ?? null);
       const passage = createPassage({ walkTo: stage.walkTo, reach: handle => playReach(player, handle),
         sound: at => sound.play('shoji-slide', .6, undefined, at) });
       // A hand reaches out first, and the action follows when it arrives.
