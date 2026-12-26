@@ -284,5 +284,21 @@ export function buildLayout({ x, z, box, material }) {
       leaf.rotation.z = side * (i % 2 === 0 ? 0.45 : -0.35);
     }
   }
+  // Hanging vines bring the roof planting into view from inside the loggia.
+  // Keep the lowest leaf above 2.5 m and the central sky aperture open.
+  for (const side of [-1, 1]) {
+    const px = loggia.x + side * 3.6;
+    for (const offset of [-0.65, 0.65]) {
+      const pz = loggia.z - 4.15 + offset;
+      const vx = px - side * 0.27;
+      box(vx, 3.12, pz, 0.035, 0.76, 0.035, botanicalStem);
+      for (let i = 0; i < 3; i++) {
+        const direction = i % 2 === 0 ? -side : side;
+        const leaf = box(vx + direction * 0.10, 3.38 - i * 0.25,
+          pz, 0.25, 0.12, 0.10, foliage[i]);
+        leaf.rotation.z = direction * 0.48;
+      }
+    }
+  }
   return { partitions, cameraCutaways };
 }
