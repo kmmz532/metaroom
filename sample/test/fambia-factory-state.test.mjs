@@ -303,6 +303,30 @@ test('collecting outputs is atomic when inventory would exceed safe integer rang
   assert.equal(state.machines.assembler.outputs.plate, 2);
 });
 
+test('completed recipes wait when their output buffer would overflow', () => {
+  const state = createFactoryState({
+    items: [{ id: 'ore' }, { id: 'plate' }],
+    recipes: [{ id: 'make-plate', inputs: [{ item: 'ore', amount: 1 }],
+      outputs: [{ item: 'plate', amount: 2 }], duration: 1 }],
+    machines: [{ id: 'assembler', accepts: ['make-plate'] }]
+  });
+  state.machines.assembler.inputs.ore = 1;
+  state.machines.assembler.outputs.plate = Number.MAX_SAFE_INTEGER;
+  assert.equal(startMachineRecipe(state, 'assembler', 'make-plate'), false);
+
+  state.machines.assembler.outputs.plate = 0;
+  assert.equal(startMachineRecipe(state, 'assembler', 'make-plate'), true);
+  state.machines.assembler.outputs.plate = Number.MAX_SAFE_INTEGER;
+  assert.deepEqual(tickFactoryMachines(state, 1), { ingotReady: false, plateReady: false });
+  assert.equal(state.machines.assembler.outputs.plate, Number.MAX_SAFE_INTEGER);
+  assert.ok(state.machines.assembler.remaining > 0);
+
+  assert.equal(collectMachineOutputs(state, 'assembler'), true);
+  assert.equal(state.inventory.plate, Number.MAX_SAFE_INTEGER);
+  assert.deepEqual(tickFactoryMachines(state, 1), { ingotReady: false, plateReady: true });
+  assert.equal(state.machines.assembler.outputs.plate, 2);
+});
+
 test('grid cell lookup resolves every occupied cell to its machine', () => {
   const layout = createFactoryLayout();
   const machine = placeFactoryMachine(layout, 'assembler', 'assembler', { x: 3, z: 2 }, { width: 2, depth: 2 });
