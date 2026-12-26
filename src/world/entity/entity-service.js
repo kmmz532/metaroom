@@ -339,10 +339,11 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     //   onChange(object): 状態か位置が変わったときに呼ばれる。自分の操作、ほかの参加者の操作、途中参加で
     //     届いた状態を区別しない。見た目のない物で、状態に画面を合わせるために使う
     //   collider: 当たり判定の上書き（'soft'・'hard'・'none'・{ mode, radius, height, softness }）
-    place(id, object, { position, yaw, state, view, parent, label, prompts, onChange, collider, ...unknown } = {}) {
+    place(id, object, { position, yaw, state, view, parent, room, label, prompts, onChange, collider, ...unknown } = {}) {
       checkOptions(`entities.place('${id}')`, unknown);
+      const assignedRoom = resolveRoom(room, parent);
       syncRole();
-      world.add(id, object, { position, yaw, state });
+      world.add(id, object, { position, yaw, state, room: assignedRoom });
       try {
         show(id, object, { view, parent, label, prompts, onChange, collider });
       } catch (error) {
@@ -362,11 +363,12 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     //   onChange(object): 増えたときと、状態か位置が変わったとき。onRemove(object): 取り除かれたとき
     //   canSpawn(player, { position, yaw, state }): spawn() を受け付ける条件。state を渡す場合は必須
     //   canRemove(object, player): remove() を受け付ける条件
-    define(type, create, { canSpawn, canRemove, view, parent, label, prompts, onChange, onRemove, collider, ...unknown } = {}) {
+    define(type, create, { canSpawn, canRemove, view, parent, room, label, prompts, onChange, onRemove, collider, ...unknown } = {}) {
       checkOptions(`entities.define('${type}')`, unknown);
-      const options = { view, parent, label, prompts, onChange, onRemove, collider };
+      const assignedRoom = resolveRoom(room, parent);
+      const options = { view, parent, room: assignedRoom, label, prompts, onChange, onRemove, collider };
       syncRole();
-      const undefine = world.define(type, create, { canSpawn, canRemove });
+      const undefine = world.define(type, create, { canSpawn, canRemove, room: assignedRoom });
       types.set(type, options);
       syncSpawned();
       session.refresh?.();
@@ -378,9 +380,13 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       };
     },
     // define した種類の物を、全員の画面に増やす。{ ok, reason?, object? } を返す
-    async spawn(type, { position = { x: 0, y: 0, z: 0 }, yaw, state, ...unknown } = {}) {
+    async spawn(type, { position = { x: 0, y: 0, z: 0 }, yaw, state, room, ...unknown } = {}) {
       checkOptions(`entities.spawn('${type}')`, unknown);
-      return request({ spawn: type, position: pointOf(position, { partial: true }), yaw, state });
+      const assignedRoom = room === undefined ? undefined : resolveRoom(room, undefined);
+      return request({
+        spawn: type, position: pointOf(position, { partial: true }), yaw, state,
+        ...(assignedRoom !== undefined && { room: assignedRoom })
+      });
     },
     // spawn で増やした物を、全員の画面から取り除く。{ ok, reason? } を返す
     remove: (target) => request({ remove: (typeof target === 'string' ? target : target?.id) ?? '' }),
@@ -402,7 +408,10 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       return {
         receive(from, message) {
           syncRole();
-          return session instanceof EntityClient ? session.receive(message) : session.receive(from, message);
+          // A Guest accepts authoritative state only from the Host selected by its transport.
+          if (session instanceof EntityClient)
+            return from === transport.hostId() && session.receive(message);
+          return session.receive(from, message);
         },
         dispose() { transport = null; syncRole(); }
       };
