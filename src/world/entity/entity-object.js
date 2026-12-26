@@ -132,8 +132,9 @@ export class EntityObject extends WorldObject {
   attach(world, id) {
     if (!world) {
       this.#world = null;
-      this.id = null;
       this.deactivate();
+      // disposed 個体は再利用できないため、診断用に最後のIDを残す。
+      if (this.phase === 'placing') this.id = null;
       return;
     }
     if (this.#world) throw new Error(`${this.constructor.name} はすでに置かれています`);
