@@ -2,6 +2,7 @@
 // 背景の操作: ドラッグで視点を回す、Alt か右ボタンのドラッグ・2本指・WASD で見る位置を動かす、ホイール・ピンチで拡大する
 import { BODY_PARTS, VIEW } from '../player/view-camera.js';
 import { createElement as el } from '../util.js';
+import './side-dialog.css';
 
 const KEY_SPEED = 350; // WASD で動かす速さ（px/秒）
 const KEYS = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [1, 0], KeyD: [-1, 0] };
