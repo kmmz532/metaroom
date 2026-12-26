@@ -52,13 +52,15 @@ function readAccessor(model, readView, index) {
 
 // 揺れる骨を、上限に収まる数へ減らす。束ごとに根元を残し、余裕の分だけ長い束の途中の骨も残す。
 // 上限を超える束は、短いものから揺れをやめる。weighted は、メッシュが使う骨の番号
-// 戻り値: moved（なくす骨 → 重みの移し先）、links（親が変わる骨）、PhysBone とコライダーの設定
+// PhysBone の起点は、計算の対象に含まれる。頭や腰を起点にすると、束が1本のときに体ごと揺れ、
+// 複数の PhysBone が同じ骨を取り合うため、束の親には専用の骨（holders）を挟む。束が1本なら、その根元を起点にする
+// 戻り値: moved（なくす骨 → 重みの移し先）、links（親が変わる骨）、holders（加える骨）、PhysBone とコライダーの設定
 export function planSprings(model, weighted, limits) {
   const secondary = model.extensions?.VRM?.secondaryAnimation;
   const { nodes } = model;
   const moved = new Map();
   const links = [];
-  if (!secondary?.boneGroups?.length) return { moved, links, physBones: [], physBoneColliders: [] };
+  if (!secondary?.boneGroups?.length) return { moved, links, holders: [], physBones: [], physBoneColliders: [] };
   const parentOf = new Map();
   nodes.forEach((node, i) => { for (const child of node.children ?? []) parentOf.set(child, i); });
   const step = (bone) => nodes[bone].translation ?? [0, 0, 0];
@@ -70,7 +72,7 @@ export function planSprings(model, weighted, limits) {
     return { order, root, parent: parentOf.get(root), chain, length: length || 0.07, count: 1 };
   }));
   if (strands.some(({ parent }) => parent === undefined)) throw new Error('Spring bone root has no parent');
-  // PhysBone は束の親に1つ付けるため、親も影響を受ける骨に数える
+  // 起点の骨も、影響を受ける骨に数える
   const componentOf = ({ order, parent }) => `${order}:${parent}`;
   const kept = [];
   const components = new Map();
@@ -118,34 +120,60 @@ export function planSprings(model, weighted, limits) {
       strand.tip = own.map((value) => value / distance * 0.07);
     }
   }
-  // 判定の数は「揺れる骨 × コライダー」。大きいコライダーから順に、上限まで割り当てる
+  // 判定の数は「揺れる骨 × コライダー」。束どうしで順番に、大きいコライダーから上限まで割り当てる。
+  // 手足の片方だけに判定が付くと左右で動きが変わるため、左右は組で扱う。腕は最後に回す
+  const sizeOf = (members) => Number(members.length > 1) + members.reduce((sum, { count }) => sum + count, 0);
   const capsules = limits.physBoneColliders ? (secondary.colliderGroups ?? []).map((group) => fitCapsule(nodes, group)) : [];
   const usedColliders = new Map();
   const assigned = new Map([...components.keys()].map((key) => [key, []]));
   let checks = 0;
-  const wanted = [...components].flatMap(([key, members]) =>
-    (secondary.boneGroups[members[0].order].colliderGroups ?? []).filter((index) => capsules[index])
-      .map((index) => ({ key, index, cost: 1 + members.reduce((sum, { count }) => sum + count, 0) })))
-    .sort((a, b) => capsules[b.index].radius - capsules[a.index].radius);
-  for (const { key, index, cost } of wanted) {
-    if (checks + cost > limits.physBoneChecks) continue;
-    if (!usedColliders.has(index)) {
-      if (usedColliders.size >= limits.physBoneColliders) continue;
-      usedColliders.set(index, usedColliders.size);
+  // 球をカプセルにまとめると、元の形より太くなる。止まっている揺れる骨へ食い込むと押し合い続けて震えるため、その分を細くする
+  const at = (bone) => bone === undefined ? [0, 0, 0] : at(parentOf.get(bone)).map((value, k) => value + step(bone)[k]);
+  const keepClear = (capsule, members) => {
+    // コライダーの z は glTF と逆向き
+    const flip = ([x, y, z]) => [x, y, -z];
+    const center = at(capsule.bone).map((value, k) => value + flip(capsule.position)[k]);
+    const axis = flip(capsule.axis);
+    const half = Math.max(0, capsule.height / 2 - capsule.radius);
+    for (const { order, chain } of members) for (const bone of chain.slice(1)) {
+      const gap = at(bone).map((value, k) => value - center[k]);
+      const along = Math.max(-half, Math.min(half, gap.reduce((sum, value, k) => sum + value * axis[k], 0)));
+      const free = Math.hypot(...gap.map((value, k) => value - axis[k] * along)) - (secondary.boneGroups[order].hitRadius ?? 0);
+      capsule.radius = Math.max(capsule.thinnest, Math.min(capsule.radius, free));
     }
-    assigned.get(key).push(usedColliders.get(index));
+    if (capsule.height) capsule.height = (half + capsule.radius) * 2;
+  };
+  const limbOf = (index) => /^(?:left|right)(.+)$/.exec(
+    model.extensions.VRM.humanoid.humanBones.find(({ node }) => node === secondary.colliderGroups[index].node)?.bone ?? '')?.[1];
+  const wanted = [...components].flatMap(([key, members]) => {
+    const indices = (secondary.boneGroups[members[0].order].colliderGroups ?? []).filter((index) => capsules[index]);
+    return [...Map.groupBy(indices, (index) => limbOf(index) ?? index)].map(([limb, set]) => ({
+      key, set, arm: /Arm|Hand/.test(limb), cost: set.length * sizeOf(members),
+      radius: Math.max(...set.map((index) => capsules[index].radius))
+    })).sort((a, b) => a.arm - b.arm || b.radius - a.radius).map((entry, turn) => ({ ...entry, turn }));
+  }).sort((a, b) => a.arm - b.arm || a.turn - b.turn);
+  for (const { key, set, cost } of wanted) {
+    const added = set.filter((index) => !usedColliders.has(index));
+    if (checks + cost > limits.physBoneChecks || usedColliders.size + added.length > limits.physBoneColliders) continue;
+    for (const index of added) usedColliders.set(index, usedColliders.size);
+    assigned.get(key).push(...set.map((index) => usedColliders.get(index)));
+    for (const index of set) keepClear(capsules[index], components.get(key));
     checks += cost;
   }
+  const holders = [];
   const physBones = [...components].map(([key, members]) => {
     const [{ order, parent }] = members;
     const group = secondary.boneGroups[order];
-    const roots = new Set(members.map(({ root }) => root));
+    let root = nodes[members[0].root].name;
+    if (members.length > 1) {
+      root = `Spring ${holders.length + 1}`;
+      holders.push({ name: root, parent, bones: members.map((member) => member.root) });
+    }
     const stiffiness = Math.max(0, group.stiffiness ?? 1);
     const drag = Math.min(1, Math.max(0, group.dragForce ?? 0.4));
     const { x = 0, y = -1, z = 0 } = group.gravityDir ?? {};
     return {
-      root: nodes[parent].name,
-      ignore: nodes[parent].children.filter((child) => !roots.has(child) && !moved.has(child)).map((child) => nodes[child].name),
+      root,
       pull: stiffiness / (stiffiness + 4),
       momentum: (1 - drag) * 0.65,
       stiffness: drag * 0.5,
@@ -156,8 +184,12 @@ export function planSprings(model, weighted, limits) {
       endpoint: [0, 1, 2].map((axis) => members.reduce((sum, { tip }) => sum + tip[axis], 0) / members.length)
     };
   });
-  return { moved, links, physBones, physBoneColliders: [...usedColliders.keys()].map((index) => capsules[index]),
-    counts: { physBones: physBones.length, physBoneTransforms: transforms, physBoneColliders: usedColliders.size, physBoneChecks: checks } };
+  return { moved, links, holders, physBones, physBoneColliders: [...usedColliders.keys()].map((index) => {
+    const { node, position, radius, height, axis } = capsules[index];
+    return { node, position, radius, height, axis };
+  }),
+    counts: { physBones: physBones.length, physBoneTransforms: [...components.values()].reduce((sum, members) => sum + sizeOf(members), 0),
+      physBoneColliders: usedColliders.size, physBoneChecks: checks } };
 }
 
 // 並んだ球のコライダーを、1本のカプセルにまとめる。height は両端の半球を含む長さ
@@ -181,7 +213,8 @@ function fitCapsule(nodes, { node, colliders = [] }) {
     spread = Math.max(spread, Math.hypot(...gap.map((value, k) => value - axis[k] * along)));
   }
   const radius = Math.max(...points.map((point) => point.radius)) + spread / 2;
-  return { node: nodes[node].name, position, radius, height: half ? (half + radius) * 2 : 0, axis };
+  // thinnest: 細くするときの下限
+  return { bone: node, node: nodes[node].name, position, radius, thinnest: radius / 2, height: half ? (half + radius) * 2 : 0, axis };
 }
 
 // 頂点の列を持つ部品。joints は骨の番号、targets は表情などのモーフ（名前 → 位置の差）
@@ -724,7 +757,7 @@ export function addMaterial({ model }, { name, parts, blend, texture }) {
 
 // メッシュをすべて meshes（{ name, primitives: [{ material, parts }] }）に置き換える
 // hides: 部品を隠すモーフの名前 / layers: stackLayers の結果
-export function replaceMeshes({ model, append }, meshes, { inverse, bindings, moved, links, hides = new Set(), layers = new Map() }) {
+export function replaceMeshes({ model, append }, meshes, { inverse, bindings, moved, links, holders, hides = new Set(), layers = new Map() }) {
   const vrm = model.extensions.VRM;
   const accessor = (entry) => model.accessors.push(entry) - 1;
   const all = meshes.flatMap(({ primitives }) => primitives.flatMap(({ parts }) => parts));
@@ -788,6 +821,10 @@ export function replaceMeshes({ model, append }, meshes, { inverse, bindings, mo
   for (const { bone, parent, translation } of links) {
     model.nodes[bone].translation = translation;
     model.nodes[parent].children = [...(model.nodes[parent].children ?? []).filter((child) => !removed.has(child)), bone];
+  }
+  for (const { name, parent, bones: held } of holders) {
+    const holder = model.nodes.push({ name, translation: [0, 0, 0], children: held }) - 1;
+    model.nodes[parent].children = [...model.nodes[parent].children.filter((child) => !held.includes(child)), holder];
   }
   const built = meshes.map(({ name, primitives }) => {
     const morphs = [...new Set(primitives.flatMap(({ parts }) => parts.flatMap(({ targets }) => [...targets.keys()])))];

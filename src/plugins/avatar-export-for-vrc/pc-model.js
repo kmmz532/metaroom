@@ -40,7 +40,7 @@ export async function optimizeForPc(bytes, { dropped, switched, keep, bake, zone
   const { model } = vrm;
   const anchors = anchorsOf(model);
   const { parts: read, inverse, bindings } = readParts(model, vrm.readView, { skip: dropped, keep, bake });
-  const { moved, links, physBones, physBoneColliders, counts } = planSprings(model, weightedBones(read), PC_LIMITS);
+  const { moved, links, holders, physBones, physBoneColliders, counts } = planSprings(model, weightedBones(read), PC_LIMITS);
   const properties = model.extensions.VRM.materialProperties;
   const materials = new Set(read.map((part) => part.material));
   const nameOf = (material) => properties[material].name;
@@ -97,6 +97,6 @@ export async function optimizeForPc(bytes, { dropped, switched, keep, bake, zone
     }
     return { name, primitives: [...slots].map(([material, list]) => ({ material, parts: list })) };
   }).filter(({ primitives }) => primitives.length);
-  replaceMeshes(vrm, meshes, { inverse, bindings, moved, links, hides: new Set([...switched].map(hideShape)), layers });
+  replaceMeshes(vrm, meshes, { inverse, bindings, moved, links, holders, hides: new Set([...switched].map(hideShape)), layers });
   return { vrm: vrm.pack(), physBones, physBoneColliders, stats: { ...stats, triangles: countTriangles(parts) } };
 }

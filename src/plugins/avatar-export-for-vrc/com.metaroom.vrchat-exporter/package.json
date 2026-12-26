@@ -1,6 +1,6 @@
 {
   "name": "com.metaroom.vrchat-exporter",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "displayName": "Metaroom VRChat Exporter",
   "description": "Generates a VRChat-ready avatar directly in the current VCC Unity project and opens the SDK Builder.",
   "unity": "2022.3",

@@ -110,7 +110,7 @@ export async function optimizeForQuest(bytes, { dropped, switched, keep, bake, i
   const anchors = anchorsOf(model);
   const { parts: read, inverse, bindings } = readParts(model, vrm.readView, { skip: dropped, keep, bake });
   // 判定を行うコライダーは付けない
-  const { moved, links, physBones, physBoneColliders, counts } = planSprings(model, weightedBones(read),
+  const { moved, links, holders, physBones, physBoneColliders, counts } = planSprings(model, weightedBones(read),
     { ...QUEST_LIMITS, physBoneColliders: 0 });
   const source = moveWeights(read, moved);
   const properties = model.extensions.VRM.materialProperties;
@@ -142,6 +142,6 @@ export async function optimizeForQuest(bytes, { dropped, switched, keep, bake, i
     return members.length ? [{ parts: members,
       material: addMaterial(vrm, { name: blend ? 'Quest Transparent' : 'Quest Opaque', parts: members, blend, texture }) }] : [];
   });
-  replaceMeshes(vrm, [{ name: 'Body', primitives }], { inverse, bindings, moved, links });
+  replaceMeshes(vrm, [{ name: 'Body', primitives }], { inverse, bindings, moved, links, holders });
   return { vrm: vrm.pack(), physBones, physBoneColliders, stats: { ...stats, triangles: countTriangles(parts) } };
 }

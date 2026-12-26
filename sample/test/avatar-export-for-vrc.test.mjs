@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { createVrcFacePlan, createVrcGesturePlan, createVrcInput, createVrcPlan, resolveVrcGestureExpression, summarizeVrcFaceCapabilities } from '../../src/plugins/avatar-export-for-vrc/plan.js';
-import { rankOf } from '../../src/plugins/avatar-export-for-vrc/performance.js';
+import { planSprings } from '../../src/plugins/avatar-export-for-vrc/model-parts.js';
+import { RANK_LIMITS, rankOf } from '../../src/plugins/avatar-export-for-vrc/performance.js';
 import { QUEST_LIMITS } from '../../src/plugins/avatar-export-for-vrc/quest-model.js';
 import { customizationMorphs, visibleNodes } from '../../src/avatar/appearance-model.js';
 import sharp from 'sharp';
@@ -146,10 +147,19 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
       assert.ok(bone[key] >= 0 && bone[key] <= 1, `${bone.root} ${key} ${bone[key]}`);
     assert.ok(bone.radius > 0, bone.root);
     assert.equal(bone.endpoint.length, 3);
-    for (const name of [bone.root, ...bone.ignore])
-      assert.equal(exported.nodes.filter((node) => node.name === name).length, 1, name);
+    assert.equal(exported.nodes.filter((node) => node.name === bone.root).length, 1, bone.root);
     for (const index of bone.colliders)
       assert.ok(bundle.physBoneColliders[index], `${bone.root} collider ${index}`);
+  }
+  // A PhysBone simulates its root too: a body bone there would shake the whole avatar.
+  const human = new Set(exported.extensions.VRM.humanoid.humanBones.map(({ node }) => exported.nodes[node].name));
+  assert.deepEqual(bundle.physBones.filter(({ root }) => human.has(root)), []);
+  assert.equal(new Set(bundle.physBones.map(({ root }) => root)).size, bundle.physBones.length);
+  // A limb never collides on one side only.
+  for (const { colliders } of bundle.physBones) {
+    const names = colliders.map((index) => bundle.physBoneColliders[index].node);
+    for (const name of names.filter((entry) => /^(Left|Right)/.test(entry)))
+      assert.ok(names.includes(name.startsWith('Left') ? name.replace('Left', 'Right') : name.replace('Right', 'Left')), name);
   }
   // A row of spheres along a leg becomes one capsule.
   const leg = bundle.physBoneColliders.find(({ node }) => node === 'LeftUpperLeg');
@@ -192,14 +202,12 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
     return found[0];
   };
   let affected = 0;
-  for (const { root, ignore, endpoint, colliders } of quest.physBones) {
-    ignore.forEach(node);
+  for (const { root, endpoint, colliders } of quest.physBones) {
+    assert.ok(!human.has(root), root);
     assert.equal(endpoint.length, 3);
     assert.deepEqual(colliders, []);
     const count = ({ children = [] }) => 1 + children.reduce((sum, index) => sum + count(questModel.nodes[index]), 0);
-    const swinging = node(root).children.map((index) => questModel.nodes[index]).filter(({ name }) => !ignore.includes(name));
-    assert.ok(swinging.length > 0, root);
-    affected += 1 + swinging.reduce((sum, entry) => sum + count(entry), 0);
+    affected += count(node(root));
   }
   assert.ok(affected <= QUEST_LIMITS.physBoneTransforms, `quest affected transforms ${affected}`);
   // One skinned mesh with an opaque and a transparent material.
@@ -664,4 +672,20 @@ test('VRChat exporter only makes MToon skip the hidden parts', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   assert.match(source, /o\.pos = dot\(v\.normal, v\.normal\) < 0\.25 \? 0 : projectedVertex;/);
   assert.match(source, /SetupZoneMaterials\(root, data, folder\);\s+SetupMToonMaterials\(root, folder\);/);
+});
+
+test('a single spring strand swings from its own root and leaves the body bone alone', () => {
+  const model = {
+    nodes: [{ name: 'Hips', children: [1, 3] }, { name: 'Skirt', translation: [0, -0.1, 0.1], children: [2] },
+      { name: 'Skirt End', translation: [0, -0.1, 0] }, { name: 'Leg' }],
+    extensions: { VRM: { humanoid: { humanBones: [{ bone: 'hips', node: 0 }] }, secondaryAnimation: {
+      boneGroups: [{ bones: [1], hitRadius: 0.03, colliderGroups: [0] }],
+      colliderGroups: [{ node: 0, colliders: [{ offset: { x: 0, y: -0.2, z: 0 }, radius: 0.09 }] }]
+    } } }
+  };
+  const plan = planSprings(model, new Set([1, 2]), RANK_LIMITS.pc.Good);
+  assert.deepEqual(plan.holders, []);
+  assert.deepEqual(plan.physBones.map(({ root }) => root), ['Skirt']);
+  // The collider keeps clear of the resting strand, so the two never push each other at rest.
+  assert.ok(Math.abs(plan.physBoneColliders[0].radius - 0.07) < 1e-6);
 });

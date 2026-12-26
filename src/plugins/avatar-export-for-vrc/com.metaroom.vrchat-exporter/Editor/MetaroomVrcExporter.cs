@@ -41,7 +41,7 @@ namespace MetaRoom
         {
             public string root;
             public float pull, momentum, stiffness, gravity, gravityFalloff, radius;
-            public int[] colliders; public float[] endpoint; public string[] ignore;
+            public int[] colliders; public float[] endpoint;
         }
         [Serializable] private class PhysBoneCollider
         {
@@ -795,9 +795,15 @@ namespace MetaRoom
                 collider.globalCollision = VRCPhysBoneBase.AdvancedBool.False;
                 return (VRCPhysBoneColliderBase)collider;
             }).ToArray();
+            var animator = root.GetComponent<Animator>();
+            var humanBones = new HashSet<Transform>(Enumerable.Range(0, (int)HumanBodyBones.LastBone)
+                .Select(index => animator.GetBoneTransform((HumanBodyBones)index)).Where(bone => bone));
             foreach (var entry in data.physBones)
             {
                 var bone = Find(entry.root);
+                // A PhysBone also simulates its root bone, so a body bone here would shake the whole avatar.
+                if (humanBones.Contains(bone))
+                    throw new InvalidDataException("A PhysBone must not start at a Humanoid bone: " + entry.root);
                 var physBone = bone.gameObject.AddComponent<VRCPhysBone>();
                 physBone.rootTransform = bone;
                 physBone.integrationType = VRCPhysBoneBase.IntegrationType.Advanced;
@@ -822,9 +828,6 @@ namespace MetaRoom
                 if (entry.endpoint != null && entry.endpoint.Length == 3)
                     // Node translations are glTF (right-handed); UniVRM flips Z.
                     physBone.endpointPosition = new Vector3(entry.endpoint[0], entry.endpoint[1], -entry.endpoint[2]);
-                // A spring group is one component on the roots' parent;
-                // everything else under it is ignored.
-                physBone.ignoreTransforms = (entry.ignore ?? new string[0]).Select(Find).ToList();
             }
         }
 

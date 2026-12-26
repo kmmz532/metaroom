@@ -1,4 +1,4 @@
-// 標準アバターのズボンが、脚を曲げても裂けたりとがったりせず、肌がはみ出さないことを確かめる
+// 標準アバターのズボンと袴が、脚を曲げても裂けたりとがったりせず、肌がはみ出さないことを確かめる
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -40,11 +40,14 @@ async function load(id) {
       index: read(indices).flat()
     };
   };
-  return { mesh, hips: { Left: jointAt('LeftUpperLeg'), Right: jointAt('RightUpperLeg') } };
+  return { json, mesh, hips: { Left: jointAt('LeftUpperLeg'), Right: jointAt('RightUpperLeg') },
+    knees: { Left: jointAt('LeftLowerLeg'), Right: jointAt('RightLowerLeg') } };
 }
 
-// 脚を前へ left・right 度、外へ out 度動かしたときの頂点の位置
-function pose({ points, influences }, hips, [left, right, out]) {
+// 脚を前へ left・right 度、外へ out 度動かしたときの頂点の位置。膝は脚の上げ方に合わせて曲げる
+function pose({ points, influences }, { hips, knees }, [left, right, out]) {
+  const knee = (bend) => new THREE.Matrix4().makeRotationX((bend >= 88 ? -88 : bend > 45 ? -bend * 0.9 : bend > 0 ? -10 : -25) * THREE.MathUtils.DEG2RAD);
+  const bends = { Left: knee(left), Right: knee(right) };
   const turn = (bend, side) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(bend * THREE.MathUtils.DEG2RAD, 0, side * THREE.MathUtils.DEG2RAD));
   const turns = { Left: turn(left, out), Right: turn(right, -out) };
   return points.map((point, i) => {
@@ -52,6 +55,7 @@ function pose({ points, influences }, hips, [left, right, out]) {
     for (const [joint, weight] of influences[i]) {
       const side = /^(Left|Right)/.exec(joint)?.[1];
       const moved = point.clone();
+      if (/Lower|Foot|Toe/.test(joint)) moved.sub(knees[side]).applyMatrix4(bends[side]).add(knees[side]);
       if (side) moved.sub(hips[side]).applyMatrix4(turns[side]).add(hips[side]);
       result.addScaledVector(moved, weight);
     }
@@ -71,26 +75,44 @@ function enclosure(point, points, index) {
   return Math.abs(sum) / (4 * Math.PI);
 }
 
-for (const id of ['pixel', 'voxel', 'kernel', 'shell'])
-  test(`${id} のズボンは、脚を曲げても伸びすぎず、肌がはみ出さない`, async () => {
-    const { mesh, hips } = await load(id);
-    const shorts = mesh('Shorts');
-    const skins = ['Legs', 'Torso'].map(mesh);
-    for (const angles of [[0, 0, 0], [35, -14, 0], [60, 60, 18], [90, 90, 0], [125, 125, 0]]) {
-      const cloth = pose(shorts, hips, angles);
-      const stretch = [];
-      for (let i = 0; i < shorts.index.length; i++) {
-        const [a, b] = [shorts.index[i], shorts.index[i % 3 === 2 ? i - 2 : i + 1]];
-        const length = shorts.points[a].distanceTo(shorts.points[b]);
-        if (length > 0.004) stretch.push(cloth[a].distanceTo(cloth[b]) / length);
+const GARMENTS = [
+  { name: 'Shorts', skins: ['Legs', 'Torso'], from: 0.475, to: 0.69, stretch: 2.2 },
+  { name: 'Hakama Pants', skins: ['Legs'], from: 0.27, to: Infinity, stretch: 3 }
+];
+
+for (const id of ['pixel', 'voxel', 'kernel', 'shell']) {
+  for (const { name, skins: covered, from, to, stretch: limit } of GARMENTS)
+    test(`${id} の ${name} は、脚を曲げても伸びすぎず、肌がはみ出さない`, async () => {
+      const model = await load(id);
+      const garment = model.mesh(name);
+      const skins = covered.map(model.mesh);
+      for (const angles of [[0, 0, 0], [35, -14, 0], [60, 60, 18], [90, 90, 0], [125, 125, 0]]) {
+        const cloth = pose(garment, model, angles);
+        const stretch = [];
+        for (let i = 0; i < garment.index.length; i++) {
+          const [a, b] = [garment.index[i], garment.index[i % 3 === 2 ? i - 2 : i + 1]];
+          const length = garment.points[a].distanceTo(garment.points[b]);
+          if (length > 0.004) stretch.push(cloth[a].distanceTo(cloth[b]) / length);
+        }
+        stretch.sort((a, b) => a - b);
+        const most = stretch[Math.floor(stretch.length * 0.99)];
+        assert.ok(most < limit, `${angles}: 布が ${most.toFixed(1)} 倍に伸びる`);
+        for (const skin of skins) {
+          const outside = pose(skin, model, angles).filter((point, i) =>
+            skin.points[i].y > from && skin.points[i].y < to && enclosure(point, cloth, garment.index) < 0.35);
+          assert.equal(outside.length, 0, `${angles}: 肌がはみ出す`);
+        }
       }
-      stretch.sort((a, b) => a - b);
-      const most = stretch[Math.floor(stretch.length * 0.99)];
-      assert.ok(most < 2.2, `${angles}: 布が ${most.toFixed(1)} 倍に伸びる`);
-      for (const skin of skins) {
-        const outside = pose(skin, hips, angles).filter((point, i) =>
-          skin.points[i].y > 0.475 && skin.points[i].y < 0.69 && enclosure(point, cloth, shorts.index) < 0.35);
-        assert.equal(outside.length, 0, `${angles}: 肌がはみ出す`);
-      }
-    }
+    });
+
+  test(`${id} の袴ズボンはスカートの揺れに引かれず、後ろ髪は背中と両腕に当たる`, async () => {
+    const { json, mesh } = await load(id);
+    const pulled = mesh('Hakama Pants').influences.flat().filter(([joint]) => joint.startsWith('Skirt'));
+    assert.equal(pulled.length, 0);
+    const { boneGroups, colliderGroups } = json.extensions.VRM.secondaryAnimation;
+    const hair = boneGroups.find(({ comment }) => comment.startsWith('Hair (Back'));
+    const nodes = new Set(hair.colliderGroups.map((index) => json.nodes[colliderGroups[index].node].name));
+    for (const name of ['Chest', 'Spine', 'Hips', 'LeftUpperArm', 'RightUpperArm', 'LeftLowerArm', 'RightLowerArm'])
+      assert.ok(nodes.has(name), name);
   });
+}
