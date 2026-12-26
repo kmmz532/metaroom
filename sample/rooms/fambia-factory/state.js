@@ -187,7 +187,29 @@ export function tickFactoryMachines(state, dt) {
     machine.remaining = Math.max(0, machine.remaining - dt);
     if (machine.remaining > 0) continue;
     const recipe = recipeFor(state, machine.currentRecipe);
-    for (const output of recipe.outputs) machine.outputs[output.item] = (machine.outputs[output.item] ?? 0) + output.amount;
+    const outputTotals = new Map();
+    let canCommitOutputs = true;
+    for (const output of recipe.outputs) {
+      const total = (outputTotals.get(output.item) ?? 0) + output.amount;
+      if (!Number.isSafeInteger(total)) {
+        canCommitOutputs = false;
+        break;
+      }
+      outputTotals.set(output.item, total);
+    }
+    if (canCommitOutputs) for (const [item, amount] of outputTotals) {
+      const current = machine.outputs[item] ?? 0;
+      if (!Number.isSafeInteger(current) || !Number.isSafeInteger(current + amount)) {
+        canCommitOutputs = false;
+        break;
+      }
+    }
+    // Keep the completed recipe pending until its output buffer can accept every item.
+    if (!canCommitOutputs) {
+      machine.remaining = Number.EPSILON;
+      continue;
+    }
+    for (const [item, amount] of outputTotals) machine.outputs[item] = (machine.outputs[item] ?? 0) + amount;
     if (machineId === 'furnace') completed.ingotReady = true;
     if (machineId === 'press') completed.plateReady = true;
   }
