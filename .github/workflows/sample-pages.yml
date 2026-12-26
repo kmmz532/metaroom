@@ -91,6 +91,13 @@ jobs:
           path: .test-cache/hotel
           key: test-result-v1-${{ steps.test-keys.outputs.hotel }}
       - run: npm run sample:build
+      # 起動しない版を公開しないよう、成果物をアップロードする前に確認する
+      - name: Verify the sample starts in Chrome
+        timeout-minutes: 8
+        run: npm run sample:verify
+        env:
+          # GPUがないため、ソフトウェアで描画する
+          CHROME_FLAGS: --use-angle=swiftshader --enable-unsafe-swiftshader
       - name: Verify emitted sample integrity manifest
         run: |
           node --input-type=module <<'JS'

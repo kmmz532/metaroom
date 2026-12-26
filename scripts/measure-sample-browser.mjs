@@ -7,13 +7,11 @@
 //     --shots=フォルダー        場所ごとに、測った後の画面を PNG で保存する
 // 視点を一定の速さで1周させる。端末の負荷を抑えるため、既定ではアバターを読み込まず、1画面だけを開く。
 // Chromeの場所は環境変数 CHROME で変更できる。
-import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { preview } from 'vite';
 import { PROTOCOL_VERSION } from '../src/multiplayer/state-codec.js';
+import { ROOMS, wait, withSample } from './sample-browser.mjs';
 
 const { values: options, positionals } = parseArgs({
   allowPositionals: true,
@@ -24,14 +22,10 @@ if (!Number.isInteger(guests) || guests < 0 || guests > 7) throw new Error('--gu
 const showAvatar = options.avatar || guests > 0;
 const outDir = resolve(positionals[0] ?? 'dist-sample');
 const seconds = Number(positionals[1]) || 5;
-const chrome = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-// 場所を移るメニューの並び
-const ROOMS = ['garden', 'room', 'ai-test-room', 'code-lab', 'fambia-factory', 'night-hotel', 'which-shoji'];
 const PLACES = ['garden', 'fountain', ...ROOMS.slice(1)];
 const places = options.places?.split(',') ?? PLACES;
 for (const place of places) if (!PLACES.includes(place)) throw new Error(`場所がありません: ${place}（${PLACES.join('、')}）`);
 if (options.shots) await mkdir(options.shots, { recursive: true });
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // 参加者を再現するときは、PeerJS（ビルドでは bundler-*.js）の代わりを返す
 const simulatedPeer = {
@@ -44,59 +38,7 @@ const simulatedPeer = {
     });
   }
 };
-const server = await preview({ configFile: false, plugins: guests ? [simulatedPeer] : [], build: { outDir }, preview: { host: 'localhost', port: 0 } });
-const url = `http://localhost:${server.httpServer.address().port}/?debug${showAvatar ? '' : '&noavatar'}`;
-const profile = await mkdtemp(join(tmpdir(), 'metaroom-measure-'));
-const browser = spawn(chrome, [
-  '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=960,540',
-  '--no-first-run', '--mute-audio', 'about:blank'
-], { stdio: ['ignore', 'ignore', 'pipe'] });
-let socket;
-try {
-  const endpoint = await new Promise((done, fail) => {
-    let text = '';
-    browser.once('error', fail);
-    browser.once('exit', () => fail(new Error('Chromeが終了しました')));
-    browser.stderr.on('data', (chunk) => {
-      text += chunk;
-      const found = /DevTools listening on (ws:\S+)/.exec(text);
-      if (found) done(found[1]);
-    });
-  });
-  const targets = await (await fetch(`http://${new URL(endpoint).host}/json`)).json();
-  socket = new WebSocket(targets.find((target) => target.type === 'page').webSocketDebuggerUrl);
-  await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
-  const calls = new Map();
-  const errors = [];
-  let id = 0;
-  socket.onmessage = ({ data }) => {
-    const message = JSON.parse(data);
-    if (message.method === 'Runtime.exceptionThrown')
-      errors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
-    calls.get(message.id)?.(message);
-    calls.delete(message.id);
-  };
-  const send = (method, params = {}) => new Promise((done, fail) => {
-    calls.set(++id, ({ result, error }) => (error ? fail(new Error(error.message)) : done(result)));
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-  const evaluate = async (fn, ...args) => {
-    const { result, exceptionDetails } = await send('Runtime.evaluate', {
-      expression: `(${fn})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true
-    });
-    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
-    return result.value;
-  };
-  const until = async (label, fn, ...args) => {
-    for (let i = 0; i < 200; i++, await wait(100)) if (await evaluate(fn, ...args)) return;
-    throw new Error(`${label} を待つ間に時間切れになりました\n${errors.join('\n')}`);
-  };
-
-  await send('Runtime.enable');
-  await send('Page.enable');
-  await send('Page.navigate', { url });
-  await until('起動', () => Boolean(globalThis.metaroomSample?.player) &&
-    Object.values(globalThis.metaroomSample.performance.data().places).some((place) => place.calls?.max > 0));
+await withSample({ outDir, query: `debug${showAvatar ? '' : '&noavatar'}`, plugins: guests ? [simulatedPeer] : [] }, async ({ send, evaluate, until, goTo, errors }) => {
   const start = await evaluate(() => {
     const { renderer } = globalThis.metaroomSample;
     const gl = renderer.getContext();
@@ -132,11 +74,7 @@ try {
     await until('参加者のアバターの表示', (count) => globalThis.readyGuests === count, guests);
   }
   for (const place of places) {
-    await evaluate((index) => {
-      const { host } = globalThis.metaroomSample;
-      const [menu] = host.hooks.applyFilters('menu:items', [{ icon: 'video' }]);
-      menu.children()[index].run();
-    }, ROOMS.indexOf(place === 'fountain' ? 'garden' : place));
+    await goTo(place === 'fountain' ? 'garden' : place);
     if (place === 'fountain') {
       await wait(1000);
       await evaluate(() => {
@@ -194,13 +132,4 @@ try {
     console.error(`\nページのエラー ${errors.length}件\n${errors.join('\n')}`);
     process.exitCode = 1;
   }
-} finally {
-  socket?.close();
-  if (browser.exitCode === null) {
-    const closed = new Promise((done) => browser.once('exit', done));
-    browser.kill();
-    await closed;
-  }
-  await server.close();
-  await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch((error) => console.warn(error.message));
-}
+});
