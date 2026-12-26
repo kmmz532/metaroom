@@ -39,6 +39,10 @@ JSは2種類ある。公開API・CSS（`metaroom.min.css` 共通）は同じで�
 - グローバル `Metaroom` に、通常の入口 `src/index.js` の公開API
   （`createMetaroom`、`createPlayer`、プラグインホストなど）が入る
 - 加えて `Metaroom.THREE`、`Metaroom.createScreen`、`Metaroom.createHologram` を同梱する
+- `Metaroom.AvatarExpressions` は、`createPlayer` と同じ表情状態を参照する公開API。
+  Script版とES Modulesのプラグインを併用するときは、この共有APIを使い、
+  `@metaroom/avatar/avatar-expression-state.js` を別途読み込まないこと
+  （別々に読み込むと表情状態が分離する）。
 - アバター読み込み（`createAvatarLoader`）も入っている。
   デフォルトアバター一覧は本体に含めず、別タグで任意に読み込む（下の「アバター」）
 - CSS を読み込まないと topbar などの標準HUDは素の見た目になる。CSS には
