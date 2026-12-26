@@ -201,7 +201,7 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       clock.visible = false;
       link.visible = false;
       pads.forEach(pad => pad.material.emissive.setHex(0));
-      showStatus(phase === 'replay' || phase === 'won' ? 'PAUSED' : 'READY');
+      showStatus(phase === 'won' ? 'SOLVED' : phase === 'replay' ? 'PAUSED' : 'READY');
       return;
     }
     ghost.visible = phase === 'replay' || phase === 'won';
