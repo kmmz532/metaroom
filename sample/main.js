@@ -235,7 +235,7 @@ const mp = host.plugins.get('multiplayer');
 const balls = () => ['ball', 'garden-ball-2'].map((id) => host.plugins.get(id)).filter(Boolean);
 host.use(aiCompanion({ avatars, seats: roomSeats, balls }));
 // Register AI-test-room game adapters after ai-companion defines its ai-game registry.
-aiTestSeats = installAiTestRoom(app, gardenGroup, () => autoPortal, me);
+aiTestSeats = installAiTestRoom(app, gardenGroup, () => autoPortal, me, avatars);
 installCodeLabRoom(app, host.registries.of('room').get(AI_TEST_ROOM).group, () => autoPortal, me);
 garden.installPlay({ player: me });
 host.use(nightHotel({

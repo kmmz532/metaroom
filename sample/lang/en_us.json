@@ -736,5 +736,14 @@
   "sample.aiTest.newYearTree.wish.5": "Great luck streak",
   "sample.aiTest.newYearTree.music": "Jingle Bells",
   "sample.aiTest.newYearTree.musicPlay": "Play the song",
-  "sample.aiTest.newYearTree.musicStop": "Stop the song"
+  "sample.aiTest.newYearTree.musicStop": "Stop the song",
+  "sample.aiTest.npc.name": "Guide NPC",
+  "sample.aiTest.npc.title": "Choose NPC avatar",
+  "sample.aiTest.npc.hint": "The NPC appears only when you are nearby.",
+  "sample.aiTest.npc.current": "Current: {name}",
+  "sample.aiTest.npc.loading": "Loading: {name}",
+  "sample.aiTest.npc.requesting": "Asking the host to change to: {name}",
+  "sample.aiTest.npc.syncing": "Syncing the host's selection…",
+  "sample.aiTest.npc.loadFailed": "Could not load this avatar. Please choose again.",
+  "sample.aiTest.npc.noModels": "No selectable avatars are available."
 }

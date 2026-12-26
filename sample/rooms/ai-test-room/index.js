@@ -25,6 +25,7 @@ import { installNetworkLab } from './network-lab.js';
 import { installNetworkCampus } from './network-campus.js';
 import { createGalleryCredits, installGallerySigns } from './gallery-signs.js';
 import { createSharedExhibits } from './shared-exhibits.js';
+import { installAiRoomNpc } from './npc.js';
 
 export const AI_TEST_ROOM = 'ai-test-room';
 export const AI_TEST_ORIGIN = { x: 80, z: -40 };
@@ -35,8 +36,8 @@ export const AI_TEST_BOUNDS = {
   minZ: AI_TEST_ORIGIN.z - 70, maxZ: AI_TEST_ORIGIN.z + 6
 };
 
-export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = null) {
-  const { host, scene, hooks, t } = app;
+export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = null, avatarModels = []) {
+  const { host, scene, hooks, t, renderer, camera, invalidate, showToast } = app;
   const text = (key, values) => t('sample.aiTest.' + key, values);
   // An exhibit the visitor can operate. describe() returns the target, reach, name, verb and run.
   const exhibit = (id, describe) => host.registries.register('interactable', id, {
@@ -245,6 +246,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installCasino(casinoContext);
   installShadowRelay(context);
   installGallerySigns(context);
+  installAiRoomNpc({ ...context, roomId: AI_TEST_ROOM, renderer, camera, invalidate, showToast, avatarModels });
   // Threshold echoes: walking through the learning wing leaves a fading light
   // in the architectural lintels. Local artwork, not shared gameplay state.
   const echoLamps = [];

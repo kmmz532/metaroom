@@ -5,6 +5,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_ROOM, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { ROOMS, roomPoint, buildLayout } from '../rooms/ai-test-room/layout.js';
+import { isNpcWithinRange } from '../rooms/ai-test-room/npc.js';
 import { createCodeLabRuntime, evaluateCodeLabChallenge, getCodeLabErrorLine, getCodeLabCompletions, getCodeLabSignatureHelp, highlightCodeLabSyntax, applyCodeLabEditorKey } from '../rooms/ai-test-room/code-lab.js';
 import { createHooks } from '../../src/plugins.js';
 import { createScreen } from '../../test/support/entity-room.mjs';
@@ -16,6 +17,14 @@ const context2d = () => new Proxy({}, {
   get: (_, key) => (key === 'createRadialGradient' || key === 'createLinearGradient' ? () => ({ addColorStop() {} })
     : key === 'getImageData' || key === 'createImageData' ? () => ({ data: new Uint8ClampedArray(512 * 512 * 4) }) : () => {}),
   set: () => true
+});
+
+test('AI room NPC visibility is limited by distance and floor height', () => {
+  const npc = { x: 24, y: 0, z: -24 };
+  assert.equal(isNpcWithinRange({ x: 32, y: 0, z: -24 }, npc), true);
+  assert.equal(isNpcWithinRange({ x: 33.1, y: 0, z: -24 }, npc), false);
+  assert.equal(isNpcWithinRange({ x: 24, y: 3.1, z: -24 }, npc), false);
+  assert.equal(isNpcWithinRange(null, npc), false);
 });
 
 test('AI test room extends the existing two columns with rooms I-L', () => {

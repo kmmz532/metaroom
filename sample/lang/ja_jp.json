@@ -736,5 +736,14 @@
   "sample.aiTest.newYearTree.wish.5": "大吉連発",
   "sample.aiTest.newYearTree.music": "ジングルベル",
   "sample.aiTest.newYearTree.musicPlay": "曲を流す",
-  "sample.aiTest.newYearTree.musicStop": "曲を止める"
+  "sample.aiTest.newYearTree.musicStop": "曲を止める",
+  "sample.aiTest.npc.name": "案内NPC",
+  "sample.aiTest.npc.title": "NPCアバター選択",
+  "sample.aiTest.npc.hint": "近くにいる間だけNPCが表示されます。",
+  "sample.aiTest.npc.current": "表示中：{name}",
+  "sample.aiTest.npc.loading": "読み込み中：{name}",
+  "sample.aiTest.npc.requesting": "ホストに変更を依頼中：{name}",
+  "sample.aiTest.npc.syncing": "ホストの選択を同期中…",
+  "sample.aiTest.npc.loadFailed": "アバターを読み込めませんでした。もう一度選択してください。",
+  "sample.aiTest.npc.noModels": "選択できるアバターがありません。"
 }
