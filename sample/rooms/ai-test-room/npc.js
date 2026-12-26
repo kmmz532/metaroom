@@ -262,6 +262,7 @@ export function installAiRoomNpc({
     };
     const scopedAvatar = {
       name: text('npc.name'),
+      root: targetRef.root || targetRef.actor,
       get customization() {
         return ref === targetRef && targetRef.customization === original ? editor : null;
       }
