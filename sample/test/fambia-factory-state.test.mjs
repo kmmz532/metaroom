@@ -11,6 +11,7 @@ import {
   startPressing,
   startSmelting,
   tickFactoryMachines,
+  transferMachineOutput,
   addMachineInput,
   startMachineRecipe,
   collectMachineOutputs,
@@ -360,4 +361,31 @@ test('conveyor loading rejects corrupted inventory counts without consuming them
   state.inventory['raw-ore'] = Number.MAX_SAFE_INTEGER + 1;
   assert.equal(loadOreOntoConveyor(state, 0), false);
   assert.equal(state.inventory['raw-ore'], Number.MAX_SAFE_INTEGER + 1);
+});
+
+
+test('completed machine outputs can feed a compatible downstream machine directly', () => {
+  const state = createFactoryState();
+  state.furnace.outputs['metal-ingot'] = 1;
+
+  assert.equal(transferMachineOutput(state, 'furnace', 'press', 'metal-ingot'), true);
+  assert.equal(state.furnace.outputs['metal-ingot'], 0);
+  assert.equal(state.press.inputs['metal-ingot'], 1);
+  assert.equal(state.inventory['metal-ingot'], 0);
+  assert.equal(getMachineRecipeStatus(state, 'press', 'press-plate').canStart, true);
+  assert.equal(startPressing(state), true);
+});
+
+test('machine output transfer rejects incompatible or overflowing transfers atomically', () => {
+  const state = createFactoryState();
+  state.furnace.outputs['raw-ore'] = 1;
+  state.press.inputs['metal-ingot'] = Number.MAX_SAFE_INTEGER;
+
+  assert.equal(transferMachineOutput(state, 'furnace', 'press', 'raw-ore'), false);
+  state.furnace.outputs['metal-ingot'] = 1;
+  assert.equal(transferMachineOutput(state, 'furnace', 'press', 'metal-ingot'), false);
+  assert.equal(state.furnace.outputs['metal-ingot'], 1);
+  assert.equal(state.press.inputs['metal-ingot'], Number.MAX_SAFE_INTEGER);
+  assert.equal(transferMachineOutput(state, 'press', 'press', 'metal-ingot'), false);
+  assert.equal(transferMachineOutput(state, 'missing', 'press', 'metal-ingot'), false);
 });
