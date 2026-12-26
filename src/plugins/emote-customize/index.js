@@ -9,7 +9,6 @@ import { openEmoteDialog } from './dialog.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 import { decodeMotion, emptyMotion, motionDefinition } from './motion.js';
-import './style.css';
 
 export const lang = { ja_jp, en_us };
 
