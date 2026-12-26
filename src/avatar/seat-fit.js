@@ -65,12 +65,12 @@ function contactPoints(rig, root) {
   return points;
 }
 
-// 腰を置く位置 { lift, inset } を返す。lift は座面から股関節までの高さ（m）、inset は股関節から座面の前端までの距離（m）。
+// 腰を置く位置 { lift, inset, measured } を返す。measured は、体の形から求めたら true、見積もりなら false。lift は座面から股関節までの高さ（m）、inset は股関節から座面の前端までの距離（m）。
 // 太ももが下へ傾くときは、太ももが前端に当たって尻が浮くことのないよう、浅く腰掛ける位置を選ぶ。
 //   height: 床から座面までの高さ（m） / reach: 座面の前端までの距離の上限（m）。前端がなければ省略する
 export function seatFit({ rig, root, hipY, height, reach = Infinity }) {
   const deepest = Math.min(reach, Math.max(0.04, hipY * 0.28)); // 膝が前端より先に出る距離
-  const guess = { lift: Math.max(0.035, hipY * 0.09), inset: deepest };
+  const guess = { lift: Math.max(0.035, hipY * 0.09), inset: deepest, measured: false };
   const points = rig && root ? contactPoints(rig, root) : [];
   if (!points.length) return guess;
   // 太ももの角度が hip のとき、前端より内側で最も低い点の、股関節からの深さ
@@ -91,5 +91,5 @@ export function seatFit({ rig, root, hipY, height, reach = Infinity }) {
     while (inset !== Infinity && inset > shallowest && depth(hip, inset) > flat + FLOAT) inset = Math.max(shallowest, inset - 0.01);
     lift = THREE.MathUtils.clamp(depth(hip, inset) - SOFT, 0.035, hipY * MOST);
   }
-  return { lift, inset: Math.min(inset, deepest) };
+  return { lift, inset: Math.min(inset, deepest), measured: true };
 }

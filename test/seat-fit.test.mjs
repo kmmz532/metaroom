@@ -170,3 +170,25 @@ test('クッションの膨らみの分も含めて座る', () => {
   const { actor, seat } = room();
   assert.ok(Math.abs(measureSeatShape({ ...seat, seatY: 0.42 }, actor).rise - 0.03) < 1e-6);
 });
+
+test('アバターの準備が終わる前に座っても、測れるようになったら座る高さを直す', () => {
+  const { actor, seat } = room();
+  const body = skinnedLegs(0.08);
+  const mesh = body.root.children.find((child) => child.isSkinnedMesh);
+  mesh.visible = false;
+  const sitting = createSitting({
+    actor, seats: () => [seat], hipY: () => 0.7, body: () => body,
+    movement: { jumping: () => false, isProne: () => false, resolveCollisions: (pos) => { pos.x += 0.1; }, advanceGait: () => {} }
+  });
+  const run = () => { for (let t = 0; t < 4; t += 1 / 60) sitting.update(1 / 60, false); };
+  actor.position.set(0, 0, 0.6);
+  sitting.sitDown(seat);
+  run();
+  const early = actor.position.y;
+  const { x } = sitting.state.front;
+  mesh.visible = true;
+  run();
+  assert.equal(sitting.state.phase, 'seated');
+  assert.ok(actor.position.y > early + 0.01, `${early} → ${actor.position.y}`);
+  assert.equal(sitting.state.front.x, x, '立つ位置は、当たり判定で避けた位置のままにする');
+});

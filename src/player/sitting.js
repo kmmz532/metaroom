@@ -62,6 +62,7 @@ export function createSitting({
 }) {
   const sitState = state;
   let occupiedNoticeShown = false;
+  let fitted = null; // 体に合わせて求めた腰の位置 { rig, hip, lift, inset, measured }
 
   function nearestSeat() {
     let best = null;
@@ -117,14 +118,27 @@ export function createSitting({
     sitState.front.set(0, actor.position.y, 0);
     const { edge, rise = 0 } = measureSeatShape(seat, actor);
     sitState.frontEdge = seat.frontEdgeDistance ?? edge;
-    // 股関節を座面中心より少し背もたれ寄りに置く。奥行きのある座面では、膝が前端より先に出る位置まで前へ寄せる
-    const reach = (sitState.frontEdge ?? Infinity) + SEAT_BACK;
-    const { lift, inset } = seatFit({ ...body(), hipY: hipY(), height: seat.seatY + rise - actor.position.y, reach });
-    sitState.seatBack = Math.min(SEAT_BACK, inset - (sitState.frontEdge ?? 0));
-    sitState.hipRise = rise + lift;
+    sitState.seatRise = rise;
+    fitted = null;
     refreshSeatTargets(true);
     // 机の下に入り込まないよう、振り向く位置は当たり判定の外に置く
     movement.resolveCollisions(sitState.front, actor.position.y);
+  }
+  // 体の形に合わせて腰の位置を決める。変わったら true を返す。
+  // アバターの準備が終わる前に座った場合は測れるまで繰り返し、座っている間にアバターが変わった場合は測り直す
+  function fitBody() {
+    const worn = body(), hip = hipY();
+    if (fitted?.measured && fitted.rig === worn?.rig && fitted.hip === hip) return false;
+    const { seat, frontEdge, seatRise } = sitState;
+    // 股関節を座面中心より少し背もたれ寄りに置く。奥行きのある座面では、膝が前端より先に出る位置まで前へ寄せる
+    const { lift, inset, measured } = seatFit({
+      ...worn, hipY: hip, height: seat.seatY + seatRise - sitState.front.y, reach: (frontEdge ?? Infinity) + SEAT_BACK
+    });
+    const changed = !fitted || fitted.lift !== lift || fitted.inset !== inset || fitted.hip !== hip;
+    fitted = { rig: worn?.rig, hip, lift, inset, measured };
+    sitState.seatBack = Math.min(SEAT_BACK, inset - (frontEdge ?? 0));
+    sitState.hipRise = seatRise + lift;
+    return changed;
   }
   // 座席の現在位置から、立つ位置（front）と座る位置（seatPos）を読み直す。
   // 座席が動くオブジェクトに取り付けられている（attachSeat）場合や、
@@ -135,13 +149,16 @@ export function createSitting({
     if (!seat || seat.floor) return;
     const now = { x: seat.x, wz: seat.wz, seatY: seat.seatY, faceYaw: seat.faceYaw };
     const prev = sitState.seatSnapshot;
-    if (!force && prev && prev.x === now.x && prev.wz === now.wz &&
-        prev.seatY === now.seatY && prev.faceYaw === now.faceYaw) return;
-    if (prev) sitState.front.y += now.seatY - prev.seatY;
-    sitState.seatSnapshot = now;
-    const front = seatFront(seat);
-    sitState.front.x = front.x;
-    sitState.front.z = front.z;
+    const moved = force || !prev || prev.x !== now.x || prev.wz !== now.wz ||
+      prev.seatY !== now.seatY || prev.faceYaw !== now.faceYaw;
+    if (moved) {
+      if (prev) sitState.front.y += now.seatY - prev.seatY;
+      sitState.seatSnapshot = now;
+      const front = seatFront(seat);
+      sitState.front.x = front.x;
+      sitState.front.z = front.z;
+    }
+    if (!fitBody() && !moved) return;
     sitState.seatPos.set(
       seat.x - Math.sin(seat.faceYaw) * sitState.seatBack,
       seat.seatY + sitState.hipRise - hipY(),
