@@ -67,6 +67,12 @@ export class Component {
       throw new Error(`${this.constructor.name} はすでに別の物に付いています`);
     this.#object = object;
   }
+  // EntityWorld の登録処理が失敗した場合だけ、直前の関連付けを戻す。
+  detach(object) {
+    if (this.#object !== object) return false;
+    this.#object = null;
+    return true;
+  }
 }
 
 export class EntityObject extends WorldObject {
@@ -124,10 +130,23 @@ export class EntityObject extends WorldObject {
   refuse(reason) { return new Refusal(reason); }
   // World に置く・外す。EntityWorld が呼ぶ
   attach(world, id) {
-    if (world && this.#world) throw new Error(`${this.constructor.name} はすでに置かれています`);
+    if (!world) {
+      this.#world = null;
+      this.id = null;
+      this.deactivate();
+      return;
+    }
+    if (this.#world) throw new Error(`${this.constructor.name} はすでに置かれています`);
+    if (this.phase !== 'placing')
+      throw new Error(`Cannot attach object ${this.id} in phase ${this.phase}`);
     this.#world = world;
-    this.id = world ? id : null;
-    if (world) this.activate();
-    else this.deactivate();
+    this.id = id;
+    try {
+      this.activate();
+    } catch (error) {
+      this.#world = null;
+      this.id = null;
+      throw error;
+    }
   }
 }
