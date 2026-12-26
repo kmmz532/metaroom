@@ -12,24 +12,32 @@ const MAX_SEAT_HEIGHT = 1.1; // 物の底から座面までの上限（m）。�
 const BACK_HEIGHTS = [0.14, 0.22, 0.32, 0.44, 0.56]; // 座面からこの高さに面があるかを、四方へ調べる
 const BACK_REACH = 0.75;
 
-// root の中で、中心から radius 以内に掛かる表示中のメッシュ。アバターと skip は除く。
-// 組み立て中の部屋はまだ非表示のため、root と skip の親は、非表示でも調べる
-export function nearbyMeshes(root, center, radius, skip = null) {
+// root の中の表示中のメッシュと、それを囲む球。アバターは除く。
+// 組み立て中の部屋はまだ非表示のため、opened の物は非表示でも中を調べる
+function listMeshes(root, opened) {
   const found = [];
-  const sphere = new THREE.Sphere();
-  const opened = new Set([root]);
-  for (let parent = skip?.parent; parent; parent = parent.parent) opened.add(parent);
   (function collect(object) {
-    if (object === skip || (!object.visible && !opened.has(object))) return;
+    if (!object.visible && !opened.has(object)) return;
     if (object.isMesh && !object.isSkinnedMesh && object.geometry?.attributes?.position) {
-      if (!object.geometry.boundingSphere) object.geometry.computeBoundingSphere();
-      if (object.isInstancedMesh || object.isBatchedMesh ||
-        sphere.copy(object.geometry.boundingSphere).applyMatrix4(object.matrixWorld).distanceToPoint(center) < radius)
-        found.push(object);
+      // 複製をまとめた物は、個々の位置を含めて囲む
+      const owner = object.isInstancedMesh || object.isBatchedMesh ? object : object.geometry;
+      if (!owner.boundingSphere) owner.computeBoundingSphere();
+      found.push({ mesh: object, sphere: owner.boundingSphere.clone().applyMatrix4(object.matrixWorld) });
     }
     for (const child of object.children) collect(child);
   })(root);
   return found;
+}
+
+// root の中で、中心から radius 以内に掛かる表示中のメッシュ。skip とその中は除く
+export function nearbyMeshes(root, center, radius, skip = null) {
+  return listMeshes(root, new Set([root])).filter(({ mesh, sphere }) =>
+    sphere.distanceToPoint(center) < radius && !isInside(mesh, skip)).map(({ mesh }) => mesh);
+}
+
+function isInside(object, parent) {
+  for (let at = parent && object; at; at = at.parent) if (at === parent) return true;
+  return false;
 }
 
 // 当たった面の、ワールド座標での法線
@@ -101,18 +109,24 @@ export function attachToWall(objects, { root, keepYaw = false, reach = WALL_REAC
   const list = Array.isArray(objects) ? objects : [objects];
   const missed = [];
   const ray = new THREE.Raycaster();
-  let updated = null;
+  const listed = new Map(); // 探す範囲 → その中のメッシュ
   for (const object of list) {
     let top = root ?? object;
     if (!root) while (top.parent) top = top.parent;
-    if (top !== updated) top.updateWorldMatrix(true, true);
-    updated = top;
+    if (!listed.has(top)) {
+      top.updateWorldMatrix(true, true);
+      const opened = new Set([top]);
+      for (const each of list) for (let parent = each.parent; parent; parent = parent.parent) opened.add(parent);
+      listed.set(top, listMeshes(top, opened));
+    }
     const vertices = verticesOf(object, object.matrixWorld.clone().invert());
     const box = new THREE.Box3().setFromArray(vertices.length ? vertices : [0, 0, 0]);
     const at = new THREE.Vector3().setFromMatrixPosition(object.matrixWorld);
     const scale = new THREE.Vector3().setFromMatrixScale(object.matrixWorld);
     const size = box.getSize(new THREE.Vector3()).multiply(scale);
-    const meshes = nearbyMeshes(top, at, reach * 2 + size.length(), object);
+    const half = size.length() / 2;
+    const meshes = listed.get(top).filter(({ mesh, sphere }) =>
+      sphere.distanceToPoint(at) < reach + half && !isInside(mesh, object)).map(({ mesh }) => mesh);
 
     // 正面 yaw の物の背後にある面。位置が壁の中にずれていても見つかるよう、手前から奥へ調べる。
     // offset は現在の位置から正面方向への、面までの距離

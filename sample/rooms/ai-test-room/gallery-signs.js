@@ -1,13 +1,25 @@
 import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
-import { attachToWall } from 'metaroom/world/shape-probe.js';
+import { attachToWall, nearbyMeshes } from 'metaroom/world/shape-probe.js';
 import * as THREE from 'three';
 import { ROOMS, ROOM_SIZE, roomPoint } from './layout.js';
 
-// 銘板と看板は、おおよその位置と向きで置いて plaques に加える。全展示を置いた後に mountPlaques が表面へ付ける
-export function mountPlaques(plaques, root) {
+// 銘板と看板は、おおよその位置と向きで置いて plaques に加える。全展示を置いた後に mountPlaques が表面へ付ける。
+// 付ける面がなければ、下の面まで支柱を立てる
+export function mountPlaques(plaques, root, postMaterial) {
   const missed = attachToWall(plaques, { root, keepYaw: true, reach: 0.4 });
-  if (missed.length)
-    console.warn(`付ける面が見つからない銘板: ${missed.map(({ position }) => `[${position.toArray().map((v) => v.toFixed(2))}]`).join(' ')}`);
+  const ray = new THREE.Raycaster();
+  const down = new THREE.Vector3(0, -1, 0);
+  for (const plaque of missed) {
+    const back = plaque.localToWorld(new THREE.Vector3(0, 0, -0.035));
+    ray.set(back, down);
+    const [ground] = ray.intersectObjects(nearbyMeshes(root, back, 3, plaque), false);
+    if (!ground) continue;
+    const height = ground.distance + 0.05;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, height, 0.03), postMaterial);
+    post.position.set(back.x, back.y + 0.05 - height / 2, back.z);
+    post.rotation.y = plaque.rotation.y;
+    root.attach(post);
+  }
 }
 
 export function createGalleryCredits({ x, z, group, wood, plaques }) {

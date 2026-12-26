@@ -283,7 +283,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installShadowRelay(context);
   installGrandPiano({ ...context, roomId: AI_TEST_ROOM });
   installGallerySigns(context);
-  mountPlaques(plaques, group);
+  mountPlaques(plaques, group, wood);
   installAiRoomNpc({
     ...context, roomId: AI_TEST_ROOM, renderer, camera, invalidate, showToast,
     t, dialog: app.dialog, view: localPlayer?.view, avatarModels
