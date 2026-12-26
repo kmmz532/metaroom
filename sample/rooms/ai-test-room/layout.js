@@ -288,6 +288,23 @@ export function buildLayout({ x, z, box, material }) {
     box(vault.x + vaultRadius * Math.cos(angle), 3.4 + vaultRise * Math.sin(angle),
       vault.z, 0.12, 0.12, 8.58, vaultWood);
   }
+  // Room K: an open, asymmetrical steel roof frame contrasts with J's vault.
+  const shed = ROOMS.K;
+  const steel = material(0x465d75);
+  const halfSpan = 5.55;
+  const lowY = 3.60, highY = 5.10;
+  const slope = Math.atan2(highY - lowY, 2 * halfSpan);
+  for (const dz of [-4.2, 0, 4.2]) {
+    box(shed.x + halfSpan, (lowY + highY) / 2, shed.z + dz,
+      0.16, highY - lowY, 0.18, steel);
+    const rafter = box(shed.x, (lowY + highY) / 2, shed.z + dz,
+      Math.hypot(2 * halfSpan, highY - lowY), 0.16, 0.18, steel);
+    rafter.rotation.z = slope;
+  }
+  for (const dx of [-2.775, 0, 2.775, halfSpan]) {
+    const y = lowY + (highY - lowY) * (dx + halfSpan) / (2 * halfSpan);
+    box(shed.x + dx, y + 0.13, shed.z, 0.12, 0.12, 8.58, steel);
+  }
   // Room L becomes a sheltered loggia: open the view above the solid
   // perimeter with a timber trellis, while leaving the walking area clear.
   const timber = material(0x79583e);
