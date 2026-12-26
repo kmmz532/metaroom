@@ -365,7 +365,9 @@ export function createMetaroom({
           .map(([id, room]) => id + Number(prepareRoom(room)))
           .join()
       ),
-    loading: () => shownRooms().some(([, room]) => !prepareRoom(room))
+    loading: () => shownRooms().some(([, room]) => !prepareRoom(room)),
+    // 待つ間は移動の入力を受け付けない。押し続けているキーで動き出せるよう、次のフレームへ進める
+    onReady: () => renderScheduler.invalidate()
   });
   // 影などの効果の内側、鏡の描画の外側で待つ
   hooks.filter('render:frame', readiness.wrap, { priority: -50 });

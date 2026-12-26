@@ -114,8 +114,8 @@ const bundle = (objects) => ({
   traverseVisible: (visit) => objects.forEach(visit)
 });
 
-// key(): 表示している内容の印。変わったら調べ直す / loading(): 表示している物の素材を読み込んでいる途中か
-export function createShaderReadiness({ renderer, scene, key = () => '', loading = () => false, now = () => performance.now() }) {
+// key(): 表示している内容の印。変わったら調べ直す / loading(): 表示している物の素材を読み込んでいる途中か / onReady(): 待つのを終えた
+export function createShaderReadiness({ renderer, scene, key = () => '', loading = () => false, onReady = () => {}, now = () => performance.now() }) {
   let checked = null;
   let steps = null;
   let shadows = null;
@@ -155,8 +155,10 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
     do step = steps.next(camera);
     while (!step.done && step.value !== 'wait' && now() - start < STEP_MS);
     resetLights(renderer, scene, camera);
-    if (step.done || now() >= deadline) steps = null;
-    return !steps;
+    if (!step.done && now() < deadline) return false;
+    steps = null;
+    onReady();
+    return true;
   }
   return {
     // 次の1回の描画を、画面への描画として扱う。描画の直前に呼ぶ

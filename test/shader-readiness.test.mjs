@@ -9,7 +9,7 @@ const mesh = (material) => new THREE.Mesh(new THREE.BoxGeometry(), material);
 function setup() {
   const scene = new THREE.Scene();
   scene.add(mesh(new THREE.MeshBasicMaterial()));
-  const state = { ready: false, area: 'a', time: 0, target: null, compiled: 0, made: new Set() };
+  const state = { ready: false, area: 'a', time: 0, target: null, compiled: 0, finished: 0, made: new Set() };
   const renderer = {
     info: { programs: [] },
     shadowMap: { enabled: false },
@@ -27,7 +27,7 @@ function setup() {
       });
     }
   };
-  const readiness = createShaderReadiness({ renderer, scene, key: () => state.area, loading: () => state.loading, now: () => state.time });
+  const readiness = createShaderReadiness({ renderer, scene, key: () => state.area, loading: () => state.loading, onReady: () => state.finished++, now: () => state.time });
   let drawn = 0;
   const frame = ({ arm = true } = {}) => {
     const before = drawn;
@@ -194,4 +194,14 @@ test('context restoration restarts readiness for the same area', () => {
   assert.equal(frame(), false);
   state.ready = true;
   assert.equal(frame(), true);
+});
+
+test('待つのを終えたことを1度だけ知らせる（押し続けている入力で動き出せるよう、次のフレームを描くため）', () => {
+  const { state, frame } = setup();
+  frame();
+  assert.equal(state.finished, 0);
+  state.ready = true;
+  frame();
+  frame();
+  assert.equal(state.finished, 1);
 });

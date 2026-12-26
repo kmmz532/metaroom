@@ -26,10 +26,11 @@ async function open(options) {
   return page;
 }
 const place = (page, position, yaw) => page.evaluate(([to, angle]) => {
-  const { player } = globalThis.baseline;
+  const { player, app } = globalThis.baseline;
   player.group.position.set(...to);
   player.group.rotation.y = angle;
   player.view.setYaw(angle);
+  app.invalidate(); // a still scene is not drawn, so a direct change must request a frame
 }, [position, yaw]);
 const state = page => page.evaluate(() => {
   const { player, portals, door, world } = globalThis.baseline;
@@ -346,7 +347,7 @@ async function background(page) {
 try {
   browser = await chromium.launch({
     ...(process.env.METAROOM_CHROME_PATH ? { executablePath: process.env.METAROOM_CHROME_PATH } : { channel: 'chrome' }),
-    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
+    args: (process.env.CHROME_FLAGS ?? '--enable-unsafe-swiftshader --use-angle=swiftshader').split(/\s+/).filter(Boolean)
   });
   const failures = [];
   const scenarios = [
