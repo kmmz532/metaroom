@@ -263,6 +263,17 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     echo.floor = box(p.x - x, 0.027, p.z - z, 3.8, 0.006, 0.09,
       new THREE.MeshBasicMaterial({ color: 0x526a72 }));
   }
+  // A row of light beads carries the threshold echo outward from its centre.
+  // The beads sit under the lintel and remain purely decorative.
+  for (const echo of echoLamps) {
+    const p = echo.lamp.position;
+    echo.beads = [];
+    for (let i = -3; i <= 3; i++) {
+      const bead = box(p.x - x + i * 0.48, 2.645, p.z - z, 0.19, 0.025, 0.16,
+        new THREE.MeshBasicMaterial({ color: 0x526a72 }));
+      echo.beads.push({ bead, distance: Math.abs(i) });
+    }
+  }
   const restingColor = new THREE.Color(0x526a72);
   const echoColor = new THREE.Color(0xffd28a);
   hooks.on('frame', dt => {
@@ -276,6 +287,10 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * Math.max(0, dt)));
       echo.lamp.material.color.copy(restingColor).lerp(echoColor, echo.energy);
       echo.floor.material.color.copy(echo.lamp.material.color);
+      for (const { bead, distance } of echo.beads) {
+        const strength = Math.max(0, Math.min(1, echo.energy * 1.6 - distance * 0.2));
+        bead.material.color.copy(restingColor).lerp(echoColor, strength);
+      }
     }
   }, { active: () => group.visible });
 
