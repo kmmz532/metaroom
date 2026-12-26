@@ -11,6 +11,17 @@ const REACH_MARGIN = 1;
 const MAX_SPAWNED = 4096;
 const MAX_COORDINATE = 1e5; // 増やす要求で受け付ける位置（m）
 const MAX_DEPTH = 32; // 物に物を付けられる段数
+// Action names must not replace the object/component lifecycle or state API.
+const RESERVED_ENTITY_ACTIONS = new Set([
+  'id', 'typeId', 'room', 'world', 'phase', 'active', 'disposed', 'added',
+  'activate', 'deactivate', 'dispose', 'setRoom', 'bind', 'addSeat', 'addCollider',
+  'state', 'secret', 'revealed', 'position', 'velocity', 'yaw', 'following',
+  'attach', 'attachTo', 'follow', 'colliderSpec', 'colliderMode', 'setCollider',
+  'component', 'components', 'refuse'
+]);
+const RESERVED_COMPONENT_ACTIONS = new Set([
+  'object', 'world', 'state', 'secret', 'revealed', 'attach', 'detach', 'refuse'
+]);
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
 // ルールの外から見せる状態。書き換えると、その場で理由付きのエラーにする
@@ -353,9 +364,9 @@ export class EntityWorld {
     const actions = new Map();
     for (const part of parts)
       for (const [name, spec] of Object.entries(actionsOf(part))) {
+        const reserved = part === object ? RESERVED_ENTITY_ACTIONS : RESERVED_COMPONENT_ACTIONS;
+        if (reserved.has(name)) throw new Error(`${id}: 操作 ${name} はCore APIのため予約されています`);
         if (actions.has(name)) throw new Error(`${id}: 操作 ${name} が重複しています`);
-        if (name in (part === object ? EntityObject : Component).prototype)
-          throw new Error(`${id}: 操作 ${name} は、${part === object ? 'EntityObject' : 'Component'} が使う名前と重なります。別の名前にしてください`);
         if (typeof part[name] !== 'function')
           throw new Error(`${id}: 操作 ${name} のメソッドが ${part.constructor.name} にありません`);
         actions.set(name, { part, spec });
