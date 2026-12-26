@@ -300,5 +300,12 @@ export function buildLayout({ x, z, box, material }) {
       }
     }
   }
+  // Timber knee braces visually connect the loggia trellis to its rear frame.
+  // Keep the braces above head height and outside the central sky aperture.
+  for (const side of [-1, 1]) {
+    const brace = box(loggia.x + side * 3.6, 3.05, loggia.z - 5.05,
+      0.12, 0.12, 0.85, timber);
+    brace.rotation.x = -0.55;
+  }
   return { partitions, cameraCutaways };
 }
