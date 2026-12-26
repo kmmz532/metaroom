@@ -120,6 +120,21 @@ test('操作名の重複とメソッドの書き忘れは、置いた時点で�
   assert.throws(() => quietWorld().add('b', new Missing()), /メソッド/);
 });
 
+test('View破棄が失敗してもEntityとColliderの解除を最後まで実行する', () => {
+  const one = createScreen(() => {});
+  const object = new Lamp();
+  const view = new ObjectView(object);
+  view.dispose = () => { throw new Error('view cleanup failed'); };
+  const remove = one.service.place('cleanup-view', object, { view });
+
+  assert.throws(remove, /表示とColliderを完全に解放できませんでした/);
+  assert.equal(one.service.get('cleanup-view'), undefined);
+  assert.equal(object.world, null);
+  assert.equal(object.id, null);
+  assert.equal(object.active, false);
+  assert.equal(view.parent, null, 'dispose例外の前にSceneから外す');
+});
+
 test('WorldObjectのIDは配置中だけ設定でき、登録中は固定される', () => {
   const world = quietWorld();
   const object = world.add('stable-id', new Lamp());
