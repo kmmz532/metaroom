@@ -369,8 +369,10 @@ test('interaction reach is isolated by floor height', () => {
   assert.equal(interactionDistance(groundPlayer, { x: 0.5, y: 1.2, z: 0 }), 0.5);
 });
 
-test('every exhibit can be operated and has its text in both languages', () => {
+test('every exhibit can be operated and has its text in both languages', (t) => {
   const old = globalThis.document;
+  const failures = [];
+  t.mock.method(console, 'error', (...args) => failures.push(args.map(String).join(' ')));
   // Code Lab のエディターなど DOM 要素を作る展示もあるので、canvas 専用でなく
   // style / append / addEventListener 等を持つ汎用の偽要素を返す。
   const fakeElement = (tag = 'div') => ({
@@ -561,6 +563,7 @@ test('every exhibit can be operated and has its text in both languages', () => {
         for (let j = 0; j < 10; j++) for (const frame of frames) frame(0.1);
       }
     }
+    assert.deepEqual(failures, [], '展示の処理が内部で失敗していない');
     for (const name of ['ja_jp', 'en_us']) {
       const texts = language(name);
       assert.deepEqual([...keys].filter((key) => !texts[key]), [], name);

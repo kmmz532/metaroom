@@ -660,16 +660,19 @@ export function installNewYearTree({ host, x, z, group, box, material, canvasTex
   };
 
   const visits = new TreeVisits();
-  let seen = { ...visits.constructor.state };
+  let seen = { drawn: 0, bell: 0, wished: 0 };
   entities.place('ai-test-room.new-year-tree-visits', visits, {
     prompts: false,
     onChange() {
-      const now = structuredClone(visits.state), before = seen;
-      seen = now;
+      const now = visits.state, before = seen;
+      seen = { drawn: now.drawn, bell: now.bell, wished: now.wished };
       const fresh = at => visits.world.time - at < 2;
       if (now.drawn !== before.drawn && isValidFortune(now.fortune)) {
         if (fresh(now.drawnAt) && group.visible) applyFortune(now.fortune);
-        else { latest = now.fortune; drawBoard(); }
+        else {
+          latest = now.fortune;
+          drawBoard();
+        }
       }
       if (now.bell !== before.bell && fresh(now.rungAt) && group.visible) ringBell(now.bell);
       const added = Math.min(now.wished - before.wished, now.wishes.length);
