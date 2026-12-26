@@ -144,7 +144,7 @@ const me = host.plugins.get('player-control');
 host.use(photoPlugin({ label: t('sample.bar.photo') }));
 // アバター読み込み（モデル読込・フォルダ・衣装・標準に戻す・名前・ドロップ）
 host.use(avatarLoaderPlugin());
-const { avatar, movement, sitState } = me;
+const { avatar } = me;
 const player = me.group;
 host.registries.register('debug-pick', 'avatar', () => avatar.root);
 if (globalThis.metaroomSample) globalThis.metaroomSample.player = me;
@@ -262,8 +262,9 @@ const roomDialog = {
 hooks.guard('menu:open', () => !roomDialog.open && !isChatOpen());
 // 視点切り替えは右下の専用ボタンに集約し、メニューには場所移動を置く。
 const portalApi = host.plugins.get('portal');
-const canTravel = () => !portalApi.isUsing() && player.position.y === 0 &&
-  !movement.jump.active && !sitState.active && !movement.isProne();
+// 場所移動に高さ・姿勢の制約は付けない（階段・2階・着席・伏せ・ジャンプ中でも移動でき、
+// 到着時に姿勢を解除する）。ポータル使用中だけは二重移動を避けて待つ。
+const canTravel = () => !portalApi.isUsing();
 function leaveStages() {
   me.interaction?.cancelApproach();
   host.plugins.get('night-hotel').leave();
@@ -283,6 +284,7 @@ const { travelTo } = createSampleNavigation({
   isUsing: () => portalApi.isUsing(),
   apply: ({ destination, arrival }) => {
     leaveStages();
+    me.reset();
     portalApi.setRoom(destination.roomId);
     player.position.set(...arrival.position);
     player.rotation.y = arrival.yaw;

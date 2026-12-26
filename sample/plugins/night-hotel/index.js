@@ -834,7 +834,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       }
       function startSession() {
         hostWatch.reset();
-        if (portal.isUsing() || actor.position.y !== 0 || player.sitState.active || player.movement.isProne()) return;
+        if (portal.isUsing()) return;
         requested = true;
         if (authority()) {
           if (!run || terminal(run.state.phase)) { run = createRun(nextSeed ?? seed(), self(), 1, 0, 'classic', shared.random); nextSeed = null; }
@@ -851,7 +851,8 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
         }
       }
       function begin(entry = entrances[0]) {
-        if (travel || pending || portal.isUsing() || actor.position.y !== 0 || player.sitState.active || player.movement.isProne()) return;
+        if (travel || pending || portal.isUsing()) return;
+        player.sitting.reset(); player.movement.resetPosture();
         selectOrigin(entry);
         beginTravel('entry', gate, { x: origin.entrance.x, z: origin.entrance.z - 0.45 }, () => {
           travel = { kind: 'join-wait', door: gate, phase: 'wait', time: 0 };
@@ -1221,7 +1222,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
           if (spectating() || pending || hideMotion || travel) return null;
           if (s.phase === 'failed') return null;
           const exitDoor = (target, door) => action(target, 'exit', t('hotel.name'), () => {
-            if (actor.position.y !== 0 || player.sitState.active || player.movement.isProne()) return;
+            player.sitting.reset(); player.movement.resetPosture();
             const rear = door === room.rear;
             const edge=rear?entryLocal(room.layout):exitLocal(room.layout);
             const end=localToWorld(room.layout,{x:edge.x,z:edge.z+(rear?-.03:.03)});
@@ -1901,7 +1902,7 @@ export default function nightHotel({ roomGroup, entrance = HOTEL_ENTRANCE, retur
       });
       function visitFirstRoom() {
         if (inHotel()) return true;
-        if (portal.isUsing() || actor.position.y !== 0 || player.sitState.active || player.movement.isProne()) return false;
+        if (portal.isUsing()) return false;
         startSession();
         return requested;
       }

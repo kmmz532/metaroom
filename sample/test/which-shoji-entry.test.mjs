@@ -32,13 +32,20 @@ test('location menu starts a fresh reception and places the player within room 0
   }
 });
 
-test('menu entry cannot interrupt a portal or relocate a seated, jumping or prone visitor', () => {
-  for (const reason of ['portal', 'seated', 'jump', 'prone', 'height']) {
-    const player = { group: new THREE.Group(), movement: { jump: { active: reason === 'jump' }, isProne: () => reason === 'prone' },
-      sitState: { active: reason === 'seated' } };
-    player.group.position.y = Number(reason === 'height');
-    const unexpected = () => assert.fail('blocked entry must not change the session');
-    assert.equal(visitShojiReception({ portal: { room: () => 'garden', isUsing: () => reason === 'portal', setRoom: unexpected },
-      player, enterReception: unexpected, placeReception: unexpected }), false);
-  }
+test('menu entry cannot interrupt a portal, but height and posture do not block it', () => {
+  const unexpected = () => assert.fail('blocked entry must not change the session');
+  assert.equal(visitShojiReception({ portal: { room: () => 'garden', isUsing: () => true, setRoom: unexpected },
+    player: { group: new THREE.Group() }, enterReception: unexpected, placeReception: unexpected }), false);
+
+  // 階段・2階（高さあり）・着席・ジャンプ・伏せのどれでも入れて、姿勢は解除される
+  let room = 'garden', resets = 0;
+  const player = { group: new THREE.Group(),
+    movement: { jump: { active: true }, isProne: () => true, resetPosture: () => resets++ },
+    sitState: { active: true }, sitting: { reset: () => resets++ } };
+  player.group.position.y = 2.8;
+  assert.equal(visitShojiReception({ portal: { room: () => room, isUsing: () => false,
+    setRoom: next => { room = next; } }, player,
+    enterReception() {}, placeReception() { player.group.position.y = 0; } }), true);
+  assert.equal(room, SHOJI_ROOM);
+  assert.equal(resets, 2);
 });

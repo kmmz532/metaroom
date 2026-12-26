@@ -4,9 +4,10 @@ import { SHOJI_ROOM } from '../../rooms/which-shoji/layout.js';
 // the session initialisation. Room and destination coordinates must agree.
 export function visitShojiReception({ portal, player, enterReception, placeReception }) {
   if (portal.room() === SHOJI_ROOM) return true;
-  if (portal.isUsing() || player.group.position.y !== 0 || player.movement.jump.active ||
-      player.sitState.active || player.movement.isProne()) return false;
+  if (portal.isUsing()) return false;
   player.interaction?.cancelApproach();
+  player.sitting?.reset?.();
+  player.movement?.resetPosture?.();
   portal.setRoom(SHOJI_ROOM);
   enterReception();
   placeReception();
