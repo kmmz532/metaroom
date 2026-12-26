@@ -5,7 +5,8 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_ROOM, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { ROOMS, roomPoint, buildLayout } from '../rooms/ai-test-room/layout.js';
-import { isNpcWithinRange } from '../rooms/ai-test-room/npc.js';
+import { isNpcWithinRange, npcFacingYaw } from '../rooms/ai-test-room/npc.js';
+import { AvatarEntity } from '../../src/player/avatar-entity.js';
 import { createCodeLabRuntime, evaluateCodeLabChallenge, getCodeLabErrorLine, getCodeLabCompletions, getCodeLabSignatureHelp, highlightCodeLabSyntax, applyCodeLabEditorKey } from '../rooms/ai-test-room/code-lab.js';
 import { createHooks } from '../../src/plugins.js';
 import { createScreen } from '../../test/support/entity-room.mjs';
@@ -25,6 +26,25 @@ test('AI room NPC visibility is limited by distance and floor height', () => {
   assert.equal(isNpcWithinRange({ x: 33.1, y: 0, z: -24 }, npc), false);
   assert.equal(isNpcWithinRange({ x: 24, y: 3.1, z: -24 }, npc), false);
   assert.equal(isNpcWithinRange(null, npc), false);
+});
+
+test('AI room NPC turns toward the visitor without moving its position', () => {
+  assert.equal(npcFacingYaw({ x: 0, z: 0 }, { x: 1, z: 0 }), Math.PI / 2);
+  assert.equal(npcFacingYaw({ x: 0, z: 0 }, { x: 0, z: 1 }), 0);
+  assert.equal(npcFacingYaw({ x: 0, z: 0 }, { x: 0, z: 0 }), null);
+});
+
+test('AI room NPC uses a pushable soft collider', () => {
+  const npc = new AvatarEntity({
+    position: [0, 0, 0],
+    collider: { mode: 'soft', radius: 0.3, height: 1.7, softness: 0.5 }
+  });
+  const collider = npc.bodyCollider();
+  assert.equal(collider.mode, 'soft');
+  collider.push(0.5, -0.25);
+  assert.equal(npc.position.x, 0.5);
+  assert.equal(npc.position.z, -0.25);
+  npc.dispose();
 });
 
 test('AI test room extends the existing two columns with rooms I-L', () => {

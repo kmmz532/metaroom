@@ -3,7 +3,10 @@ import { prepareRemoteAvatar } from '@metaroom/avatar/avatar-remote.js';
 import { createAvatarTextures } from '@metaroom/avatar/avatar-textures.js';
 import { createControllerFactory } from 'metaroom/avatar/avatar-controller.js';
 import { createDefaultAvatars } from 'metaroom/avatar/default-avatars.js';
+import { EMOTE_DEFINITIONS } from 'metaroom/plugins/emotes/emotes.js';
+import { headLookToward } from 'metaroom/avatar/pose.js';
 import { AvatarEntity } from 'metaroom/player/avatar-entity.js';
+import { createCharacter } from 'metaroom/player/character.js';
 import { createHologram } from 'metaroom/plugins/hologram/index.js';
 import { loadPref, savePref } from 'metaroom/prefs.js';
 import { roomPoint } from './layout.js';
@@ -13,6 +16,14 @@ const HIDE_RADIUS = 10;
 const VERTICAL_RANGE = 3;
 const PICKER_REACH = 4.5;
 const PREF_KEY = 'sample:ai-room-npc:avatar';
+
+export function npcFacingYaw(position, target) {
+  if (!position || !target ||
+      ![position.x, position.z, target.x, target.z].every(Number.isFinite)) return null;
+  const dx = target.x - position.x;
+  const dz = target.z - position.z;
+  return Math.hypot(dx, dz) < 0.001 ? null : Math.atan2(dx, dz);
+}
 
 export function isNpcWithinRange(playerPosition, npcPosition, radius = SHOW_RADIUS, verticalRange = VERTICAL_RANGE) {
   if (!playerPosition || !npcPosition ||
@@ -51,12 +62,20 @@ export function installAiRoomNpc({
   const pickerPosition = new THREE.Vector3(x + pickerSpot.x, 1.72, z + pickerSpot.z);
   const facing = Math.atan2(pickerPosition.x - npcPosition.x, pickerPosition.z - npcPosition.z);
 
+  const resolveEmote = (id, params) =>
+    localPlayer?.resolveEmote?.(id, params) ?? EMOTE_DEFINITIONS[id] ?? null;
+  const npcActor = new THREE.Group();
+  const character = createCharacter({ actor: npcActor, resolveEmote });
   const body = new AvatarEntity({
     name: text('npc.name'),
-    actor: new THREE.Group(),
+    character,
     position: npcPosition.toArray(),
     yaw: facing
   })._markAdded();
+  // This NPC is pushable like other soft AvatarEntity bodies, but only in its own room.
+  body.registerBodyCollider(hooks, {
+    roomCollision: currentRoom => currentRoom === roomId ? 'soft' : 'none'
+  });
 
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.58, 0.68, 48),
@@ -78,14 +97,15 @@ export function installAiRoomNpc({
     appearance: () => hooks.applyFilters('avatar:appearance', null),
     prepare: () => ({ textures, anisotropy: renderer.capabilities.getMaxAnisotropy() })
   });
-  const createController = createControllerFactory(localPlayer ?? {});
+  const expressionOptions = ['joy', 'happy', 'relaxed', 'surprised', 'sad', 'angry', 'jito'];
+  const createController = createControllerFactory({ ...(localPlayer ?? {}), resolveEmote });
   const multiplayer = () => host.plugins.get('multiplayer');
   const connected = () => multiplayer()?.isConnected?.() === true;
   const isHost = () => !connected() || multiplayer()?.isHost?.() === true;
   const playerPosition = () => localPlayer?.group?.position ?? null;
   const nearNpc = (radius = SHOW_RADIUS) => {
     const position = playerPosition();
-    return !position || isNpcWithinRange(position, npcPosition, radius);
+    return !position || isNpcWithinRange(position, body.position, radius);
   };
   const sendState = avatarId => {
     if (connected() && isHost())
@@ -246,17 +266,96 @@ export function installAiRoomNpc({
     if (ref) (ref.actor || ref.root).visible = false;
   });
 
+  let wasAttended = false;
+  let socialClock = 0;
+  let nextSocialAt = 12 + Math.random() * 8;
+  let activeExpression = null;
+  let expressionRemaining = 0;
+  let gazeYaw = 0;
+  let gazePitch = 0;
+  const gazeTarget = new THREE.Vector3();
+
+  function playNpcEmote(id) {
+    if (!resolveEmote(id)) return false;
+    // act() avoids restarting an unchanged request; clear it first so a finished
+    // wave/cheer/clap can be played again later.
+    body.act(null);
+    body.act(id);
+    return true;
+  }
+
+  function chooseExpression(duration = 2.4) {
+    const available = expressionOptions.filter(id => ref?.controller?.expressionTargets?.has(id));
+    activeExpression = available.length
+      ? available[Math.floor(Math.random() * available.length)]
+      : null;
+    expressionRemaining = duration;
+  }
+
+  function updateSocial(dt, visitor) {
+    const attentive = Boolean(visitor && isNpcWithinRange(visitor, body.position, 7, VERTICAL_RANGE));
+    if (attentive && !wasAttended) {
+      playNpcEmote('wave');
+      chooseExpression(2.8);
+      socialClock = 0;
+      nextSocialAt = 12 + Math.random() * 8;
+    }
+    wasAttended = attentive;
+    if (!attentive) {
+      socialClock = 0;
+      activeExpression = null;
+      expressionRemaining = 0;
+      return;
+    }
+
+    expressionRemaining = Math.max(0, expressionRemaining - dt);
+    if (expressionRemaining === 0) activeExpression = null;
+    socialClock += dt;
+    if (socialClock < nextSocialAt) return;
+
+    socialClock = 0;
+    nextSocialAt = 14 + Math.random() * 13;
+    chooseExpression(2 + Math.random() * 2);
+    const gestures = ['wave', 'cheer', 'clap'].filter(id => Boolean(resolveEmote(id)));
+    if (gestures.length && Math.random() < 0.65)
+      playNpcEmote(gestures[Math.floor(Math.random() * gestures.length)]);
+  }
+
   hooks.on('frame', dt => {
     npcVisible = selectionSynced && nearNpc(npcVisible ? HIDE_RADIUS : SHOW_RADIUS);
     ring.visible = npcVisible;
     if (ref) (ref.actor || ref.root).visible = npcVisible;
-    if (!npcVisible) return;
+    if (!npcVisible) {
+      wasAttended = false;
+      return;
+    }
     if (selectedId && loadedId !== selectedId && loadingId !== selectedId && failedId !== selectedId)
       void loadAvatar(selectedId);
     if (!ref) return;
+
+    const visitor = playerPosition();
     body.update(dt);
+    if (visitor) {
+      const targetYaw = npcFacingYaw(body.position, visitor);
+      if (targetYaw !== null) {
+        const delta = Math.atan2(Math.sin(targetYaw - body.yaw), Math.cos(targetYaw - body.yaw));
+        body.yaw += delta * (1 - Math.exp(-5 * Math.max(0, Math.min(dt, 0.1))));
+      }
+      gazeTarget.set(visitor.x, visitor.y + 1.35, visitor.z);
+    }
+    ring.position.set(body.position.x, 0.025, body.position.z);
     body.place(ref);
-    body.render(ref, dt, { blink: true, look: [0, 0], ...body.action() });
+    const shown = ref.actor || ref.root;
+    const gaze = visitor ? headLookToward(ref.rig, shown, gazeTarget) : { yaw: 0, pitch: 0 };
+    gazeYaw = THREE.MathUtils.damp(gazeYaw, gaze.yaw, 6, dt);
+    gazePitch = THREE.MathUtils.damp(gazePitch, gaze.pitch, 6, dt);
+    updateSocial(dt, visitor);
+    body.render(ref, dt, {
+      blink: true,
+      look: [gazeYaw, gazePitch],
+      ...body.action(),
+      expression: activeExpression
+    });
     for (const material of ref.animatedMaterials ?? []) material.update(dt);
   }, {
     active: () => group.visible && selectionSynced &&
