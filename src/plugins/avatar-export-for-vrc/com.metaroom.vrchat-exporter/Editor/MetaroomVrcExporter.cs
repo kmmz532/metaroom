@@ -40,7 +40,7 @@ namespace MetaRoom
         [Serializable] private class PhysBone
         {
             public string root;
-            public float pull, momentum, stiffness, gravity, gravityFalloff, radius;
+            public float pull, momentum, stiffness, gravity, gravityFalloff, radius, maxAngle;
             public int[] colliders; public float[] endpoint;
         }
         [Serializable] private class PhysBoneCollider
@@ -816,7 +816,13 @@ namespace MetaRoom
                 physBone.immobileType = VRCPhysBoneBase.ImmobileType.World;
                 physBone.immobile = 0.8f;
                 physBone.radius = entry.radius;
-                physBone.allowCollision = VRCPhysBoneBase.AdvancedBool.True;
+                if (entry.maxAngle > 0)
+                {
+                    physBone.limitType = VRCPhysBoneBase.LimitType.Angle;
+                    physBone.maxAngleX = entry.maxAngle;
+                }
+                // The listed colliders always apply. True would add the hands of every player and world colliders.
+                physBone.allowCollision = VRCPhysBoneBase.AdvancedBool.False;
                 physBone.allowGrabbing = VRCPhysBoneBase.AdvancedBool.False;
                 physBone.allowPosing = VRCPhysBoneBase.AdvancedBool.False;
                 physBone.colliders = (entry.colliders ?? new int[0]).Select(index =>

@@ -701,7 +701,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 ## avatar-export-for-vrc プラグイン
 
-`avatar-export-for-vrc` は `avatar-customize` を使い、Voxel と Shell の VRChat 向け生成データを保存する。Unity Editor ツールは、切り替え可能な衣装・目・部位、ラジアルで色相を回せる色の部分、spring bone から変換した PhysBone を持つ Prefab、シーン、Expressions Menu、FX Animator を `.unitypackage` にまとめる。[導入手順](../src/plugins/avatar-export-for-vrc/README.md)。 Quest 向けは見た目を焼き込み、VRChat/Mobile シェーダー・512/ASTC テクスチャ・統合した PhysBone（コライダー無し）で書き出すが、三角形数などのため性能ランクは Very Poor になる。
+`avatar-export-for-vrc` は `avatar-customize` を使い、Voxel と Shell の VRChat 向け生成データを保存する。Unity Editor ツールは、切り替え可能な衣装・目・部位、ラジアルで色相を回せる色の部分、spring bone から変換した PhysBone を持つ Prefab、シーン、Expressions Menu、FX Animator を `.unitypackage` にまとめる。[導入手順](../src/plugins/avatar-export-for-vrc/README.md)。 Quest 向けは見た目を焼き込み、VRChat/Mobile シェーダー・512/ASTC テクスチャ・統合した PhysBone（コライダー無し、角度制限あり）で、性能ランク Medium に収めて書き出す。
 
 ## カスタマイズの画面の操作
 

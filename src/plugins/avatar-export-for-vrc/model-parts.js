@@ -7,6 +7,10 @@ import { packVrm, readVrm } from '../avatar-customize/vrm-export.js';
 const BLEED = 16; // 絵の縁の色を、何画素外まで広げるか
 const GUTTER = 6; // 縮小表示で隣の絵がにじまないための余白（画素）
 const MIN_AREA = 192; // 絵を移すときの最小の幅と高さ（元の絵の画素）
+// 揺れる骨1本が、元の向きから傾ける角度の上限（度）。コライダーより軽く、コライダーのないQuest版でも、
+// 揺れが体を突き抜けたり暴れたりするのを抑える。脚に当たるスカートは、座ったときの脚に沿えるだけ広くする
+const MAX_ANGLE = 45;
+const MAX_SKIRT_ANGLE = 90;
 const FACE_DETAIL = 3; // 顔の絵を使う面は、ほかより細かく残す
 const FACE_TEXTURE_SCALE = 1.6;
 
@@ -179,6 +183,7 @@ export function planSprings(model, weighted, limits) {
       stiffness: drag * 0.5,
       gravity: Math.min(1, Math.max(0, group.gravityPower ?? 0)) * (-y / (Math.hypot(x, y, z) || 1)),
       gravityFalloff: 0.5,
+      maxAngle: (group.colliderGroups ?? []).some((index) => limbOf(index) === 'UpperLeg') ? MAX_SKIRT_ANGLE : MAX_ANGLE,
       radius: group.hitRadius ?? 0,
       colliders: assigned.get(key),
       endpoint: [0, 1, 2].map((axis) => members.reduce((sum, { tip }) => sum + tip[axis], 0) / members.length)

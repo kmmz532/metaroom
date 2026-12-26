@@ -161,6 +161,9 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
     for (const name of names.filter((entry) => /^(Left|Right)/.test(entry)))
       assert.ok(names.includes(name.startsWith('Left') ? name.replace('Left', 'Right') : name.replace('Right', 'Left')), name);
   }
+  // Only the skirt, which follows the legs, may swing past 45 degrees.
+  for (const { maxAngle, colliders } of bundle.physBones)
+    assert.equal(maxAngle, colliders.some((index) => bundle.physBoneColliders[index].node === 'LeftUpperLeg') ? 90 : 45);
   // A row of spheres along a leg becomes one capsule.
   const leg = bundle.physBoneColliders.find(({ node }) => node === 'LeftUpperLeg');
   assert.ok(leg.height > leg.radius * 2);
@@ -416,7 +419,8 @@ test('VRChat exporter uses SDK 3.10.7 EyeRotations and Dynamics API types', asyn
   assert.match(source, /linked = false/);
   assert.match(source, /VRCPhysBoneColliderBase\.ShapeType\.Sphere/);
   assert.match(source, /VRCPhysBoneBase\.AdvancedBool\.False/);
-  assert.match(source, /VRCPhysBoneBase\.AdvancedBool\.True/);
+  assert.match(source, /allowCollision = VRCPhysBoneBase\.AdvancedBool\.False/);
+  assert.match(source, /limitType = VRCPhysBoneBase\.LimitType\.Angle/);
 });
 
 test('VRChat face setup resolves eyelids, mouth and eye bones independently', async () => {
