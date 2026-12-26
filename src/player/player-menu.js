@@ -46,7 +46,7 @@ export function registerPlayerMenu({
       icon: 'face-smile',
       order: 10,
       // 表情（ブレンドシェイプ）を持つアバターのときだけ出す
-      visible: () => availableExpressions().length > 0,
+      visible: () => availableExpressions().length > 0 || host.menu.list('expression').length > 0,
       children: () => {
         const active = getActiveExpression();
         return host.hooks.applyFilters('player:expression-items', availableExpressions().map(({ id, label: name }) => ({
