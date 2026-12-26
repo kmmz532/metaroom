@@ -40,6 +40,7 @@
 // フックで自動で進む。使う側の update は無い。内容の共有は使う側の責務。
 import * as THREE from 'three';
 import { reducedMotion } from '../../reduced-motion.js';
+import { createSkinnedOccluder, isSkinnedOccluder } from './skinned-occluder.js';
 
 const ELEMENT_TYPES = new Set(['text', 'button', 'row', 'column', 'spacer', 'divider', 'video', 'html']);
 const TEXT_SIZES = new Set(['title', 'body', 'small']);
@@ -810,13 +811,15 @@ export function createScreen(options = {}) {
     root.updateWorldMatrix?.(true, false);
     for (const sceneRoot of roots) sceneRoot.updateWorldMatrix?.(true, true);
     const blockers = collectHtmlOcclusionBlockers(roots, root, includeTransparentOccluders);
+    const solid = blockers.filter((mesh) => !isSkinnedOccluder(mesh));
+    const skinnedBlocks = createSkinnedOccluder(blockers.filter(isSkinnedOccluder));
     const normal = occlusionNormal.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
     occlusionPlane.setFromNormalAndCoplanarPoint(normal, root.localToWorld(new THREE.Vector3(0, 0, 0)));
     occlusionOrigin.setFromMatrixPosition(currentCamera.matrixWorld);
 
     // 室内側から壁の裏面へ向かうレイも遮蔽として扱う。
     // 判定中だけ DoubleSide にし、描画用マテリアルの設定は処理後に復元する。
-    withHtmlOcclusionMaterialsDoubleSided(blockers, () => {
+    withHtmlOcclusionMaterialsDoubleSided(solid, () => {
       for (const { element, rect } of htmlEntries) {
         const wrapper = resourceOf(element)?.wrapper;
         if (!wrapper || wrapper.style.visibility !== 'visible') continue;
@@ -833,9 +836,10 @@ export function createScreen(options = {}) {
           occlusionRay.set(occlusionOrigin, occlusionDirection);
           const panelDistance = occlusionRay.ray.intersectPlane(occlusionPlane, occlusionIntersection)?.distanceTo(occlusionOrigin)
             ?? occlusionOrigin.distanceTo(occlusionTarget);
-          const hit = occlusionRay.intersectObjects(blockers, false)
-            .find((entry) => entry.distance < panelDistance - 0.025);
-          if (!hit) {
+          // 画面より奥の物は、三角形を調べる前に除く
+          occlusionRay.far = Math.max(0, panelDistance - 0.025);
+          const hidden = skinnedBlocks(occlusionRay.ray, occlusionRay.far) || occlusionRay.intersectObjects(solid, false).length > 0;
+          if (!hidden) {
             const x0 = x * pw / columns, x1 = (x + 1) * pw / columns;
             const y0 = y * ph / rows, y1 = (y + 1) * ph / rows;
             commands.push(`M${x0} ${y0}H${x1}V${y1}H${x0}Z`);
