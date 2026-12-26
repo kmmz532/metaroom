@@ -266,6 +266,28 @@ export function buildLayout({ x, z, box, material }) {
       box(room.x, height, room.z + side * revealZ, 2 * revealX, 0.08, 0.025, brass);
     }
   }
+  // Room J: a shallow timber barrel vault, open at both ends.
+  // The ribs sit above the clerestory and leave the floor and doors unchanged.
+  const vault = ROOMS.J;
+  const vaultWood = material(0x79583e);
+  const vaultRadius = 5.55;
+  const vaultRise = 1.35;
+  for (const dz of [-4.2, 0, 4.2]) {
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI * i / 8;
+      const b = Math.PI * (i + 1) / 8;
+      const ax = vaultRadius * Math.cos(a), bx = vaultRadius * Math.cos(b);
+      const ay = 3.4 + vaultRise * Math.sin(a), by = 3.4 + vaultRise * Math.sin(b);
+      const rib = box(vault.x + (ax + bx) / 2, (ay + by) / 2,
+        vault.z + dz, Math.hypot(bx - ax, by - ay) + 0.025, 0.16, 0.18, vaultWood);
+      rib.rotation.z = Math.atan2(by - ay, bx - ax);
+    }
+  }
+  // Longitudinal purlins tie the three ribs together without a solid roof.
+  for (const angle of [Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4]) {
+    box(vault.x + vaultRadius * Math.cos(angle), 3.4 + vaultRise * Math.sin(angle),
+      vault.z, 0.12, 0.12, 8.58, vaultWood);
+  }
   // Room L becomes a sheltered loggia: open the view above the solid
   // perimeter with a timber trellis, while leaving the walking area clear.
   const timber = material(0x79583e);
