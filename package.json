@@ -61,6 +61,7 @@
     "./vite/avatars.js": "./src/vite/avatars.js",
     "./vite/chunks.js": "./src/vite/chunks.js",
     "./vite/plugins.js": "./src/vite/plugins.js",
+    "./world/shape-probe.js": "./src/world/shape-probe.js",
     "./world/entity/entity-object.js": "./src/world/entity/entity-object.js"
   },
   "files": [

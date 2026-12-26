@@ -1,5 +1,6 @@
 // 座面の前端までの距離を、実際の形から測る。座るときに、すねが座面に埋まらない位置へ腰を置くために使う
 import * as THREE from 'three';
+import { nearbyMeshes } from '../world/shape-probe.js';
 
 const STEP = 0.03;
 const MAX_DEPTH = 0.75; // 座る位置から前へ調べる範囲（m）
@@ -13,19 +14,7 @@ export function measureSeatEdge(seat, actor) {
   while (scene?.parent) scene = scene.parent;
   if (!scene?.traverseVisible || scene === actor) return undefined;
   const center = new THREE.Vector3(seat.x, seat.seatY, seat.wz);
-  const sphere = new THREE.Sphere();
-  const meshes = [];
-  (function collect(object) {
-    if (!object.visible || object === actor) return;
-    // アバターは座面にならない
-    if (object.isMesh && !object.isSkinnedMesh && object.geometry?.attributes?.position) {
-      if (!object.geometry.boundingSphere) object.geometry.computeBoundingSphere();
-      const near = object.isInstancedMesh || object.isBatchedMesh ||
-        sphere.copy(object.geometry.boundingSphere).applyMatrix4(object.matrixWorld).distanceToPoint(center) < MAX_DEPTH;
-      if (near) meshes.push(object);
-    }
-    for (const child of object.children) collect(child);
-  })(scene);
+  const meshes = nearbyMeshes(scene, center, MAX_DEPTH, actor);
   const ray = new THREE.Raycaster(new THREE.Vector3(), DOWN, 0, ABOVE + BELOW);
   let edge;
   for (let distance = 0; distance <= MAX_DEPTH; distance += STEP) {

@@ -205,7 +205,7 @@ export function bench(kit, m, x, z, { length = 1.8, faceYaw = 0, seats = 2, spac
   if (back) shape(kit.solid, 0, 0.32, length, 0.13, { minY: 0.45, height: 1.04 });
   for (let i = 0; i < seats; i++) {
     const [sx, sz] = at((i - (seats - 1) / 2) * spacing, back ? -0.05 : 0);
-    kit.seat(sx, sz, 0.54, faceYaw, approachYaw, 'bench', { surface: 'wood', frontEdgeDistance: back ? 0.235 : 0.285 });
+    kit.seat(sx, sz, 0.54, faceYaw, approachYaw, 'bench', { surface: 'wood' });
   }
 }
 

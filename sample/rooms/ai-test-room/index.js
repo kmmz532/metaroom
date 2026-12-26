@@ -25,7 +25,7 @@ import { installSpiQuiz } from './spi-quiz.js';
 import { installCasino } from './casino.js';
 import { installNetworkLab } from './network-lab.js';
 import { installNetworkCampus } from './network-campus.js';
-import { createGalleryCredits, installGallerySigns } from './gallery-signs.js';
+import { createGalleryCredits, installGallerySigns, mountPlaques } from './gallery-signs.js';
 import { createSharedExhibits } from './shared-exhibits.js';
 import { installAiRoomNpc } from './npc.js';
 
@@ -246,9 +246,10 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   const wood = material(0x79583e), frame = material(0x182b38);
   const colliders = [];
   const seats = [];
-  const { credit, nameplate } = createGalleryCredits({ x, z, group, wood, canvasTexture });
+  const plaques = [];
+  const { credit, nameplate } = createGalleryCredits({ x, z, group, wood, plaques });
   const shared = createSharedExhibits({ entities: app.entities });
-  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, localPlayer, isNearby, credit, nameplate, shared };
+  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, localPlayer, isNearby, credit, nameplate, plaques, shared };
   const { sculpture, display } = installCommonExhibits(context);
   installScienceExhibits({ ...context, sculpture, display });
   installWorkshopExhibits(context);
@@ -282,6 +283,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installShadowRelay(context);
   installGrandPiano({ ...context, roomId: AI_TEST_ROOM });
   installGallerySigns(context);
+  mountPlaques(plaques, group);
   installAiRoomNpc({
     ...context, roomId: AI_TEST_ROOM, renderer, camera, invalidate, showToast,
     t, dialog: app.dialog, view: localPlayer?.view, avatarModels

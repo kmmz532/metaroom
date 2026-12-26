@@ -173,6 +173,7 @@ export class StaticObject extends WorldObject {
     parent.add(this._object);
     const handles = { collider: null, interact: null, seat: null };
     try {
+      if (built.wall) env.placeOnWall(this._object, built.wall);
       // 当たり判定は置いた後の姿勢で測る
       if (built.colliderSpec) handles.collider = env.registerCollider(this._object, built.colliderSpec);
       if (built.interactSpecs)

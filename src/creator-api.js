@@ -33,6 +33,7 @@
 //   app.objects.addCylinder({ radius: 0.4, height: 1.2, position: [-2, 0.6, -3] });
 //   app.objects.addFloor({ size: [10, 10], color: 0x334155 });
 //   app.objects.addText('ようこそ', { position: [0, 2, -3] }); // setText() で書き換え
+//   app.objects.addText('案内', { position: [0, 2, -5], wall: true }); // 近くの壁の表面に付ける
 //   app.objects.addLight({ position: [0, 3, -3], color: 0xffd9a0 });
 //
 // 自分で作った物への付属も同じ形。作って objects.add() で有効になる。
@@ -49,6 +50,7 @@
 // 細かい見た目が要る場合は今までどおり THREE を直接使ってよい。ここは入口を短くするためのもの。
 import * as THREE from 'three';
 import { colliderFromObject } from './world/collider.js';
+import { attachToWall, measureSeat } from './world/shape-probe.js';
 import { StaticObject, WorldObject } from './world/world-object.js';
 
 export { StaticObject };
@@ -225,7 +227,7 @@ function buildFloor(options = {}) {
   return built;
 }
 
-const TEXT_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'color', 'background', 'fontSize', 'name', 'parent', 'interact', 'doubleSide']);
+const TEXT_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'color', 'background', 'fontSize', 'name', 'parent', 'interact', 'doubleSide', 'wall']);
 function buildText(text, options = {}) {
   checkKeys('addText', options, TEXT_KEYS);
   const width = positive('addText', 'width', options.width ?? 2);
@@ -252,6 +254,8 @@ function buildText(text, options = {}) {
   mesh.interactable = null;
   const built = {
     object: mesh, parent: options.parent, colliderSpec: null, interactSpecs, seatSpec: null,
+    // rotationY を書いた場合は向きを変えず、奥行きだけを合わせる
+    wall: options.wall ? { keepYaw: options.rotationY !== undefined } : null,
     invalidate: () => {},
     disposeResources: () => { geometry.dispose(); material.dispose(); texture.dispose(); }
   };
@@ -525,17 +529,24 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
         }
       };
     },
+    placeOnWall(object, options) {
+      if (attachToWall(object, options).length)
+        console.warn(`addText: ${object.name || '看板'} の近くに壁が見つからないため、指定した位置に置きました`);
+    },
     registerSeat(mesh, spec) {
-      // 座面は物の上面・中心から決める。手で座標を計算しなくてよい
+      // 座面の高さと向きは形から決める。手で座標を計算しなくてよい
       mesh.updateWorldMatrix?.(true, false);
       const bounds = new THREE.Box3().setFromObject(mesh);
       const center = bounds.getCenter(new THREE.Vector3());
       const round = (v) => Math.round(v * 1e6) / 1e6;
+      const x = round(center.x + spec.offset[0]);
+      const wz = round(center.z + spec.offset[1]);
+      const measured = spec.top === undefined || spec.facing === undefined ? measureSeat(mesh, { x, z: wz }) : undefined;
       const seat = {
-        x: round(center.x + spec.offset[0]),
-        wz: round(center.z + spec.offset[1]),
-        seatY: spec.top ?? round(bounds.max.y),
-        faceYaw: spec.facing ?? mesh.rotation?.y ?? 0,
+        x,
+        wz,
+        seatY: spec.top ?? round(measured?.seatY ?? bounds.max.y),
+        faceYaw: spec.facing ?? measured?.faceYaw ?? mesh.rotation?.y ?? 0,
         ...(spec.approachYaw !== undefined ? { approachYaw: spec.approachYaw } : {})
       };
       const id = `creator-seat-${++seatCount}`;

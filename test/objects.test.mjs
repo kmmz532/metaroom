@@ -254,3 +254,25 @@ test('seats and movable colliders reach the player, and follow the object to whe
   objects.remove('sofa');
   assert.deepEqual([...at('player:seats', 'home'), ...at('player:seats', 'hall'), ...objects.colliders], []);
 });
+
+test('seat: true and wall: true take the height, facing and wall surface from the shapes', () => {
+  const host = createPluginHost();
+  const objects = createObjects(host, { parent: new THREE.Scene() });
+  const box = (w, h, d, x, y, z) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial());
+    mesh.position.set(x, y, z);
+    return mesh;
+  };
+  const type = (name, ...parts) => host.registries.register('object-type', name, {
+    create: () => new THREE.Group().add(...parts.map((part) => box(...part)))
+  });
+  type('chair', [0.5, 0.52, 0.5, 0, 0.26, 0], [0.5, 0.5, 0.05, 0, 0.77, 0.22]);
+  type('wall', [4, 3, 0.2, 0, 1.5, 0]);
+  type('poster', [0.6, 0.8, 0.02, 0, 0, 0]);
+  objects.place('chair', { type: 'chair', position: [1, 2], rotation: 90, seat: true });
+  assert.ok(Math.abs(objects.seats[0].seatY - 0.52) < 1e-6);
+  assert.ok(Math.cos(objects.seats[0].faceYaw - Math.PI * 1.5) > 1 - 1e-9);
+  objects.place('wall', { type: 'wall', position: [0, -3] });
+  const poster = objects.place('poster', { type: 'poster', position: [0, 1.5, -2.5], wall: true });
+  assert.ok(Math.abs(poster.position.z - (-2.9 + 0.004 + 0.01)) < 1e-6);
+});

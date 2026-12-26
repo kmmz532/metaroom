@@ -1,8 +1,16 @@
 import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
+import { attachToWall } from 'metaroom/world/shape-probe.js';
 import * as THREE from 'three';
 import { ROOMS, ROOM_SIZE, roomPoint } from './layout.js';
 
-export function createGalleryCredits({ x, z, group, wood }) {
+// 銘板と看板は、おおよその位置と向きで置いて plaques に加える。全展示を置いた後に mountPlaques が表面へ付ける
+export function mountPlaques(plaques, root) {
+  const missed = attachToWall(plaques, { root, keepYaw: true, reach: 0.4 });
+  if (missed.length)
+    console.warn(`付ける面が見つからない銘板: ${missed.map(({ position }) => `[${position.toArray().map((v) => v.toFixed(2))}]`).join(' ')}`);
+}
+
+export function createGalleryCredits({ x, z, group, wood, plaques }) {
   // A little wooden nameplate for exhibits Muse built in this room, so
   // visitors can tell whose work they are looking at.
   const nameplate = (dx, y, dz, rotationY = 0, label = 'Muse 作') => {
@@ -55,6 +63,7 @@ export function createGalleryCredits({ x, z, group, wood }) {
     plaque.position.set(x + dx, y, z + dz);
     plaque.rotation.y = rotationY;
     group.add(plaque);
+    plaques.push(plaque);
   };
   // Shared GPT credit material; each plaque is placed on its exhibit or nearby wall.
   const canvas = document.createElement('canvas');
@@ -82,11 +91,12 @@ export function createGalleryCredits({ x, z, group, wood }) {
     plaque.position.set(x + dx, y, z + dz);
     plaque.rotation.y = yaw;
     group.add(plaque);
+    plaques.push(plaque);
   };
   return { nameplate, credit };
 }
 
-export function installGallerySigns({ x, z, group, box, frame, exhibit, text }) {
+export function installGallerySigns({ x, z, group, box, frame, exhibit, text, plaques }) {
   // Gallery signs and atlas variants are immutable raster artwork. Keep their
   // pixels available when a mobile browser discards its canvas context.
   const canvasTexture = (width, height, paint) => {
@@ -309,6 +319,7 @@ export function installGallerySigns({ x, z, group, box, frame, exhibit, text }) 
     sign.position.set(x + dx, 2.76, z + dz);
     sign.rotation.y = yaw;
     group.add(sign);
+    plaques.push(sign);
   };
   // The campus entrance is not part of the twelve-room grid. Label both
   // faces explicitly rather than pretending it is another gallery cell.
@@ -329,11 +340,11 @@ export function installGallerySigns({ x, z, group, box, frame, exhibit, text }) 
     sign.position.set(x + dx, 2.76, z - 12);
     sign.rotation.y = yaw;
     group.add(sign);
+    plaques.push(sign);
   };
   wingSign('WEST WING', 'CASINO / NETWORK LAB', -5.90, Math.PI / 2);
   wingSign('GALLERY B', 'GALLERIES A–L / GARDEN EXIT VIA A', -6.20, -Math.PI / 2);
-  // 梁に付く色の帯（外面は梁の中心から 0.151 m）より前に出す
-  const SIGN_OFFSET = 0.165;
+  const SIGN_OFFSET = 0.15; // 梁の表面の近く。正確な位置は mountPlaques が決める
   const DOORWAY_X = [6, 18];
   for (let row = 0; row < 4; row++) {
     const openingZ = -12 * row + (row < 2 ? 3.8 : 0);

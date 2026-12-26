@@ -63,7 +63,7 @@ export function sofa(kit, m, x, z, { faceYaw = 0 } = {}) {
       const spot = new THREE.Vector3(dx, 0.03, -behind * (BACK.depth / 2 + 0.026)).applyMatrix4(lean.matrix);
       kit.mesh(button, m.piping, ...spot.toArray());
     }
-    kit.seat(px, at(-0.1), SEAT_Y, faceYaw, undefined, 'sofa', { frontEdgeDistance: 0.275 });
+    kit.seat(px, at(-0.1), SEAT_Y, faceYaw, undefined, 'sofa');
   }
   // Scatter cushions lean in the corners, clear of the sitters.
   const scatter = kit.geometry('sofa-scatter', () => cushionGeometry(0.38, 0.38, 0.09, { radius: 0.035, crown: 0.045, segments: 10 }));

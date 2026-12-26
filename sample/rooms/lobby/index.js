@@ -367,7 +367,7 @@ export function createLobby(room, half, ceiling) {
     soft(-3.26, 0.83, z, 1.02, 0.07, 0.13, walnut, 0.025);
   }
   for (const z of [0.18, 1.36]) {
-    seats.push({ x: -3.17, wz: z, seatY: 0.625, faceYaw: Math.PI / 2, frontEdgeDistance: 0.41 });
+    seats.push({ x: -3.17, wz: z, seatY: 0.625, faceYaw: Math.PI / 2 });
   }
   // Low table: the collider is its full outline, the frame is open.
   colliders.push({ minX: -2.34, maxX: -1.66, minZ: 1.16, maxZ: 1.84, topY: 0.48 });

@@ -11,7 +11,9 @@
 //         viewDistance・ceilingAt・camera）は部屋自身が持ち、createRooms が読む
 //
 // metaroom が用意する性質
-//   seat: 座れる。{ height, face?（座った人が向く方向。物の向きからの差・度）, approach?（近づく方向・度）, ...ほかの項目 }
+//   wall: true で近くの壁の表面に付ける。rotation を書いた場合は向きを変えず、奥行きだけを合わせる
+//   seat: 座れる。true で座面の高さと向きを形から求める。違うときだけ
+//         { height?, face?（座った人が向く方向。物の向きからの差・度）, approach?（近づく方向・度）, ...ほかの項目 } で指定する
 //   movable: 持ち運べる・配置を変えられる（object-move プラグインに渡す）。{ radius, gripHeight, gripWidth, lift, top?, size? }
 //   collider: 通れない。true で物の外形（箱・円・凸多角形）を判定にする。{ top: true } で上に乗れる（机など）
 // 「調べる」「画面を映す」などの性質は、プラグインが object-trait に登録して追加する
@@ -20,9 +22,11 @@ import { runDisposers } from '../plugins.js';
 import { StaticObject } from './world-object.js';
 import { followingShape } from './collider.js';
 import { footprintOf, outerVertices, verticesOf } from './footprint.js';
+import { attachToWall, measureSeat } from './shape-probe.js';
 
 const DEG = Math.PI / 180;
-const CORE_TRAITS = ['seat', 'movable', 'collider'];
+// この順に付ける。壁に付けて位置を決めてから座席を作り、持ち運べる椅子は座席と一緒に動かす
+const CORE_TRAITS = ['wall', 'seat', 'movable', 'collider'];
 const RESERVED = new Set(['type', 'position', 'rotation', 'params', 'label']);
 
 // 物のローカル座標の範囲 [minX, maxX, minZ, maxZ] の四隅を、ワールド座標で返す
@@ -117,8 +121,8 @@ export function createObjects(host, { parent }) {
     placed.set(id, record);
     const traits = traitsOf(type, def);
     record.carriable = 'movable' in traits;
-    // 座席を先に作る（持ち運べる椅子は、座席と一緒に動かすため）
-    const order = Object.keys(traits).sort((p, q) => (p === 'seat' ? -1 : q === 'seat' ? 1 : 0));
+    const orderOf = (name) => (CORE_TRAITS.includes(name) ? CORE_TRAITS.indexOf(name) : CORE_TRAITS.length);
+    const order = Object.keys(traits).sort((p, q) => orderOf(p) - orderOf(q));
     try {
       filterMaterials(id, def, object);
       (parents.get(id) ?? parent).add(object);
@@ -186,10 +190,17 @@ export function createObjects(host, { parent }) {
   }
 
   const coreTraits = {
+    wall: {
+      apply({ id, def, object }) {
+        if (attachToWall(object, { keepYaw: def.rotation !== undefined }).length)
+          console.warn(`物 ${id} の近くに壁が見つからないため、指定した位置に置きました`);
+      }
+    },
     seat: {
       apply({ id, instance, value, object, label }) {
-        const { height, face = 0, approach, ...rest } = value === true ? {} : value;
+        const { height, face, approach, ...rest } = value === true ? {} : value;
         object.getWorldPosition(worldPos);
+        const measured = height === undefined || face === undefined ? measureSeat(object) : undefined;
         const seat = instance.bind({
           ...rest,
           id,
@@ -197,8 +208,8 @@ export function createObjects(host, { parent }) {
           x: worldPos.x,
           z: worldPos.z,
           wz: worldPos.z,
-          seatY: height ?? 0.45,
-          faceYaw: object.rotation.y + face * DEG,
+          seatY: height ?? measured?.seatY ?? 0.45,
+          faceYaw: face === undefined ? (measured?.faceYaw ?? object.rotation.y) : object.rotation.y + face * DEG,
           ...(approach === undefined ? {} : { approachYaw: object.rotation.y + approach * DEG })
         });
         placed.get(id).seat = seat;
