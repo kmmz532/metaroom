@@ -64,13 +64,14 @@ export { Rolling } from './plugins/objects/rolling.js';
 export { DEFAULT_PLUGIN_IDS };
 
 // 既定では入らないが、player を渡して登録できる標準プラグインも含める
-export const modules = Object.freeze({
+const modules = Object.freeze({
   ...coreModules,
   'metaroom/plugins/avatar-customize': avatarCustomize,
   'metaroom/plugins/avatar-customize/dialog.js': avatarCustomizeDialog,
   'metaroom/plugins/emote-customize': emoteCustomize,
   'metaroom/plugins/expression-customize': expressionCustomize
 });
+export { modules };
 
 const installers = new WeakMap();
 
