@@ -120,6 +120,74 @@ test('操作名の重複とメソッドの書き忘れは、置いた時点で�
   assert.throws(() => quietWorld().add('b', new Missing()), /メソッド/);
 });
 
+test('EntityWorldへの登録に失敗したら、ObjectとComponentの関連付けを全て戻す', () => {
+  class Part extends Component {}
+  const shared = new Part();
+  const partial = new Part();
+  class First extends EntityObject { components = [shared]; }
+  class Failing extends EntityObject { components = [partial, shared]; }
+  const world = quietWorld();
+  const first = world.add('first', new First());
+  const failed = new Failing();
+
+  assert.throws(() => world.add('failed', failed), /すでに別の物/);
+  assert.equal(world.object('failed'), undefined);
+  assert.equal(failed.world, null);
+  assert.equal(failed.id, null);
+  assert.equal(failed.active, false);
+  assert.equal(partial.object, null, '先に付けたComponentも解除する');
+  assert.equal(shared.object, first, '元のEntityとの関連付けは維持する');
+  assert.equal(world.object('first'), first);
+});
+
+test('同じComponentインスタンスの重複と破棄済みEntityの登録を拒否する', () => {
+  class Part extends Component {}
+  const repeated = new Part();
+  class Duplicate extends EntityObject { components = [repeated, repeated]; }
+  const world = quietWorld();
+  const duplicate = new Duplicate();
+  assert.throws(() => world.add('duplicate', duplicate), /同じ Component インスタンス/);
+  assert.equal(repeated.object, null);
+  assert.equal(duplicate.world, null);
+
+  const disposed = new Lamp();
+  disposed.dispose();
+  assert.throws(() => world.add('disposed', disposed), /phase disposed/);
+  assert.equal(disposed.world, null);
+  assert.equal(disposed.id, null);
+});
+
+test('EntityWorldの操作と削除条件は同期処理に限定し、asyncによる迂回を拒否する', async () => {
+  class AsyncCounter extends EntityObject {
+    static state = { count: 0 };
+    static actions = { increment: {} };
+    async increment() {
+      await Promise.resolve();
+      this.state.count++;
+    }
+  }
+  class Pot extends EntityObject {}
+  const errors = [];
+  const world = quietWorld(errors);
+  player(world);
+  const counter = world.add('counter', new AsyncCounter());
+
+  const result = world.perform('p', { id: 'counter', name: 'increment' });
+  assert.deepEqual(result, { ok: false, reason: 'object.failed' });
+  assert.equal(counter.state.count, 0, 'Promiseを返した時点で操作を巻き戻す');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(counter.state.count, 0, 'await後の状態変更も許さない');
+  assert.ok(errors.some((error) => /同期処理である必要/.test(error.message)));
+
+  world.define('pot', Pot, { canRemove: async () => false });
+  const spawned = world.perform('p', { spawn: 'pot' });
+  assert.equal(spawned.ok, true);
+  const pot = world.object(spawned.id);
+  const removal = world.perform('p', { remove: spawned.id });
+  assert.deepEqual(removal, { ok: false, reason: 'object.failed' });
+  assert.equal(world.object(spawned.id), pot, '非同期 canRemove で削除条件を迂回できない');
+});
+
 test('1人のときも案内から操作でき、View は変化したときだけ更新する', async () => {
   let updates = 0;
   class LampView extends ObjectView { update() { updates++; this.lit = this.object.state.on; } }
