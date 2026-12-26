@@ -41,7 +41,7 @@ namespace MetaRoom
         {
             public string root;
             public float pull, momentum, stiffness, gravity, gravityFalloff, radius, maxAngle;
-            public int[] colliders; public float[] endpoint;
+            public int[] colliders; public float[] endpoint; public bool touchable;
         }
         [Serializable] private class PhysBoneCollider
         {
@@ -764,7 +764,7 @@ namespace MetaRoom
         // VRM spring bones converted by model-parts.js: one PhysBone per
         // spring group (Advanced integration, so momentum and stiffness both
         // apply), with each collider group merged into a sphere or capsule.
-        // Collision is limited to the listed colliders and grabbing/posing
+        // Only hair also reacts to hands; grabbing/posing
         // are off, matching VRM, which has neither. The VRM components
         // themselves are removed after SetupAvatar returns.
         private static void SetupPhysBones(GameObject root, Input data)
@@ -821,8 +821,8 @@ namespace MetaRoom
                     physBone.limitType = VRCPhysBoneBase.LimitType.Angle;
                     physBone.maxAngleX = entry.maxAngle;
                 }
-                // The listed colliders always apply. True would add the hands of every player and world colliders.
-                physBone.allowCollision = VRCPhysBoneBase.AdvancedBool.False;
+                // The listed colliders always apply. True adds global ones, such as every player's hands.
+                physBone.allowCollision = entry.touchable ? VRCPhysBoneBase.AdvancedBool.True : VRCPhysBoneBase.AdvancedBool.False;
                 physBone.allowGrabbing = VRCPhysBoneBase.AdvancedBool.False;
                 physBone.allowPosing = VRCPhysBoneBase.AdvancedBool.False;
                 physBone.colliders = (entry.colliders ?? new int[0]).Select(index =>

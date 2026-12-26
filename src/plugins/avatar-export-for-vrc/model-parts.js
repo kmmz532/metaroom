@@ -165,6 +165,8 @@ export function planSprings(model, weighted, limits) {
     checks += cost;
   }
   const holders = [];
+  const head = model.extensions.VRM.humanoid.humanBones.find(({ bone }) => bone === 'head')?.node;
+  const isOnHead = (bone) => bone !== undefined && (bone === head || isOnHead(parentOf.get(bone)));
   const physBones = [...components].map(([key, members]) => {
     const [{ order, parent }] = members;
     const group = secondary.boneGroups[order];
@@ -184,6 +186,7 @@ export function planSprings(model, weighted, limits) {
       gravity: Math.min(1, Math.max(0, group.gravityPower ?? 0)) * (-y / (Math.hypot(x, y, z) || 1)),
       gravityFalloff: 0.5,
       maxAngle: (group.colliderGroups ?? []).some((index) => limbOf(index) === 'UpperLeg') ? MAX_SKIRT_ANGLE : MAX_ANGLE,
+      touchable: isOnHead(parent), // 髪は、自分やほかの人の手で触ると揺れる
       radius: group.hitRadius ?? 0,
       colliders: assigned.get(key),
       endpoint: [0, 1, 2].map((axis) => members.reduce((sum, { tip }) => sum + tip[axis], 0) / members.length)

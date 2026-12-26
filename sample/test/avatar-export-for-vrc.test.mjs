@@ -164,6 +164,14 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   // Only the skirt, which follows the legs, may swing past 45 degrees.
   for (const { maxAngle, colliders } of bundle.physBones)
     assert.equal(maxAngle, colliders.some((index) => bundle.physBoneColliders[index].node === 'LeftUpperLeg') ? 90 : 45);
+  // Hands move the hair, but not the clothes.
+  const under = (name) => {
+    const entry = exported.nodes.find((node) => node.name === name);
+    return [name, ...(entry.children ?? []).flatMap((index) => under(exported.nodes[index].name))];
+  };
+  const onHead = new Set(under('Head'));
+  assert.ok(bundle.physBones.some(({ touchable }) => touchable));
+  for (const { root, touchable } of bundle.physBones) assert.equal(touchable, onHead.has(root), root);
   // A row of spheres along a leg becomes one capsule.
   const leg = bundle.physBoneColliders.find(({ node }) => node === 'LeftUpperLeg');
   assert.ok(leg.height > leg.radius * 2);
@@ -419,7 +427,7 @@ test('VRChat exporter uses SDK 3.10.7 EyeRotations and Dynamics API types', asyn
   assert.match(source, /linked = false/);
   assert.match(source, /VRCPhysBoneColliderBase\.ShapeType\.Sphere/);
   assert.match(source, /VRCPhysBoneBase\.AdvancedBool\.False/);
-  assert.match(source, /allowCollision = VRCPhysBoneBase\.AdvancedBool\.False/);
+  assert.match(source, /allowCollision = entry\.touchable \? VRCPhysBoneBase\.AdvancedBool\.True : VRCPhysBoneBase\.AdvancedBool\.False/);
   assert.match(source, /limitType = VRCPhysBoneBase\.LimitType\.Angle/);
 });
 
