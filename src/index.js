@@ -41,7 +41,6 @@ export { default as midiPlugin, parseMidiMessage, connectMidiInput } from './plu
 export { default as pianoPlugin, createGrandPiano } from './plugins/piano/index.js';
 export { AVATAR_FILE_ACCEPT, createAvatarLoader } from './plugins/avatar-loader/loader.js';
 export { createDefaultAvatars } from './avatar/default-avatars.js';
-export * as AvatarExpressions from './avatar/expression-api.js';
 export { createDialog } from './ui/dialog.js';
 export { createFrame } from './ui/frame.js';
 export { createToast } from './ui/toast.js';
