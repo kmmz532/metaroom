@@ -106,6 +106,7 @@ export function createObjects(host, { parent }) {
     if (!type) throw new Error(`物の種類 ${def.type} はありません`);
     const object = type.create(def.params ?? {}, def);
     const instance = new StaticObject(id, def.type);
+    instance.setRoom(owners.get(id) ?? null);
     instance.bind(object);
     const [x, a, b] = def.position ?? [0, 0];
     if (b === undefined) object.position.set(x, 0, a);

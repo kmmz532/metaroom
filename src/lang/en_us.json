@@ -277,6 +277,7 @@
   "object.failed": "An error occurred while performing the action",
   "object.too-many": "No more objects can be added",
   "object.too-far": "Too far away",
+  "object.wrong-room": "This object is in another room",
   "metaroom.help.note": "Double-tap a movement key to run. Drop an avatar file on the window to load it. Move to the top edge to show the bar.",
   "metaroom.help.button": "Controls",
   "metaroom.avatar.loader.drop": "Drop avatar files (.vrm / .pmx / .pmd / .fbx / .glb / .zip / .unitypackage)"

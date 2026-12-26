@@ -254,12 +254,13 @@ export class EntityWorld {
 
   // 動かしている途中で増やせる種類を決める。type は class か、物を作る関数。
   // 取り消す関数を返す。取り消すと、その種類の物を片付ける
-  define(type, source, { canSpawn = null, canRemove = null } = {}) {
+  define(type, source, { canSpawn = null, canRemove = null, room = null } = {}) {
     if (typeof source !== 'function') throw new Error(`${type}: class か、物を作る関数を指定してください`);
     const create = source === EntityObject || source.prototype instanceof EntityObject ? () => new source() : source;
     if (!validId(type) || type.length > 64 || type.includes('#') || this.#types.has(type))
       throw new Error(`物の種類の名前が不正か、重複しています: ${type}`);
-    const entry = { create, canSpawn, canRemove };
+    if (!validRoom(room)) throw new TypeError(String(type) + '.room は null または Room id で指定してください');
+    const entry = { create, canSpawn, canRemove, room };
     this.#types.set(type, entry);
     for (const [id, data] of [...this.#waiting])
       if (data.type === type) { this.#waiting.delete(id); this.#adopt(id, data); this.#apply(id, data); this.#applySecrets(id); }
@@ -274,25 +275,32 @@ export class EntityWorld {
       this.#types.delete(type);
     };
   }
-  #create(id, type, options) {
+  #create(id, type, options = {}) {
     const parked = this.#parked.get(id);
-    const object = parked?.type === type ? parked.object : this.#types.get(type).create();
-    if (!(object instanceof EntityObject)) throw new Error(`${type}: EntityObject を継承した class を指定してください`);
-    this.#insert(id, object, options, type);
+    const definition = this.#types.get(type);
+    const object = parked?.type === type ? parked.object : definition.create();
+    if (!(object instanceof EntityObject)) throw new Error(String(type) + ': EntityObject を継承した class を指定してください');
+    const placement = { ...options };
+    if (!Object.hasOwn(placement, 'room')) placement.room = definition.room;
+    this.#insert(id, object, placement, type);
     this.#parked.delete(id);
     return object;
   }
   get #full() { return this.#ordered().filter(([, { type }]) => type !== undefined).length >= MAX_SPAWNED; }
 
   // 物を増やす。ルールの中でだけ使う
-  spawn(type, { position, yaw, state } = {}) {
+  spawn(type, options = {}) {
     if (!this.#journal) reject();
-    if (!this.#types.has(type)) throw new Error(`define されていない種類です: ${type}`);
-    if (this.#full) throw new Error(`増やせる物は ${MAX_SPAWNED} 個までです`);
+    const definition = this.#types.get(type);
+    if (!definition) throw new Error('define されていない種類です: ' + type);
+    if (this.#full) throw new Error('増やせる物は ' + MAX_SPAWNED + ' 個までです');
+    const { position, yaw, state } = options;
+    const room = Object.hasOwn(options, 'room') ? options.room : definition.room;
+    if (!validRoom(room)) throw new TypeError('spawn.room は null または Room id で指定してください');
     const actor = this.#actor, count = this.#counts.get(actor);
     let n = count ?? 0, id;
-    do id = `${type}#${++n}${actor && `@${actor}`}`; while (this.#records.has(id) || this.#waiting.has(id));
-    const object = this.#create(id, type, { position, yaw, state });
+    do { id = type + '#' + (++n) + (actor ? '@' + actor : ''); } while (this.#records.has(id) || this.#waiting.has(id));
+    const object = this.#create(id, type, { position, yaw, state, room });
     this.#counts.set(actor, n);
     this.#undo.push(() => {
       this.#detach(id);
@@ -315,7 +323,7 @@ export class EntityWorld {
   clone(object, { position, yaw } = {}) {
     const copyOf = (source, parent) => {
       const { children } = source;
-      const made = this.spawn(this.#records.get(source.id)?.type, { position: source.position, yaw: source.yaw });
+      const made = this.spawn(this.#records.get(source.id)?.type, { position: source.position, yaw: source.yaw, room: source.room });
       this.writableDataOf(made).states = copy(this.#data.get(source.id).states);
       const record = this.#records.get(source.id);
       if (record.initialSecret.some((secret) => Object.keys(secret).length)) {
@@ -336,8 +344,9 @@ export class EntityWorld {
     for (const id of this.#parked.keys()) if (!mayReturn(id)) this.#parked.delete(id);
   }
 
-  #insert(id, object, { position = { x: 0, y: 0, z: 0 }, yaw = 0, state = {} } = {}, type) {
+  #insert(id, object, { position = { x: 0, y: 0, z: 0 }, yaw = 0, state = {}, room = null } = {}, type) {
     if (!validId(id) || this.#records.has(id)) throw new Error(`物の id が不正か、重複しています: ${id}`);
+    if (!validRoom(room)) throw new TypeError(String(id) + '.room は null または Room id で指定してください');
     const at = pointOf(position, { name: `${id}: position`, partial: true });
     checkComponents(id, object);
     const parts = [object, ...object.components];
@@ -353,7 +362,7 @@ export class EntityWorld {
     const initialSecret = parts.map((part) => copy(immutableData(initialSecretOf(part))));
     this.#attach(id, { object, parts, actions, initial, initialSecret, secrets: this.#authority ? copy(initialSecret) : null, type, failed: false }, {
       ...(type !== undefined && { type }),
-      position: at, yaw, velocity: { x: 0, y: 0, z: 0 }, following: null, states: copy(initial)
+      position: at, yaw, velocity: { x: 0, y: 0, z: 0 }, following: null, room, states: copy(initial)
     });
     return object;
   }
@@ -414,6 +423,33 @@ export class EntityWorld {
     const local = toLocal(parent, { position: position ?? parent.position, yaw: yaw ?? 0 });
     if (position) data.position = local.position; else data.yaw = local.yaw;
   }
+  roomOf(part) {
+    const slot = this.#slots.get(part);
+    return slot ? (this.#data.get(slot.id)?.room ?? null) : null;
+  }
+  // Parent/child objects are one Room-scoped group. Moving any member changes
+  // the scope of the whole group in the same journaled action.
+  setRoom(object, room) {
+    if (!this.#journal) reject();
+    if (!validRoom(room)) throw new TypeError('EntityObject.room は null または Room id で指定してください');
+    const slot = this.#slots.get(object);
+    if (!slot || this.#records.get(slot.id)?.object !== object)
+      throw new Error('置かれていないEntityのRoomは変更できません');
+    let root = object;
+    while (root.parent) root = root.parent;
+    const pending = [root];
+    while (pending.length) {
+      const current = pending.pop();
+      const data = this.#data.get(current.id);
+      for (const child of this.childrenOf(current)) pending.push(child);
+      if ((data.room ?? null) === (room ?? null)) continue;
+      this.#record(current.id, data);
+      data.room = room ?? null;
+      this.#loaded.delete(current.id);
+      this.changed.add(current.id);
+    }
+  }
+
   #childIds(id) {
     return this.#ordered().filter(([child]) => this.#data.get(child).parent === id).map(([child]) => child);
   }
@@ -433,6 +469,8 @@ export class EntityWorld {
     const data = this.writableDataOf(object), { id } = object;
     if (parent === null) { if (data.parent !== undefined) this.#release(id); return; }
     if (parent?.world !== this) throw new Error('付ける先の物が置かれていません');
+    if ((data.room ?? null) !== (this.#data.get(parent.id)?.room ?? null))
+      throw new Error('異なるRoomの物同士は、親子としてまとめられません');
     let depth = 1;
     for (let at = parent; at; at = at.parent)
       if (at === object || ++depth > MAX_DEPTH) throw new Error('物を自分自身に付けるか、段数が多すぎます');
@@ -468,11 +506,12 @@ export class EntityWorld {
   *actionsFor(playerId) {
     const player = this.#players.get(playerId);
     if (!player) return;
-    for (const [id, { object, actions }] of this.#records)
+    for (const [id, { object, actions }] of this.#records) {
+      if (object.room !== null && object.room !== (player.pose?.room ?? null)) continue;
       for (const [name, { part, spec }] of actions)
         if (!spec.accepts && spec.when?.(part, player) !== false) yield { id, object, part, name, spec };
+    }
   }
-
   // ルールを動かす。途中で失敗したら、触れた物を動かす前へ戻す
   #run(rule, actor = '') {
     const random = Math.random;
@@ -525,6 +564,8 @@ export class EntityWorld {
     const entry = this.#records.get(id)?.actions.get(name);
     if (!player || !entry) return refused('object.unavailable');
     const { part, spec } = entry;
+    const object = this.#records.get(id)?.object;
+    if (object.room !== null && object.room !== (player.pose?.room ?? null)) return refused('object.wrong-room');
     if (!spec.accepts && value !== null) return refused('object.unavailable');
     const reach = spec.reach ?? DEFAULT_REACH;
     if (reach !== Infinity) {
@@ -549,23 +590,26 @@ export class EntityWorld {
       return { ok: false, reason: 'object.failed' };
     }
   }
-  #performSpawn(player, { spawn: type, position = { x: 0, y: 0, z: 0 }, yaw = 0, state }) {
+  #performSpawn(player, change) {
+    const { spawn: type, position = { x: 0, y: 0, z: 0 }, yaw = 0, state } = change;
     const entry = this.#types.get(type);
-    if (!entry || !finite(position) || Object.values(position).some((n) => Math.abs(n) > MAX_COORDINATE) || !Number.isFinite(yaw) ||
+    const room = Object.hasOwn(change, 'room') ? change.room : (entry?.room ?? null);
+    if (!entry || !validRoom(room) || (room !== null && room !== (player.pose?.room ?? null)) ||
+      !finite(position) || Object.values(position).some((n) => Math.abs(n) > MAX_COORDINATE) || !Number.isFinite(yaw) ||
       (state !== undefined && (state === null || typeof state !== 'object' || Array.isArray(state))))
-      return { ok: false, reason: 'object.unavailable' };
+      return { ok: false, reason: room !== null && room !== (player.pose?.room ?? null) ? 'object.wrong-room' : 'object.unavailable' };
     if (this.#full) return { ok: false, reason: 'object.too-many' };
     return this.#attempt(() => {
       // 状態を指定した要求は、canSpawn で確かめる種類だけ受け付ける
       if (entry.canSpawn
-        ? assertSynchronous(entry.canSpawn(player, { position, yaw, state }), `${type}.canSpawn`, this.#onError) !== true
+        ? assertSynchronous(entry.canSpawn(player, { position, yaw, state, room }), type + '.canSpawn', this.#onError) !== true
         : state !== undefined)
         return { ok: false, reason: 'object.unavailable' };
       const object = this.#run(() => {
-        const made = this.spawn(type, { position, yaw, state });
+        const made = this.spawn(type, { position, yaw, state, room });
         const known = initialStateOf(made);
         for (const key of Object.keys(state ?? {}))
-          if (!Object.hasOwn(known, key)) throw new Error(`${type}: 状態 ${key} は static state にありません`);
+          if (!Object.hasOwn(known, key)) throw new Error(type + ': 状態 ' + key + ' は static state にありません');
         return made;
       }, player.id);
       return { ok: true, id: object.id };
@@ -574,6 +618,8 @@ export class EntityWorld {
   #performRemove(player, id) {
     const record = this.#records.get(id);
     if (record?.type === undefined) return { ok: false, reason: 'object.unavailable' };
+    if (record.object.room !== null && record.object.room !== (player.pose?.room ?? null))
+      return { ok: false, reason: 'object.wrong-room' };
     return this.#attempt(() => {
       const canRemove = this.#types.get(record.type).canRemove;
       if (canRemove && assertSynchronous(canRemove(record.object, player), `${record.type}.canRemove`, this.#onError) === false)
