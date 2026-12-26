@@ -147,6 +147,7 @@ export function createResonanceNodes(THREE, options = {}) {
   let echoTimer = 0;
   let wasEchoing = false;
   let replayRequested = false;
+  let explicitReplay = false;
   let echoRemaining = 0;
   let autoEcho = true;
   const playbackRates = [0.5, 1, 1.5, 2];
@@ -251,6 +252,7 @@ export function createResonanceNodes(THREE, options = {}) {
     phraseStep = 0;
     echoTimer = 0;
     replayRequested = false;
+    explicitReplay = false;
     wasEchoing = false;
     trail.visible = false;
     trailFrom = -1;
@@ -293,6 +295,7 @@ export function createResonanceNodes(THREE, options = {}) {
     for (const note of phrase) nodes[note.index].memory = 1;
     restartEcho();
     replayRequested = true;
+    explicitReplay = true;
     return true;
   }
 
@@ -392,8 +395,9 @@ export function createResonanceNodes(THREE, options = {}) {
         const dz = pos.z - worldPos.z;
         return dx * dx + dz * dz < proximityRadius * proximityRadius;
       });
-      if (!autoEcho) {
-        // Track occupancy without recording accidental notes in manual mode.
+      if (!autoEcho || explicitReplay) {
+        // Walking around to listen must not overwrite a playing phrase.
+        // Explicit node interactions can still interrupt playback.
         node.occupied = occupied;
       } else if (!occupied) {
         node.occupied = false;
@@ -426,6 +430,7 @@ export function createResonanceNodes(THREE, options = {}) {
       }
     } else if (wasEchoing && (echoTimer -= elapsed) <= 0) {
       wasEchoing = false;
+      explicitReplay = false;
       quietTime = 0;
       refreshScore();
     }
@@ -524,6 +529,7 @@ export function createResonanceNodes(THREE, options = {}) {
       restartEcho();
       // Explicit replay should start on the next frame, not after the idle delay.
       replayRequested = true;
+      explicitReplay = true;
     },
     getInteractionPoints() {
       return nodes.map((node, index) => ({
