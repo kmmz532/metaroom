@@ -244,7 +244,7 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
     });
     guideGlow.emissiveIntensity = 1.0 + Math.sin(campusElapsed * 2.4) * 0.3;
   }, { active: () => group.visible && isNearby(nodeOrb.position, 24) });
-  nameplate?.(-6.35, 1.25, -9.3, Math.PI / 2, 'Muse 改装');
+  nameplate?.(-7.02, 1.45, -9.3, -Math.PI / 2, 'Muse 改装');
 
   // A two-sided directory faces the open court; building positions are now intentionally spaced.
   const directoryCanvas = document.createElement('canvas');
@@ -272,13 +272,14 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
     new THREE.MeshBasicMaterial({ map: directoryTexture, side: THREE.DoubleSide })
   );
   // Keep the directory outside the promenade and garden approach, between the two routes.
-  directory.position.set(x - 13.0, 2.05, z - 29.3);
+  // Each face sits just outside the 0.22 m post.
+  directory.position.set(x - 13.0, 2.05, z - 29.18);
   group.add(directory);
   const directoryBack = new THREE.Mesh(directory.geometry, directory.material);
   directory.material.side = THREE.FrontSide;
   directoryBack.position.copy(directory.position);
   directoryBack.rotation.y = Math.PI;
-  directoryBack.position.z -= 0.02;
+  directoryBack.position.z -= 0.24;
   group.add(directoryBack);
   box(-13.0, 1.02, -29.3, 0.22, 2.04, 0.22, dark);
   box(-13.0, 0.12, -29.3, 0.8, 0.24, 0.8, brass);
@@ -413,7 +414,7 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   kit.box(-43, 1.15, -28.1, 4.8, 2.3, 0.12, shelterWood);
   kit.solid(-43, -28.1, 4.8, 0.12, { height: 2.3 });
   bench(kit, garden, -43, -28.75, { faceYaw: Math.PI, length: 2.8 });
-  nameplate?.(-40.5, 1.25, -30.8, Math.PI, 'by GPT');
+  nameplate?.(-40.5, 1.25, -31.03, Math.PI, 'by GPT');
 
   // A small outdoor map makes the woodland destinations legible from the
   // central court. North is up (positive local Z).
@@ -480,14 +481,15 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   for (let i = 0; i < 4; i++) {
     const height = (i + 1) * 0.15;
     const dx = -49.5 - i * 0.65;
-    kit.box(dx, height / 2, -41, 0.65, height, 2.4, terraceStone);
+    // The landing below takes over from the top tread.
+    if (i < 3) kit.box(dx, height / 2, -41, 0.65, height, 2.4, terraceStone);
     kit.solid(dx, -41, 0.65, 2.4, { topY: height });
   }
   kit.box(-53, 0.3, -41, 3.1, 0.6, 4.2, terraceDeck);
   kit.solid(-53, -41, 3.1, 4.2, { topY: 0.6 });
   // Bridge the final tread to the deck and keep the western edge inside the campus.
   // The landing is level with both surfaces, so no jump is required.
-  kit.box(-51.15, 0.3, -41, 0.6, 0.6, 2.4, terraceDeck);
+  kit.box(-51.2875, 0.3, -41, 0.325, 0.6, 2.4, terraceDeck);
   kit.solid(-51.15, -41, 0.6, 2.4, { topY: 0.6 });
   // A flush approach makes the overlook a visible destination from the grove.
   kit.ground(-47.5, -41, 3.35, 2.4, garden.stone, 0.025);

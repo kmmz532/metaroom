@@ -360,14 +360,15 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
           ctx.strokeRect(8, 8, w - 16, h - 16);
           ctx.textAlign = 'center';
           ctx.fillStyle = '#fff4d8';
-          ctx.font = 'bold 44px Georgia';
-          ctx.fillText(theme.name + ' ' + (i + 1) + '号機', w / 2, 58);
-          ctx.font = 'bold 25px sans-serif';
+          // 盤面の上半分はリール、下端は受け皿に隠れるため、文字はその間へ収める
+          ctx.font = 'bold 24px Georgia';
+          ctx.fillText(theme.name + ' ' + (i + 1) + '号機', w / 2, 204);
+          ctx.font = 'bold 20px sans-serif';
           ctx.fillStyle = '#ffd166';
-          ctx.fillText('777 ジャックポット', w / 2, 252);
+          ctx.fillText('777 ジャックポット', w / 2, 225);
           ctx.fillStyle = '#f1dfb9';
-          ctx.font = '22px sans-serif';
-          ctx.fillText('3つ揃い 120 ・ ペア 20', w / 2, 284);
+          ctx.font = '18px sans-serif';
+          ctx.fillText('3つ揃い 120 ・ ペア 20', w / 2, 245);
         })
       }), dx, 1.12, -24.215);
     // Chasing marquee bulbs around the reel window.
@@ -1043,11 +1044,11 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   }
 
   // A framed hanging scroll reuses the shoji room's ink landscape texture.
-  decorKit.box(-7.72, 2.0, -22.0, 0.12, 2.2, 1.25, shoji.hinoki);
-  const scroll = decorKit.mesh(new THREE.PlaneGeometry(0.96, 1.98), shoji.landscape, -7.64, 2.0, -22.0);
+  decorKit.box(-7.36, 2.0, -23.6, 0.12, 2.2, 1.25, shoji.hinoki);
+  const scroll = decorKit.mesh(new THREE.PlaneGeometry(0.96, 1.98), shoji.landscape, -7.43, 2.0, -23.6);
   scroll.rotation.y = -Math.PI / 2;
-  decorKit.box(-7.54, 3.08, -22.0, 0.15, 0.10, 1.36, shoji.lacquer);
-  decorKit.box(-7.54, 0.92, -22.0, 0.15, 0.10, 1.36, shoji.lacquer);
+  decorKit.box(-7.43, 3.08, -23.6, 0.15, 0.10, 1.36, shoji.lacquer);
+  decorKit.box(-7.43, 0.92, -23.6, 0.15, 0.10, 1.36, shoji.lacquer);
 
   // The entrance stays completely open: no noren, hanging rails or crossbar
   // across the visitor's sightline. The slim side posts frame the threshold.
@@ -1094,8 +1095,8 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   decorKit.box(-8.2, 1.52, -21.31, 1.28, 0.22, 0.035, neon);
 
   // A readable exchange sign sits above the cashier, framed like a hotel directory.
-  decorKit.box(-7.62, 2.20, -21.4, 0.12, 0.92, 1.72, shoji.lacquer);
-  decorKit.box(-7.54, 2.20, -21.4, 0.06, 0.78, 1.58, shoji.hinoki);
+  decorKit.box(-7.36, 2.20, -21.4, 0.12, 0.92, 1.72, shoji.lacquer);
+  decorKit.box(-7.44, 2.20, -21.4, 0.06, 0.78, 1.58, shoji.hinoki);
   const cashierCanvas = document.createElement('canvas');
   cashierCanvas.width = 512; cashierCanvas.height = 256;
   const cashierCtx = cashierCanvas.getContext('2d', { willReadFrequently: true });
@@ -1108,8 +1109,8 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   const cashierTexture = new THREE.CanvasTexture(cashierCanvas);
   cashierTexture.colorSpace = THREE.SRGBColorSpace;
   addMesh(new THREE.PlaneGeometry(1.48, 0.72),
-    new THREE.MeshBasicMaterial({ map: cashierTexture, side: THREE.DoubleSide }),
-    -7.49, 2.20, -21.4, Math.PI / 2);
+    new THREE.MeshBasicMaterial({ map: cashierTexture }),
+    -7.48, 2.20, -21.4, -Math.PI / 2);
 
   // Warm wall lanterns mark the porte-cochere entrance without narrowing it.
   for (const dz of [-20.55, -15.45]) {

@@ -158,7 +158,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     new THREE.BoxGeometry(6.6, 0.08, 6.6),
     new THREE.MeshStandardMaterial({ color: 0x0d2b3a, transparent: true, opacity: 0.55, roughness: 0.85 })
   );
-  platform.position.set(0, -0.04, -3);
+  platform.position.set(0, -0.035, -3); // 上面を部屋の床と重ねない
   sandbox.add(platform);
   const platformEdge = new THREE.LineSegments(
     new THREE.EdgesGeometry(platform.geometry),

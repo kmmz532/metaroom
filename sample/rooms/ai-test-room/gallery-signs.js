@@ -332,18 +332,21 @@ export function installGallerySigns({ x, z, group, box, frame, exhibit, text }) 
   };
   wingSign('WEST WING', 'CASINO / NETWORK LAB', -5.90, Math.PI / 2);
   wingSign('GALLERY B', 'GALLERIES A–L / GARDEN EXIT VIA A', -6.20, -Math.PI / 2);
+  // 梁に付く色の帯（外面は梁の中心から 0.151 m）より前に出す
+  const SIGN_OFFSET = 0.165;
+  const DOORWAY_X = [6, 18];
   for (let row = 0; row < 4; row++) {
     const openingZ = -12 * row + (row < 2 ? 3.8 : 0);
-    directory('EFGH'[row], 'ABCD'[row], 5.85, openingZ, -Math.PI / 2);
-    directory('ABCD'[row], 'EFGH'[row], 6.15, openingZ, Math.PI / 2);
-    directory('IJKL'[row], 'EFGH'[row], 17.85, openingZ, -Math.PI / 2);
-    directory('EFGH'[row], 'IJKL'[row], 18.15, openingZ, Math.PI / 2);
+    directory('EFGH'[row], 'ABCD'[row], DOORWAY_X[0] - SIGN_OFFSET, openingZ, -Math.PI / 2);
+    directory('ABCD'[row], 'EFGH'[row], DOORWAY_X[0] + SIGN_OFFSET, openingZ, Math.PI / 2);
+    directory('IJKL'[row], 'EFGH'[row], DOORWAY_X[1] - SIGN_OFFSET, openingZ, -Math.PI / 2);
+    directory('EFGH'[row], 'IJKL'[row], DOORWAY_X[1] + SIGN_OFFSET, openingZ, Math.PI / 2);
   }
   for (let row = 0; row < 3; row++) {
     const boundaryZ = -6 - row * 12;
     for (const [centerX, ids] of [[0, 'ABCD'], [12, 'EFGH'], [24, 'IJKL']]) {
-      directory(ids[row + 1], ids[row], centerX, boundaryZ + 0.15, 0);
-      directory(ids[row], ids[row + 1], centerX, boundaryZ - 0.15, Math.PI);
+      directory(ids[row + 1], ids[row], centerX, boundaryZ + SIGN_OFFSET, 0);
+      directory(ids[row], ids[row + 1], centerX, boundaryZ - SIGN_OFFSET, Math.PI);
     }
   }
 }

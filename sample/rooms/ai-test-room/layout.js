@@ -93,12 +93,12 @@ export function buildLayout({ x, z, box, material }) {
     }
   }
   // Recessed jambs frame the openings without reducing their clear width.
-  // Their opening-side edges align with the existing partition walls.
+  // They stand 5 mm proud of the partition ends so the two faces never share a plane.
   for (let row = 0; row < 4; row++) {
     const openingZ = -ROOM_SIZE * row + (row < 2 ? 3.8 : 0);
     for (const doorwayX of [6, 18]) {
       for (const side of [-1, 1]) {
-        box(doorwayX, 1.35, openingZ + side * 1.56, 0.14, 2.7, 0.12, lintel);
+        box(doorwayX, 1.35, openingZ + side * 1.555, 0.14, 2.7, 0.12, lintel);
       }
     }
   }
@@ -106,7 +106,7 @@ export function buildLayout({ x, z, box, material }) {
     for (const boundaryZ of [-6, -18, -30]) {
       const halfOpening = centerX === 0 && boundaryZ === -6 ? 1.8 : 2.5;
       for (const side of [-1, 1]) {
-        box(centerX + side * (halfOpening + 0.06), 1.35, boundaryZ, 0.12, 2.7, 0.14, lintel);
+        box(centerX + side * (halfOpening + 0.055), 1.35, boundaryZ, 0.12, 2.7, 0.14, lintel);
       }
     }
   }
@@ -119,7 +119,7 @@ export function buildLayout({ x, z, box, material }) {
     const spans = edgeX < 0 ? [[-42, -13.8], [-10.2, 6]] : [[-42, 6]];
     for (const [from, to] of spans) {
       const center = (from + to) / 2;
-      box(edgeX, 2.91, center, 0.12, 0.18, to - from, ceilingBand);
+      box(edgeX, 2.905, center, 0.12, 0.18, to - from, ceilingBand);
       box(edgeX + (edgeX < 0 ? 0.07 : -0.07), 2.83, center, 0.025, 0.035, to - from, lightStrip);
     }
   }
@@ -159,7 +159,7 @@ export function buildLayout({ x, z, box, material }) {
   // Match the west-wing threshold to the gallery's internal door frames.
   box(-6.05, 2.85, -12, 0.28, 0.3, 3.6, lintel);
   for (const side of [-1, 1]) {
-    box(-6.05, 1.35, -12 + side * 1.86, 0.14, 2.7, 0.12, lintel);
+    box(-6.05, 1.35, -12 + side * 1.855, 0.14, 2.7, 0.12, lintel);
   }
   // The campus pad starts at X=-5.8; stop the gallery inlay short of it.
   box(-4.4, 0.002, -12, 2.4, 0.004, 0.075, route);

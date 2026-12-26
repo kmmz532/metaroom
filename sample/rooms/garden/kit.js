@@ -153,7 +153,8 @@ export function flowerBed(kit, m, x, z, { width = 4.4, depth = 1.7, columns = 6,
   const soilY = baseHeight + 0.01;
   const topY = soilY + soilHeight / 2;
   tileBoxUV(kit.box(x, baseHeight / 2, z, width, baseHeight, depth, m.planterEdge));
-  kit.box(x, soilY, z, width - 0.25, soilHeight, depth - 0.2, m.soil);
+  // The coping is flush with topY; keep the soil just below it.
+  kit.box(x, soilY - 0.008, z, width - 0.25, soilHeight, depth - 0.2, m.soil);
   // Coping stones cap the masonry; a plinth course carries it.
   for (const side of [-1, 1]) {
     tileBoxUV(kit.box(x, baseHeight, z + side * (depth / 2 - 0.06), width + 0.05, 0.07, 0.17, m.planterEdge));

@@ -320,7 +320,7 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
     ];
     box(stage.x, 0.28, stage.z, 2.8, 0.56, 2.2, wood);
     const ground = box(stage.x, 0.59, stage.z, 2.5, 0.06, 1.9, material(scenes[0].ground));
-    const backdrop = box(stage.x, 1.38, stage.z - 0.96, 2.6, 1.6, 0.12, material(scenes[0].sky));
+    const backdrop = box(stage.x, 1.36, stage.z - 0.96, 2.6, 1.6, 0.12, material(scenes[0].sky));
     // A proscenium frames the miniature performance and hides the raw backdrop edges.
     const curtain = material(0x793c49);
     box(stage.x - 1.32, 1.38, stage.z - 0.91, 0.16, 1.6, 0.24, curtain);

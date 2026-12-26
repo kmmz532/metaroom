@@ -119,10 +119,10 @@ export function installShadowRelay({ x, z, group, box, canvasTexture, exhibit, h
       ctx.font = '22px sans-serif';
       ctx.fillText('金：巻き戻し / 紫：速度', w / 2, 235);
     }) }));
-  sign.position.set(x + 17.85, 1.65, origin.z);
+  sign.position.set(x + 17.85, 1.44, origin.z);
   sign.rotation.y = -Math.PI / 2;
   group.add(sign);
-  credit?.(17.85, 1.02, -20.1, -Math.PI / 2);
+  credit?.(17.85, 0.84, -20.1, -Math.PI / 2);
   // Pre-render status faces so the countdown never uploads a canvas every frame.
   const labels = ['READY', 'PAUSED', ...Array.from({ length: 8 }, (_, i) => 'RECORD ' + (i + 1) + 's'), 'REPLAY', 'REPLAY 0.5x', 'REPLAY 1.5x', ...Array.from({ length: 10 }, (_, i) => 'HOLD ' + (i * 10) + '%'), 'SOLVED'];
   const faces = new Map(labels.map(label => [label, canvasTexture(512, 128, (ctx, w, h) => {

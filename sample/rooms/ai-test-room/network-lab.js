@@ -1499,7 +1499,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
       setStatus(text('network.status.cableColor', { color: cableColors[cableColor].name }));
     }
   }));
-  nameplate?.(-30.35, 1.35, -15.2, Math.PI / 2, 'Muse 改装');
+  nameplate?.(-30.18, 1.35, -15.2, -Math.PI / 2, 'Muse 改装');
 
   let elapsed = 0;
   let contractTick = 0;
