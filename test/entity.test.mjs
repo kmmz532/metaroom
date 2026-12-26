@@ -223,6 +223,23 @@ test('1人のときも案内から操作でき、View は変化したときだ�
   assert.equal(view.lit, false);
 });
 
+test('entities.placeが表示の設定に失敗したら論理Entityも登録解除する', () => {
+  const one = createScreen(() => {});
+  const object = new Lamp();
+  const view = new THREE.Group();
+  const parent = {
+    add() { throw new Error('mount failed'); },
+    worldToLocal(position) { return position; }
+  };
+
+  assert.throws(() => one.service.place('broken-place', object, { view, parent }), /mount failed/);
+  assert.equal(one.service.get('broken-place'), undefined);
+  assert.equal(object.world, null);
+  assert.equal(object.id, null);
+  assert.equal(object.active, false);
+  assert.equal(view.parent, null);
+});
+
 test('prompts false は Infinity の操作案内だけを隠し、内部操作の実行は妨げない', async () => {
   class InternalBoard extends EntityObject {
     static state = { value: '' };
