@@ -478,7 +478,7 @@ audio.playSfx('./bell.mp3', { shared: true, at: [0, 1, -3], volume: 0.8 });
 - 外したい場合は `plugins: { exclude: ['audio'] }`
 
 プラグインの中では `context.objects.addBox(...)` が同じ入口になる。
-クラス形はコンストラクタに何も渡さず作り、`context.objects.add(...)` で入れる
+クラス形はコンストラクタに `app` を渡さず、設定だけを渡して作り、`context.objects.add(...)` で入れる
 （例: `context.objects.add(new Metaroom.BoxObject({ position: [0, 0.5, -3] }))`。
 継承した自分のクラスでも同じ）。`context.addBox` の直下形も使える。
 音は `context.plugin('audio', { optional: true })?.playSfx(...)` と取る。

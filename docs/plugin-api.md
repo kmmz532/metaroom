@@ -925,7 +925,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 
 ## createPlayer
 
-`createPlayer(app, options)` は、自分のアバターと、移動・座る・視点・視点入力・タッチ操作・写真モード・Webカメラ追跡をまとめて作る。`app` には `createMetaroom` の戻り値を渡す。
+`createPlayer(app, options)` は、自分のアバターと、移動・座る・視点・視点入力・タッチ操作・写真モード・Webカメラ追跡をまとめて作る。`app` には `createMetaroom` の戻り値を渡す。戻り値の `group.position` は自分の位置、`group.rotation.y` は向きとする。
 
 | オプション | 内容 |
 |---|---|
@@ -1154,7 +1154,7 @@ world.object(id); // 増やした物
 world.perform('p', { remove: id });
 ```
 
-`EntityWorld` の `perform` は、`context.entities.perform` と異なり、結果をその場で返す。`node:test` で書いたテストは `node --test` で実行する（`test/` の中の `*.test.js` を自動で検出する）。
+`EntityWorld` の `perform` は、`context.entities.perform` と異なり、結果をその場で返す。テストでも `state` を直接は変更できない。最初の状態を変えて試す場合は `world.add('faucet', new Faucet(), { state: { open: true } })` とする。`node:test` で書いたテストは `node --test` で実行する（`test/` の中の `*.test.js` を自動で検出する）。
 
 ### 物の追加・削除
 

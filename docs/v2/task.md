@@ -37,7 +37,7 @@
 - [ ] V2-07 破棄と復帰（残り: 手元）
 - [x] V2-08 単一Hostの共有
 - [ ] V2-09 PluginとAPIの公開契約（残り: 判断）
-- [ ] V2-10 制作者向けの配布（残り: 手元）
+- [x] V2-10 制作者向けの配布
 - [ ] V2-11 MVPの総合判定（ほかの完了後）
 - [ ] V2-12 描画とXR（残り: 手元）
 - [ ] V2-13 共有する物の標準（残り: 手元）
@@ -48,7 +48,6 @@
 
 1. V2-07 強制Context Lossの反復と残留メモリの記録
 2. V2-13 5人以上の検証（同一PCの複数画面）
-3. V2-10 公開文書だけを用いた新規制作の再試験
 
 実機で確認する場合は [手順](../device-check.md) に従う。
 
@@ -116,16 +115,16 @@ A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)。
 - [x] 停止後の資源検査（`npm run plugins:verify`）
 - [ ] **判断** 配布時の署名・Version選択・更新UI
 - [x] 共有する物（`EntityObject`・`Component`）の、将来の変更に対する欠陥の修正（保存の対応を名前にする、状態から決める当たり判定、本体の名前の衝突の検出、規則から内部を参照できない `this.world`）
-- [ ] **手元** 共有する物の入口を `stable` にする（A9の再試験の後）
+- [x] 共有する物の入口（`EntityObject`・`Component`・`ObjectView`）の `stable` 化
 - [ ] **判断** そのほかの `experimental` の入口を `stable` にする範囲
 
-### V2-10 制作者向けの配布
+### V2-10 制作者向けの配布（完了）
 
 - [x] 公開入口だけを使用する雛形 `examples/minimal-world`
 - [x] script版で動作する独立アプリ [nighthotel](https://github.com/kmmz532/nighthotel)
 - [x] 公式PluginGroup [metaroom-extrapack](https://github.com/kmmz532/metaroom-extrapack)
 - [x] 版番号で固定できるscript版の配信
-- [ ] **手元** 公開文書だけを用いた新規制作の再試験（A9）。読込量・成功・手戻りを比較する
+- [x] 公開文書だけを用いた、小さいモデルによる新規制作の試験と再試験（A9、[結果](baseline.md#小さいモデルによる試験)）
 
 ### V2-11 MVPの総合判定
 
