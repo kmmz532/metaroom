@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import discordBot, {
-  DISCORD_BOT_EVENT,
+import discordLink, {
+  DISCORD_LINK_EVENT,
   normalizeDiscordMessage
-} from '../plugins/discord-bot/index.js';
+} from '../plugins/discord-link/index.js';
 
 const CHANNEL_ID = '12345678901234567';
 const BASE_MESSAGE = {
@@ -108,7 +108,7 @@ test('the host relays Bot messages to Metaroom participants without echoing them
     ui: { showToast() {} },
     onDispose() {}
   };
-  const api = discordBot({
+  const api = discordLink({
     WebSocketImpl: FakeWebSocket,
     gatewayOptions: {
       setTimeoutImpl: timers.setTimeout,
@@ -126,7 +126,7 @@ test('the host relays Bot messages to Metaroom participants without echoing them
     socket.receive({ op: 0, t: 'MESSAGE_CREATE', s: 2, d: BASE_MESSAGE });
     socket.receive({ op: 0, t: 'MESSAGE_CREATE', s: 3, d: BASE_MESSAGE });
 
-    assert.equal(registered[0].id, 'discord-bot');
+    assert.equal(registered[0].id, 'discord');
     assert.equal(shown.length, 1);
     assert.deepEqual(shown[0], {
       name: 'Discord / Alice',
@@ -134,7 +134,7 @@ test('the host relays Bot messages to Metaroom participants without echoing them
       kind: 'chat'
     });
     const relay = hooks.emitted.find(([name]) => name === 'multiplayer:send');
-    assert.equal(relay[1], DISCORD_BOT_EVENT);
+    assert.equal(relay[1], DISCORD_LINK_EVENT);
     assert.equal(relay[2].text, 'こんにちは');
     assert.equal(hooks.emitted.some(([name]) => name === 'chat:send'), false);
     assert.equal(api.isConnected(), true);
@@ -151,7 +151,7 @@ test('guests accept Bot relay messages only when they came from the current host
     isHost: () => false,
     hostId: () => 'host-id'
   };
-  discordBot({ WebSocketImpl: FakeWebSocket }).setup({
+  discordLink({ WebSocketImpl: FakeWebSocket }).setup({
     hooks,
     plugin: (id) => id === 'multiplayer'
       ? multiplayer
@@ -162,9 +162,9 @@ test('guests accept Bot relay messages only when they came from the current host
   });
   const payload = { id: BASE_MESSAGE.id, name: 'Alice', text: 'Discordから' };
 
-  hooks.emit('multiplayer:event', DISCORD_BOT_EVENT, payload, { id: 'guest-id' });
+  hooks.emit('multiplayer:event', DISCORD_LINK_EVENT, payload, { id: 'guest-id' });
   assert.equal(shown.length, 0);
-  hooks.emit('multiplayer:event', DISCORD_BOT_EVENT, payload, { id: 'host-id' });
+  hooks.emit('multiplayer:event', DISCORD_LINK_EVENT, payload, { id: 'host-id' });
   assert.deepEqual(shown, [{
     name: 'Discord / Alice',
     text: 'Discordから',
