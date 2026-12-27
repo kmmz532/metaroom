@@ -29,6 +29,7 @@ import pwaUpdate from './plugins/pwa-update/index.js';
 import sampleWorld from './plugins/sample-world/index.js';
 import trolley, { lang as trolleyLang } from './plugins/trolley/index.js';
 import discordLink from './plugins/discord-link/index.js';
+import discordBot from './plugins/discord-bot/index.js';
 import { HOTEL_ENTRANCE } from './rooms/lobby/doorway.js';
 import { RYOKAN_ENTRANCE } from './rooms/garden/ryokan-entrance.js';
 import { GATE_SITES } from './rooms/garden/gate-sites.js';
@@ -240,6 +241,7 @@ host.use(
 );
 const mp = host.plugins.get('multiplayer');
 host.use(discordLink());
+host.use(discordBot());
 // ---- Extrapack（任意で導入する公式のPluginGroup。AIの仲間・驚きの表情・ホテル・旅館） ----
 // AIの仲間は、設定画面で有効にするまで、姿・メニュー・会話モデルを用意しない
 const balls = () => ['ball', 'garden-ball-2'].map((id) => host.plugins.get(id)).filter(Boolean);
