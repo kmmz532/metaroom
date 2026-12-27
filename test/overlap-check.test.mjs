@@ -58,3 +58,13 @@ test('床板などが密着して隠している面は報告しない', () => {
   assert.equal(check(...parts()).length, 1);
   assert.deepEqual(check(...parts(), mesh(board, 'gray', [0, 0.55, 0])), []);
 });
+
+test('水平に置いた紙は、上にある物だけを遮る物とみなす', () => {
+  const scene = new THREE.Scene();
+  const paper = mesh(new THREE.PlaneGeometry(0.21, 0.297).rotateX(-Math.PI / 2), 0xffffff, [0, 0.754, 0]);
+  paper.material.map = new THREE.Texture();
+  scene.add(mesh(new THREE.BoxGeometry(1.4, 0.05, 0.7), 0x664422, [0, 0.725, 0]), paper);
+  assert.deepEqual(findOverlaps(scene), [], '机の上の紙は読める');
+  scene.add(mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), 0x222222, [0, 0.9, 0]));
+  assert.deepEqual(findOverlaps(scene).map(({ kind }) => kind), ['sign']);
+});

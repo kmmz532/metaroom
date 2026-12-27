@@ -191,14 +191,19 @@ export function findOverlaps(scene, { skip } = {}) {
   const found = faceOverlaps(meshes, items.filter(({ material }) => !material.transparent));
   const [COLUMNS, ROWS] = [9, 5];
   for (const sign of signs) {
-    const { width, height } = sign.object.geometry.parameters;
-    const normal = new THREE.Vector3(0, 0, 1).transformDirection(sign.object.matrixWorld).toArray();
+    // 水平に置いた紙のように、形そのものを回した看板もあるため、向きと位置は頂点から求める。
+    // PlaneGeometry の頂点は、左上・右上・左下・右下の順に並ぶ
+    const { attributes: { position }, parameters } = sign.object.geometry;
+    const across = (parameters.widthSegments ?? 1) + 1;
+    const corner = (i) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(sign.object.matrixWorld);
+    const topLeft = corner(0);
+    const right = corner(across - 1).sub(topLeft), down = corner(position.count - across).sub(topLeft);
+    const normal = down.clone().cross(right).normalize().toArray();
     const blockers = new Map();
     let hidden = 0;
     for (let i = 0; i < COLUMNS; i++)
       for (let j = 0; j < ROWS; j++) {
-        const point = new THREE.Vector3(((i + 0.5) / COLUMNS - 0.5) * width, ((j + 0.5) / ROWS - 0.5) * height, 0)
-          .applyMatrix4(sign.object.matrixWorld).toArray();
+        const point = topLeft.clone().addScaledVector(right, (i + 0.5) / COLUMNS).addScaledVector(down, (j + 0.5) / ROWS).toArray();
         const blocker = items.find((m) => {
           if (m === sign || (m.material.transparent && m.material.opacity < 0.6)) return false;
           let [near, far] = [0.0005, SIGN_VIEW];
