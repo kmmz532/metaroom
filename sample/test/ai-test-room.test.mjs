@@ -127,12 +127,12 @@ test('Code Lab editor auto-pairs brackets and quotes, skips closing pairs and in
 });
 
 test('Code Lab completion suggests available APIs and filters by typed prefix', () => {
-  assert.deepEqual(getCodeLabCompletions('objects.', 8).map(item => item.label), ['box', 'sphere', 'cylinder', 'cone', 'torus']);
+  assert.deepEqual(getCodeLabCompletions('objects.', 8).map(item => item.label), ['box', 'sphere', 'cylinder', 'cone', 'torus', 'add', 'list', 'clear']);
   assert.deepEqual(getCodeLabCompletions('avatar.w', 8).map(item => item.label), ['walk']);
   assert.ok(getCodeLabCompletions('con', 3).some(item => item.label === 'const'));
 });
 
-test('Code Lab maps generated worker stack traces to editor source lines', () => {
+test('Code Lab maps generated stack traces to editor source lines', () => {
   assert.equal(getCodeLabErrorLine({ stack: 'Error: boom\n    at eval (metaroom-code-lab-user.js:5:9)' }), 2);
   assert.equal(getCodeLabErrorLine({ stack: 'Error: boom\n    at eval (<anonymous>:7:2)' }), 4);
   assert.equal(getCodeLabErrorLine(new Error('no stack location')), null);
@@ -208,26 +208,19 @@ test('Code Lab stop cancels an active object animation', async () => {
   runtime.dispose();
 });
 
-test('Code Lab worker bridges avatar calls and console output', async () => {
-  const messages = [];
-  const workerScope = { postMessage: message => messages.push(message) };
-  const source = readFileSync(new URL('../plugins/code-lab/worker.js', import.meta.url), 'utf8');
-  runInNewContext(source, { self: workerScope });
-  workerScope.onmessage({ data: {
-    type: 'start',
-    runId: 7,
-    code: "console.log('worker ready'); const position = await avatar.position(); console.log(position.join(','));"
-  } });
-  assert.equal(messages[0].type, 'log');
-  assert.equal(messages[0].level, 'log');
-  assert.equal(messages[0].text, 'worker ready');
-  const call = messages.find(message => message.type === 'call');
-  assert.equal(call.method, 'avatar.position');
-  workerScope.onmessage({ data: { type: 'response', id: call.id, value: [1, 2, 3] } });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.ok(messages.some(message => message.type === 'log' && message.text === '1,2,3'));
-  assert.equal(messages.at(-1).type, 'complete');
-  assert.equal(messages.at(-1).error, null);
+
+test('Code Lab runs on the main thread with direct avatar access', async () => {
+  const logs = [];
+  const player = { group: new THREE.Group() };
+  player.group.position.set(1, 2, 3);
+  const runtime = createCodeLabRuntime({ group: new THREE.Group(), player });
+  const error = await runtime.run(
+    "console.log('ready'); console.log(avatar.position().join(',')); console.log(player.group === avatar.group);",
+    { onLog: entry => logs.push(entry.text) }
+  );
+  assert.equal(error, null);
+  assert.deepEqual(logs, ['ready', '1,2,3', 'true']);
+  runtime.dispose();
 });
 
 test('Code Lab UI host creates text and routes button callbacks in fallback runtime', async () => {
@@ -251,52 +244,48 @@ test('Code Lab UI host creates text and routes button callbacks in fallback runt
   `, { onLog: entry => logs.push(entry) });
   assert.equal(error, null);
   assert.equal(calls.filter(call => call[0] === 'add').length, 2);
-  emit('fallback-callback-0');
+  emit('callback-1');
   assert.equal(logs.at(-1).text, 'started');
   runtime.dispose();
   assert.ok(calls.some(call => call[0] === 'dispose'));
 });
 
+
 test('Code Lab UI buttons call callbacks after the program completes', async () => {
-  const messages = [];
-  const workerScope = { postMessage: message => messages.push(message) };
-  const source = readFileSync(new URL('../plugins/code-lab/worker.js', import.meta.url), 'utf8');
-  runInNewContext(source, { self: workerScope });
-  workerScope.onmessage({ data: {
-    type: 'start', runId: 10,
-    code: "const panel = ui.panel({ title: 'Test' }); await panel.button('Go', () => console.log('clicked'));"
-  } });
-  await new Promise(resolve => setImmediate(resolve));
-  const create = messages.find(message => message.type === 'call' && message.method === 'ui.create');
-  assert.ok(create);
-  workerScope.onmessage({ data: { type: 'response', id: create.id, value: true } });
-  await new Promise(resolve => setImmediate(resolve));
-  const add = messages.find(message => message.type === 'call' && message.method === 'ui.add');
-  assert.ok(add);
-  assert.equal(add.args.element.label, 'Go');
-  workerScope.onmessage({ data: { type: 'response', id: add.id, value: true } });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(messages.at(-1).type, 'complete');
-  workerScope.onmessage({ data: { type: 'ui-event', panelId: create.args.id, callbackId: 'callback-1' } });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.ok(messages.some(message => message.type === 'log' && message.text === 'clicked'));
-  assert.ok(messages.some(message => message.type === 'ui-callbacks-idle'));
+  const logs = [];
+  let emit;
+  const uiHost = {
+    createPanel(id, options, onEvent) { emit = onEvent; },
+    addElement() {},
+    clearPanel() {}, removePanel() {},
+    hasPanels: () => true, dispose() {}
+  };
+  const runtime = createCodeLabRuntime({
+    group: new THREE.Group(), player: { group: new THREE.Group() }, uiHost
+  });
+  const error = await runtime.run(
+    "const panel = ui.panel({ title: 'Test' }); panel.button('Go', () => console.log('clicked'));",
+    { onLog: entry => logs.push(entry.text) }
+  );
+  assert.equal(error, null);
+  emit('callback-1');
+  assert.deepEqual(logs, ['clicked']);
+  runtime.dispose();
 });
 
-test('Code Lab worker exposes keyboard state through the input bridge', async () => {
-  const messages = [];
-  const workerScope = { postMessage: message => messages.push(message) };
-  const source = readFileSync(new URL('../plugins/code-lab/worker.js', import.meta.url), 'utf8');
-  runInNewContext(source, { self: workerScope });
-  workerScope.onmessage({ data: { type: 'start', runId: 8, code: "console.log(await input.isKeyDown('Space'));" } });
-  const call = messages.find(message => message.type === 'call');
-  assert.equal(call.method, 'input.isKeyDown');
-  assert.equal(call.args.key, 'Space');
-  workerScope.onmessage({ data: { type: 'response', id: call.id, value: true } });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.ok(messages.some(message => message.type === 'log' && message.text === 'true'));
-  assert.equal(messages.at(-1).type, 'complete');
-  assert.equal(messages.at(-1).error, null);
+
+test('Code Lab exposes keyboard state through input', async () => {
+  const logs = [];
+  const runtime = createCodeLabRuntime({
+    group: new THREE.Group(), player: { group: new THREE.Group() }
+  });
+  const error = await runtime.run(
+    "console.log(input.isKeyDown('Space')); console.log(input.keys instanceof Set);",
+    { onLog: entry => logs.push(entry.text) }
+  );
+  assert.equal(error, null);
+  assert.deepEqual(logs, ['false', 'true']);
+  runtime.dispose();
 });
 
 test('Code Lab captures console output without exposing the host console', async () => {
@@ -334,42 +323,17 @@ test('Code Lab stop rejects a pending movement and prevents later statements', a
   runtime.dispose();
 });
 
-test('Code Lab worker failures stop movement and release the runtime', async () => {
-  const OriginalWorker = globalThis.Worker;
-  class FakeWorker {
-    constructor() { FakeWorker.latest = this; }
-    postMessage() {}
-    terminate() { this.terminated = true; }
-  }
-  globalThis.Worker = FakeWorker;
-  try {
-    for (const fail of [
-      worker => worker.onerror({ message: 'worker crashed' }),
-      worker => worker.onmessageerror()
-    ]) {
-      const hooks = createHooks();
-      const runtime = createCodeLabRuntime({
-        group: new THREE.Group(), player: { group: new THREE.Group() }, hooks
-      });
-      const execution = runtime.run('await avatar.walk(5);');
-      const worker = FakeWorker.latest;
-      worker.onmessage({ data: {
-        type: 'call', id: 1, method: 'avatar.walk', args: { seconds: 5 }
-      } });
-      await new Promise(resolve => setImmediate(resolve));
-      assert.equal(hooks.applyFilters('input:move', { forward: 0, right: 0 }).forward, 1);
-      fail(worker);
-      const error = await execution;
-      assert.ok(error instanceof Error);
-      assert.equal(runtime.running, false);
-      assert.equal(worker.terminated, true);
-      assert.equal(hooks.applyFilters('input:move', { forward: 0, right: 0 }).forward, 0);
-      runtime.dispose();
-    }
-  } finally {
-    if (OriginalWorker === undefined) delete globalThis.Worker;
-    else globalThis.Worker = OriginalWorker;
-  }
+
+test('Code Lab failures stop movement and release the runtime', async () => {
+  const hooks = createHooks();
+  const runtime = createCodeLabRuntime({
+    group: new THREE.Group(), player: { group: new THREE.Group() }, hooks
+  });
+  const error = await runtime.run('await wait(0); throw new Error("boom");');
+  assert.equal(error?.message, 'boom');
+  assert.equal(runtime.running, false);
+  assert.equal(hooks.applyFilters('input:move', { forward: 0, right: 0 }).forward, 0);
+  runtime.dispose();
 });
 
 test('interaction reach is isolated by floor height', () => {
@@ -658,30 +622,20 @@ test('Code Lab examples all run and wait works without moving', async () => {
   }
 });
 
-test('Code Lab worker exposes wait and surfaces object creation errors', async () => {
-  const messages = [];
-  const workerScope = { postMessage: message => messages.push(message) };
-  const source = readFileSync(new URL('../plugins/code-lab/worker.js', import.meta.url), 'utf8');
-  runInNewContext(source, { self: workerScope });
-  workerScope.onmessage({ data: {
-    type: 'start', runId: 9,
-    code: "await wait(0.5); const b = objects.box({ x: 99 }); await b.move({ x: 1 });"
-  } });
-  await new Promise(resolve => setImmediate(resolve));
-  const waitCall = messages.find(m => m.type === 'call' && m.method === 'wait');
-  assert.ok(waitCall, 'wait is bridged to the host');
-  workerScope.onmessage({ data: { type: 'response', id: waitCall.id, value: true } });
-  await new Promise(resolve => setImmediate(resolve));
-  const createCall = messages.find(m => m.type === 'call' && m.method === 'objects.create');
-  assert.ok(createCall.id !== undefined, 'creation waits for a result so errors can surface');
-  workerScope.onmessage({ data: { type: 'response', id: createCall.id, error: 'x is out of range' } });
-  await new Promise(resolve => setImmediate(resolve));
-  await new Promise(resolve => setImmediate(resolve));
-  const complete = messages.at(-1);
-  assert.equal(complete.type, 'complete');
-  assert.match(complete.error.message, /out of range/);
-});
 
+test('Code Lab wait and object creation have no range limits', async () => {
+  const logs = [];
+  const runtime = createCodeLabRuntime({
+    group: new THREE.Group(), player: { group: new THREE.Group() }
+  });
+  const error = await runtime.run(
+    'await wait(0); const b = objects.box({ x: 99 }); b.move({ x: 1 }); console.log(b.position()[0]);',
+    { onLog: entry => logs.push(entry.text) }
+  );
+  assert.equal(error, null);
+  assert.deepEqual(logs, ['100']);
+  runtime.dispose();
+});
 
 test('Code Lab physics API configures gravity, impulses, forces and velocity', async () => {
   const hooks = createHooks();
@@ -826,32 +780,27 @@ test('Code Lab UI callbacks can use avatar APIs after the main program completes
   `, { onLog: entry => logs.push(entry) });
   assert.equal(error, null);
   assert.equal(runtime.running, false);
-  const callback = emit('fallback-callback-0');
+  const callback = emit('callback-1');
   hooks.emit('simulation:tick', 0.1);
   await callback;
   assert.equal(logs.at(-1).text, 'walked');
   runtime.dispose();
 });
 
-test('Code Lab worker reports uncloneable API arguments instead of hanging', async () => {
-  const messages = [];
-  const workerScope = {
-    postMessage(message) {
-      if (message.type === 'call') throw new Error('DataCloneError');
-      messages.push(message);
-    }
-  };
-  const source = readFileSync(new URL('../plugins/code-lab/worker.js', import.meta.url), 'utf8');
-  runInNewContext(source, { self: workerScope });
-  await workerScope.onmessage({ data: {
-    type: 'start',
-    runId: 12,
-    code: "await metaroom.call('plugin', 'method', () => {});"
-  } });
-  await new Promise(resolve => setImmediate(resolve));
-  const complete = messages.find(message => message.type === 'complete');
-  assert.ok(complete);
-  assert.match(complete.error.message, /DataCloneError/);
+
+test('Code Lab passes functions and objects to plugin APIs directly', async () => {
+  const logs = [];
+  const context = { plugins: new Map([['plugin', { method: fn => fn() }]]) };
+  const runtime = createCodeLabRuntime({
+    group: new THREE.Group(), player: { group: new THREE.Group() }, context
+  });
+  const error = await runtime.run(
+    "console.log(await metaroom.call('plugin', 'method', () => 'direct'));",
+    { onLog: entry => logs.push(entry.text) }
+  );
+  assert.equal(error, null);
+  assert.deepEqual(logs, ['direct']);
+  runtime.dispose();
 });
 
 test('AIルームの壁は三人称カメラ用のカット情報を持つ', () => {

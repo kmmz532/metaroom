@@ -21,7 +21,7 @@ export function getCodeLabErrorLine(error) {
 
 export { createCodeLabRuntime } from './runtime.js';
 
-export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, nameplate, invalidate = () => {}, examples = [], challenges = [], evaluateChallenge = () => ({ passed: false, message: '' }), storageKey = 'metaroom.code-lab', shareChannel = 'code-lab:share' }) {
+export function installCodeLab({ x, z, group, hooks, host, context, app, scene, localPlayer, camera, nameplate, invalidate = () => {}, examples = [], challenges = [], evaluateChallenge = () => ({ passed: false, message: '' }), storageKey = 'metaroom.code-lab', shareChannel = 'code-lab:share' }) {
   const CODE_LAB_EXAMPLES = examples.length ? examples : [{ title: 'はじめの一歩', code: "console.log('hello');" }];
   const CODE_LAB_CHALLENGES = challenges;
   const SAMPLE = CODE_LAB_EXAMPLES[0].code;
@@ -84,13 +84,13 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     section.append(title, description);
     docs.append(section);
   };
-  addDoc('1. アバター', 'avatar.walk(秒) / avatar.strafe(秒, left|right) / avatar.turn(度) / avatar.position()。移動は await で待てます。');
+  addDoc('1. アバター', 'avatar.walk(秒) / avatar.strafe(秒, left|right) / avatar.turn(度) / avatar.position() / avatar.rotation()。移動は await で待てます。位置と向きも await で取得します。');
   addDoc('2. 3Dオブジェクト', 'objects.box / sphere / cylinder / cone / torus で作成。戻り値から move・rotate・scale・color・opacity・animate・physics・remove を呼べます。');
   addDoc('3. 入力と時間', "await input.isKeyDown('Space') でキー状態を取得。await wait(秒) で待機。console.log / warn / error でログを出します。");
   addDoc('4. ワールド内UI', "ui.panel({ title }) でパネルを作成。await panel.text(text) / await panel.button(label, callback) / await panel.remove()。");
-  addDoc('5. Metaroom本体API', "本体プラグインも呼び出せます。例: const portal = metaroom.plugins.get('portal'); await portal.room();");
-  addDoc('6. 本体APIの別の書き方', "metaroom.call('portal', 'room') でも同じです。対象プラグインが読み込まれ、メソッドが公開されている必要があります。");
-  addDoc('7. 実行環境', '対応環境ではWorkerで実行。DOM・window・THREEの直接操作は不可。プラグインAPIへ渡せるのは受け渡し可能なデータです。');
+  addDoc('5. Metaroom本体API', "本体へ直接触れます。例: const portal = metaroom.plugins.get('portal'); portal.room(); context / host / app / scene / camera / player / THREE / document / window もそのまま使えます。");
+  addDoc('6. 本体APIの別の書き方', "metaroom.call('portal', 'room') でも同じです。avatar.player / avatar.group、objects.box(...).mesh のように実物も触れます。");
+  addDoc('7. 実行環境', '実験環境なので本体スレッドで直接実行し、制約は付けていません。無限ループや重い処理は画面ごと止まることがあります。共有コードは読み込むだけでは実行されません。');
   addDoc('8. JavaScript', '通常のJavaScript構文、配列、オブジェクト、関数、for / if、async / await、Mathを利用できます。詳しい一覧はリポジトリのCode Lab READMEを参照。');
   const addDocInsert = (label, code) => {
     const button = document.createElement('button');
@@ -175,7 +175,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   }
   nameplate?.(29.45, 0.62, -2.15, 0);
   const uiHost = createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz });
-  const runtime = createCodeLabRuntime({ group: sandbox, player: localPlayer, hooks, host, uiHost, invalidate });
+  const runtime = createCodeLabRuntime({ group: sandbox, roomGroup: group, player: localPlayer, hooks, host, context: context || host, app, scene: scene || app?.scene, camera, uiHost, invalidate });
   let saved = null;
   try { saved = globalThis.localStorage?.getItem(DRAFT_KEY); } catch { /* 保存できない環境では初期例 */ }
   const draft = { code: saved || SAMPLE };
@@ -416,7 +416,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
   });
   shareButton.addEventListener('click', (event) => {
     event.stopPropagation();
-    const code = area.value.slice(0, 8000);
+    const code = area.value;
     hooks?.emit?.('multiplayer:send', shareChannel, { code });
     const message = 'コードを共有しました（受け取った人は「みんなのコード」で読み込めます）';
     statusLine.textContent = message;
@@ -435,7 +435,7 @@ export function installCodeLab({ x, z, group, hooks, host, localPlayer, camera, 
     status(message);
   });
   const offMultiplayer = hooks?.on?.('multiplayer:event', (name, data) => {
-    if (name !== shareChannel || typeof data?.code !== 'string' || !data.code || data.code.length > 8000) return;
+    if (name !== shareChannel || typeof data?.code !== 'string' || !data.code) return;
     sharedCode = data.code;
     sharedButton.disabled = false;
     sharedButton.style.color = '#a8f5df';

@@ -26,7 +26,10 @@ export default function codeLab(options = {}) {
       return installCodeLab({
         ...options, localPlayer, camera,
         hooks: options.hooks || context.hooks,
-        host: options.host || context
+        host: options.host || context,
+        context,
+        app: options.app || context.app || null,
+        scene: options.scene || context.render?.scene || null
       });
     }
   };

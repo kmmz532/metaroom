@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCodeLabAnimations } from '../plugins/code-lab/animations.js';
 
-const clampNumber = (value, min, max, label) => {
+const finiteNumber = (value, label) => {
   const number = Number(value);
-  if (!Number.isFinite(number) || number < min || number > max) throw new Error(label + ' is out of range');
+  if (!Number.isFinite(number)) throw new Error(label + ' must be a finite number');
   return number;
 };
 
@@ -18,7 +18,7 @@ function manager() {
   const objects = new Set();
   let invalidations = 0;
   const animations = createCodeLabAnimations({
-    clampNumber,
+    finiteNumber,
     invalidate: () => invalidations++,
     hasObject: object => objects.has(object)
   });
@@ -75,7 +75,7 @@ test('ループ・往復と不正な設定を処理する', async () => {
   const m = manager(), object = mesh();
   m.objects.add(object);
   assert.throws(() => m.animations.animate(object, {}, { easing: 'unknown' }), /easing/);
-  assert.throws(() => m.animations.animate(object, { scale: 0 }, {}), /out of range/);
+  assert.throws(() => m.animations.animate(object, { scale: 'nope' }, {}), /finite/);
   const done = m.animations.animate(object, { position: { x: 1 } }, { duration: 0.1, easing: 'linear', loop: true, yoyo: true });
   m.animations.update(0.1);
   assert.equal(object.position.x, 1);

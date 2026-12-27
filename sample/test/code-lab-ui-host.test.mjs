@@ -80,3 +80,22 @@ test('生成時の描画と破棄が両方失敗した場合も孤立パネル�
   assert.equal(disposeCalls, 2);
   assert.equal(uiHost.hasPanels(), false);
 });
+
+test('パネル・要素・文字数・位置に上限がない', () => {
+  const uiHost = createCodeLabUIHost({
+    group: {},
+    hooks: {},
+    camera: {},
+    localPlayer: { group: { position: { x: 0, z: 0 } } },
+    bx: 0,
+    bz: 0,
+    createHologram: () => ({ setContent() {}, dispose() {} })
+  });
+  for (let i = 0; i < 20; i++) uiHost.createPanel('panel-' + i, { x: 1000 + i, y: -100, z: 1000, width: 50, height: 50, title: 'x'.repeat(500) });
+  for (let i = 0; i < 20; i++) uiHost.addElement('panel-0', { type: 'text', text: 'y'.repeat(1000) });
+  uiHost.addElement('panel-0', { type: 'html', element: {}, safety: false, interactive: true });
+  assert.equal(uiHost.listPanels().length, 20);
+  assert.equal(uiHost.getPanel('panel-0').elements.length, 21);
+  uiHost.dispose();
+  assert.equal(uiHost.hasPanels(), false);
+});

@@ -1,5 +1,5 @@
 // Code Lab のオブジェクトアニメーションを管理する。
-export function createCodeLabAnimations({ clampNumber, invalidate, hasObject }) {
+export function createCodeLabAnimations({ finiteNumber, invalidate, hasObject }) {
   const active = new Map();
   const easingFunctions = {
     linear: t => t,
@@ -9,9 +9,9 @@ export function createCodeLabAnimations({ clampNumber, invalidate, hasObject }) 
   };
 
   function animate(mesh, properties = {}, options = {}, body = null) {
-    const duration = clampNumber(options.duration ?? 1, 0.01, 60, 'animation duration');
-    const easing = easingFunctions[options.easing || 'easeInOut'];
-    if (!easing) throw new Error('easing must be linear, easeIn, easeOut or easeInOut');
+    const duration = Math.max(0, finiteNumber(options.duration ?? 1, 'animation duration'));
+    const easing = typeof options.easing === 'function' ? options.easing : easingFunctions[options.easing || 'easeInOut'];
+    if (!easing) throw new Error('easing must be linear, easeIn, easeOut, easeInOut or a function');
     const from = {
       position: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z },
       rotation: { x: mesh.rotation.x, y: mesh.rotation.y, z: mesh.rotation.z },
@@ -23,14 +23,16 @@ export function createCodeLabAnimations({ clampNumber, invalidate, hasObject }) 
       scale: { ...from.scale }
     };
     for (const key of ['x', 'y', 'z']) {
-      if (properties.position?.[key] !== undefined) to.position[key] = clampNumber(properties.position[key], -20, 20, 'position.' + key);
-      if (properties.rotation?.[key] !== undefined) to.rotation[key] = clampNumber(properties.rotation[key], -3600, 3600, 'rotation.' + key) * Math.PI / 180;
+      if (properties.position?.[key] !== undefined) to.position[key] = finiteNumber(properties.position[key], 'position.' + key);
+      if (properties.rotation?.[key] !== undefined) to.rotation[key] = finiteNumber(properties.rotation[key], 'rotation.' + key) * Math.PI / 180;
     }
     if (typeof properties.scale === 'number') {
-      const scale = clampNumber(properties.scale, 0.1, 5, 'scale');
+      const scale = finiteNumber(properties.scale, 'scale');
       to.scale = { x: scale, y: scale, z: scale };
+    } else if (properties.scale !== undefined && typeof properties.scale !== 'object') {
+      finiteNumber(properties.scale, 'scale');
     } else if (properties.scale && typeof properties.scale === 'object') {
-      for (const key of ['x', 'y', 'z']) if (properties.scale[key] !== undefined) to.scale[key] = clampNumber(properties.scale[key], 0.1, 5, 'scale.' + key);
+      for (const key of ['x', 'y', 'z']) if (properties.scale[key] !== undefined) to.scale[key] = finiteNumber(properties.scale[key], 'scale.' + key);
     }
 
     active.get(mesh)?.resolve();

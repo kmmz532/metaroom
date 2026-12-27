@@ -44,7 +44,7 @@ Code Lab の部屋・ポータル実装は `sample/rooms/code-lab-room/index.js`
 
 Code Lab は AIテストルームから独立した専用ルームに配置し、双方向ポータルで移動する。コードを実行するだけでなく、短いミッションを通じて少しずつJavaScriptを学べる。最初から答えを見せるのではなく、動くコードの一部を変えて結果を確かめる形式にしている。ミッションの進捗はブラウザー内に保存される。
 
-Code Lab の JavaScript から、`avatar`（`walk` / `strafe` / `turn` / `position`）、`input.isKeyDown('Space')` などのキーボード入力API、`objects` を利用できる。オブジェクトは `box` / `sphere` / `cylinder` / `cone` / `torus` で生成し、返されたハンドルの `move` / `rotate` / `scale` / `remove` で操作する。`wait(seconds)` で演出の間隔を作れる。コードは Web Worker 上で実行され、表示オブジェクトの生成・更新だけをメインスレッドへ依頼する。
+Code Lab の JavaScript から、`avatar`（`walk` / `strafe` / `turn` / `position` / `rotation` / `teleport`）、`input.isKeyDown('Space')` などのキーボード入力API、`objects` を利用できる。オブジェクトは `box` / `sphere` / `cylinder` / `cone` / `torus` で生成し、返されたハンドルの `move` / `rotate` / `scale` / `remove` で操作する（`handle.mesh` が実物）。`wait(seconds)` で演出の間隔を作れる。実験環境なので制約は付けず、コードは本体スレッドで直接実行される。`context` / `host` / `app` / `player` / `THREE` / `scene` / `document` / `window` へもそのまま触れる。個数・座標・時間などの上限もない。
 
 例:
 
@@ -65,7 +65,7 @@ for (let i = 0; i < 8; i++) {
 
 ### UI API
 
-`ui.panel({ title, x, y, z, width, height })` でワールド内に操作パネルを作成できる。座標はCode Labの位置を基準とした相対値。パネルには `await panel.text('スコア: 0')` で文字、`await panel.button('スタート', () => { ... })` でボタンを追加する。ボタンのコールバックはWorker内で実行される。`panel.clear()` / `panel.remove()` で内容消去・パネル削除ができる。1回の実行で最大8パネル、各パネル8要素まで。
+`ui.panel({ title, x, y, z, width, height })` でワールド内に操作パネルを作成できる。座標はCode Labの位置を基準とした相対値。パネルには `await panel.text('スコア: 0')` で文字、`await panel.button('スタート', () => { ... })` でボタンを追加する。ボタンのコールバックも本体スレッドで実行される。`panel.clear()` / `panel.remove()` で内容消去・パネル削除ができる。パネル・要素の数に上限はない。
 
 ```js
 const panel = ui.panel({ title: 'マイゲーム' });
@@ -98,7 +98,7 @@ ball.velocity({ x: 0, y: 2, z: 0 });
 
 ### Metaroom本体APIへのアクセス
 
-Code Labには `metaroom` ブリッジも用意している。`metaroom.plugins.get('プラグインID')` で本体のPlugin APIを取得し、そのメソッドを呼び出せる。引数と戻り値はWorkerとのメッセージで受け渡すため、プレーンな値・配列・オブジェクトを使うAPIが適している。Three.jsのMeshや関数など、複雑なオブジェクトを直接Workerへ返す用途には使えない。
+Code Labには `metaroom` 入口も用意している。`metaroom.plugins.get('プラグインID')` で本体のPlugin APIそのものを取得し、そのメソッドを呼び出せる。Three.jsのMeshや関数もそのまま渡せる。
 
 ```js
 // 例: portal Pluginのarea APIを呼び出す
