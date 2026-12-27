@@ -14,8 +14,9 @@ export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 // run({ send, evaluate, until, enter, errors }) を呼び、終わればChromeと配信を止める。
 // errors には、ページで捕捉されなかった例外と console.error の内容が入る。timeout は until が待つ時間の上限（ms）。
 // failFast が true なら、エラーが出た時点で待つことをやめる
-export async function withSample({ outDir, query, plugins = [], ...options }, run) {
-  const server = await preview({ configFile: false, plugins, build: { outDir }, preview: { host: 'localhost', port: 0 } });
+// server を渡すと、ビルドの代わりにその配信（Viteの開発サーバーなど）を開く
+export async function withSample({ outDir, query, plugins = [], server: given, ...options }, run) {
+  const server = given ?? await preview({ configFile: false, plugins, build: { outDir }, preview: { host: 'localhost', port: 0 } });
   try {
     await withChrome({ url: `http://localhost:${server.httpServer.address().port}/?${query}`, ...options }, async (page) => {
       await page.until('起動', () => Boolean(globalThis.metaroomSample?.player) &&

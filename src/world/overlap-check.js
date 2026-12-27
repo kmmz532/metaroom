@@ -8,8 +8,9 @@ const MIN_TRIANGLE = 0.002; // これより小さい三角形は調べない（m
 const MIN_AREA = 0.01; // これより小さい重なりは報告しない（m²）
 const CELL = 2; // 面を分けて調べる升目の大きさ（m）
 
-const labelOf = ({ name, geometry, material }) =>
-  `${name || geometry.type.replace('Geometry', '')}#${material.color?.getHexString?.() ?? ''}`;
+// madeAt は、作った行（scripts/check-overlaps.mjs の --sources だけが付ける）
+const labelOf = ({ name, geometry, material, madeAt }) =>
+  `${name || geometry.type.replace('Geometry', '')}#${material.color?.getHexString?.() ?? ''}${madeAt ? ` (${madeAt})` : ''}`;
 
 const keyOf = (n, side = 1) => n.map((value) => side * Math.sign(value) * Math.round(Math.abs(value) * 50) + 0).join();
 
