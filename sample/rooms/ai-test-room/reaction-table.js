@@ -574,6 +574,25 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     run: () => advancePaused(),
   }) : null);
 
+  // Export the visible composition locally, without modifying the shared field.
+  exhibit('ai-test-reaction-table-export', () => paused ? ({
+    target: { x: x + table.x + 2.1, z: z + table.z - 1.1 },
+    reach: 0.4,
+    name: 'Reaction Table: PNG',
+    verb: 'Export pattern / 画像保存',
+    run: () => {
+      const output = document.createElement('canvas');
+      output.width = output.height = SIZE * 8;
+      const outputCtx = output.getContext('2d');
+      outputCtx.imageSmoothingEnabled = true;
+      outputCtx.drawImage(canvas, 0, 0, output.width, output.height);
+      const link = document.createElement('a');
+      link.download = 'reaction-table.png';
+      link.href = output.toDataURL('image/png');
+      link.click();
+    },
+  }) : null);
+
   // A single checkpoint can be revisited repeatedly while experimenting.
   exhibit('ai-test-reaction-table-save', () => paused && isHost() ? ({
     target: { x: x + table.x - 1.05, z: z + table.z + 2.5 },
