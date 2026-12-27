@@ -61,6 +61,7 @@
 
 - [x] 規模・Hook・取得量の計測（`npm run v2:catalog`、[catalog.md](catalog.md)）
 - [x] PCの実行負荷と起動時間の計測（`npm run sample:measure`）
+- [x] 起動の転送量・時間の上限とCIでの検査（`npm run sample:startup`、[上限](baseline.md)）
 - [x] 配信前の全場所の描画確認（`npm run sample:verify`）
 
 ### V2-03 操作と配置の診断（完了）
