@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 import { roomPoint } from './layout.js';
+import { AI_ID, MeteorMatch, ROUNDS } from './meteor-match.js';
 
-export function installMeteorStrike({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, wall, trim, colliders, partitions, host, nameplate, isNearby = () => true }) {
+export function installMeteorStrike({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, wall, trim, colliders, partitions, host, nameplate, entities, isNearby = () => true }) {
   // B: a meteor timing game in the north-west corner. One button starts a
   // ten-round game and strikes each round: stop the comet inside the golden
   // arc to score, with accuracy points, a streak bonus, a shrinking target
   // and a faster comet every round. Ten lamps record hits and misses.
-  // Connected to a multiplayer room it becomes a versus game instead: the
-  // host runs the rounds, everyone strikes once per round, and the highest
-  // score after ten rounds wins. Guests send their strike angle to the host,
-  // who judges it and broadcasts the scoreboard.
+  // In a multiplayer room everyone takes turns instead, and the highest score
+  // after ten rounds wins. MeteorMatch holds the rules and context.entities
+  // shares its state; this file draws that state.
   // Rounds 5 and 10 are fever rounds worth double points, the target starts
   // drifting and the comet pulses in speed from round 3, a near miss still
   // grazes for a few points without breaking the streak, and a player who
   // falls far behind in versus gets a wider target to come back with.
   const game = roomPoint('B', -3.6, -4.35);
-  const boardY = 1.62, ringRadius = 0.78, rounds = 10;
+  const boardY = 1.62, ringRadius = 0.78;
   // A session-only leaderboard sits beside the game, facing the room.
   const rankingX = game.x - 1.95;
   box(rankingX, 1.58, game.z + 0.1, 0.95, 1.55, 0.1, wall);
@@ -118,34 +118,28 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   }
   const mp = () => host.plugins.get('multiplayer');
   const ai = () => host.plugins.get('ai-companion');
-  const AI_ID = 'ai-companion';
   const connected = () => mp()?.isConnected?.() === true;
-  const selfId = () => versus ? (mp()?.selfId?.() ?? 'local') : 'local';
+  // The Host's companion takes part.
   const isHost = () => !connected() || mp().isHost();
-  let state = 'idle', versus = false, round = 0, best = 0;
-  let angle = 0, targetAngle = Math.PI / 2, baseTargetAngle = Math.PI / 2;
-  let flash = 0, roundTime = 0, publishClock = 0, matchTime = 0, feedback = null;
+  const aiReady = () => group.visible && isHost() &&
+    ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true;
+  const match = new MeteorMatch();
+  const playing = () => match.state.phase === 'playing';
+  const hostsAI = () => playing() && isHost() && match.state.players.includes(AI_ID);
+  let best = 0, flash = 0, feedback = null;
   let reaction = null, reactionTime = 0, reactionEmote = null, reactionEmoteTime = 0;
-  let players = ['local'], scores = { local: 0 }, streaks = { local: 0 };
-  let struck = [], results = { local: [] }, winner = null;
-  let aiTurnRound = -1, aiTurnElapsed = 0;
-  const threshold = () => Math.max(0.34 - round * 0.018, 0.17);
-  const speed = () => (1.55 + round * 0.24) * (round % 2 ? -1 : 1);
-  const fever = () => round === 4 || round === rounds - 1;
-  // Comeback help: in a multi-player match, a player trailing the leader by
-  // a wide margin from round 6 aims at a wider arc.
-  const thresholdFor = (id) => {
-    if (players.length < 2 || round < 5) return threshold();
-    const top = Math.max(...players.map(player => scores[player] ?? 0));
-    return top - (scores[id] ?? 0) >= 150 ? threshold() * 1.45 : threshold();
+  // The rules advance in fixed steps. This clock follows them smoothly, and a strike reports the time it shows.
+  let clock = 0, idleAngle = 0;
+  const follow = dt => {
+    const behind = match.world.time - clock - dt;
+    clock = Math.abs(behind) > 0.25 ? match.world.time : clock + dt + behind * Math.min(1, dt * 4);
   };
   const targetMaterial = new THREE.MeshBasicMaterial({ color: 0xf5bd68 });
   const perfectMaterial = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
   let targetArc = null, perfectArc = null;
   let drawnThreshold = null;
   const drawTarget = () => {
-    const turn = players.find(id => !struck.includes(id)) ?? 'local';
-    const width = thresholdFor(turn);
+    const width = match.widthFor(match.turn), targetAngle = match.targetAt(clock);
     if (targetArc && drawnThreshold === width) {
       // The arc only drifted: rotate it instead of rebuilding geometry.
       targetArc.rotation.z = targetAngle - width;
@@ -172,7 +166,6 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     perfectArc.rotation.z = targetAngle - width * 0.35;
     group.add(perfectArc);
   };
-  drawTarget();
   const cometMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const comet = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), cometMaterial);
   group.add(comet);
@@ -251,7 +244,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     burstLife = 0.7;
   };
   const lampMaterials = [];
-  for (let i = 0; i < rounds; i++) {
+  for (let i = 0; i < ROUNDS; i++) {
     const lampMaterial = new THREE.MeshBasicMaterial({ color: 0x3a4a56 });
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), lampMaterial);
     lamp.position.set(x + game.x - 1.02 + i * 0.227, 0.52, z + game.z + 0.14);
@@ -260,204 +253,61 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
   }
   const buttonMaterial = new THREE.MeshBasicMaterial({ color: 0x76c98b });
   box(game.x, 0.72, game.z + 0.45, 0.42, 0.16, 0.42, buttonMaterial);
+  const LAMP_COLORS = { perfect: 0xffd166, hit: 0x76c98b, graze: 0xfb923c, miss: 0xe15a5a };
   const paintLamps = () => {
-    const own = results[selfId()] ?? [];
-    lampMaterials.forEach((lamp, i) => lamp.color.setHex(
-      own[i] === 'perfect' ? 0xffd166
-        : own[i] === true ? 0x76c98b
-          : own[i] === 'graze' ? 0xfb923c : own[i] === false ? 0xe15a5a : 0x3a4a56));
+    const own = match.state.results[entities.selfId] ?? {};
+    lampMaterials.forEach((lamp, i) => lamp.color.setHex(LAMP_COLORS[own[i]] ?? 0x3a4a56));
   };
-  const newTarget = () => {
-    baseTargetAngle = (round * 2.399 + 1.1) % (Math.PI * 2);
-    targetAngle = baseTargetAngle;
-    drawTarget();
+  const react = (expression, seconds, emote = null) => {
+    reaction = expression;
+    reactionTime = seconds;
+    reactionEmote = emote;
+    reactionEmoteTime = emote ? 1.35 : 0;
   };
-  const publish = () => {
-    if (!versus || !connected() || !isHost()) return;
-    hooks.emit('multiplayer:send', 'ai-test-meteor:state', {
-      state, round, targetAngle, baseTargetAngle, matchTime, angle,
-      players, scores, streaks, struck, results, winner
-    });
+  const showStrike = ({ id, kind, points, fever, angle }) => {
+    if (kind !== 'miss')
+      spawnBurst(angle, kind === 'perfect' ? 0xffd166 : kind === 'hit' ? 0x9be7a8 : 0xfb923c,
+        kind === 'perfect' ? 1.5 : kind === 'hit' ? 1.1 : 0.7);
+    if (id === AI_ID) react(kind === 'miss' || kind === 'graze' ? 'sad' : 'joy', 1.1);
+    if (id !== entities.selfId) return;
+    feedback = { kind, points, fever };
+    cometMaterial.color.setHex({ perfect: 0xffd166, hit: 0x9be7a8, graze: 0xfb923c, miss: 0xff8a8a }[kind]);
+    flash = 0.45;
   };
-  const startGame = (versusGame) => {
-    versus = versusGame;
-    players = versus ? [...new Set([selfId(), ...mp().members()])] : ['local'];
-    // Reserve the AI seat before the first turn; visibility only controls its in-world update.
-    if (ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true)
-      players.push(AI_ID);
-    scores = Object.fromEntries(players.map(id => [id, 0]));
-    streaks = Object.fromEntries(players.map(id => [id, 0]));
-    results = Object.fromEntries(players.map(id => [id, []]));
-    struck = [];
-    winner = null;
-    reaction = reactionEmote = null;
-    reactionTime = reactionEmoteTime = 0;
-    state = 'playing';
-    round = 0;
-    roundTime = 0;
-    matchTime = 0;
-    feedback = null;
-    publishClock = 0;
-    angle = -Math.PI / 2;
-    paintLamps();
-    drawRanking();
-    buttonMaterial.color.setHex(0xf5bd68);
-    newTarget();
-    publish();
-  };
-  const advance = () => {
-    round += 1;
-    struck = [];
-    roundTime = 0;
-    if (round >= rounds) {
-      state = 'finished';
-      const top = Math.max(...players.map(id => scores[id] ?? 0));
-      const leaders = players.filter(id => scores[id] === top);
-      winner = leaders.length === 1 ? leaders[0] : 'draw';
-      best = Math.max(best, scores[selfId()] ?? 0);
-      if (players.includes(AI_ID)) {
-        reaction = winner === AI_ID ? 'joy' : winner === 'draw' ? 'surprised' : 'sad';
-        reactionEmote = winner === AI_ID ? 'cheer' : 'clap';
-        reactionTime = 3.2;
-        reactionEmoteTime = 1.35;
-      }
-      buttonMaterial.color.setHex(0x75d9e8);
-    } else {
-      newTarget();
+  let seenStrike = 0, seenPhase = 'idle';
+  const refresh = () => {
+    const { phase, last, players, scores, winner } = match.state;
+    if (last && last.n !== seenStrike) {
+      seenStrike = last.n;
+      // A player who has just joined does not replay an old strike.
+      if (match.world.time - last.at < 2) showStrike(last);
     }
-    paintLamps();
-    drawRanking();
-    publish();
-  };
-  const joinAI = id => {
-    if (state !== 'playing' || players.includes(id)) return;
-    players.push(id);
-    scores[id] = 0;
-    streaks[id] = 0;
-    results[id] = [];
-    drawRanking();
-    publish();
-  };
-  const leaveAI = id => {
-    if (!players.includes(id)) return;
-    players = players.filter(player => player !== id);
-    struck = struck.filter(player => player !== id);
-    delete scores[id];
-    delete streaks[id];
-    delete results[id];
-    drawRanking();
-    if (state === 'playing' && struck.length >= players.length) advance();
-    else publish();
-  };
-  const judge = (id, atAngle) => {
-    if (state !== 'playing' || !players.includes(id) || struck.includes(id) || currentTurn() !== id) return;
-    const difference = Math.abs(Math.atan2(
-      Math.sin(atAngle - targetAngle), Math.cos(atAngle - targetAngle)));
-    const width = thresholdFor(id);
-    const hit = difference <= width;
-    const perfect = difference <= width * 0.35;
-    // A near miss grazes: a few points, and the streak survives.
-    const graze = !hit && difference <= width * 1.6;
-    let points = 0;
-    if (hit) {
-      streaks[id] += 1;
-      points = Math.round(100 * (1 - difference / width)) +
-        (streaks[id] - 1) * 15 + (perfect ? 50 : 0);
-    } else if (graze) {
-      points = 10;
-    } else {
-      streaks[id] = 0;
+    if (phase === 'playing' && !last) feedback = null;
+    if (phase !== seenPhase && phase === 'finished') {
+      best = Math.max(best, scores[entities.selfId] ?? 0);
+      if (players.includes(AI_ID))
+        react(winner === AI_ID ? 'joy' : winner === 'draw' ? 'surprised' : 'sad', 3.2, winner === AI_ID ? 'cheer' : 'clap');
     }
-    if (fever()) points *= 2;
-    scores[id] += points;
-    results[id][round] = perfect ? 'perfect' : hit ? true : graze ? 'graze' : false;
-    if (id === selfId())
-      feedback = { kind: perfect ? 'perfect' : hit ? 'hit' : graze ? 'graze' : 'miss',
-        points, fever: fever() };
-    if (hit || graze)
-      spawnBurst(atAngle, perfect ? 0xffd166 : hit ? 0x9be7a8 : 0xfb923c,
-        perfect ? 1.5 : hit ? 1.1 : 0.7);
-    if (id === AI_ID) {
-      reaction = hit ? 'joy' : 'sad';
-      reactionTime = 1.1;
-      reactionEmote = null;
-      reactionEmoteTime = 0;
-    }
-    struck.push(id);
-    roundTime = 0;
-    if (id === selfId()) {
-      cometMaterial.color.setHex(
-        perfect ? 0xffd166 : hit ? 0x9be7a8 : graze ? 0xfb923c : 0xff8a8a);
-      flash = 0.45;
-      paintLamps();
-    }
-    drawRanking();
-    if (struck.length >= players.length) advance();
-    else publish();
-  };
-  const applyState = (data) => {
-    if (!data || !Array.isArray(data.players) || !data.scores) return;
-    const previousResults = (results[selfId()] ?? []).filter(value => value !== undefined && value !== null).length;
-    const previousScore = scores[selfId()] ?? 0;
-    versus = true;
-    state = data.state;
-    round = data.round;
-    targetAngle = data.targetAngle;
-    baseTargetAngle = data.baseTargetAngle ?? data.targetAngle;
-    if (Number.isFinite(data.matchTime)) matchTime = data.matchTime;
-    players = data.players;
-    scores = data.scores;
-    streaks = data.streaks ?? {};
-    struck = data.struck ?? [];
-    results = data.results ?? {};
-    winner = data.winner ?? null;
-    const drift = Math.abs(Math.atan2(Math.sin(data.angle - angle), Math.cos(data.angle - angle)));
-    if (drift > 0.35) angle = data.angle;
-    const ownResults = results[selfId()] ?? [];
-    if (ownResults.filter(value => value !== undefined && value !== null).length > previousResults) {
-      const latest = ownResults[ownResults.length - 1];
-      feedback = { kind: latest === 'perfect' ? 'perfect' : latest === true ? 'hit'
-        : latest === 'graze' ? 'graze' : 'miss',
-        points: (scores[selfId()] ?? 0) - previousScore,
-        fever: ownResults.length === 5 || ownResults.length === rounds };
-      if (latest) spawnBurst(angle,
-        latest === 'perfect' ? 0xffd166 : latest === true ? 0x9be7a8 : 0xfb923c, 1.1);
-      paintLamps();
-    }
-    if (state === 'finished') best = Math.max(best, scores[selfId()] ?? 0);
-    buttonMaterial.color.setHex(state === 'playing' ? 0xf5bd68 : 0x75d9e8);
-    drawTarget();
+    seenPhase = phase;
+    buttonMaterial.color.setHex(phase === 'playing' ? 0xf5bd68 : phase === 'finished' ? 0x75d9e8 : 0x76c98b);
     paintLamps();
     drawRanking();
   };
-  hooks.on('multiplayer:event', (name, data, { id }) => {
-    if (!connected()) return;
-    if (isHost()) {
-      if (!mp().members().includes(id)) return;
-      if (name === 'ai-test-meteor:start' && state !== 'playing') startGame(true);
-      if (name === 'ai-test-meteor:strike' && data?.round === round &&
-        Number.isFinite(data.angle)) judge(id, data.angle);
-    } else if (id === mp().hostId() && name === 'ai-test-meteor:state') {
-      applyState(data);
-    }
-  });
-  const leader = () => players.reduce((top, id) =>
-    (scores[id] ?? 0) > (scores[top] ?? 0) ? id : top, players[0]);
-  const label = (id) => id === 'draw' ? text('meteor.draw')
-    : id === AI_ID ? ai()?.participant?.()?.name ?? text('meteor.metai')
-      : mp()?.memberLabel?.(id) ?? id;
-  // Players take turns in their match order. A player who has struck is skipped.
-  const currentTurn = () => players.find(id => !struck.includes(id)) ?? null;
-  const turnName = () => {
-    const id = currentTurn();
-    return id === selfId() ? 'あなたのターン' : id ? `${label(id)}のターン` : '';
+  const leader = () => {
+    const { players, scores } = match.state;
+    return players.reduce((top, id) => scores[id] > scores[top] ? id : top, players[0]);
   };
+  const label = id => id === 'draw' ? text('meteor.draw')
+    : id === entities.selfId ? text('meteor.you')
+      : id === AI_ID ? ai()?.participant?.()?.name ?? text('meteor.metai')
+        : mp()?.memberLabel?.(id) ?? id;
+  const turnName = () => match.turn === entities.selfId ? 'あなたのターン' : `${label(match.turn)}のターン`;
   const drawRanking = () => {
-    const rows = state === 'idle' ? [] : [...players]
-      .sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0) || label(a).localeCompare(label(b)))
+    const { phase, players, scores, streaks } = match.state;
+    const rows = phase === 'idle' ? [] : [...players]
+      .sort((a, b) => scores[b] - scores[a] || label(a).localeCompare(label(b)))
       .slice(0, 5);
-    const signature = [state, state === 'playing' ? currentTurn() : '',
-      ...rows.flatMap(id => [id, scores[id] ?? 0, streaks[id] ?? 0])].join('|');
+    const signature = [phase, match.turn, ...rows.flatMap(id => [id, scores[id], streaks[id]])].join('|');
     if (signature === rankingSignature) return;
     rankingSignature = signature;
     const ctx = rankingContext;
@@ -487,13 +337,12 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       ctx.fillText(String(index + 1).padStart(2, '0'), 38, y, 70);
       ctx.fillStyle = '#edf6fa';
       ctx.font = 'bold 27px sans-serif';
-      const playerName = id === 'local' ? text('meteor.you') : label(id);
-      ctx.fillText(`${state === 'playing' && currentTurn() === id ? '▶ ' : ''}${playerName}` +
-        `${(streaks[id] ?? 0) >= 2 ? ` 🔥${streaks[id]}` : ''}`, 118, y - 4, 340);
+      ctx.fillText(`${match.turn === id ? '▶ ' : ''}${label(id)}` +
+        `${streaks[id] >= 2 ? ` 🔥${streaks[id]}` : ''}`, 118, y - 4, 340);
       ctx.fillStyle = '#9be7f2';
       ctx.font = 'bold 30px sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText(String(scores[id] ?? 0), 470, y + 36, 330);
+      ctx.fillText(String(scores[id]), 470, y + 36, 330);
       if (index < rows.length - 1) {
         ctx.strokeStyle = '#263e50';
         ctx.lineWidth = 1;
@@ -502,14 +351,17 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     });
     rankingTexture.needsUpdate = true;
   };
-  drawRanking();
+  entities.place('ai-test-room.meteor', match, {
+    position: { x: x + game.x, y: 0, z: z + game.z + 1.45 }, prompts: false, onChange: refresh
+  });
+  refresh();
+  drawTarget();
   // MetAI joins through the same ai-game contract used by the other sample games.
   host.registries.register('ai-game', 'ai-test-meteor', {
-    active: () => (state === 'playing' || reactionTime > 0) && group.visible && isHost() &&
-      ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true,
+    active: () => (playing() || reactionTime > 0) && aiReady(),
     paused: () => false,
     update: (body, order, dt, { people = [] } = {}) => {
-      if (state === 'playing') joinAI(AI_ID);
+      if (playing() && !match.state.players.includes(AI_ID)) entities.perform(match, 'seatAI', true);
       const action = {};
       if (ai()?.isFaceEnabled?.() !== false && reactionTime > 0 && reaction)
         action.expression = reaction;
@@ -522,7 +374,7 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
         reach: 0.55,
         face: { x: x + game.x, z: z + game.z },
         friend: people[0],
-        order: currentTurn() === AI_ID ? 'follow' : 'wait',
+        order: match.turn === AI_ID ? 'follow' : 'wait',
         action
       };
     },
@@ -530,176 +382,71 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
       boxes: () => [...partitions, ...colliders],
       bounds: { minX: x - 6, maxX: x + 18, minZ: z - 42, maxZ: z + 6 }
     }),
-    leave: leaveAI
+    leave: () => { if (playing()) entities.perform(match, 'seatAI', false); }
   });
   const feedbackText = () => {
     const parts = [];
-    if (state === 'playing' && fever()) parts.push('FEVER×2');
+    if (match.fever) parts.push('FEVER×2');
     if (feedback) parts.push(text('meteor.feedback.' + feedback.kind,
       { points: feedback.points }));
     return parts.length ? ' · ' + parts.join(' · ') : '';
   };
+  const status = () => {
+    const { phase, round, players, scores, streaks, winner } = match.state;
+    const score = scores[entities.selfId] ?? 0, versus = players.length > 1;
+    if (phase === 'playing') return versus
+      ? `${text('meteor.versus', { round: round + 1, score, leader: label(leader()), leaderScore: scores[leader()] })} · ${turnName()}`
+      : text('meteor.playing', { round: round + 1, score, streak: streaks[entities.selfId] ?? 0 });
+    if (phase === 'finished') return versus
+      ? text('meteor.versusFinished', { score, winner: label(winner) })
+      : text('meteor.finished', { score, best });
+    return connected() ? text('meteor.versusIdle', { players: mp().members().length + 1 }) : text('meteor.idle', { best });
+  };
   exhibit('ai-test-meteor-strike', () => ({
     target: { x: x + game.x, z: z + game.z + 1.45 }, reach: 0.75,
-    name: (state === 'playing'
-      ? (versus || players.includes(AI_ID))
-        ? `${text('meteor.versus', {
-          round: round + 1, score: scores[selfId()] ?? 0,
-          leader: label(leader()), leaderScore: scores[leader()] ?? 0
-        })} · ${turnName()}`
-        : text('meteor.playing', {
-          round: round + 1, score: scores.local, streak: streaks.local
-        })
-      : state === 'finished'
-        ? (versus || players.includes(AI_ID))
-          ? text('meteor.versusFinished', {
-            score: scores[selfId()] ?? 0, winner: label(winner)
-          })
-          : text('meteor.finished', { score: scores.local, best })
-        : connected()
-          ? text('meteor.versusIdle', { players: mp().members().length + 1 })
-          : text('meteor.idle', { best })) + feedbackText(),
-    verb: state === 'playing' && currentTurn() !== selfId()
-      ? (currentTurn() === AI_ID ? 'MetAIのターン' : `${label(currentTurn())}のターン`)
-      : text(state === 'playing' ? 'meteor.strike'
-        : connected() ? 'meteor.startVersus'
-          : state === 'finished' ? 'meteor.again' : 'meteor.start'),
+    name: status() + feedbackText(),
+    verb: playing() ? match.turn === entities.selfId ? text('meteor.strike') : turnName()
+      : text(connected() ? 'meteor.startVersus' : match.state.phase === 'finished' ? 'meteor.again' : 'meteor.start'),
     run: () => {
-      if (state === 'playing') {
-        if (currentTurn() !== selfId()) return;
-        if (versus && connected() && !isHost()) {
-          if (!struck.includes(selfId())) {
-            struck.push(selfId());
-            hooks.emit('multiplayer:send', 'ai-test-meteor:strike', { round, angle });
-          }
-        } else {
-          judge(selfId(), angle);
-        }
-      } else if (connected()) {
-        if (isHost()) startGame(true);
-        else hooks.emit('multiplayer:send', 'ai-test-meteor:start', {});
-      } else {
-        startGame(false);
-      }
+      if (!playing()) entities.perform(match, 'start', { ai: aiReady() });
+      else if (match.turn === entities.selfId) entities.perform(match, 'strike', { round: match.state.round, at: clock });
     }
   }));
   const gamePosition = { x: x + game.x, z: z + game.z };
-  const meteorActive = () => group.visible && (state === 'playing' || isNearby(gamePosition)) ||
-    (versus && (!connected() || (isHost() && state === 'playing')));
   hooks.on('frame', dt => {
-    // A disconnected match must not block the next local game.
-    if (versus && !connected()) {
-      versus = false;
-      state = 'idle';
-      players = ['local'];
-      scores = { local: 0 };
-      streaks = { local: 0 };
-      results = { local: [] };
-      struck = [];
-      winner = null;
-      round = 0;
-      roundTime = 0;
-      buttonMaterial.color.setHex(0x76c98b);
-      paintLamps();
-      drawTarget();
-      drawRanking();
-    }
-    if (state === 'playing' && (!versus || isHost()) && players.includes(AI_ID) &&
-      (!group.visible || ai()?.isEnabled?.() !== true || ai()?.isAuto?.() !== true)) leaveAI(AI_ID);
-    // Keep the host's match clock running even outside the gallery.
-    if (!group.visible && !(versus && connected() && isHost() && state === 'playing')) return;
-    if (state === 'playing') {
-      matchTime += dt;
-      // From round 3 the target drifts back and forth, wider each phase.
-      const drift = round < 2 ? 0 : round < 6 ? 0.18 : 0.3;
-      targetAngle = baseTargetAngle + Math.sin(matchTime * 0.7) * drift;
-      if (group.visible) drawTarget();
-    }
-    // From round 3 the comet also pulses faster and slower as it orbits.
-    const currentSpeed = state === 'playing'
-      ? speed() * (round >= 2 ? 1 + 0.3 * Math.sin(matchTime * 1.3) : 1) : 0.45;
-    angle += dt * currentSpeed;
-    // The game clock owns AI strikes so they do not depend on companion update timing.
-    if (state === 'playing' && isHost() && currentTurn() === AI_ID &&
-      group.visible && ai()?.isEnabled?.() === true && ai()?.isAuto?.() === true) {
-      if (aiTurnRound !== round) {
-        aiTurnRound = round;
-        aiTurnElapsed = 0;
-      }
-      aiTurnElapsed += dt;
-      const bias = Math.sin((round + 1) * 2.17) * 1.04;
-      const desired = targetAngle + thresholdFor(AI_ID) * bias;
-      const difference = Math.abs(Math.atan2(
-        Math.sin(angle - desired), Math.cos(angle - desired)));
-      // Circular distance works in either orbit direction and across 0/2π.
-      const window = Math.max(Math.abs(currentSpeed) * Math.max(0, dt) * 1.5, 0.035);
-      if (aiTurnElapsed >= 0.25 && difference <= window)
-        judge(AI_ID, angle);
-    } else if (currentTurn() !== AI_ID) {
-      aiTurnRound = -1;
-      aiTurnElapsed = 0;
-    }
+    follow(dt);
+    if (hostsAI() && !aiReady()) entities.perform(match, 'seatAI', false);
+    if (!group.visible) return;
+    if (playing()) drawTarget();
+    else idleAngle += dt * 0.45;
+    const angle = playing() ? match.cometAt(clock) : idleAngle;
+    const matchTime = clock - match.state.startedAt;
     if (flash > 0) {
       flash -= dt;
       if (flash <= 0) cometMaterial.color.setHex(0xffffff);
     }
-    if (state === 'playing' && isHost() && ((versus && connected()) || players.includes(AI_ID))) {
-      // Departed guests must not hold up the remaining players.
-      const active = new Set([selfId(), ...(versus ? mp()?.members?.() ?? [] : [])]);
-      if (players.includes(AI_ID)) active.add(AI_ID);
-      const remaining = players.filter(id => active.has(id));
-      if (remaining.length !== players.length) {
-        players = remaining;
-        struck = struck.filter(id => active.has(id));
-        if (struck.length >= players.length) {
-          advance();
-          return;
-        }
-        publish();
-      }
-      roundTime += dt;
-      publishClock += dt;
-      if (publishClock >= 0.25) {
-        publishClock = 0;
-        publish();
-      }
-      // Each turn gets up to two comet laps. A missed turn passes to the next player.
-      if (roundTime > Math.PI * 4 / Math.abs(speed())) {
-        const id = currentTurn();
-        if (id) {
-          streaks[id] = 0;
-          results[id][round] = false;
-          struck.push(id);
-        }
-        roundTime = 0;
-        drawRanking();
-        if (struck.length >= players.length) advance();
-        else publish();
-      }
-    }
-    if (!group.visible) return;
     comet.position.set(x + game.x + Math.cos(angle) * ringRadius,
       boardY + Math.sin(angle) * ringRadius, z + game.z + 0.18);
     comet.scale.setScalar(1 + Math.max(flash, 0) * 0.9);
     cometGlow.position.copy(comet.position);
     cometGlow.material.color.copy(cometMaterial.color);
-    const turnStreak = streaks[currentTurn()] ?? 0;
+    const turnStreak = match.state.streaks[match.turn] ?? 0;
     cometGlow.scale.setScalar(0.52 + Math.max(flash, 0) * 0.7 +
       Math.min(turnStreak, 5) * 0.06);
     trail.forEach((ghost, i) => {
-      const behind = angle - Math.sign(currentSpeed) * (i + 1) * 0.09;
+      const behind = angle - (playing() ? match.direction : 1) * (i + 1) * 0.09;
       ghost.position.set(x + game.x + Math.cos(behind) * ringRadius,
         boardY + Math.sin(behind) * ringRadius, z + game.z + 0.16);
     });
-    feverSign.visible = state === 'playing' && fever();
+    feverSign.visible = match.fever;
     if (feverSign.visible) {
       const feverPulse = 1 + Math.sin(matchTime * 6) * 0.06;
       feverSign.scale.set(1.5 * feverPulse, 0.375 * feverPulse, 1);
     }
-    if (state === 'playing' && fever())
+    if (match.fever)
       targetMaterial.color.setHSL(0.92, 0.85, 0.58 + Math.sin(matchTime * 8) * 0.14);
     else
-      targetMaterial.color.setHex(state === 'playing' ? 0xf5bd68 : 0x8a7648);
+      targetMaterial.color.setHex(playing() ? 0xf5bd68 : 0x8a7648);
     if (burstLife > 0) {
       burstLife -= dt;
       for (let i = 0; i < burstCount; i++) {
@@ -713,6 +460,6 @@ export function installMeteorStrike({ x, z, group, box, material, canvasTexture,
     } else if (burstMaterial.opacity) {
       burstMaterial.opacity = 0;
     }
-  }, { active: meteorActive });
+  }, { active: () => hostsAI() || (group.visible && (playing() || isNearby(gamePosition))) });
   nameplate(game.x, 0.34, game.z + 0.87);
 }

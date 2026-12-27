@@ -46,9 +46,8 @@
 
 手元で進められるものを、優先する順に示す。
 
-1. 隕石ゲームとペグ落としの `context.entities` への移行（[範囲](state-migration.md)）
-2. V2-12 Occlusion Cullingと部分更新の評価
-3. V2-11 MVPの総合判定
+1. V2-12 Occlusion Cullingと部分更新の評価
+2. V2-11 MVPの総合判定
 
 実機で確認する場合は [手順](../device-check.md) に従う。
 
