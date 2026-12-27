@@ -430,6 +430,10 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `multiplayer:remotes` | 通知 | 参加者の一覧（`{ id, entity, position, heading, action, actionAt, overrides }`。`entity` は遠隔の身体 `AvatarEntity`）と `dt` |
 | `multiplayer:remote-visible` | 判定 | 参加者（`multiplayer:remotes` の一覧の 1 件）を表示するか。`false` で隠す |
 | `multiplayer:leave` | 通知 | 部屋を離れたとき |
+| `multiplayer:session-open` | 通知 | ホストとしてルーム作成が完了したとき。`{ roomCode, inviteUrl, startedAt }` |
+| `multiplayer:session-close` | 通知 | ホストがルームを閉じたとき。`{ roomCode, inviteUrl, startedAt, closedAt, durationMs }`。ページ終了時は best-effort |
+| `multiplayer:member-join` | 通知 | 新しい参加者が加わったとき。`{ id, name }`。表示名の到着を待って通知する |
+| `multiplayer:member-leave` | 通知 | 参加者が退出したとき。`{ id, name }`。セッション終了は個別の退出として通知しない |
 | `multiplayer:names` | 通知 | 表示名が変わったとき |
 | `multiplayer:screen` | 通知 | `{ stream, id }`。画面共有が届いたとき |
 | `multiplayer:send` | 通知 | `name`・`data`。出来事を参加者に送る。`data` は JSON にした長さが、参加者は512文字、ホストは16384文字以下の値。超えると送らず、コンソールに警告を出す |
@@ -642,6 +646,7 @@ host.use(multiplayer({ idPrefix: 'my-room-' }));
 | 名前 | 内容 |
 |---|---|
 | `isConnected()` / `isHost()` | ルームに接続しているか / 自分がホストか |
+| `selfName()` / `inviteUrl()` | 自分の表示名 / ホストとして作成したルームの招待URL。未開始・ホストでない場合は `null` |
 | `selfId()` / `hostId()` | 自分 / ホストの参加者ID |
 | `members()` / `memberLabel(id)` | 参加者IDの一覧 / 参加者の表示名 |
 | `openPanel()` / `leave()` | パネルを開く / ルームから退出する |

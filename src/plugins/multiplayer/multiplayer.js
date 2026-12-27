@@ -121,6 +121,8 @@ export function createMultiplayer({
   });
   const links = session.links,
     remotes = new Map();
+  let activeSession = null;
+  let memberSnapshotKnown = false;
   // ほかの参加者が座っている椅子か（腰を下ろした参加者が、座面の近くにいるか）
   function isSeatOccupied(seat) {
     for (const { entity } of remotes.values()) {
@@ -162,18 +164,23 @@ export function createMultiplayer({
     );
   }
   // 参加者の一覧（自分を除く）は @metaroom/p2p の createMemberList が扱う
+  const notifyMemberJoin = (id) => setTimeout(() => {
+    if (!members.has(id)) return;
+    const name = memberLabel(id);
+    systemMessage(t('multiplayer.member.joined', { name }));
+    hooks.emit('multiplayer:member-join', { id, name });
+  }, 1500);
   const members = createMemberList({
     max: maxRemotes,
     onLeave: (id) => {
-      systemMessage(t('multiplayer.member.left', { name: memberLabel(id) }));
+      const name = memberLabel(id);
+      systemMessage(t('multiplayer.member.left', { name }));
+      hooks.emit('multiplayer:member-leave', { id, name });
       screens.close(id);
       remove(id);
     },
     // 表示名は接続の直後に届くため、少し待ってから知らせる
-    onJoin: (id) =>
-      setTimeout(() => {
-        if (members.has(id)) systemMessage(t('multiplayer.member.joined', { name: memberLabel(id) }));
-      }, 1500),
+    onJoin: notifyMemberJoin,
     onChange: () => {
       panel.querySelector('[data-count]').textContent = t('multiplayer.count', { count: members.size + 1 });
       for (const set of [hiddenMembers, mutedMembers]) for (const id of set) if (!members.has(id)) set.delete(id);
@@ -188,7 +195,11 @@ export function createMultiplayer({
     onStream: (stream, id) => hooks.emit('multiplayer:screen', { stream, id })
   });
   function updateMembers(ids) {
+    const initial = !memberSnapshotKnown;
     members.update(ids, session.selfId);
+    // 最初の一覧は参加者側では既存メンバーだが、ホスト側では今参加した人を含む。
+    if (initial && session.isHost) for (const id of members) notifyMemberJoin(id);
+    memberSnapshotKnown = true;
   }
   function shareScreen(stream) {
     screens.share(stream, [...members]);
@@ -375,7 +386,10 @@ export function createMultiplayer({
   };
   refreshConnectionUi();
   // 招待リンク：開くとこのページでルームに参加する（#join=招待コード）
-  const inviteUrl = () => roomInviteUrl(location, input.value);
+  const inviteUrl = () => {
+    if (!session.isHost || !session.roomCode || typeof location === 'undefined') return null;
+    return roomInviteUrl(location, session.roomCode);
+  };
   panel.querySelector('[data-copy]').onclick = async () => {
     try {
       await navigator.clipboard.writeText(inviteUrl());
@@ -443,10 +457,27 @@ export function createMultiplayer({
   function showSessionStatus(kind, detail = {}) {
     busyTrack.hidden = !BUSY_STATUS.has(kind);
     say(SESSION_STATUS[kind]?.(detail) ?? kind);
+    if (kind === 'hosting' && session.isHost && !activeSession) {
+      const url = inviteUrl();
+      if (url) {
+        activeSession = { roomCode: session.roomCode, inviteUrl: url, startedAt: Date.now() };
+        hooks.emit('multiplayer:session-open', { ...activeSession });
+      }
+    }
   }
   const leave = () => session.leave();
   // ルームを離れたときに、参加者ごとの表示と共有中の状態を片付ける
   function resetRoom() {
+    if (activeSession) {
+      const closedAt = Date.now();
+      hooks.emit('multiplayer:session-close', {
+        ...activeSession,
+        closedAt,
+        durationMs: Math.max(0, closedAt - activeSession.startedAt)
+      });
+      activeSession = null;
+    }
+    memberSnapshotKnown = false;
     hooks.emit('multiplayer:leave');
     relay.clear();
     avatars.reset();
@@ -623,6 +654,7 @@ export function createMultiplayer({
     isConnected,
     isHost: () => session.isHost,
     selfId: () => session.selfId,
+    selfName: myName,
     hostId: () => session.openIds()[0] ?? null,
     members: () => [...members],
     // to が null なら Host へ送る
