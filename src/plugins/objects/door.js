@@ -77,6 +77,8 @@ export class DoorView extends ObjectView {
       leaf.position.set(style === 'swing' ? centre + side * w / 2 : centre, 0, 0);
       const body = new THREE.Group();
       body.position.set(style === 'swing' ? -side * w / 2 : 0, high / 2 + 0.008, 0);
+      // 3人称のカメラとアバターの間に入ったら、部品をまとめて隠す
+      body.userData.panel = { width: w, height: high, depth: DEPTH };
       leaf.add(body);
       this.add(leaf);
       this.leaves.push({ leaf, side, w });

@@ -45,25 +45,41 @@ const WALL = { thickness: 0.6, height: 1.5, width: 0.5 };
 const CEILING_AREA = 2;
 const RESCAN_MS = 2000; // 後から置かれた壁を探し直す間隔
 
-// root の中の、箱と平面でできた薄い物と、大きさを userData.panel に書いた物（addWall の壁）。向きが軸に沿わない物は、外接する箱が厚くなるため含まれない
+const AXES = ['x', 'y', 'z'];
+
+// root の中の、箱と平面でできた薄い物と、大きさを userData.panel に書いた物（addWall の壁、部品を組み合わせた扉の板）。
+// userData.panel を付けた Group は、中の部品をまとめて1枚の面として扱う
 function findPanels(root) {
   const found = [];
+  const add = (object, { width, height, depth = 0 }, meshes, bounds) => {
+    const size = [width, height, depth];
+    const sides = [...size].sort((a, b) => a - b);
+    if (sides[0] <= WALL.thickness && sides[1] >= WALL.width && sides[2] >= WALL.height)
+      found.push({ object, meshes, bounds, thin: size.indexOf(sides[0]) });
+  };
   (function walk(object) {
     if (!object.visible) return;
     if (object.isMesh && !object.isInstancedMesh && (object.userData.panel || ['BoxGeometry', 'PlaneGeometry'].includes(object.geometry?.type))) {
-      const { width, height, depth = 0 } = object.userData.panel ?? object.geometry.parameters;
-      const sides = [width, height, depth].sort((a, b) => a - b);
-      if (sides[0] <= WALL.thickness && sides[1] >= WALL.width && sides[2] >= WALL.height) found.push(object);
+      if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
+      add(object, object.userData.panel ?? object.geometry.parameters, [object], object.geometry.boundingBox);
+    } else if (object.userData.panel) {
+      const { width, height, depth = 0 } = object.userData.panel;
+      const meshes = [];
+      object.traverse((part) => { if (part.isMesh) meshes.push(part); });
+      add(object, object.userData.panel, meshes, new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(width, height, depth)));
+      return;
     }
     object.children.forEach(walk);
   })(root);
   return found;
 }
 
-function isWallOrCeiling({ min, max }, headY) {
+// 面の向きで、壁と天井を見分ける。thin: 厚みの軸
+function isWallOrCeiling({ min, max }, matrix, thin, headY) {
   const [x, y, z] = [max.x - min.x, max.y - min.y, max.z - min.z];
   if (y <= WALL.thickness) return min.y >= headY && x * z >= CEILING_AREA;
-  return Math.min(x, z) <= WALL.thickness && Math.max(x, z) >= WALL.width && y >= WALL.height;
+  const axis = matrix.elements.slice(thin * 4, thin * 4 + 3);
+  return Math.abs(axis[1]) < 0.1 * Math.hypot(...axis) && y >= WALL.height;
 }
 
 /**
@@ -85,6 +101,9 @@ export function createRoomCameraCutaway() {
   let panelRoot = null;
   let scannedAt = 0;
   const panelBounds = new THREE.Box3();
+  const inverse = new THREE.Matrix4();
+  const localCamera = new THREE.Vector3();
+  const localPoint = new THREE.Vector3();
   const cameraPosition = new THREE.Vector3();
 
   function setVisible(object, visible, allowReveal = false) {
@@ -105,18 +124,31 @@ export function createRoomCameraCutaway() {
       panels = findPanels(root);
       panelRoot = root;
       scannedAt = now;
-      for (const object of [...cutLayers.keys()]) if (!panels.includes(object)) reveal(object);
+      const kept = new Set(panels.flatMap(({ meshes }) => meshes));
+      for (const mesh of [...cutLayers.keys()]) if (!kept.has(mesh)) reveal(mesh);
     }
-    for (const object of panels) {
-      if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
-      panelBounds.copy(object.geometry.boundingBox).applyMatrix4(object.matrixWorld);
-      const cut = isWallOrCeiling(panelBounds, headY) && isBetween(panelBounds, points);
-      // ほかの仕組み（live-batch.js）が隠している物は変えない
-      if (cut === cutLayers.has(object) || (cut && object.layers.mask === 0)) continue;
-      if (!cut) { reveal(object); continue; }
-      cutLayers.set(object, object.layers.mask);
-      object.layers.mask = 0;
+    for (const { object, meshes, bounds, thin } of panels) {
+      panelBounds.copy(bounds).applyMatrix4(object.matrixWorld);
+      const cut = isWallOrCeiling(panelBounds, object.matrixWorld, thin, headY) && crosses(object, bounds, points);
+      for (const mesh of meshes) {
+        // ほかの仕組み（live-batch.js）が隠している物は変えない
+        if (cut === cutLayers.has(mesh) || (cut && mesh.layers.mask === 0)) continue;
+        if (!cut) { reveal(mesh); continue; }
+        cutLayers.set(mesh, mesh.layers.mask);
+        mesh.layers.mask = 0;
+      }
     }
+  }
+
+  // 斜めを向いた面も正しく調べるため、面の向きに合わせた座標で比べる
+  function crosses(object, bounds, points) {
+    if (Math.abs(object.matrixWorld.determinant()) < 1e-9) return false;
+    inverse.copy(object.matrixWorld).invert();
+    localCamera.copy(cameraPosition).applyMatrix4(inverse);
+    return points.some((point) => {
+      const entry = segmentEntry(localCamera, localPoint.copy(point).applyMatrix4(inverse), bounds);
+      return entry !== null && entry < 0.995;
+    });
   }
 
   const isBetween = (bounds, points) => points.some((point) => {

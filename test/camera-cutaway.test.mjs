@@ -125,3 +125,33 @@ test('walls and ceilings are cut without a definition, and other objects are kep
   cutaway.update({ group, cameraCutaway: false }, camera, actor, 1.6, true);
   assert.deepEqual(shown(), [true, true, true, true]);
 });
+
+test('a door made of several parts is cut as one panel, and a slanted wall is judged by its own direction', () => {
+  const camera = new THREE.PerspectiveCamera();
+  const leaf = [-0.6, 0, 0.6].map((x) => {
+    const part = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2, 0.04));
+    part.position.x = x;
+    return part;
+  });
+  const door = new THREE.Group().add(...leaf);
+  door.userData.panel = { width: 1.4, height: 2, depth: 0.045 };
+  door.position.set(0, 1, 2);
+  const slanted = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 0.2));
+  slanted.position.set(-3, 1.5, -3);
+  slanted.rotation.y = Math.PI / 4;
+  const scene = new THREE.Group().add(door, slanted);
+  scene.updateMatrixWorld(true);
+  const cutaway = createRoomCameraCutaway();
+  const actor = { x: 0, y: 0, z: 0 };
+  const look = (x, z) => {
+    camera.position.set(x, 1.5, z);
+    camera.updateMatrixWorld(true);
+    cutaway.update(null, camera, actor, 1.6, true, scene);
+    return [leaf.map((part) => part.layers.mask !== 0), slanted.layers.mask !== 0];
+  };
+  assert.deepEqual(look(0, 3), [leaf.map(() => false), true]);
+  assert.deepEqual(look(-4, -4), [leaf.map(() => true), false]);
+  // 外接する箱には入るが、壁の手前にいる
+  assert.deepEqual(look(-1.5, -1.5), [leaf.map(() => true), true]);
+  cutaway.reset();
+});

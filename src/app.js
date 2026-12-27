@@ -28,6 +28,7 @@
 //   app.performance: 重さの計測（?debug のときだけ。performance-monitor.js）
 //   app.hitches(): 画面が引っかかったフレームの記録（hitch-log.js）
 import * as THREE from 'three';
+import { reflectAmbientOnMetal } from './metal-ambient.js';
 import { createTranslator, localeFromLanguage } from './i18n.js';
 import { createControls, updateKeyHints } from './input/controls.js';
 import { lang as coreLang } from './lang/index.js';
@@ -144,6 +145,7 @@ export function createMetaroom({
   };
 
   // ---- 描画 ----
+  reflectAmbientOnMetal();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(background ?? (lighting ? 0xe2e8f0 : 0x05070a));
   // 何も置かなくてもアバターや物が見える明るさ。照明を自分で持つ部屋は

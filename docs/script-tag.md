@@ -529,7 +529,7 @@ app.objects.addModel('./train.glb', { height: 3.2, position: [6, -1.1, 0], rotat
 - `seat`・`interact`・`collider` は、`addBox` などと同じ指定で使える。椅子とベンチのモデルは `seat: true` で座れる
 - 同じモデルは、何個置いても1度だけ読み込む。`dispose()` で消せる。アニメーションは `animations` に入る
 - 戻り値は `THREE.Group` で、`position`・`rotation`・`visible` を直接変更できる。`ready` で読み込みの完了を待てる（省略可）。読み込めない場合は、理由をConsoleに表示する
-- 金属の材質（`metalness` が高い物）は、周囲の映り込みがないため黒く見える。`ready` の後に `traverse` で材質の `metalness` を `0.3` 以下に下げる
+- 金属の材質（`metalness` が高い物）は、環境光（`ambient`・`hemisphere`）を反射する。環境光のない部屋では黒く見える
 
 #### 直接開くページで素材を使用する
 
