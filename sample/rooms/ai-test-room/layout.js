@@ -266,6 +266,21 @@ export function buildLayout({ x, z, box, material }) {
       box(room.x, height, room.z + side * revealZ, 2 * revealX, 0.08, 0.025, brass);
     }
   }
+  // Room I: stepped masonry cornices frame an open rectangular oculus.
+  // The corbelled silhouette stays above the existing walls and doorways.
+  const stoneCourt = ROOMS.I;
+  const stoneCourses = [material(0x89918a), material(0xa5aaa0), material(0xc1c1ae)];
+  for (let i = 0; i < stoneCourses.length; i++) {
+    const half = 5.55 - i * 0.24;
+    const y = 3.30 + i * 0.20;
+    const depth = 0.36;
+    for (const side of [-1, 1]) {
+      box(stoneCourt.x + side * half, y, stoneCourt.z,
+        depth, 0.20, 2 * half + depth, stoneCourses[i]);
+      box(stoneCourt.x, y, stoneCourt.z + side * half,
+        2 * half - depth, 0.20, depth, stoneCourses[i]);
+    }
+  }
   // Room J: a shallow timber barrel vault, open at both ends.
   // The ribs sit above the clerestory and leave the floor and doors unchanged.
   const vault = ROOMS.J;
