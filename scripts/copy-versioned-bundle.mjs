@@ -1,6 +1,7 @@
 // script タグ版の配信ファイルを、latest/ と <版番号>/ に置く。
 //   node scripts/copy-versioned-bundle.mjs dist-sample             latest/ にビルドの写しを置く
 //   node scripts/copy-versioned-bundle.mjs dist-sample --released  <版番号>/ に、GitHub Releaseで公開した配布物を置く
+// 素材をまとめる道具（src/tools/）はルートに置く。
 // ルートと latest/ は常に最新とする。<版番号>/ は公開時の配布物をそのまま配信し、後から変えない。
 // 公開していない版のフォルダーは作らない。
 import { createHash } from 'node:crypto';
@@ -19,6 +20,8 @@ export const BUNDLE_FILES = [
 export function copyLatestBundle(outDir) {
   mkdirSync(join(outDir, 'latest'), { recursive: true });
   for (const file of BUNDLE_FILES) copyFileSync(join(outDir, file), join(outDir, 'latest', file));
+  for (const file of ['embed-assets.mjs', 'embed.html'])
+    copyFileSync(fileURLToPath(new URL(`../src/tools/${file}`, import.meta.url)), join(outDir, file));
 }
 
 // 1つでも取得できなければ失敗させる（公開済みの版が配信から消えるのを防ぐ）

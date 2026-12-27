@@ -504,7 +504,7 @@ export class Seat extends CreatorAttachment {
 }
 
 // ---- 部屋への登録（app / context 側） ----
-export function createCreatorApi({ scene, hooks, registries, invalidate = () => {}, avatar = () => null, camera = null } = {}) {
+export function createCreatorApi({ scene, hooks, registries, assets, invalidate = () => {}, avatar = () => null, camera = null } = {}) {
   if (!scene?.add) throw new Error('createCreatorApi: scene が必要です');
   if (!hooks?.filter || !hooks?.on || !hooks?.emit) throw new Error('createCreatorApi: hooks が必要です');
 
@@ -655,7 +655,9 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
   // モデル（.glb・.gltf）を置く。すぐに空の Group を返し、読み込みが終わると中身が入る。
   // position は底面の中央。ready は読み込みの完了を待つ Promise（失敗すると null）
   const MODEL_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'depth', 'collider', 'castShadow', 'receiveShadow', 'name', 'parent']);
-  function addModel(url, options = {}) {
+  // source は、素材の名前（assets）かURL
+  function addModel(source, options = {}) {
+    const url = assets?.url(source) ?? source;
     checkKeys('addModel', options, MODEL_KEYS);
     const { rotationY = 0, collider = true, castShadow = true, receiveShadow = true, name, parent = scene } = options;
     const sizes = ['width', 'height', 'depth'].filter((key) => options[key] !== undefined);
@@ -689,7 +691,9 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
     }).catch((error) => {
       const shown = String(url).slice(0, 80);
       const local = globalThis.location?.protocol === 'file:' && !/^(https?|data|blob):/.test(url);
-      console.warn(`[metaroom] モデル ${shown} を読み込めません: ${local ? '直接開いたページからは、手元のファイルを読み込めません。データURLに変換してください（docs/script-tag.md の「モデルと画像を置く」）' : error?.message ?? error}`);
+      const known = assets?.names().filter((each) => !each.startsWith('audio/')) ?? [];
+      const unnamed = !/[.:]/.test(shown);
+      console.warn(`[metaroom] モデル ${shown} を読み込めません: ${unnamed ? `その名前の素材はありません（ある素材：${known.join('・') || 'なし。createMetaroom の assets に渡してください'}）` : local ? '直接開いたページからは、手元のファイルを読み込めません。embed-assets.mjs で変換してください（docs/script-tag.md の「モデルと画像を置く」）' : error?.message ?? error}`);
       return null;
     });
     return group;

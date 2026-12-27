@@ -1,0 +1,70 @@
+<!DOCTYPE HTML>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>素材をまとめる - Metaroom</title>
+    <style>
+      body { max-width: 640px; margin: 40px auto; padding: 0 16px; font: 16px/1.7 system-ui, sans-serif; color: #1f2937; }
+      label { display: block; padding: 40px 16px; border: 2px dashed #94a3b8; border-radius: 8px; text-align: center; cursor: pointer; }
+      label.over, label:focus-within { border-color: #2563eb; background: #eff6ff; }
+      input { display: block; margin: 12px auto 0; }
+      .notice { color: #b45309; }
+      .error { color: #b91c1c; }
+      a.button { display: inline-block; padding: 8px 20px; border-radius: 6px; background: #2563eb; color: #fff; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <h1>素材をまとめる</h1>
+    <p>モデル・画像・音声を1つの <code>assets.js</code> にまとめる。ファイルは送信されず、このページの中だけで処理される。</p>
+    <label id="drop">ファイルかフォルダーをここに置く<input id="pick" type="file" multiple /></label>
+    <div id="result" aria-live="polite"></div>
+    <script type="module">
+      import { embedAssets } from './embed-assets.mjs';
+      const drop = document.getElementById('drop');
+      const result = document.getElementById('result');
+      const line = (text, tag = 'p', className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+      const mb = (size) => `${(size / 1e6).toFixed(2)} MB`;
+      let link;
+
+      async function show(list) {
+        result.replaceChildren();
+        try {
+          const files = new Map(await Promise.all(list.map(async ([path, file]) => [path, new Uint8Array(await file.arrayBuffer())])));
+          const { script, assets, warnings } = embedAssets(files);
+          if (link) URL.revokeObjectURL(link);
+          link = URL.createObjectURL(new Blob([script], { type: 'text/javascript' }));
+          const names = document.createElement('ul');
+          names.append(...assets.map(({ name, size }) => line(`'${name}'（${mb(size)}）`, 'li')));
+          result.append(names, ...warnings.map((text) => line(text, 'p', 'notice')),
+            Object.assign(line(`assets.js を保存（${mb(script.length)}）`, 'a', 'button'), { href: link, download: 'assets.js' }));
+        } catch (error) {
+          result.append(line(error.message, 'p', 'error'));
+        }
+      }
+
+      async function filesOf(entry, path = entry.name) {
+        if (entry.isFile) return [[path, await new Promise((done, fail) => entry.file(done, fail))]];
+        const reader = entry.createReader();
+        const found = [];
+        for (;;) {
+          const entries = await new Promise((done, fail) => reader.readEntries(done, fail));
+          if (!entries.length) return found;
+          for (const child of entries) found.push(...await filesOf(child, `${path}/${child.name}`));
+        }
+      }
+
+      drop.addEventListener('dragover', (event) => { event.preventDefault(); drop.classList.add('over'); });
+      drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+      drop.addEventListener('drop', async (event) => {
+        event.preventDefault();
+        drop.classList.remove('over');
+        const entries = [...event.dataTransfer.items].map((item) => item.webkitGetAsEntry()).filter(Boolean);
+        const list = (await Promise.all(entries.map((entry) => filesOf(entry)))).flat();
+        // フォルダーを1つだけ置いた場合は、その中を基準にする（コマンドと同じ名前になる）
+        await show(entries.length === 1 && entries[0].isDirectory ? list.map(([path, file]) => [path.slice(entries[0].name.length + 1), file]) : list);
+      });
+      document.getElementById('pick').addEventListener('change', (event) => show([...event.target.files].map((file) => [file.name, file])));
+    </script>
+  </body>
+</html>

@@ -522,24 +522,38 @@ app.objects.addText('照明 → 改札 → 放送 の順に入れること。', 
 
 ### モデルと画像を置く
 
-```js
-const train = app.objects.addModel(MODELS.train, { height: 3.2, position: [6, -1.1, 0], rotationY: Math.PI / 2 });
-await train.ready; // 省略可。読み込みを待つ
+1. 素材を1つのフォルダー（例：`assets/`）に入れる。
+2. フォルダーの中身を、1つの `assets.js` にまとめる。方法は次のどちらかとする。
+   - [素材をまとめるページ](https://kmmz.jp/metaroom/embed.html) を開き、フォルダーを置いて保存する。
+   - Node.jsで変換する。
+
+     ```sh
+     curl -O https://kmmz.jp/metaroom/embed-assets.mjs
+     node embed-assets.mjs assets assets.js
+     ```
+3. `assets.js` を読み込み、`createMetaroom` に渡す。素材は、フォルダーからのパスから拡張子を除いた名前で指定する。
+
+```html
+<script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
+<script src="assets.js"></script>
+<script>
+  const app = Metaroom.createMetaroom({ assets: MetaroomAssets });
+  // assets/train.glb
+  app.objects.addModel('train', { height: 3.2, position: [6, -1.1, 0], rotationY: Math.PI / 2 });
+  // assets/images/poster.jpg
+  const poster = new Metaroom.THREE.TextureLoader().load(app.assets.url('images/poster'));
+  // assets/sounds/bell.mp3
+  app.host.plugins.get('audio').playSfx('sounds/bell');
+</script>
 ```
 
-- 形式は `.glb` または `.gltf` とする。1つにまとまった `.glb` を推奨する
+`index.html` を直接開いたページ（`file://`）では、手元のファイルをそのまま読み込めないため、この変換が必要である。Webサイトとして公開する場合は、変換せずに `addModel('./train.glb')` のようにURLでも指定できる。
+
+- モデルの形式は `.glb` または `.gltf` とする。`.gltf` は、参照する `.bin` と画像を元の配置のまま同じフォルダーに入れる。`.fbx`・`.obj`・`.blend` は、Blenderなどで `.glb` に書き出す
 - `position` は底面の中央。`width`・`height`・`depth`（m）のうち1つを指定すると、比率を保って大きさを合わせる
 - `collider`（既定 `true`）は全体を囲む箱の当たり判定。中へ入れる車両や建物は `false` とし、壁と床を `addBox` で作る
-- 同じURLのモデルは、何個置いても1度だけ読み込む。`dispose()` で消せる。アニメーションは `animations` に入る
-- 読み込めない場合は、理由をConsoleに表示する
-
-直接開いたページ（`file://`）では、手元の `.glb`・画像・音声のファイルを読み込めない。データURLに変換したJavaScriptファイルを作り、`<script src>` で読み込む。
-
-```sh
-node -e "const f=require('fs');f.writeFileSync('models.js','const MODELS = '+JSON.stringify({train:'data:model/gltf-binary;base64,'+f.readFileSync('train.glb','base64')}))"
-```
-
-画像は `data:image/jpeg;base64,`、音声は `data:audio/mpeg;base64,` とし、`new THREE.TextureLoader().load(URL)`、`playSfx(URL)` に渡す。
+- 同じモデルは、何個置いても1度だけ読み込む。`dispose()` で消せる。アニメーションは `animations` に入る
+- 戻り値の `ready` で読み込みの完了を待てる（省略可）。読み込めない場合は、理由をConsoleに表示する
 
 外部のモデル・画像・音声は、CC0など再配布できるライセンスを確認し、出典とライセンスを記録する。
 
