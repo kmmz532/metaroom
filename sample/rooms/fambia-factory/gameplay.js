@@ -298,6 +298,19 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     const completed = tickFactoryMachines(state, dt);
     if (completed.ingotReady) notify('ingotReady');
     if (completed.plateReady) notify('plateReady');
+
+    // Feed the press automatically from the furnace output. The transfer
+    // helper validates compatibility and keeps both buffers unchanged on failure.
+    const pressStatus = getMachineRecipeStatus(state, 'press', 'press-plate');
+    const missingIngot = pressStatus?.missingInputs.find(input => input.item === 'metal-ingot');
+    if (missingIngot && (furnace.outputs['metal-ingot'] ?? 0) > 0) {
+      const amount = Math.min(missingIngot.amount, furnace.outputs['metal-ingot']);
+      if (transferMachineOutput(state, 'furnace', 'press', 'metal-ingot', amount)) changed = true;
+    }
+    if (getMachineRecipeStatus(state, 'press', 'press-plate')?.canStart && startPressing(state)) {
+      notify('pressing');
+      changed = true;
+    }
     if (furnace.remaining > 0) {
       furnaceFire.material.emissiveIntensity = 1.1 + Math.sin(performance.now() / 120) * 0.35;
       changed = true;
