@@ -141,8 +141,16 @@ const KINDS = {
       ctx.stroke();
     }
   } },
+  // Plain mineral boards: a fine joint and scattered pinholes.
+  ceiling: { tile: [0.6, 0.6], color: 0xdcdad2, gain: 1.35, strength: 0.7, paint(ctx, random) {
+    ctx.fillStyle = grey(232);
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    mottle(ctx, random, 14, 60, 0.05);
+    speckle(ctx, random, 260, 5, 3, 0.35, 190);
+    frame(ctx, 0, 4, grey(120));
+  } },
   // Pressed ceiling panels: a stepped border and a rosette.
-  ceiling: { tile: [0.9, 0.9], color: 0xdcd6c8, gain: 1.65, strength: 2, paint(ctx, random) {
+  ceilingOrnate: { tile: [0.9, 0.9], color: 0xdcd6c8, gain: 1.65, strength: 2, paint(ctx, random) {
     mottle(ctx, random, 20, 60, 0.07);
     frame(ctx, 0, 6, grey(105));
     frame(ctx, 12, 6, grey(242));

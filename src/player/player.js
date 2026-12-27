@@ -204,6 +204,12 @@ export function createPlayer(
   });
   // ダイアログを開くと keyup が届かず、押したままの扱いになるため、すべて離した扱いにする
   hookDisposers.push(hooks.on('dialog:open', () => keyboard.releaseKeys()));
+  // 描画を止めている間に、外から位置や向きを変えられたら描き直す
+  const drawnPosition = group.position.clone();
+  let drawnYaw = group.rotation.y;
+  hookDisposers.push(hooks.on('simulation:tick', () => {
+    if (!group.position.equals(drawnPosition) || group.rotation.y !== drawnYaw) app.invalidate?.();
+  }));
   let heldHintShown = false;
   const heldAim = createHeldAim({
     current: handItems.current,
@@ -614,6 +620,8 @@ export function createPlayer(
     hooks.emit('player:render', renderCamera);
     updateBrows();
     roomWarmup.update(dt);
+    drawnPosition.copy(group.position);
+    drawnYaw = group.rotation.y;
     render(renderCamera);
     facePreview.render();
     return { camera: renderCamera, rendered: true };

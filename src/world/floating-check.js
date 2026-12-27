@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { partLabel } from './part-label.js';
 
 // 何にも触れずに宙に浮いた物を探す。[{ kind: 'float', at, size, what: [物] }] を返す。
 // 物を囲む箱どうしの接触をたどり、最も大きいまとまり（床・壁とつながった物）に届かないものを報告する。
@@ -62,7 +63,6 @@ export function findFloating(scene, { skip } = {}) {
   });
   return measured.slice(1).filter((part) => part.size >= MIN_SIZE && !onGround(part) && !isPlace(part)).map(({ box, what, size: length }) => ({
     kind: 'float', at: box.getCenter(size).toArray().map((v) => +v.toFixed(3)), size: +length.toFixed(3),
-    what: what.slice(0, 3).map(({ name, geometry, material }) =>
-      `${name || geometry.type.replace('Geometry', '')}#${[material].flat()[0].color?.getHexString?.() ?? ''}`)
+    what: what.slice(0, 3).map(partLabel)
   }));
 }

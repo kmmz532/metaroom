@@ -45,8 +45,6 @@ const WALL = { thickness: 0.6, height: 1.5, width: 0.5 };
 const CEILING_AREA = 2;
 const RESCAN_MS = 2000; // 後から置かれた壁を探し直す間隔
 
-const AXES = ['x', 'y', 'z'];
-
 // root の中の、箱と平面でできた薄い物と、大きさを userData.panel に書いた物（addWall の壁、部品を組み合わせた扉の板）。
 // userData.panel を付けた Group は、中の部品をまとめて1枚の面として扱う
 function findPanels(root) {

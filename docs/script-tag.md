@@ -351,6 +351,7 @@ app.objects.addBox({ position: [0, 0.5, -3], color: 0x39d5ff }); // 箱（上に
 app.objects.addBox({ size: [2, 1, 1], position: [3, 0.5, -3], color: '#ff8800' });
 app.objects.addSphere({ radius: 0.5, position: [-2, 0.5, -3] }); // 球
 app.objects.addCylinder({ radius: 0.4, height: 1.2, position: [0, 0.6, -6] }); // 柱
+// 箱・球・円柱の position は中心の位置。床に置く場合は、高さの半分を y とする
 app.objects.addFloor({ size: [10, 10], position: [0, 0, 0], color: 0x334155 }); // 床の板。[幅, 奥行き]（判定なし）
 const block = app.objects.addBox({ collider: false });           // 判定なしもできる
 block.dispose();                                                  // 消す
@@ -578,8 +579,18 @@ app.objects.inspect();                   // 部屋を作り終えた後に呼ぶ
 
 - 面が見つからない場合は位置を変えず、理由をConsoleに表示して `false` を返す
 - `attachToWall` の2つ目の引数に `{ keepYaw: true }` を渡すと、向きを変えない
-- `inspect()` は、同じ面で重なってちらつく物・遮られた看板・宙に浮いた物をConsoleに示し、
-  `[{ kind, at, size, what }]` を返す。意図して浮かせる物は `userData.floating = true` とする
+- `inspect()` は、次の間違いをConsoleに示し、`[{ kind, at, size, what }]` を返す。`what` は「置いた物の名前かID/部品」とする
+
+  | `kind` | 内容 |
+  |---|---|
+  | `face` | 同じ面で重なり、ちらつく物 |
+  | `sign` | 物に遮られた看板 |
+  | `float` | 何にも触れず宙に浮いた物。部品だけが浮いている場合は、本体の位置を先に確かめる |
+  | `sunk` | 半分が床に埋まった物 |
+  | `door` | 前後を物にふさがれ、歩いて通れない扉 |
+
+- 意図して浮かせる物は `userData.floating = true` とする。報告を消すためには使用しない。中の部品も検査の対象から外れる
+- 自作の扉は、見た目の `userData.passage = { width }` で検査の対象になる。原点は開口部の床の中央とする
 
 ### 高さの違う床
 

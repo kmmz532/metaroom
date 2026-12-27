@@ -197,7 +197,7 @@ const rails = [-0.5, 0.5].map((x) => surfaceMesh(new THREE.BoxGeometry(0.07, 0.1
 
 | 用途 | 名前 |
 |---|---|
-| 壁・天井 | `wall`（塗装した壁）・`tile`（15 cm角のタイル）・`brick`・`plaster`・`earth`（土壁）・`panel`（ねじ止めの板）・`ceiling`（飾り天井） |
+| 壁・天井 | `wall`（塗装した壁）・`tile`（15 cm角のタイル）・`brick`・`plaster`・`earth`（土壁）・`panel`（ねじ止めの板）・`ceiling`（天井の板）・`ceilingOrnate`（花模様の飾り天井） |
 | 床・地面 | `floorTile`（30 cm角）・`concrete`・`asphalt`・`gravel`（砕石）・`soil`・`tactileDots`・`tactileBars`（点字ブロック） |
 | 金属 | `metal`（ステンレス）・`steel`（塗装した鋼）・`rust`・`brass` |
 | 家具・布・紙 | `wood`・`velvet`・`cloth`・`braid`・`washi`・`paper` |

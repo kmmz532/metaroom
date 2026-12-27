@@ -64,6 +64,7 @@ import { checkKeys, positive } from './world/options.js';
 import { fitModel, loadModel } from './world/model.js';
 import { findFloating } from './world/floating-check.js';
 import { findOverlaps } from './world/overlap-check.js';
+import { findBlockedDoors, findSunken } from './world/standing-check.js';
 import { drawPaper } from './world/paper.js';
 import { openingsOf, roomLayout, SIDES, solidSpans, wallGeometry } from './world/walls.js';
 import { attachToFloor, attachToWall, measureSeat } from './world/shape-probe.js';
@@ -230,8 +231,14 @@ function buildText(text, options = {}) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (options.background) { ctx.fillStyle = options.background; ctx.beginPath(); ctx.roundRect(8, 8, canvas.width - 16, canvas.height - 16, 32); ctx.fill(); }
     const lines = String(value ?? '').split('\n');
-    const size = options.fontSize ?? Math.min(canvas.height / (lines.length + 0.6), 160);
+    // すべての行が看板に収まる大きさにする。長い行は、字を縦長にせず全体を小さくする
+    let size = options.fontSize ?? Math.min(canvas.height / (lines.length * 1.25 + 0.35), 160);
     ctx.font = `bold ${size}px sans-serif`;
+    const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
+    if (options.fontSize === undefined && widest > canvas.width - 64) {
+      size *= (canvas.width - 64) / widest;
+      ctx.font = `bold ${size}px sans-serif`;
+    }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = options.color ?? '#ffffff';
     lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * size * 1.25, canvas.width - 48));
@@ -731,11 +738,12 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
     return parts;
   }
 
-  // 置き間違い（ちらつく面の重なり・遮られた看板・宙に浮いた物）を調べ、Console に示して一覧を返す
-  const PROBLEMS = { face: '同じ面で重なり、ちらつきます', sign: '物に遮られています', float: '何にも触れず宙に浮いています' };
+  // 置き間違い（ちらつく面の重なり・遮られた看板・宙に浮いた物・床に埋まった物・ふさがれた扉）を調べ、Console に示して一覧を返す
+  const PROBLEMS = { face: '同じ面で重なり、ちらつきます', sign: '物に遮られています', float: '何にも触れず宙に浮いています', sunk: '半分が床に埋まっています（箱と円柱の position は中心の位置です）', door: '前後を物にふさがれ、歩いて通れません' };
   function inspect() {
     const options = { skip: avatar() };
-    const issues = [...findOverlaps(scene, options), ...findFloating(scene, options)];
+    const issues = [...findOverlaps(scene, options), ...findFloating(scene, options), ...findSunken(scene, options),
+      ...findBlockedDoors(scene, hooks.applyFilters('player:colliders', []), options)];
     for (const { kind, at, what } of issues) console.warn(`[metaroom] 配置: ${what.join(' と ')} が [${at.join(', ')}] で${PROBLEMS[kind]}`);
     return issues;
   }

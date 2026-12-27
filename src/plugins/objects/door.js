@@ -52,6 +52,7 @@ export class DoorView extends ObjectView {
     if (!['swing', 'slide', 'double'].includes(style)) throw new Error(`DoorView: style は swing・slide・double のどれかです（${style}）`);
     Object.assign(this, { style, sound, amount: null, wasOpen: null, leaves: [] });
     const { width, height } = door;
+    this.userData.passage = { width }; // 前後がふさがれていないかの検査（standing-check.js）
     const steel = surfaceMaterial(frame, { color: frameColor });
     const box = (parent, material, w, h, d, x, y, z) => {
       const mesh = surfaceMesh(new THREE.BoxGeometry(w, h, d), material);

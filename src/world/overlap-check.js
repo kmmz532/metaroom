@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { partLabel } from './part-label.js';
 
 // 描画中の物から、ちらつきの原因になる面の重なりと、物に遮られた看板を探す。
 // [{ kind: 'face' | 'sign', at, size, what: [物, 物] }] を大きい順に返す。skip とその中は調べない。
@@ -9,8 +10,7 @@ const MIN_AREA = 0.01; // これより小さい重なりは報告しない（m²
 const CELL = 2; // 面を分けて調べる升目の大きさ（m）
 
 // madeAt は、作った行（scripts/check-overlaps.mjs の --sources だけが付ける）
-const labelOf = ({ name, geometry, material, madeAt }) =>
-  `${name || geometry.type.replace('Geometry', '')}#${material.color?.getHexString?.() ?? ''}${madeAt ? ` (${madeAt})` : ''}`;
+const labelOf = partLabel;
 
 const keyOf = (n, side = 1) => n.map((value) => side * Math.sign(value) * Math.round(Math.abs(value) * 50) + 0).join();
 
