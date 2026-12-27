@@ -86,6 +86,19 @@ test('範囲外の sensitivity は理由付きエラー', () => {
   look.dispose();
 });
 
+test('pointer capture に失敗してもドラッグ操作を継続できる', () => {
+  store.clear();
+  const { look, rotations, fire, canvas } = setup();
+  canvas.setPointerCapture = () => { throw new DOMException('pointer is no longer active', 'InvalidStateError'); };
+  assert.doesNotThrow(() => fire('pointerdown', {
+    pointerId: 3, pointerType: 'mouse', button: 0, clientX: 0, clientY: 0
+  }));
+  fire('pointermove', { pointerId: 3, pointerType: 'mouse', buttons: 1, clientX: 40, clientY: 0 });
+  fire('pointerup', { pointerId: 3, pointerType: 'mouse', button: 0, clientX: 40, clientY: 0 });
+  assert.equal(rotations.length, 1);
+  look.dispose();
+});
+
 test('pointerup を取りこぼしても次のスワイプで回る（連続スワイプ）', () => {
   store.clear();
   const { look, rotations, fire } = setup();
