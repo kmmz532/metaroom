@@ -143,6 +143,49 @@ test('the host relays Bot messages to Metaroom participants without echoing them
   }
 });
 
+test('disconnects the host Bot when the multiplayer session closes without a Webhook configured', () => {
+  FakeWebSocket.instances = [];
+  const timers = fakeTimers();
+  const hooks = createHooks();
+  const multiplayer = {
+    isConnected: () => true,
+    isHost: () => true,
+    hostId: () => 'host-id'
+  };
+  const api = discordLink({
+    WebSocketImpl: FakeWebSocket,
+    gatewayOptions: {
+      setTimeoutImpl: timers.setTimeout,
+      clearTimeoutImpl: timers.clearTimeout,
+      setIntervalImpl: timers.setInterval,
+      clearIntervalImpl: timers.clearInterval
+    }
+  }).setup({
+    hooks,
+    plugin: (id) => id === 'multiplayer' ? multiplayer : null,
+    register() {},
+    settings: { addSection() {} },
+    ui: { showToast() {} },
+    onDispose() {}
+  });
+
+  try {
+    assert.equal(api.connectBot('test-bot-token', CHANNEL_ID), true);
+    const socket = FakeWebSocket.instances[0];
+    socket.receive({ op: 10, d: { heartbeat_interval: 45000 } });
+    socket.receive({ op: 0, t: 'READY', s: 1, d: { session_id: 'session', user: { username: 'BridgeBot' } } });
+    assert.equal(api.isBotConnected(), true);
+
+    hooks.emit('multiplayer:session-close', { durationMs: 1000 });
+
+    assert.equal(api.isBotConnected(), false);
+    assert.equal(socket.readyState, 3);
+    assert.match(api.status(), /Webhook送信: 未設定/);
+  } finally {
+    api.disconnectBot();
+  }
+});
+
 test('guests accept Bot relay messages only when they came from the current host', () => {
   const hooks = createHooks();
   const shown = [];

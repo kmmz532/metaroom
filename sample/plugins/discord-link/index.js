@@ -387,15 +387,18 @@ export default function discordLink({ fetchImpl, FormDataImpl, WebSocketImpl, ga
       }));
 
       addHookOff(hooks.on('multiplayer:session-close', (session) => {
-        if (!enabled('lifecycle') || !multiplayer.isHost()) return;
-        const duration = Number.isFinite(session?.durationMs)
-          ? 'セッション時間: ' + formatDuration(session.durationMs)
-          : '';
-        void send([
-          '🔴 **Metaroom マルチプレイを終了しました**',
-          session?.inviteUrl ? '参加URL: ' + session.inviteUrl : '',
-          duration
-        ].filter(Boolean).join('\n'), { keepalive: true, quiet: true });
+        if (!multiplayer.isHost()) return;
+        if (enabled('lifecycle')) {
+          const duration = Number.isFinite(session?.durationMs)
+            ? 'セッション時間: ' + formatDuration(session.durationMs)
+            : '';
+          void send([
+            '🔴 **Metaroom マルチプレイを終了しました**',
+            session?.inviteUrl ? '参加URL: ' + session.inviteUrl : '',
+            duration
+          ].filter(Boolean).join('\n'), { keepalive: true, quiet: true });
+        }
+        // Webhook通知が無効でも、ホストセッション終了時にはBotを切断する。
         disconnectBot();
       }));
 
