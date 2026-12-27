@@ -281,6 +281,15 @@ export function buildLayout({ x, z, box, material }) {
         2 * half - depth, 0.20, depth, stoneCourses[i]);
     }
   }
+  // Stone Court: four shallow masonry piers connect the raised cornice
+  // to the perimeter walls. Keep them above the wall and away from doors.
+  const stoneSupport = material(0x89918a);
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      box(stoneCourt.x + side * 5.55, 3.10, stoneCourt.z + end * 5.55,
+        0.36, 0.20, 0.36, stoneSupport);
+    }
+  }
   // Room J: a shallow timber barrel vault, open at both ends.
   // The ribs sit above the clerestory and leave the floor and doors unchanged.
   const vault = ROOMS.J;
