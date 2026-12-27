@@ -177,7 +177,7 @@ context.ui.dialog.openDialog('my-name', '名前の入力', name, decide); // 種
 
 メモや手紙など、空間の中にある文章は、手に取って読む物にする（[手に取って見る・文章を読ませる](script-tag.md#手に取って見る文章を読ませる)）。
 
-ダイアログを開いている間は、移動と部屋の操作が止まる。`ui.modal.open(id)`・`ui.modal.close(id)` は、独自の画面を表示する間だけ同じ状態にする。
+ダイアログは同時に1つだけ開く。ほかのダイアログが開いている場合、`openDialog` は何もせず `false` を返すため、先に `closeDialog()` を呼ぶ。ダイアログを開いている間は、移動と部屋の操作が止まる。`ui.modal.open(id)`・`ui.modal.close(id)` は、独自の画面を表示する間だけ同じ状態にする。
 
 ### 質感
 
