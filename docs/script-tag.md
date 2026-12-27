@@ -279,12 +279,7 @@ const app = Metaroom.createMetaroom({
 });
 ```
 
-`addBox` などで作った椅子は、`createPlayer` の `seats` に一覧を渡す。`X` キーか「座る」の案内で座る。
-
-```js
-const chairs = [{ id: 'chair', x: 2, wz: -1, seatY: 0.45, faceYaw: 0 }]; // 位置・座面の高さ・座った人が向く方向
-Metaroom.createPlayer(app, { seats: () => chairs /* , … */ });
-```
+椅子とベンチは、置くときに `seat: true` を指定すると座れる。`X` キーか「座る」の案内で座る（[物を置く](#物を置く音を鳴らすthreejs-を直接触らない入口)）。
 
 ## 既定の操作
 
@@ -465,7 +460,7 @@ app.objects.remove(npc);
   クラス形 `new Metaroom.Interactable(mesh, { verb, run })` を作って `app.objects.add(...)`、直下形
   `app.addInteractable(mesh, { verb, run })` も同じ）。
   `dispose()` すると操作も一緒に外れる
-- `seat: true` で座れる。座面の高さと向きは形から求める。変更する場合は、向きを `seat: { yaw: Math.PI }`
+- `seat: true` で座れる。座面の高さと向きは形から求める。幅が広い物には、0.55 mごとに1人が並んで座れる。変更する場合は、人数を `seat: { count: 2 }`、向きを `seat: { yaw: Math.PI }`
   （`faceYaw` も同じ意味）、座面の高さを `height`、位置のずれを `offset: [x, z]` で指定する。自分で作った物には
   `app.objects.addSeat(mesh)`（`remove()` で外せる。クラス形
   `new Metaroom.Seat(mesh)` を作って `app.objects.add(...)`、直下形 `app.addSeat(mesh)` も同じ）。
@@ -530,7 +525,8 @@ app.objects.addModel('./train.glb', { height: 3.2, position: [6, -1.1, 0], rotat
 
 - モデルの形式は `.glb` または `.gltf` とする。`.gltf` は、参照する `.bin` と画像を元の配置のまま同じフォルダーに入れる。`.fbx`・`.obj`・`.blend` は、Blenderなどで `.glb` に書き出す
 - `position` は底面の中央。`width`・`height`・`depth`（m）のうち1つを指定すると、比率を保って大きさを合わせる
-- `collider`（既定 `true`）は全体を囲む箱の当たり判定。中へ入れる車両や建物は `false` とし、壁と床を `addBox` で作る
+- `collider` の既定は `true` で、全体を囲む箱の当たり判定になる。中へ入れる車両や建物は `false` とし、壁と床を `addBox` で作る
+- `seat`・`interact`・`collider` は、`addBox` などと同じ指定で使える。椅子とベンチのモデルは `seat: true` で座れる
 - 同じモデルは、何個置いても1度だけ読み込む。`dispose()` で消せる。アニメーションは `animations` に入る
 - 戻り値の `ready` で読み込みの完了を待てる（省略可）。読み込めない場合は、理由をConsoleに表示する
 

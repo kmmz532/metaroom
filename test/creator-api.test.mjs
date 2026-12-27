@@ -18,6 +18,9 @@ import {
 import { createHooks, createPluginHost, createRegistries } from '../src/plugins.js';
 import { createActionFinder } from '../src/interaction/actions.js';
 
+// Nodeにはなく、three.jsのFileLoaderが読み込みの途中経過を伝えるために使う
+globalThis.ProgressEvent ??= class ProgressEvent extends Event {};
+
 function setup() {
   const scene = new THREE.Scene();
   const hooks = createHooks();
@@ -139,7 +142,11 @@ test('seat: true makes a placed box sittable and dispose removes the seat', () =
   const { scene, api, registries } = setup();
   const bench = api.addBox({ size: [1.8, 0.45, 0.6], position: [2, 0.225, -3], seat: true });
   const seats = [...registries.of('seat').values()].map((entry) => entry.seat);
-  assert.deepEqual(seats, [{ x: 2, wz: -3, seatY: 0.45, faceYaw: 0 }]);
+  // 幅1.8 mには3人が並んで座れる
+  assert.deepEqual(seats, [1.4, 2, 2.6].map((x) => ({ x, wz: -3, seatY: 0.45, faceYaw: 0 })));
+  const one = api.addBox({ size: [1.8, 0.45, 0.6], position: [2, 0.225, -6], seat: { count: 1 } });
+  assert.equal(registries.of('seat').values().length, 4);
+  one.dispose();
   bench.dispose();
   assert.equal(registries.of('seat').values().length, 0);
   assert.equal(scene.children.includes(bench), false);
@@ -210,7 +217,7 @@ test('class form: construct without app, objects.add activates, remove and re-ad
   assert.deepEqual(bench.position.toArray(), [2, 0.225, -3]);
   assert.equal(colliders().length, 1);
   assert.equal(bench.collider, colliders()[0]);
-  assert.equal([...registries.of('seat').values()].length, 1);
+  assert.equal([...registries.of('seat').values()].length, 3);
   assert.equal(bench.seat.seat.seatY, 0.45);
   finder.find().run();
   assert.equal(opened, bench);
@@ -374,4 +381,27 @@ test('a creator subclass inherits seat, interact and dispose', () => {
   assert.deepEqual(colliders(), []);
   assert.equal([...registries.of('seat').values()].length, 0);
   assert.equal(finder.find(), null);
+});
+
+test('モデルにも座席と操作を付けられ、並んで座る席は幅に均等に分かれる', async () => {
+  const { api, registries, colliders } = setup();
+  // 幅2 m、奥行き0.5 m、高さ0.5 mの面
+  const points = new Float32Array([-1, 0.5, -0.25, -1, 0.5, 0.25, 1, 0.5, 0.25, 1, 0.5, 0.25, 1, 0.5, -0.25, -1, 0.5, -0.25, 0, 0, 0, 0.1, 0, 0, 0, 0.5, 0]);
+  const gltf = {
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 9, type: 'VEC3', min: [-1, 0, -0.25], max: [1, 0.5, 0.25] }],
+    bufferViews: [{ buffer: 0, byteLength: points.byteLength }],
+    buffers: [{ byteLength: points.byteLength, uri: `data:application/octet-stream;base64,${Buffer.from(points.buffer).toString('base64')}` }]
+  };
+  const url = `data:model/gltf+json;base64,${Buffer.from(JSON.stringify(gltf)).toString('base64')}`;
+  assert.throws(() => api.objects.addModel(url, { seat: { count: 0 } }), /count/);
+  const bench = api.objects.addModel(url, { position: [4, 0, -6], rotationY: Math.PI / 2, seat: { count: 2 }, interact: { verb: '調べる', run() {} } });
+  assert.equal(registries.of('seat').values().length, 0, '読み込むまでは座れない');
+  assert.equal(await bench.ready, bench);
+  const seats = [...registries.of('seat').values()].map(({ seat }) => [seat.x, seat.wz, seat.seatY].map((v) => +v.toFixed(3)));
+  assert.deepEqual(seats.sort((a, b) => a[1] - b[1]), [[4, -6.5, 0.5], [4, -5.5, 0.5]]);
+  assert.equal(registries.of('interactable').values().length, 1);
+  bench.dispose();
+  assert.deepEqual([registries.of('seat').values().length, registries.of('interactable').values().length, colliders().length], [0, 0, 0]);
 });

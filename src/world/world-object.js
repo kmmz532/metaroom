@@ -8,6 +8,7 @@
 // 分類軸は原則固定かどうかであり、共有するかどうかではない。StaticObject は原則固定配置の物で、例外的に表示内容などを共有しても分類は変わらない。座標が動く・共有される部分は Entity 的であり、家具移動プラグインなどで動かせる・座標を共有するようになった時点で StaticObject から EntityObject へ昇格しうる。EntityObject は個体として状態・位置を管理する物である。
 import { createAttachment } from './attachment.js';
 import { validId } from './world-data.js';
+import { attachFeatures, detachFeatures } from './features.js';
 
 // 座席を動くオブジェクトに取り付ける。座席専用の仕組みではなく、
 // 共通の追従（attachment.js）に座席のフィールド名を結び付けたもの。
@@ -156,6 +157,15 @@ export class StaticObject extends WorldObject {
   set visible(value) { if (this._object) this._object.visible = Boolean(value); }
   get added() { return this._env !== null || this.active; }
 
+  get _owner() { return this._interactOwner ?? this; }
+  _setFeatures(handles) {
+    this._handles = handles;
+    const object = this._object;
+    if ('collider' in object) object.collider = handles?.collider?.collider ?? null;
+    if ('interactable' in object) object.interactable = handles?.interact ?? null;
+    if ('seat' in object) object.seat = handles?.seat ?? null;
+  }
+
   _attach(env) {
     if (!this._built)
       throw new Error(`${this._label}: 部屋定義で置く物は objects.add() では追加できません`);
@@ -165,32 +175,30 @@ export class StaticObject extends WorldObject {
     if (this._env)
       throw new Error(`${this._label}: すでに別の部屋に追加されています。先に remove() してください`);
     const built = this._built;
-    if ((built.interactSpecs || built.seatSpec) && !env.registries?.register)
+    if (Object.keys(built.features).some((key) => key !== 'collider') && !env.registries?.register)
       throw new Error(`${this._label}: 操作・座席の登録先がありません（createMetaroom 経由で使ってください）`);
     const parent = built.parent ?? env.scene;
     if (!parent?.add)
       throw new Error(`${this._label}: parent は THREE の Group / Scene で指定してください`);
     parent.add(this._object);
-    const handles = { collider: null, interact: null, seat: null };
     try {
       if (built.wall) env.placeOnWall(this._object, built.wall);
-      // 当たり判定は置いた後の姿勢で測る
-      if (built.colliderSpec) handles.collider = env.registerCollider(this._object, built.colliderSpec);
-      if (built.interactSpecs)
-        handles.interact = env.registerInteractable(this._interactOwner ?? this, this._object, built.interactSpecs);
-      if (built.seatSpec) handles.seat = env.registerSeat(this._object, built.seatSpec);
+      if (!built.load) this._setFeatures(attachFeatures(env, this._owner, this._object, built.features));
     } catch (error) {
-      handles.seat?.remove();
-      handles.interact?.remove();
-      handles.collider?.remove();
       this._object.removeFromParent();
       throw error;
     }
     this._env = env;
-    this._handles = handles;
-    if ('collider' in this._object) this._object.collider = handles.collider?.collider ?? null;
-    if ('interactable' in this._object) this._object.interactable = handles.interact;
-    if ('seat' in this._object) this._object.seat = handles.seat;
+    // 後から中身が届く物（モデル）。機能は形から決めるため、届いてから付ける
+    if (built.load) this._object.ready = built.load(env).then(() => {
+      if (this._env !== env) return null;
+      this._setFeatures(attachFeatures(env, this._owner, this._object, built.features));
+      env.invalidate();
+      return this._object;
+    }).catch((error) => {
+      console.warn(`[metaroom] ${error?.message ?? error}`);
+      return null;
+    });
     if (built.invalidate !== undefined) built.invalidate = env.invalidate;
     env.invalidate();
     return true;
@@ -200,16 +208,11 @@ export class StaticObject extends WorldObject {
   remove() {
     if (!this._env) return false;
     const env = this._env;
-    this._handles?.seat?.remove();
-    this._handles?.interact?.remove();
-    this._handles?.collider?.remove();
+    detachFeatures(this._handles);
     this._object.removeFromParent();
-    if ('collider' in this._object) this._object.collider = null;
-    if ('interactable' in this._object) this._object.interactable = null;
-    if ('seat' in this._object) this._object.seat = null;
+    this._setFeatures(null);
     if (this._built.invalidate !== undefined) this._built.invalidate = () => {};
     this._env = null;
-    this._handles = null;
     env.invalidate();
     return true;
   }

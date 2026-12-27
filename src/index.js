@@ -21,6 +21,7 @@ export {
   FloorObject,
   Interactable,
   LightObject,
+  ModelObject,
   Seat,
   ShapeObject,
   SphereObject,

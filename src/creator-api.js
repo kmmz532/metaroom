@@ -59,6 +59,8 @@ import { frontOf } from './interaction/interaction-reach.js';
 import { colliderFromObject } from './world/collider.js';
 import { surfaceColor, surfaceMaterial, surfaceUV } from './surfaces.js';
 import { createExamine } from './world/examine.js';
+import { FEATURE_KEYS, FEATURES, parseFeatures } from './world/features.js';
+import { checkKeys, positive } from './world/options.js';
 import { fitModel, loadModel } from './world/model.js';
 import { findFloating } from './world/floating-check.js';
 import { findOverlaps } from './world/overlap-check.js';
@@ -69,25 +71,13 @@ import { StaticObject, WorldObject } from './world/world-object.js';
 
 export { StaticObject };
 
+const SEAT_WIDTH = 0.55; // 並んで座るときの1人分の幅（m）
+
 const SHAPE_KEYS = new Set([
   'size', 'width', 'height', 'depth', 'radius', 'radiusTop', 'radiusBottom',
-  'position', 'rotationY', 'color', 'opacity', 'name', 'parent', 'collider',
-  'castShadow', 'receiveShadow', 'interact', 'seat', 'surface'
+  'position', 'rotationY', 'color', 'opacity', 'name', 'parent',
+  'castShadow', 'receiveShadow', 'surface', ...FEATURE_KEYS
 ]);
-
-function checkKeys(api, options, allowed) {
-  if (!options || typeof options !== 'object' || Array.isArray(options))
-    throw new Error(`${api}: オプションはオブジェクトで指定してください`);
-  const unknown = Object.keys(options).filter((key) => !allowed.has(key));
-  if (unknown.length)
-    throw new Error(`${api}: 知らないオプション ${unknown.join('・')}（使えるのは ${[...allowed].join('・')}）`);
-}
-
-function positive(api, name, value) {
-  if (!Number.isFinite(value) || value <= 0)
-    throw new Error(`${api}: ${name} は正の数で指定してください（${value}）`);
-  return value;
-}
 
 // [x, y, z]・{ x, y, z }・THREE.Vector3 のどれでも受ける。省略した軸は既定値。
 function positionOf(api, position, fallback) {
@@ -112,74 +102,20 @@ function sizeOf(api, options, fallback) {
   return values.map((value, i) => positive(api, 'size', value ?? fallback[i]));
 }
 
-// ---- 宣言の検査（作る時点で理由付きエラーにする） ----
-const INTERACT_KEYS = new Set(['verb', 'name', 'run', 'reach', 'approach', 'available', 'front', 'examine']);
-function normalizeInteract(interact) {
-  const specs = (Array.isArray(interact) ? interact : [interact]).map((spec, i) => {
-    const value = typeof spec === 'function' ? { run: spec } : spec;
-    checkKeys('addInteractable', value, INTERACT_KEYS);
-    const { verb = '調べる', name, run, reach, approach, available, front, examine = false } = value;
-    if (typeof run !== 'function' && !(examine && run === undefined))
-      throw new Error('addInteractable: run（操作したときに呼ぶ関数）か examine: true（手に取って見る）が必要です');
-    if (reach !== undefined) positive('addInteractable', 'reach', reach);
-    if (available !== undefined && typeof available !== 'function')
-      throw new Error('addInteractable: available は関数で指定してください');
-    return { verb: String(verb), name: name === undefined ? undefined : String(name), run, reach, approach, available, front, examine: Boolean(examine), key: i };
-  });
-  if (!specs.length) throw new Error('addInteractable: 操作を1つ以上指定してください');
-  return specs;
-}
-
-const SEAT_KEYS = new Set(['yaw', 'faceYaw', 'height', 'seatY', 'offset', 'approachYaw']);
-function normalizeSeat(options = true) {
-  const value = options === true ? {} : options;
-  checkKeys('addSeat', value, SEAT_KEYS);
-  const { yaw, faceYaw, height, seatY, offset = [0, 0], approachYaw } = value;
-  if (yaw !== undefined && faceYaw !== undefined && yaw !== faceYaw)
-    throw new Error('addSeat: yaw と faceYaw は同じ意味なので、どちらか一方で指定してください');
-  if (height !== undefined && seatY !== undefined && height !== seatY)
-    throw new Error('addSeat: height と seatY は同じ意味なので、どちらか一方で指定してください');
-  const facing = faceYaw ?? yaw;
-  const top = seatY ?? height;
-  for (const [name, v] of [['yaw', facing], ['height', top], ['approachYaw', approachYaw]])
-    if (v !== undefined && !Number.isFinite(v)) throw new Error(`addSeat: ${name} は数で指定してください`);
-  if (top !== undefined && top <= 0) throw new Error('addSeat: height は正の数で指定してください');
-  const off = Array.isArray(offset) ? offset : [offset?.x, offset?.z];
-  if (off.length !== 2 || off.some((v) => !Number.isFinite(v)))
-    throw new Error('addSeat: offset は [x, z] の数で指定してください');
-  return { facing, top, offset: off, approachYaw };
-}
-
-const COLLIDER_KEYS = new Set(['top', 'margin', 'follow', 'mode']);
-function normalizeCollider(options = {}) {
-  const value = options === true ? {} : options;
-  checkKeys('addCollider', value, COLLIDER_KEYS);
-  // StaticObject の当たり判定は硬い（hard）が原則。柔らかく・無しにしたい物は
-  // EntityObject（static collider）か AvatarEntity（collider）で設計する
-  if (value.mode !== undefined && value.mode !== 'hard')
-    throw new Error(`addCollider: StaticObject の当たり判定は硬い（hard）が原則です（mode: ${value.mode}）。柔らかい・なしは EntityObject / AvatarEntity で設計してください`);
-  const { top = true, margin = 0, follow = false } = value;
-  if (!Number.isFinite(margin) || margin < 0)
-    throw new Error(`addCollider: margin は 0 以上の数で指定してください（${margin}）`);
-  return { top: Boolean(top), margin, follow: Boolean(follow) };
-}
-
 // ---- 物を作る（まだ部屋には入っていない） ----
 function buildShape(api, geometry, options, defaultPosition, defaultCollider = true) {
   try {
     checkKeys(api, options, SHAPE_KEYS);
     const {
       rotationY = 0, color, opacity = 1, name, parent, surface,
-      collider = defaultCollider, castShadow = true, receiveShadow = true
+      castShadow = true, receiveShadow = true
     } = options;
     if (parent !== undefined && !parent?.add)
       throw new Error(`${api}: parent は THREE の Group / Scene で指定してください`);
     if (!Number.isFinite(rotationY)) throw new Error(`${api}: rotationY は数で指定してください`);
     if (!(opacity >= 0 && opacity <= 1)) throw new Error(`${api}: opacity は 0〜1 で指定してください`);
     const position = positionOf(api, options.position, defaultPosition);
-    const colliderSpec = collider ? normalizeCollider(collider) : null;
-    const interactSpecs = options.interact ? normalizeInteract(options.interact) : null;
-    const seatSpec = options.seat ? normalizeSeat(options.seat) : null;
+    const features = parseFeatures(options, { collider: defaultCollider });
     const look = opacity < 1 ? { transparent: true, opacity } : {};
     const material = surface === undefined
       ? new THREE.MeshStandardMaterial({ color: color ?? 0x9ca3af, roughness: 0.8, metalness: 0, ...look })
@@ -195,7 +131,7 @@ function buildShape(api, geometry, options, defaultPosition, defaultCollider = t
     mesh.interactable = null;
     mesh.seat = null;
     return {
-      object: mesh, parent, colliderSpec, interactSpecs, seatSpec,
+      object: mesh, parent, features,
       disposeResources: () => { geometry.dispose(); material.dispose(); }
     };
   } catch (error) {
@@ -242,7 +178,7 @@ function buildFloor(options = {}) {
   return built;
 }
 
-const TEXT_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'color', 'background', 'fontSize', 'name', 'parent', 'interact', 'doubleSide', 'wall', 'flat', 'paper', 'title']);
+const TEXT_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'color', 'background', 'fontSize', 'name', 'parent', 'doubleSide', 'wall', 'flat', 'paper', 'title', ...FEATURE_KEYS]);
 function buildText(text, options = {}) {
   checkKeys('addText', options, TEXT_KEYS);
   // 紙の既定の大きさは A4
@@ -255,7 +191,7 @@ function buildText(text, options = {}) {
   const position = positionOf('addText', options.position, [0, 1.8, -3]);
   const rotationY = options.rotationY ?? 0;
   if (!Number.isFinite(rotationY)) throw new Error('addText: rotationY は数で指定してください');
-  const interactSpecs = options.interact ? normalizeInteract(options.interact) : null;
+  const features = parseFeatures(options);
   if (typeof document === 'undefined')
     throw new Error('addText: ブラウザ環境で使ってください（文字を描く canvas がありません）');
   const canvas = document.createElement('canvas');
@@ -277,7 +213,7 @@ function buildText(text, options = {}) {
   mesh.rotation.y = rotationY;
   mesh.interactable = null;
   const built = {
-    object: mesh, parent: options.parent, colliderSpec: null, interactSpecs, seatSpec: null,
+    object: mesh, parent: options.parent, features,
     // rotationY を書いた場合は向きを変えず、奥行きだけを合わせる
     wall: options.wall ? { keepYaw: options.rotationY !== undefined } : null,
     invalidate: () => {},
@@ -326,9 +262,54 @@ function buildLight(options = {}) {
   light.position.set(...position);
   const nativeDispose = light.dispose?.bind(light);
   return {
-    object: light, parent: options.parent, colliderSpec: null, interactSpecs: null, seatSpec: null,
+    object: light, parent: options.parent, features: {},
     disposeResources: () => nativeDispose?.()
   };
+}
+
+// モデル（.glb・.gltf）。source は素材の名前（assets）かURL。
+// すぐに空の Group ができ、部屋に入れて読み込みが終わると中身が入る。position は底面の中央
+const MODEL_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'depth', 'castShadow', 'receiveShadow', 'name', 'parent', ...FEATURE_KEYS]);
+function buildModel(source, options = {}) {
+  checkKeys('addModel', options, MODEL_KEYS);
+  const { rotationY = 0, castShadow = true, receiveShadow = true, name, parent } = options;
+  const sizes = ['width', 'height', 'depth'].filter((key) => options[key] !== undefined);
+  if (sizes.length > 1) throw new Error(`addModel: 大きさは ${sizes.join('・')} のうち1つだけを指定してください（比率は保たれます）`);
+  for (const key of sizes) positive('addModel', key, options[key]);
+  if (!Number.isFinite(rotationY)) throw new Error('addModel: rotationY は数で指定してください');
+  if (parent !== undefined && !parent?.add) throw new Error('addModel: parent は THREE の Group / Scene で指定してください');
+  const group = new THREE.Group();
+  if (name !== undefined) group.name = String(name);
+  group.position.set(...positionOf('addModel', options.position, [0, 0, -3]));
+  group.rotation.y = rotationY;
+  let filled = false;
+  return {
+    object: group, parent, features: parseFeatures(options, { collider: true }),
+    async load({ assets }) {
+      if (filled) return;
+      const url = assets?.url(source) ?? source;
+      const gltf = await loadModel(url).catch((error) => { throw new Error(modelProblem(url, assets, error)); });
+      if (filled) return;
+      filled = true;
+      const model = cloneSkinned(gltf.scene);
+      model.traverse((node) => { if (node.isMesh) Object.assign(node, { castShadow, receiveShadow }); });
+      group.add(fitModel(model, options));
+      group.animations = gltf.animations;
+    },
+    // 形と素材は、同じURLのモデルが共有する
+    disposeResources: () => {}
+  };
+}
+
+function modelProblem(url, assets, error) {
+  const shown = String(url).slice(0, 80);
+  let reason = error?.message ?? error;
+  if (!/[.:]/.test(shown)) {
+    const known = assets?.names().filter((each) => !each.startsWith('audio/')) ?? [];
+    reason = `その名前の素材はありません（ある素材：${known.join('・') || 'なし。createMetaroom の assets に渡してください'}）`;
+  } else if (globalThis.location?.protocol === 'file:' && !/^(https?|data|blob):/.test(url))
+    reason = '直接開いたページからは、手元のファイルを読み込めません。データURLに変換してください（方法：docs/script-tag.md の「モデルと画像を置く」）';
+  return `モデル ${shown} を読み込めません: ${reason}`;
 }
 
 function unwrapTarget(target) {
@@ -395,6 +376,15 @@ export class TextObject extends StaticObject {
   }
 }
 
+export class ModelObject extends StaticObject {
+  constructor(source, options = {}) {
+    super(buildModel(source, options), 'ModelObject');
+  }
+
+  // 読み込みの完了を待つ Promise。部屋に入れると始まる。失敗すると null
+  get ready() { return this.object.ready; }
+}
+
 export class LightObject extends StaticObject {
   constructor(options = {}) {
     super(buildLight(options), 'LightObject');
@@ -421,11 +411,11 @@ export class LightObject extends StaticObject {
 // 自分で作った物への付属（当たり判定・操作・座席）。
 // 物と同じく、作って objects.add() で有効になり、remove() で外れる。
 class CreatorAttachment {
-  constructor(kind, target, spec, label) {
+  constructor(kind, target, options, label) {
     this._kind = kind;
     this._target = target;
     this._mesh = unwrapTarget(target);
-    this._spec = spec;
+    this._spec = FEATURES[kind].parse(options);
     this._label = label;
     this._env = null;
     this._handle = null;
@@ -445,9 +435,7 @@ class CreatorAttachment {
       throw new Error(`${this._label}: すでに別の部屋に追加されています。先に remove() してください`);
     if (this._kind !== 'collider' && !env.registries?.register)
       throw new Error(`${this._label}: 登録先がありません（createMetaroom 経由で使ってください）`);
-    if (this._kind === 'collider') this._handle = env.registerCollider(this._mesh, this._spec);
-    else if (this._kind === 'interactable') this._handle = env.registerInteractable(this._target, this._mesh, this._spec);
-    else this._handle = env.registerSeat(this._mesh, this._spec);
+    this._handle = FEATURES[this._kind].attach(env, this._target, this._mesh, this._spec);
     this._env = env;
     env.invalidate();
     return true;
@@ -475,7 +463,7 @@ export class Collider extends CreatorAttachment {
   constructor(target, options) {
     if (!target || typeof unwrapTarget(target)?.updateWorldMatrix !== 'function')
       throw new Error('Collider: 対象の物（THREE.Mesh / Group）を指定してください');
-    super('collider', target, normalizeCollider(options ?? {}), 'Collider');
+    super('collider', target, options ?? {}, 'Collider');
   }
 
   get collider() { return this._handle?.collider ?? null; }
@@ -485,7 +473,7 @@ export class Interactable extends CreatorAttachment {
   constructor(target, options) {
     if (!target || (typeof target !== 'object' && typeof target !== 'function'))
       throw new Error('Interactable: 対象の物を指定してください');
-    super('interactable', target, normalizeInteract(options), 'Interactable');
+    super('interact', target, options, 'Interactable');
   }
 
   get id() { return this._handle?.id ?? null; }
@@ -493,10 +481,9 @@ export class Interactable extends CreatorAttachment {
 
 export class Seat extends CreatorAttachment {
   constructor(target, options) {
-    const mesh = unwrapTarget(target);
-    if (!mesh?.position || !mesh?.geometry)
-      throw new Error('Seat: 対象の物（THREE.Mesh）を指定してください');
-    super('seat', target, normalizeSeat(options ?? true), 'Seat');
+    if (typeof unwrapTarget(target)?.updateWorldMatrix !== 'function')
+      throw new Error('Seat: 対象の物（THREE.Mesh / Group）を指定してください');
+    super('seat', target, options ?? true, 'Seat');
   }
 
   get id() { return this._handle?.id ?? null; }
@@ -512,7 +499,7 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
   let seatCount = 0;
 
   const env = {
-    scene, registries, invalidate, hooks,
+    scene, registries, assets, invalidate, hooks,
     // 部屋ごとの身体判定の既定（部屋定義の avatarCollision）
     roomCollision: (roomId) => {
       try { return registries?.of?.('room')?.get?.(roomId)?.avatarCollision; }
@@ -587,14 +574,29 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
         ...(spec.approachYaw !== undefined ? { approachYaw: spec.approachYaw } : {})
       };
       const id = `creator-seat-${++seatCount}`;
-      const off = registries.register('seat', id, { seat });
+      // 並んで座る場合は、座る向きに対して横へ均等に分ける
+      // 人数を省くと、物の幅から決める。座面のない所（肘掛けなど）には席を作らない
+      const across = [Math.cos(seat.faceYaw), -Math.sin(seat.faceYaw)];
+      const extent = bounds.getSize(new THREE.Vector3());
+      const width = Math.abs(across[0]) >= Math.abs(across[1]) ? extent.x : extent.z;
+      const moved = spec.offset.some((v) => v !== 0);
+      const count = spec.count ?? (moved ? 1 : Math.max(1, Math.floor(width / SEAT_WIDTH + 0.01)));
+      let seats = count === 1 ? [seat] : Array.from({ length: count }, (_, i) => {
+        const shift = ((i + 0.5) / count - 0.5) * width;
+        return { ...seat, x: round(x + across[0] * shift), wz: round(wz + across[1] * shift) };
+      });
+      if (spec.count === undefined && count > 1) {
+        const flat = seats.filter((each) => Math.abs((measureSeat(mesh, { x: each.x, z: each.wz })?.seatY ?? Infinity) - seat.seatY) < 0.05);
+        seats = flat.length ? flat : [seat];
+      }
+      const offs = seats.map((each, i) => registries.register('seat', i ? `${id}-${i + 1}` : id, { seat: each }));
       let removed = false;
       return {
-        id, seat,
+        id, seats, seat: seats[Math.floor(seats.length / 2)], // seat は中央の席
         remove() {
           if (removed) return false;
           removed = true;
-          off();
+          for (const off of offs) off();
           invalidate();
           return true;
         }
@@ -638,6 +640,7 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
   const addFloor = (options = {}) => place(new FloorObject(options));
   const addText = (text, options = {}) => place(new TextObject(text, options));
   const addLight = (options = {}) => place(new LightObject(options));
+  const addModel = (source, options = {}) => place(new ModelObject(source, options));
 
   const attach = (attachment) => {
     try {
@@ -651,53 +654,6 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
   const addCollider = (target, options) => attach(new Collider(target, options));
   const addInteractable = (target, interact) => attach(new Interactable(target, interact));
   const addSeat = (target, options) => attach(new Seat(target, options));
-
-  // モデル（.glb・.gltf）を置く。すぐに空の Group を返し、読み込みが終わると中身が入る。
-  // position は底面の中央。ready は読み込みの完了を待つ Promise（失敗すると null）
-  const MODEL_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'depth', 'collider', 'castShadow', 'receiveShadow', 'name', 'parent']);
-  // source は、素材の名前（assets）かURL
-  function addModel(source, options = {}) {
-    const url = assets?.url(source) ?? source;
-    checkKeys('addModel', options, MODEL_KEYS);
-    const { rotationY = 0, collider = true, castShadow = true, receiveShadow = true, name, parent = scene } = options;
-    const sizes = ['width', 'height', 'depth'].filter((key) => options[key] !== undefined);
-    if (sizes.length > 1) throw new Error(`addModel: 大きさは ${sizes.join('・')} のうち1つだけを指定してください（比率は保たれます）`);
-    for (const key of sizes) positive('addModel', key, options[key]);
-    if (!Number.isFinite(rotationY)) throw new Error('addModel: rotationY は数で指定してください');
-    if (!parent?.add) throw new Error('addModel: parent は THREE の Group / Scene で指定してください');
-    const colliderSpec = collider ? normalizeCollider(collider) : null;
-    const group = new THREE.Group();
-    if (name !== undefined) group.name = String(name);
-    group.position.set(...positionOf('addModel', options.position, [0, 0, -3]));
-    group.rotation.y = rotationY;
-    parent.add(group);
-    let attached = null;
-    let removed = false;
-    group.dispose = () => {
-      removed = true;
-      attached?.remove();
-      group.removeFromParent();
-      invalidate();
-    };
-    group.ready = loadModel(url).then((gltf) => {
-      if (removed) return null;
-      const model = cloneSkinned(gltf.scene);
-      model.traverse((node) => { if (node.isMesh) Object.assign(node, { castShadow, receiveShadow }); });
-      group.add(fitModel(model, options));
-      group.animations = gltf.animations;
-      if (colliderSpec) attached = env.registerCollider(group, colliderSpec);
-      invalidate();
-      return group;
-    }).catch((error) => {
-      const shown = String(url).slice(0, 80);
-      const local = globalThis.location?.protocol === 'file:' && !/^(https?|data|blob):/.test(url);
-      const known = assets?.names().filter((each) => !each.startsWith('audio/')) ?? [];
-      const unnamed = !/[.:]/.test(shown);
-      console.warn(`[metaroom] モデル ${shown} を読み込めません: ${unnamed ? `その名前の素材はありません（ある素材：${known.join('・') || 'なし。createMetaroom の assets に渡してください'}）` : local ? '直接開いたページからは、手元のファイルを読み込めません。データURLに変換してください（方法：docs/script-tag.md の「モデルと画像を置く」）' : error?.message ?? error}`);
-      return null;
-    });
-    return group;
-  }
 
   // 壁。from から to（[x, z]）まで立てる。openings は出入口と窓で、at は壁の中央からの距離（from から to の向きが正）
   const WALL_KEYS = new Set(['from', 'to', 'y', 'height', 'thickness', 'openings', 'surface', 'color', 'name', 'parent']);

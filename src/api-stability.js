@@ -67,6 +67,7 @@ export const API_STABILITY = Object.freeze({
   FloorObject: 'experimental',
   TextObject: 'experimental',
   LightObject: 'experimental',
+  ModelObject: 'experimental',
   Collider: 'experimental',
   Interactable: 'experimental',
   Seat: 'experimental',
