@@ -3,12 +3,12 @@ import * as THREE from 'three';
 // 物の見た目。this.object の状態を読んで描くだけで、状態は変えられない。
 //   update(dt): 物の状態か位置が変わったフレームで呼ばれる
 //   animating(): 状態が変わらなくても毎フレーム update が必要な間、true を返す
-//   button(part, action, value, { label }): 部品（this の中のメッシュかグループ）を直接押せるようにする
+//   button(part, action, value, { label, sound }): 部品（this の中のメッシュかグループ）を直接押せるようにする
 export class ObjectView extends THREE.Group {
   constructor(object) {
     super();
     this.object = object;
-    this.buttons = new Map(); // 部品 → { part, action, value, label }
+    this.buttons = new Map(); // 部品 → { part, action, value, label, sound }
   }
   /**
    * 部品を直接押せるようにする。クリック・タップ・VRの光線で押すと、物の操作を実行する。
@@ -16,15 +16,15 @@ export class ObjectView extends THREE.Group {
    * @param {T} part この見た目の中のメッシュかグループ
    * @param {string} action 物の static actions にある操作の名前
    * @param {*} [value] 操作に渡す値。押した時に値を返す関数でもよい
-   * @param {{ label?: string }} [options] label: 案内に出す部品の名前
+   * @param {{ label?: string, sound?: string | false }} [options] label: 案内に出す部品の名前 / sound: 押したときの音の名前か URL。false で鳴らさない
    * @returns {T} part
    */
-  button(part, action, value = null, { label = '', ...unknown } = {}) {
+  button(part, action, value = null, { label = '', sound = 'audio/click', ...unknown } = {}) {
     const names = Object.keys(unknown);
     if (names.length) throw new Error(`ObjectView.button: 知らない項目 ${names.join('・')} があります`);
     if (!part?.isObject3D) throw new TypeError('ObjectView.button: 部品は Mesh か Group にしてください');
     if (typeof action !== 'string' || !action) throw new TypeError('ObjectView.button: 操作の名前を指定してください');
-    this.buttons.set(part, { part, action, value, label });
+    this.buttons.set(part, { part, action, value, label, sound });
     return part;
   }
   // node を含む部品

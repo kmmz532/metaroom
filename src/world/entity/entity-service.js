@@ -358,7 +358,10 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
 
   // 見た目の部品を直接押す操作
   const entryOf = (view) => placed.get(view.object.id);
-  const pressButton = ({ object }, { action, value }) => perform(object, action, typeof value === 'function' ? value() : value);
+  const pressButton = ({ object }, { part, action, value, sound }) => {
+    if (sound) hooks.emit('object:press', { object, part, action, sound, at: part.getWorldPosition(new THREE.Vector3()) });
+    return perform(object, action, typeof value === 'function' ? value() : value);
+  };
   const buttons = createViewButtons({
     hooks, camera, invalidate,
     *views() {

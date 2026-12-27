@@ -622,6 +622,18 @@ context.hooks.filter('object:material', (material, { def }) =>
 
 `audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。効果音の名前は素材の名前とし、音声の素材は最初にまとめて読み込む。`effects`（`{ 名前: { gain, url } }`）で既定の音量や、素材にない音の URL を指定できる。`footsteps` を省略すると素材 `audio/footstep-<番号>` と、床の種類ごとの `audio/footstep-<種類>-<番号>` を使用する。その種類の素材がなければ前者を鳴らす。着席の音は `audio/sit-<座面の素材>`（既定は `cushion`、床は `floor`）とする。音の入口はこのプラグインに一本化し、Core には別入口を置かない。戻り値の API は `playSfx(name, { volume, shared, at, rate, pan, delay, loop, spatial })`・`caption(name, { gain, pan })`・`playLoop(name, { volume, pan, fade })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`playLoop` は環境音や音楽を繰り返し再生し、`{ set({ gain, pan }), stop(fade) }` を返す（`fade` は秒。参加者には送らない）。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。音量を変えたときは `testSound`（既定 `audio/click`）を鳴らす。`playSfx` の `name` は素材の名前か音声ファイルのURLとする。`volume` は音量（既定 1。`gain` は同じ意味の旧名で、食い違う指定は理由付きエラー）。`shared: true` でマルチプレイの参加者にも鳴らす。`at`（`[x, y, z]` か `{ x, y, z }`）を渡すとその位置の音として聞こえ、既定で参加者にも送る（`shared: false` で送らない。`share` は `shared` の旧名）。`rate` は再生速度、`pan` は左右（-1〜1）、`delay` は遅らせる秒数、`loop: true` は繰り返し再生で自分の画面だけ（`shared` とは併用できない）。戻り値の `stop()` で止められる。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。script版の全部入り版では `audio` は既定プラグインとして入り（`exclude: ['audio']` で外せる）、`app.host.plugins.get('audio').playSfx(...)` と呼ぶ。プラグインの中では `context.plugin('audio', { optional: true })?.playSfx(...)` と取る。
 
+内蔵の効果音は次のとおりとする。素材を用意せずに、名前だけで使用できる。
+
+| 名前 | 用途 |
+|---|---|
+| `audio/click` | ボタン |
+| `audio/switch` | スイッチ・レバー |
+| `audio/success`・`audio/error` | 正解・間違い |
+| `audio/unlock`・`audio/door` | 解錠・重い扉やシャッター |
+| `audio/chime` | 呼び鈴・放送の合図 |
+
+物の状態に合わせて鳴らす場合は、`ObjectView` の `update()` か `onChange` で、前の状態と比べて変わったときに `playSfx(名前, { at, shared: false })` を呼ぶ。全員の画面で動くため、送る必要はない。
+
 取得できない音と、登録も素材もない名前の音は鳴らさず、コンソールに理由を1度だけ出す。参加者から届いた音のうち、手元にないものの取得は64種類までとする。
 
 字幕は設定画面の「サウンド」で表示する（既定はオフ）。`playSfx`・`playLoop`・参加者の効果音と足音で、言語ファイルに `subtitle.<音の名前>` の文がある音だけを表示する。足音は `subtitle.footstep` とする。`playFootstep` など、`playSfx` を通さずに鳴らす音には `caption(name, { gain, pan })` を呼ぶ。
@@ -746,11 +758,24 @@ room.add(glass);
 
 ## daylight プラグイン
 
-`daylight` は、端末の時刻から夜の度合い `night`（0 は昼、1 は夜）と夕焼けの度合い `dusk` を求める。値が変わると、フック `daylight:change`（`{ night, dusk, hour }`）で通知する。`state()` は今の値を返す。`createSky({ radius, stars })` は空と星の `THREE.Group` を返し、昼夜に合わせて色を変える。`now` で時刻の取得方法を、`dawn`・`dusk`（`[開始, 終了]` の時）で明暗が切り替わる時間帯を変更できる。
+`daylight` は、端末の時刻から夜の度合い `night`（0 は昼、1 は夜）と夕焼けの度合い `dusk` を求める。値が変わると、フック `daylight:change`（`{ night, dusk, hour }`）で通知する。`state()` は今の値を返す。`createSky({ radius, stars })` は空と星の `THREE.Group` を返し、昼夜に合わせて色を変える。script版では `Metaroom.daylightPlugin` とする。`now` で時刻の取得方法を、`dawn`・`dusk`（`[開始, 終了]` の時）で明暗が切り替わる時間帯を変更できる。
+
+屋外は、空・地面・遠景の3つで作る。空は歩ける範囲より十分に大きくし、天井を置かない。夜明け前に固定する例を示す。
+
+```js
+// createMetaroom の plugins に加える
+Metaroom.daylightPlugin({ now: () => new Date(2026, 0, 1, 5, 30) })
+
+// 部屋のプラグイン（requires: ['daylight']）の setup
+render.scene.add(context.plugin('daylight').createSky({ radius: 110 }));
+objects.addFloor({ size: [80, 80], surface: 'asphalt' });
+```
+
+建物の中から外へ出る場合は、出口の先に階段と地面を続け、外から見える建物を周りに置く。
 
 ## water プラグイン
 
-`water` は池や噴水の水面を作る。`create({ radius, color })` は、中心を原点として上を向いた円い水面の `THREE.Group` を返す。画質（`auto`・`low`・`high`）は設定画面で選び、すぐに反映する。`high`（`auto` ではマウスの端末）は周りを映して揺らぎ、`low` は法線マップを流すだけの軽い面にする。映り込みと屈折はそれぞれ場面をもう一度描くため、別のフレームに分け、水面が画面に占める範囲だけを描く。近くでは `interval`（既定2）フレーム、`distance`（既定 18 m）より離れた水面は12フレームで両方を一巡する。遅い端末では、映し直しにかかる時間に応じて間隔を最長0.25秒まで延ばす。波は毎フレーム流れる。
+`water` は池や噴水の水面を作る（script版では `Metaroom.waterPlugin`）。`create({ radius, color })` は、中心を原点として上を向いた円い水面の `THREE.Group` を返す。画質（`auto`・`low`・`high`）は設定画面で選び、すぐに反映する。`high`（`auto` ではマウスの端末）は周りを映して揺らぎ、`low` は法線マップを流すだけの軽い面にする。映り込みと屈折はそれぞれ場面をもう一度描くため、別のフレームに分け、水面が画面に占める範囲だけを描く。近くでは `interval`（既定2）フレーム、`distance`（既定 18 m）より離れた水面は12フレームで両方を一巡する。遅い端末では、映し直しにかかる時間に応じて間隔を最長0.25秒まで延ばす。波は毎フレーム流れる。
 
 ## video-player プラグイン
 
@@ -1172,6 +1197,7 @@ class KeypadView extends ObjectView {
 
 - 狙った部品は明るく表示し、クリック・タップ・VRの光線・操作 `interact`（キー）で押せる。押した結果は、ほかの操作と同じく全員で共有される。
 - 値を渡さない操作は `button(部品, 操作名)` とする。値には、押した時に値を返す関数も指定できる。
+- 押すと `audio/click` が鳴る。`{ sound: 'audio/switch' }` で変え、`false` で鳴らさない。
 - 部品には、メッシュを入れた `Group` も指定できる。小さい部品には、`material.visible = false` の大きめのメッシュを重ね、押せる範囲を広げる。
 - 届く距離は、操作の `reach` とする。体から部品までの距離と、体から物の位置までの距離の両方で判定するため、大きい盤では `reach` を広げる。`when` が `false` の間は押せない。
 - 閉じた蓋など、同じ物の別の部分や、当たり判定のある壁が手前にある部品は押せない。

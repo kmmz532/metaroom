@@ -5,7 +5,7 @@
 //     footsteps: 足音の URL の配列（順に変えながら鳴らす）。床ごとに分ける場合は { default: [...], grass: [...] }
 //     volumeKey: 全体の音量を保存する名前（prefs.js）
 //   playLoop(name, { gain, pan, fade }): 繰り返し再生する。戻り値の set({ gain, pan }) で変更し、stop(fade) で止める（fade は秒）
-//   addEffect(name, { url, gain }): 効果音を後から加える（同じ名前があれば何もしない）
+//   addEffect(name, { url, data, gain }): 効果音を後から加える（同じ名前があれば何もしない）。data は音声ファイルの中身（ArrayBuffer）
 //   dispose(): 鳴っている音を止め、操作の監視と AudioContext を解放する
 import { loadPref, savePref } from './prefs.js';
 
@@ -252,9 +252,9 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
       savePref(volumeKey, value);
     },
     // spatial: 聞く人に対する音量と左右（{ gain, pan }）。離れた場所の音に使用する
-    addEffect(name, { url, gain = 1 }) {
-      if (recordings.has(name) || !url) return;
-      const recording = fetchRecording(name, url);
+    addEffect(name, { url, data, gain = 1 }) {
+      if (recordings.has(name) || !(url || data)) return;
+      const recording = data ? Promise.resolve(data) : fetchRecording(name, url);
       recordings.set(name, recording);
       gains.set(name, gain);
       if (context) buffers.set(name, decode(name, recording));

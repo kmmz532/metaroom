@@ -18,6 +18,7 @@
 import { createAudio } from '../../audio.js';
 import { loadPref, savePref } from '../../prefs.js';
 import { createSubtitles } from './subtitles.js';
+import { hasTone, renderTone } from './tones.js';
 
 // 素材の足音を床の種類ごとに分ける
 export function splitFootsteps(assets) {
@@ -51,11 +52,11 @@ export default function audio({
       // 効果音を使える状態にする。素材の音は最初にまとめて読み込む
       const isUrl = (name) =>
         /^(data:|blob:|https?:\/\/|\/|\.\/|\.\.\/)/.test(name) || /\.[a-z0-9]+([?#]|$)/i.test(name);
-      const prepare = (name) =>
-        base.addEffect(name, {
-          url: effects[name]?.url ?? assets?.url?.(name) ?? (isUrl(name) ? name : undefined),
-          gain: effects[name]?.gain ?? 1
-        });
+      const prepare = (name) => {
+        if (base.hasEffect(name)) return;
+        const url = effects[name]?.url ?? assets?.url?.(name) ?? (isUrl(name) ? name : undefined);
+        base.addEffect(name, { url, data: !url && hasTone(name) ? renderTone(name) : undefined, gain: effects[name]?.gain ?? 1 });
+      };
       const unknownSounds = new Set();
       // 登録も素材もない名前。書き間違いに気付けるよう、名前ごとに1度だけ知らせる
       function checkKnown(name) {
@@ -89,6 +90,8 @@ export default function audio({
       hooks.on('player:seated', (seat, at) =>
         playIfAvailable(`audio/sit-${seat.floor ? 'floor' : (seat.surface ?? 'cushion')}`, { at })
       );
+      // 見た目の部品を押した音（ObjectView の button）
+      hooks.on('object:press', ({ sound, at }) => playIfAvailable(sound, { at }));
       hooks.on('multiplayer:footstep', (run, side, spatial, surface) => {
         base.playFootstep(run, side, { ...spatial, surface });
         caption('footstep', spatial);

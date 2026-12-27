@@ -1,0 +1,55 @@
+// 内蔵の効果音。素材を配布せず、使用するときに波形を計算してWAVにする。
+// 音の要素: { at: 開始（秒）, length, from, to: 高さ（Hz）, gain, shape: 'sine' | 'square' | 'noise' }
+// noise の from・to は、残す音の高さの上限
+const RATE = 22050;
+const TONES = {
+  // スイッチ・レバー
+  'audio/switch': [{ length: 0.03, from: 3500, gain: 0.7, shape: 'noise' }, { at: 0.05, length: 0.05, from: 1400, gain: 0.8, shape: 'noise' }],
+  // 正解・達成
+  'audio/success': [{ length: 0.25, from: 660, gain: 0.35 }, { at: 0.13, length: 0.5, from: 990, gain: 0.35 }],
+  // 間違い・使用できない
+  'audio/error': [{ length: 0.13, from: 190, gain: 0.2, shape: 'square' }, { at: 0.17, length: 0.22, from: 150, gain: 0.2, shape: 'square' }],
+  // 解錠
+  'audio/unlock': [{ length: 0.04, from: 4000, gain: 0.7, shape: 'noise' }, { at: 0.12, length: 0.1, from: 900, gain: 0.9, shape: 'noise' }, { at: 0.12, length: 0.08, from: 160, to: 90, gain: 0.4 }],
+  // 重い扉・シャッター
+  'audio/door': [{ length: 0.9, from: 500, to: 250, gain: 0.6, shape: 'noise' }, { at: 0.8, length: 0.25, from: 90, to: 50, gain: 0.6 }],
+  // 呼び鈴・放送の合図
+  'audio/chime': [{ length: 0.9, from: 784, gain: 0.35 }, { at: 0.4, length: 1.3, from: 622, gain: 0.35 }]
+};
+
+export const hasTone = (name) => Object.hasOwn(TONES, name);
+
+// 名前の音のWAV（ArrayBuffer）
+export function renderTone(name) {
+  const parts = TONES[name];
+  const count = Math.ceil(Math.max(...parts.map(({ at = 0, length }) => at + length)) * RATE);
+  const samples = new Float32Array(count);
+  let seed = 1;
+  for (const { at = 0, length, from, to = from, gain, shape = 'sine' } of parts) {
+    const start = Math.floor(at * RATE);
+    const total = Math.floor(length * RATE);
+    let phase = 0;
+    let smooth = 0;
+    for (let i = 0; i < total; i++) {
+      const progress = i / total;
+      const pitch = from + (to - from) * progress;
+      phase += pitch / RATE;
+      let value;
+      if (shape === 'noise') {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        smooth += (seed / 2147483648 - 1 - smooth) * (1 - Math.exp(-2 * Math.PI * pitch / RATE));
+        value = smooth;
+      } else value = shape === 'square' ? Math.sign(Math.sin(2 * Math.PI * phase)) : Math.sin(2 * Math.PI * phase);
+      // 立ち上がりを短く、終わりを徐々に小さくして、つなぎ目の雑音を防ぐ
+      samples[start + i] += value * gain * Math.min(1, i / 60) * (1 - progress) ** 2;
+    }
+  }
+  const view = new DataView(new ArrayBuffer(44 + count * 2));
+  const text = (offset, value) => [...value].forEach((char, i) => view.setUint8(offset + i, char.charCodeAt(0)));
+  text(0, 'RIFF'); view.setUint32(4, 36 + count * 2, true); text(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, RATE, true); view.setUint32(28, RATE * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  text(36, 'data'); view.setUint32(40, count * 2, true);
+  samples.forEach((value, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, value)) * 32767, true));
+  return view.buffer;
+}

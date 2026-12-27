@@ -180,7 +180,7 @@ function pluginRoom() {
       entities.place('wall-light', wallLight, { position: [2.4, 1.4, -2.87], view: new WallLightView(wallLight), label: '照明の色' });
 ```
 
-再読み込みして、仕切りの右側の照明に近づく。マウスで狙ったボタンが明るくなり、クリックすると色が変わる。
+再読み込みして、仕切りの右側の照明に近づく。マウスで狙ったボタンが明るくなり、クリックすると音が鳴って色が変わる。
 
 値を受け取る操作では、1つ目に操作した参加者、2つ目に値を受け取る。`accepts` は、受け取ってよい値かを検査する。
 
@@ -243,7 +243,10 @@ function pluginRoom() {
 | 条件がそろうまで断る操作、ほかの物と連動する物 | [共有する物](plugin-api.md#共有する物)の `refuse` と `this.world` |
 | 木・タイル・布・金属などの質感 | [質感](plugin-api.md#質感) |
 | 短い知らせ・画面の端のボタン・入力画面 | [画面の部品](plugin-api.md#画面の部品) |
-| 音 | [物を置く・音を鳴らす](script-tag.md#物を置く音を鳴らすthreejs-を直接触らない入口) |
+| 音（内蔵の効果音・音声ファイル） | [audioプラグイン](plugin-api.md#audio-プラグイン) |
+| 空・昼夜・屋外 | [daylightプラグイン](plugin-api.md#daylight-プラグイン) |
+| 階段 | [stairsプラグイン](plugin-api.md#stairs-プラグイン) |
+| 池・水面 | [waterプラグイン](plugin-api.md#water-プラグイン) |
 | 離れた部屋をつなぐ | [部屋間の移動](plugin-api.md#部屋間の移動portal) |
 | アバターを変える、画面の部品を減らす | [scriptタグ版](script-tag.md) |
 | ファイルを分けて大きく作る（npm版） | [examples/minimal-world](../examples/minimal-world/README.md) |

@@ -42,6 +42,7 @@ export const KNOWN_HOOKS = new Set([
   'object:material',
   'object:move',
   'object:place',
+  'object:press',
   'object:remove',
   'photo:change',
   'photo:render',
