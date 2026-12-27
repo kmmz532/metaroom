@@ -91,13 +91,14 @@ test('portal は、最初の部屋・姿勢・視点を createPlayer から受�
   const host = createPluginHost({ player });
   host.use(portal({ portals: [{
     id: 'door', rooms: ['a', 'b'], anchor: { x: 0, z: 0.5 }, teleport: true,
-    destination: () => ({ x: 9, z: 0 }), facing: () => 1.5
+    destination: () => ({ x: 9, z: 0 }), facing: () => 1.5, verb: '通る', name: (from) => `${from}から見た名前`
   }] }));
   host.registries.register('room', 'a', { bounds: { minX: -1, maxX: 1, minZ: -1, maxZ: 1 } });
   const portals = host.plugins.get('portal');
   assert.equal(portals.room(), 'a');
   assert.equal(portals.use('door'), false);
   sitState.active = false;
+  assert.equal(host.registries.of('interactable').get('portal').action().name, 'aから見た名前');
   assert.equal(portals.use('door'), true);
   portals.controller.update(0.05);
   assert.equal(portals.room(), 'b');
