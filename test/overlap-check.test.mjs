@@ -51,3 +51,10 @@ test('まとめた形と、斜めの面の重なりも見つける', () => {
   for (const object of tilted) object.rotation.set(0.4, 0.7, 0);
   assert.equal(check(...tilted)[0].size, 1);
 });
+
+test('床板などが密着して隠している面は報告しない', () => {
+  const parts = () => [mesh(new THREE.BoxGeometry(1, 1, 1), 'tan'), mesh(new THREE.BoxGeometry(0.4, 1, 0.4), 'red')];
+  const board = mergeGeometries([new THREE.BoxGeometry(2, 0.1, 2), new THREE.BoxGeometry(1, 0.1, 1).translate(5, 0, 0)]);
+  assert.equal(check(...parts()).length, 1);
+  assert.deepEqual(check(...parts(), mesh(board, 'gray', [0, 0.55, 0])), []);
+});

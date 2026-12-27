@@ -11,6 +11,8 @@ const CELL = 2; // 面を分けて調べる升目の大きさ（m）
 const labelOf = ({ name, geometry, material }) =>
   `${name || geometry.type.replace('Geometry', '')}#${material.color?.getHexString?.() ?? ''}`;
 
+const keyOf = (n, side = 1) => n.map((value) => side * Math.sign(value) * Math.round(Math.abs(value) * 50) + 0).join();
+
 // 同じ平面にある三角形をまとめる。normal は面の向き、u・v は面の上の軸
 function facesOf(object, planes) {
   const { geometry, material } = object;
@@ -33,7 +35,6 @@ function facesOf(object, planes) {
     const sides = material.side === THREE.DoubleSide ? [1, -1] : [material.side === THREE.BackSide ? -1 : 1];
     for (const side of sides) {
       const n = normal.toArray().map((v) => v * side);
-      if (n[1] < -0.7) continue; // 下向きの面はほとんど見えない
       const axis = n.reduce((best, v, k) => (Math.abs(v) > Math.abs(n[best]) + 1e-6 ? k : best), 0);
       const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
       const points = corners.map((corner) => [corner.getComponent(u), corner.getComponent(v)]);
@@ -43,12 +44,18 @@ function facesOf(object, planes) {
         min: [Math.min(...points.map((p) => p[0])), Math.min(...points.map((p) => p[1]))],
         max: [Math.max(...points.map((p) => p[0])), Math.max(...points.map((p) => p[1]))]
       };
-      const key = n.map((value) => Math.round(value * 50) + 0).join();
+      const key = keyOf(n);
       if (!planes.has(key)) planes.set(key, []);
       planes.get(key).push(face);
     }
   }
 }
+
+const CONTACT = 0.002; // 向き合う面がこれより近ければ、密着しているとみなす（m）
+const isInside = (point, [a, b, c]) => {
+  const sides = [cross(a, b, point), cross(b, c, point), cross(c, a, point)];
+  return sides.every((side) => side >= -1e-6) || sides.every((side) => side <= 1e-6);
+};
 
 const cross = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
 
@@ -104,6 +111,8 @@ function faceOverlaps(meshes, boxes) {
   for (const object of meshes) facesOf(object, planes);
   const found = new Map();
   for (const faces of planes.values()) {
+    if (faces[0].n[1] < -0.7) continue; // 下向きの面はほとんど見えない
+    const opposite = planes.get(keyOf(faces[0].n, -1)) ?? [];
     const cells = new Map();
     faces.forEach((face, index) => {
       face.index = index;
@@ -131,6 +140,7 @@ function faceOverlaps(meshes, boxes) {
           const height = heightOn(a, overlap.center);
           if (Math.abs(height - heightOn(b, overlap.center)) > FACE_GAP) continue;
           // 別の物が密着して隠している面は見えない
+          if (opposite.some((face) => Math.abs(face.d + a.d) < CONTACT && isInside(overlap.center, face.points))) continue;
           const front = height + Math.sign(n[axis]) * 0.004;
           if (boxes.some((box) => box.object !== a.object && box.object !== b.object &&
             box.min[axis] < front && box.max[axis] > front && [u, v].every((k, side) =>

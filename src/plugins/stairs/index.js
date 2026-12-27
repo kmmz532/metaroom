@@ -164,6 +164,34 @@ function runnerUV(geometry, uvAt) {
   return geometry;
 }
 
+// ランナーの曲がり角（正方形）。上面は、+x へ進む側と -z へ曲がる側（turn が -1 なら +z）の
+// 三角形2枚に分け、それぞれの進む向きに模様を合わせる
+function runnerCorner(size, thickness, turn, distance) {
+  const half = size / 2;
+  const box = new THREE.BoxGeometry(size, thickness, size);
+  const uvAt = (x, z, north) => north
+    ? [0.5 + x / size, distance - z] : [0.5 + z / size, distance + x];
+  runnerUV(box, (x, y, z) => uvAt(x, turn * z, false));
+  // 上面（3番目の面。頂点は 8〜11、並びは 12〜17）を、内側と外側の隅を結ぶ線で分け直す
+  const corners = [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]];
+  const position = [...box.attributes.position.array];
+  const normal = [...box.attributes.normal.array];
+  const uv = [...box.attributes.uv.array];
+  const index = [...box.index.array];
+  corners.forEach(([x, z], i) => {
+    // 裏返る向きでは、並びを逆にして上を向かせる
+    index[12 + (turn > 0 ? i : Math.floor(i / 3) * 3 + (2 - i % 3))] = position.length / 3;
+    position.push(x * half, thickness / 2, turn * z * half);
+    normal.push(0, 1, 0);
+    uv.push(...uvAt(x * half, z * half, i >= 3));
+  });
+  box.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  box.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  box.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  box.setIndex(index);
+  return box;
+}
+
 // 複数の静的パーツをローカル座標で1つのBufferGeometryへまとめる。
 // 階段は完成後に動かないため、段ごとのMeshをGPUへ送らず、材質・役割ごとに描画する。
 // part.metricUV が真の箱は実寸UVに書き換える（'vertical' は木目縦方向）。
@@ -608,8 +636,9 @@ export function createLStairs({
     metricUV: true
   });
   nosingParts.push({
-    geometry: new THREE.BoxGeometry(width + 0.02, 0.024, width + 0.02),
-    position: [landingCx, lowerHeight - 0.012, 0],
+    // 下段の最上段と同じ高さのため、入口側は張り出さない
+    geometry: new THREE.BoxGeometry(width + 0.01, 0.024, width + 0.02),
+    position: [landingCx + 0.005, lowerHeight - 0.012, 0],
     metricUV: true
   });
   colliders.push(rectCollider('stairs-landing', landingCx, 0, width, width, position, yaw,
@@ -618,8 +647,8 @@ export function createLStairs({
   const runnerS0 = lowerRun + lowerHeight;
   if (runner) {
     // ランナーは踊り場で曲がって上段の中心へつながる。重なりを作らず、
-    // 東向き区間・角の正方形・北向き区間の3枚に分ける。角は中心線への
-    // 近さで座標を切り替え、留め継ぎ（マイター）のように模様を曲げる。
+    // 東向き区間・角の正方形・北向き区間の3枚に分ける。角は内側と外側の隅を
+    // 結ぶ線で2つに分け、留め継ぎ（マイター）のように模様を曲げる。
     const leg = width / 2 - runnerWidth / 2;
     runnerParts.push({
       geometry: runnerUV(new THREE.BoxGeometry(leg, 0.008, runnerWidth),
@@ -627,15 +656,7 @@ export function createLStairs({
       position: [lowerRun + leg / 2, lowerHeight + 0.004, 0]
     });
     runnerParts.push({
-      geometry: runnerUV(new THREE.BoxGeometry(runnerWidth, 0.008, runnerWidth),
-        (lx, ly, lz) => {
-          const z = s * lz; // 曲がる側を -z とする正規化座標
-          const dEast = Math.hypot(Math.max(0, lx), z);
-          const dNorth = Math.hypot(lx, Math.max(0, z));
-          return dEast <= dNorth
-            ? [0.5 + z / runnerWidth, runnerS0 + width / 2 + lx]
-            : [0.5 + lx / runnerWidth, runnerS0 + width / 2 - z];
-        }),
+      geometry: runnerCorner(runnerWidth, 0.008, s, runnerS0 + width / 2),
       position: [landingCx, lowerHeight + 0.004, 0]
     });
     runnerParts.push({
@@ -703,6 +724,7 @@ export function createLStairs({
     }
   };
   const slope = plan.slope;
+  const landingTrimY = lowerHeight - 0.024; // 踊り場の笠木と角の縦框は、床板の下面に納める
   panelFace({
     start: { x: 0, z: innerZ }, dir: { x: 1, z: 0 }, outward: { x: 0, z: -s },
     length: lowerRun, topAt: (d) => slope * d
@@ -712,12 +734,8 @@ export function createLStairs({
     length: lowerRun, topAt: (d) => slope * d
   });
   panelFace({
-    start: { x: lowerRun, z: innerZ }, dir: { x: 1, z: 0 }, outward: { x: 0, z: -s },
-    length: width, topAt: () => lowerHeight
-  });
-  panelFace({
     start: { x: lowerRun, z: outerZ }, dir: { x: 1, z: 0 }, outward: { x: 0, z: s },
-    length: width, topAt: () => lowerHeight
+    length: width, topAt: () => landingTrimY
   });
   panelFace({
     start: { x: lowerRun, z: innerZ }, dir: { x: 0, z: -s }, outward: { x: -1, z: 0 },
@@ -726,7 +744,7 @@ export function createLStairs({
   if (upperOuterRail) {
     panelFace({
       start: { x: lowerRun + width, z: outerZ }, dir: { x: 0, z: -s }, outward: { x: 1, z: 0 },
-      length: width, topAt: () => lowerHeight
+      length: width, topAt: () => landingTrimY
     });
     panelFace({
       start: { x: lowerRun + width, z: innerZ }, dir: { x: 0, z: -s }, outward: { x: 1, z: 0 },
@@ -737,8 +755,8 @@ export function createLStairs({
   for (const [cx, cz] of [[lowerRun, innerZ], [lowerRun, outerZ],
     ...(upperOuterRail ? [[lowerRun + width, innerZ], [lowerRun + width, outerZ]] : [])]) {
     trimParts.push({
-      geometry: new THREE.BoxGeometry(0.07, lowerHeight, 0.07),
-      position: [cx, lowerHeight / 2, cz],
+      geometry: new THREE.BoxGeometry(0.07, landingTrimY, 0.07),
+      position: [cx, landingTrimY / 2, cz],
       metricUV: 'vertical'
     });
   }
