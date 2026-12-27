@@ -39,7 +39,14 @@ function fakeTimers() {
     setTimeout(fn) { const id = ++nextId; callbacks.set(id, fn); return id; },
     clearTimeout(id) { callbacks.delete(id); },
     setInterval(fn) { const id = ++nextId; callbacks.set(id, fn); return id; },
-    clearInterval(id) { callbacks.delete(id); }
+    clearInterval(id) { callbacks.delete(id); },
+    runNext() {
+      const entry = callbacks.entries().next().value;
+      if (!entry) return false;
+      callbacks.delete(entry[0]);
+      entry[1]();
+      return true;
+    }
   };
 }
 
@@ -105,7 +112,7 @@ test('resumes an existing session after the Gateway requests reconnect', () => {
     d: { session_id: 'resume-session', resume_gateway_url: 'wss://gateway-us-east1-b.discord.gg' }
   });
   first.receive({ op: 7, d: null });
-  first.close(4000, 'Gateway requested reconnect');
+  assert.equal(timers.runNext(), true);
 
   assert.equal(FakeWebSocket.instances.length, 2);
   const second = FakeWebSocket.instances[1];
