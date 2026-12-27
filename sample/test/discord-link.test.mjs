@@ -147,7 +147,7 @@ test('registers slash command and forwards host-side chat and multiplayer events
   try {
     discordLink({
       fetchImpl: async (url, options) => {
-        requests.push({ url, payload: JSON.parse(await options.body.get('payload_json').text()) });
+        requests.push({ url, payload: JSON.parse(options.body.get('payload_json')) });
         return { type: 'opaque', status: 0 };
       }
     }).setup(context);
