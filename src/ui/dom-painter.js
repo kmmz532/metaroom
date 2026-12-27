@@ -535,11 +535,11 @@ export function createDomPainter({ exclude = () => false, onLoad = () => {} } = 
   let root = { items: [], top: [] };
   return {
     // 描いた要素の数を返す
-    paint(context, element, { width, height }) {
-      const page = { left: 0, top: 0, width, height };
+    paint(context, element, { left = 0, top = 0, width, height }) {
+      const page = { left, top, width, height };
       root = { items: [], top: [] };
       layers = 0;
-      context.clearRect(0, 0, width, height);
+      context.clearRect(left, top, width, height);
       paintElement(context, element, { alpha: 1, clip: page, page, layer: root, top: true });
       for (const paint of root.top) paint();
       return layers;

@@ -69,3 +69,19 @@ test('コントローラーの位置と向きを、体を基準にした手と�
   assert.equal(player.trackedHands.right.targetWeight, 0);
   setTrackedHands(player.trackedHands, null);
 });
+
+test('狙いの位置は、画面の座標でもコントローラーの光線でも同じ物に当たる', async () => {
+  const { aimRay, pointerAt } = await import('../src/input/pointer-aim.js');
+  const camera = new THREE.PerspectiveCamera(60, 2, 0.1, 100);
+  camera.updateMatrixWorld();
+  const target = { getBoundingClientRect: () => ({ left: 10, top: 20, width: 200, height: 100 }) };
+  const at = pointerAt({ target, clientX: 110, clientY: 45 });
+  assert.deepEqual(at, { x: 0, y: 0.5 });
+  const raycaster = new THREE.Raycaster();
+  assert.ok(aimRay(raycaster, at, camera).ray.direction.y > 0.2);
+  const ray = { origin: new THREE.Vector3(1, 1, 0), direction: new THREE.Vector3(0, 0, -1) };
+  aimRay(raycaster, pointerAt({ ray }), camera);
+  assert.deepEqual(raycaster.ray.origin.toArray(), [1, 1, 0]);
+  assert.equal(raycaster.camera, camera);
+  assert.equal(pointerAt({ target: null }), null);
+});

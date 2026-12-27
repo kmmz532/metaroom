@@ -24,6 +24,13 @@ function install() {
   const vr = app.host.plugins.get('vr');
   const { rig, page } = vr;
   const test = (globalThis.vrTest = { vr });
+  // rig を基準にした点を、右手のレーザーで指す
+  test.point = (point) => {
+    const { pose } = globalThis.vrHeadset.hands.right;
+    const [x, y, z] = [point.x - pose.position[0], point.y - pose.position[1], point.z - pose.position[2]];
+    pose.yaw = Math.atan2(-x, -z);
+    pose.pitch = Math.asin(y / Math.hypot(x, y, z));
+  };
   // 部品の中央を、右手のレーザーで指す
   test.aim = (selector, [u, v]) => {
     const element = [...document.querySelectorAll(selector)].find((e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width);
@@ -33,10 +40,7 @@ function install() {
     const panel = page.group.children[0];
     const point = rig.position.clone().set((r.left + r.width * u) / innerWidth - 0.5, 0.5 - (r.top + r.height * v) / innerHeight, 0);
     rig.worldToLocal(panel.localToWorld(point));
-    const { pose } = globalThis.vrHeadset.hands.right;
-    const [x, y, z] = [point.x - pose.position[0], point.y - pose.position[1], point.z - pose.position[2]];
-    pose.yaw = Math.atan2(-x, -z);
-    pose.pitch = Math.asin(y / Math.hypot(x, y, z));
+    test.point(point);
     // panel: パネルの位置。頭を追って動いている間は変わる
     return { name: element.textContent.trim().slice(0, 20) || element.className, on: element.contains(page.pointer.hovered()), panel: page.group.matrixWorld.elements.map((v) => v.toFixed(3)).join() };
   };
@@ -203,6 +207,52 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: tr
     assert.ok(Math.abs(Math.atan2(Math.sin(snap + Math.PI / 6), Math.cos(snap + Math.PI / 6))) < 0.02, `${room}: 右スティックで30°回りません（${snap.toFixed(2)}）`);
     await shot(room, '5-turn');
 
+    // ---- 頭上の名札と吹き出し。3Dの位置に出す ----
+    await evaluate(() => {
+      const app = globalThis.metaroomSample;
+      const { bubbles } = app.host.plugins.get('chat');
+      const at = app.player.group.position.clone();
+      const { yaw } = app.player.view.state;
+      at.x += Math.sin(yaw) * 2.5;
+      at.z += Math.cos(yaw) * 2.5;
+      at.y += 1.9;
+      const getPosition = (out) => out.copy(at);
+      bubbles.setName('vr-check', '案内係', getPosition);
+      bubbles.show('vr-check', 'ようこそ。ごゆっくりどうぞ。', getPosition);
+      globalThis.vrTest.at = at;
+    });
+    await frames(6);
+    const label = await evaluate(() => {
+      const [sprite] = globalThis.vrTest.vr.labels.sprites().filter(({ visible }) => visible);
+      const canvas = sprite?.material.map?.image;
+      const pixels = canvas && [...canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data].filter((v, i) => i % 4 === 3 && v > 100).length;
+      return sprite && { gap: sprite.position.distanceTo(globalThis.vrTest.at), pixels, height: sprite.scale.y };
+    });
+    assert.ok(label && label.gap < 1e-6 && label.pixels > 1000 && label.height > 0.05, `${room}: 吹き出しが3Dの位置に出ません（${JSON.stringify(label)}）`);
+    await shot(room, '6-label');
+    await evaluate(() => globalThis.metaroomSample.host.plugins.get('chat').bubbles.remove('vr-check'));
+    await frames(4);
+    assert.equal(await evaluate(() => globalThis.vrTest.vr.labels.sprites().length), 0, `${room}: 消した吹き出しが残ります`);
+
+    // ---- 空中の表示面のボタン。レーザーで指してトリガーで押す ----
+    await evaluate(() => {
+      const app = globalThis.metaroomSample;
+      const { x, y, z } = globalThis.vrTest.at;
+      const surface = app.host.plugins.get('screen').createSurface({
+        group: app.scene, hooks: app.host.hooks, position: [x, y - 0.5, z], rotationY: app.player.view.state.yaw + Math.PI, width: 1, height: 0.6
+      });
+      globalThis.vrTest.clicks = 0;
+      surface.setContent({ elements: [{ type: 'button', label: '押す', onClick: () => { globalThis.vrTest.clicks++; } }] });
+      globalThis.vrTest.surface = surface;
+      const point = globalThis.vrTest.vr.rig.worldToLocal(surface.panel.localToWorld(globalThis.vrTest.at.clone().set(0, 0.25, 0)));
+      globalThis.vrTest.point(point);
+    });
+    await frames(6);
+    await shot(room, '7-surface');
+    await press('right', TRIGGER);
+    assert.equal(await evaluate(() => globalThis.vrTest.clicks), 1, `${room}: 表示面のボタンを1回だけ押せません`);
+    await evaluate(() => { globalThis.vrTest.surface.dispose(); });
+
     // ---- ホテルの持ち物欄。レーザーで選び、懐中電灯がコントローラーの向きを照らす ----
     if (room === 'night-hotel') {
       await evaluate(() => {
@@ -225,7 +275,7 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: tr
       const beam = await lit();
       const hand = await evaluate(() => globalThis.metaroomSample.player.handDirection.toArray());
       assert.ok(beam.reduce((sum, v, i) => sum + v * hand[i], 0) > 0.999, `懐中電灯がコントローラーの向きを照らしません（${beam} / ${hand}）`);
-      await shot(room, '6-light');
+      await shot(room, '8-light');
     }
 
     const { draws, cost } = await evaluate(() => globalThis.vrTest.vr.page.stats);

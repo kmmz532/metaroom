@@ -1,8 +1,9 @@
 // アバターの頭上に表示名と、発言中だけ吹き出しを重ねる。
-// 3D の位置を毎フレーム画面の座標へ変換し、HTML の要素を重ねる
+// 3D の位置を毎フレーム画面の座標へ変換し、HTML の要素を重ねる。
+// place(要素, 世界座標, 距離) が true を返すと、その要素は画面には置かない（VR で3Dの板に写すとき）
 import * as THREE from 'three';
 
-export function createChatBubbles({ config, parent = document.body, renderMessage = (parent, text) => parent.append(parent.ownerDocument.createTextNode(text)), onChange = () => {} }) {
+export function createChatBubbles({ config, parent = document.body, renderMessage = (parent, text) => parent.append(parent.ownerDocument.createTextNode(text)), onChange = () => {}, place = () => false }) {
   const layer = Object.assign(document.createElement('div'), { className: 'chat-bubble-layer' });
   parent.append(layer);
   const entries = new Map();
@@ -74,19 +75,20 @@ export function createChatBubbles({ config, parent = document.body, renderMessag
         entry.el.hidden = true;
         continue;
       }
+      entry.name.hidden = !showNames || !named;
+      entry.bubble.hidden = !shown;
+      entry.bubble.classList.toggle('is-fading', shown && entry.until - now < config.fadeMs);
+      entry.el.hidden = false; // 大きさを測れるように、先に出しておく
+      if (place(entry.el, position, distance)) continue;
       position.project(camera);
       if (!(Math.abs(position.z) <= 1 && Math.abs(position.x) <= 1.2 && Math.abs(position.y) <= 1.2)) {
         entry.el.hidden = true;
         continue;
       }
-      entry.el.hidden = false;
-      entry.name.hidden = !showNames || !named;
-      entry.bubble.hidden = !shown;
       const x = ((position.x + 1) / 2) * window.innerWidth;
       const y = ((1 - position.y) / 2) * window.innerHeight;
       const scale = THREE.MathUtils.clamp(2.5 / distance, 0.75, 1);
       entry.el.style.transform = `translate(${x}px, ${y - 8}px) translate(-50%, -100%) scale(${scale})`;
-      entry.bubble.classList.toggle('is-fading', shown && entry.until - now < config.fadeMs);
     }
   };
 

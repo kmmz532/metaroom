@@ -24,7 +24,8 @@ const yawOf = (quaternion, tmp) => {
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 export function createPagePanel({ rig, camera, renderer, page = document.body }) {
-  const exclude = (element) => element === renderer.domElement;
+  // 頭上の名札と吹き出しは、3D の位置に置く（labels.js）
+  const exclude = (element) => element === renderer.domElement || element.classList.contains('chat-bubble-layer');
   let dirty = true;
   const touch = () => { dirty = true; };
   const painter = createDomPainter({ exclude, onLoad: touch });
@@ -46,7 +47,10 @@ export function createPagePanel({ rig, camera, renderer, page = document.body })
   const group = new THREE.Group();
   group.name = 'vr-page';
   group.add(panel, mark, dot, beam);
-  for (const object of [panel, mark, dot, beam]) object.frustumCulled = false;
+  for (const object of [panel, mark, dot, beam]) {
+    object.frustumCulled = false;
+    object.raycast = () => {}; // 部屋の物を調べる光線を遮らない
+  }
 
   const size = { width: 0, height: 0, w: 1, h: 1 };
   const observer = new MutationObserver(touch);
@@ -175,6 +179,18 @@ export function createPagePanel({ rig, camera, renderer, page = document.body })
       showBeam(at && (usable || open) ? at : null);
       draw(performance.now(), open);
       return usable;
+    },
+    // パネルではなく、3D の物を指しているときの光線。distance は当たった所まで（m）
+    pointWorld(ray, distance) {
+      group.updateMatrix();
+      inverse.copy(group.matrix).invert();
+      start.copy(ray.origin).applyMatrix4(inverse);
+      direction.copy(ray.direction).transformDirection(inverse);
+      beam.visible = dot.visible = true;
+      beam.position.copy(start);
+      beam.scale.z = distance;
+      beam.quaternion.setFromUnitVectors(tmp.set(0, 0, -1), direction);
+      dot.position.copy(start).addScaledVector(direction, distance);
     },
     redraw: touch,
     stop() {

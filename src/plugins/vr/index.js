@@ -1,8 +1,9 @@
 // VR（WebXR）のプラグイン。VR 中はカメラを rig の子にし、rig をプレイヤーの足もとに置く。
 // 左スティックはフィルター input:move に足し、右スティックは30°ずつ look:rotate で回す。
-// ボタンは command レジストリの操作を呼ぶ（既定: 右トリガーで action、右 A で jump、右 B で back、左 X で menu、左 Y で interactNext）。
+// ボタンは command レジストリの操作を呼ぶ（既定: 右トリガーと右グリップで action、右 A で jump、右 B で back、左 X で menu、左 Y で interactNext）。
 // ページの HTML（メニュー・ダイアログ・持ち物欄・案内）は目の前のパネルに出す。右手のレーザーで指し、右トリガーで押す。
 // 円形のメニューは右スティックを倒した向きでも選べる。ダイアログは右スティックでスクロールする。
+// 空中の表示面など、画面をクリックして使う3Dの物は、レーザーで指して右トリガーで押す。持っているペンやボールも右トリガーで使う。
 // アバターの腕と持ち物は、コントローラーの位置に合わせる。
 // アプリは描画ループを renderer.setAnimationLoop で回し、毎フレーム emit('frame', dt, camera) を呼ぶ。
 // VR 中は isPresenting() が true になるので、アプリはカメラの制御を止める。
@@ -19,6 +20,7 @@ import { createVr, isVrSupported } from '../../xr/vr.js';
 import { createPageFrames } from '../../xr/page-frames.js';
 import { createPagePanel } from '../../xr/page-panel.js';
 import { createVrHands } from '../../xr/hands.js';
+import { createVrLabels } from '../../xr/labels.js';
 import { runCommand } from '../../input/controls.js';
 import { registerStandardCommands } from '../../input/standard-commands.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
@@ -28,6 +30,7 @@ export const lang = { ja_jp, en_us };
 
 export const DEFAULT_VR_BINDINGS = {
   rightTrigger: 'action',
+  rightGrip: 'action',
   rightPrimary: 'jump',
   leftPrimary: 'menu',
   rightSecondary: 'back',
@@ -62,6 +65,7 @@ export default function vr({
       const rig = new THREE.Group();
       scene.add(rig);
       const page = createPagePanel({ rig, camera, renderer });
+      const labels = createVrLabels({ scene });
       const frames = createPageFrames();
       const forward = new THREE.Vector3();
       // 頭を回した分は視線の向きに加え、体と移動の向きを頭に合わせる。rig の向きは、スティックなどで回した分だけ変わる
@@ -101,7 +105,10 @@ export default function vr({
           viewBefore = view ? { mode: view.state.mode, pitch: view.state.pitch } : null;
           view?.setMode(1);
         } else {
+          endPrimary();
+          aimWorld(null);
           page.stop();
+          labels.clear();
           frames.stop();
           hands.clear();
           if (viewBefore) {
@@ -124,6 +131,35 @@ export default function vr({
         const root = context.player?.avatar.root;
         if (root && api.isPresenting()) root.visible = false;
       }, { active: () => api.isPresenting() });
+      context.hooks.filter('label:place', (done, element, position, distance) => {
+        if (done || !api.isPresenting()) return done;
+        labels.place(element, position, distance);
+        return true;
+      });
+      // 3D の物を、画面のクリックと同じフックで操作する
+      let hovering = false;
+      let primary = false;
+      const body = () => player?.group.position;
+      function aimWorld(ray) {
+        if (!ray && !hovering) return;
+        const at = ray && { x: 0, y: 0, ray };
+        const state = context.hooks.applyFilters('input:hover', false, at, body());
+        hovering = Boolean(ray);
+        if (at && (state === 'press' || state === 'aim')) page.pointWorld(hands.ray(), at.distance ?? 3);
+      }
+      function endPrimary() {
+        if (!primary) return;
+        primary = false;
+        context.hooks.emit('input:primary-end');
+      }
+      // 押せる物も、近くの操作もなければ、クリックとして知らせる（扉をノックするなど）
+      function click(ray) {
+        const event = { ray, button: 0, pointerType: 'mouse', altKey: false, target: renderer.domElement, clientX: 0, clientY: 0 };
+        if (context.hooks.applyFilters('input:primary-start', false, event, body()) === true) return (primary = true);
+        if (!player || player.interaction?.findSelection?.() || !context.hooks.check('player:swing')) return false;
+        context.hooks.emit('player:swing-click', event);
+        return true;
+      }
       let pressed = {};
       let snapped = false;
       let repeat = 0;
@@ -158,7 +194,9 @@ export default function vr({
         hands.update();
         const steer = menuOpen() && steerMenu(state.look, dt);
         if (open && !steer && Math.abs(state.look.y) > 0.2) page.pointer.scroll(0, state.look.y * SCROLL_SPEED * dt);
+        labels.update();
         const usable = page.update(dt, { open, ray: hands.ray(), steer });
+        aimWorld(open || usable ? null : hands.worldRay());
         const down = (name) => state.buttons[name] && !pressed[name];
         let used = null;
         if (down('rightTrigger') && (usable || menuOpen())) {
@@ -166,7 +204,11 @@ export default function vr({
           if (usable && !steer) page.pointer.down();
           else context.menu.confirm();
           used = 'rightTrigger';
-        } else if (!state.buttons.rightTrigger && page.pointer.pressing()) page.pointer.up();
+        } else if (down('rightTrigger') && !open && hands.worldRay() && click(hands.worldRay())) used = 'rightTrigger';
+        else if (!state.buttons.rightTrigger) {
+          if (page.pointer.pressing()) page.pointer.up();
+          endPrimary();
+        }
         for (const [name, id] of Object.entries(bindings))
           if (down(name) && name !== used && (!modalOpen() || id === 'back')) runCommand(context.registry('command'), id);
         pressed = state.buttons;
@@ -207,10 +249,11 @@ export default function vr({
         disposed = true;
         void api.exit();
         page.dispose();
+        labels.clear();
         frames.stop();
         scene.remove(rig);
       });
-      return { ...api, rig, page };
+      return { ...api, rig, page, labels };
     }
   };
 }

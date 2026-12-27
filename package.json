@@ -25,6 +25,7 @@
     "./canvas-texture.js": "./src/canvas-texture.js",
     "./debug.js": "./src/debug.js",
     "./input/key-bindings.js": "./src/input/key-bindings.js",
+    "./input/pointer-aim.js": "./src/input/pointer-aim.js",
     "./live-batch.js": "./src/live-batch.js",
     "./multiplayer/remote-action.js": "./src/multiplayer/remote-action.js",
     "./multiplayer/state-codec.js": "./src/multiplayer/state-codec.js",

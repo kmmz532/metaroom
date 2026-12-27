@@ -39,6 +39,7 @@
 // クリックは input:primary-start フック、浮遊と動画・html射影は frame
 // フックで自動で進む。使う側の update は無い。内容の共有は使う側の責務。
 import * as THREE from 'three';
+import { aimRay, pointerAt } from '../../input/pointer-aim.js';
 import { reducedMotion } from '../../reduced-motion.js';
 import { createSkinnedOccluder, isSkinnedOccluder } from './skinned-occluder.js';
 
@@ -601,7 +602,6 @@ export function createScreen(options = {}) {
   const facingCamera = (cam) => root.worldToLocal(eye.setFromMatrixPosition(cam.matrixWorld)).z > 0;
 
   const ray = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
   const layout = () => cachedLayout;
   // NDC（-1..1）から当たったものを返す。外れたら null。
   // テストや VR 入力からも使える。disabled は当たらない。
@@ -614,9 +614,10 @@ export function createScreen(options = {}) {
   // 面に当たれば { element, rect } を返す。押せる要素の上でなければ element は null
   const aimAt = (ndc, cam, body) => {
     if (!cam || (sides === 'front' && !facingCamera(cam))) return null;
-    ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), cam);
+    aimRay(ray, ndc, cam);
     const hit = ray.intersectObjects(backPanel ? [panel, backPanel] : [panel], false)[0];
     if (!hit?.uv || !withinReach(hit, body)) return null;
+    ndc.distance = hit.distance;
     const u = hit.uv.x;
     const v = 1 - hit.uv.y;
     const entries = layout();
@@ -1102,16 +1103,8 @@ export function createScreen(options = {}) {
     if (typeof offRate === 'function') offs.push(offRate);
     const off = hooks.filter('input:primary-start', (handled, event, body) => {
       if (handled || !currentCamera || !isShown() || !canClick()) return handled;
-      if (typeof document !== 'undefined' && document.pointerLockElement) pointer.set(0, 0);
-      else {
-        const rect = event?.target?.getBoundingClientRect?.();
-        if (!rect?.width || !rect?.height) return handled;
-        pointer.set(
-          ((event.clientX - rect.left) / rect.width) * 2 - 1,
-          1 - ((event.clientY - rect.top) / rect.height) * 2
-        );
-      }
-      const hit = pick(pointer, currentCamera, body);
+      const at = pointerAt(event);
+      const hit = at && pick(at, currentCamera, body);
       if (!hit) return handled;
       hit.element.onClick();
       return true;

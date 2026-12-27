@@ -165,6 +165,8 @@ export default function spatialPen({ group, room, bounds, spawn = { x: bounds.mi
         const height = pose?.height ?? 1.6;
         const heldAim = clampHeldAim(pose?.heldAim);
         heldDirection(actor.rotation.y, heldAim, aim);
+        // VR では、コントローラーが指す向きにペンを向ける
+        if (context.player.handDirection) aim.copy(context.player.handDirection);
         heldTarget(actor, height, heldAim, 1, grip);
         group.updateWorldMatrix(true, false);
         localAim.copy(grip).add(aim);

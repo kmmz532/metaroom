@@ -1966,7 +1966,6 @@ body > :not(.metaroom-canvas):not(:has(.metaroom-canvas)):not(canvas):not(.chat-
 .is-vr *::before,
 .is-vr *::after { transition: none !important; animation: none !important; }
 .is-vr #radial-menu { padding: 0; }
-/* 指で触る操作と、画面用のカメラに合わせて置く名札は出さない */
+/* 指で触る操作は出さない */
 .is-vr #touch-actions,
-.is-vr #top-bar-handle,
-.is-vr .chat-bubble-layer { display: none !important; }
+.is-vr #top-bar-handle { display: none !important; }

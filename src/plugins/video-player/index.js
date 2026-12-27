@@ -331,7 +331,8 @@ export default function videoPlayer() {
       let hoverTimer = 0;
       context.onDispose?.(() => clearTimeout(hoverTimer));
       context.hooks.filter('input:hover', (state, at) => {
-        const free = at && !operating && (!state || state === 'aim') && !dialog.isOpen?.() && context.render.camera;
+        // コントローラーで指す VR には、操作するWebページを写せない
+        const free = at && !at.ray && !operating && (!state || state === 'aim') && !dialog.isOpen?.() && context.render.camera;
         const target = free ? operableAt(at) : null;
         if (!target) { hover.screen = null; return state; }
         const now = performance.now();
@@ -345,7 +346,7 @@ export default function videoPlayer() {
       });
       context.hooks.filter('input:primary-start', (handled, event) => {
         if (operating) return true;
-        if (handled || dialog.isOpen?.() || !context.render.camera) return handled;
+        if (handled || event.ray || dialog.isOpen?.() || !context.render.camera) return handled;
         if (document.pointerLockElement) pointer.set(0, 0);
         else {
           const rect = event.target?.getBoundingClientRect?.();

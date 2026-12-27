@@ -11,6 +11,7 @@ export function createVrHands({ vr, rig, player = null }) {
   const axis = new THREE.Vector3();
   const pointing = new THREE.Vector3();
   const laser = { origin: new THREE.Vector3(), direction: new THREE.Vector3() };
+  const world = { origin: new THREE.Vector3(), direction: pointing };
   let aimed = false;
   let pose = null;
   function clear() {
@@ -29,6 +30,7 @@ export function createVrHands({ vr, rig, player = null }) {
         laser.origin.setFromMatrixPosition(matrix);
         laser.direction.set(0, 0, -1).transformDirection(matrix);
         pointing.copy(laser.direction).transformDirection(rig.matrixWorld);
+        world.origin.copy(laser.origin).applyMatrix4(rig.matrixWorld);
       }
       if (!player) return;
       player.handDirection = vr.pose('right') ? pointing : null;
@@ -53,7 +55,9 @@ export function createVrHands({ vr, rig, player = null }) {
     },
     clear,
     pose: () => pose,
+    // 指している光線。ray は rig 基準、worldRay は世界座標
     ray: () => (aimed ? laser : null),
+    worldRay: () => (aimed ? world : null),
     direction: () => (vr.isPresenting() && aimed ? pointing : null)
   };
 }

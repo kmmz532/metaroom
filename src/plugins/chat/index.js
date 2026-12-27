@@ -40,7 +40,8 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
         config: merged.overlay, t: translate, onSend: send, parent, toolbar: toolbar === undefined ? context.ui?.frame : toolbar, renderMessage,
         suggestions: (text) => context.hooks?.applyFilters('chat:suggestions', [], text) ?? []
       });
-      const bubbles = createChatBubbles({ config: merged.bubble, parent, renderMessage, onChange: () => context.invalidate?.() });
+      const bubbles = createChatBubbles({ config: merged.bubble, parent, renderMessage, onChange: () => context.invalidate?.(),
+        place: (element, position, distance) => context.hooks?.applyFilters('label:place', false, element, position, distance) ?? false });
       const namePreference = 'chat-show-names';
       let showNames = loadPref(namePreference, true, undefined, { share: namePreference });
       bubbles.showNames(showNames);
