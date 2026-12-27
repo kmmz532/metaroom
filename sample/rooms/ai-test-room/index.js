@@ -321,22 +321,29 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   const restingColor = new THREE.Color(0x526a72);
   const echoColor = new THREE.Color(0xffd28a);
   const afterglowColor = new THREE.Color(0x65cce8);
+  // Crossing direction changes the hue of the lingering trace.
+  let previousEchoZ = null;
+  const northEchoColor = new THREE.Color(0x9abaff);
   hooks.on('frame', dt => {
     const position = localPlayer?.group?.position;
+    const deltaZ = position && previousEchoZ !== null ? position.z - previousEchoZ : 0;
+    previousEchoZ = position?.z ?? null;
     for (const echo of echoLamps) {
       const p = echo.lamp.position;
       const nearby = position && Math.abs(position.y) < 1.8 &&
         Math.abs(position.x - p.x) < 2.3 && Math.abs(position.z - p.z) < 0.8;
+      if (nearby && Math.abs(deltaZ) > 0.001) echo.northbound = deltaZ < 0;
+      const hue = echo.northbound ? northEchoColor : echoColor;
       const target = nearby ? 1 : 0;
       const rate = nearby ? 8 : 0.8;
       echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * Math.max(0, dt)));
-      echo.lamp.material.color.copy(restingColor).lerp(echoColor, echo.energy);
+      echo.lamp.material.color.copy(restingColor).lerp(hue, echo.energy);
       echo.floor.material.color.copy(echo.lamp.material.color);
       // A cool afterglow distinguishes a recently crossed threshold from an active one.
       if (!nearby) echo.floor.material.color.lerp(afterglowColor, echo.energy * 0.85);
       for (const { bead, distance } of echo.beads) {
         const strength = Math.max(0, Math.min(1, echo.energy * 1.6 - distance * 0.2));
-        bead.material.color.copy(restingColor).lerp(echoColor, strength);
+        bead.material.color.copy(restingColor).lerp(hue, strength);
       }
     }
   }, { active: () => group.visible });
