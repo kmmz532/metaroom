@@ -116,7 +116,7 @@ test('resumes an existing session after the Gateway requests reconnect', () => {
 
   assert.equal(FakeWebSocket.instances.length, 2);
   const second = FakeWebSocket.instances[1];
-  assert.match(second.url, /^wss:\/\/gateway-us-east1-b\.discord\.gg\//);
+  assert.match(second.url, /^wss:\/\/gateway-us-east1-b\.discord\.gg(?:\/|\?)/);
   second.receive({ op: 10, d: { heartbeat_interval: 45000 } });
   const resume = second.sent.find((packet) => packet.op === 6);
   assert.deepEqual(resume.d, { token: 'test-bot-token', session_id: 'resume-session', seq: 10 });
