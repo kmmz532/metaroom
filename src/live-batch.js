@@ -7,6 +7,7 @@
 // 画像を持たない材質は、色を頂点に書き込み、色だけが違う物どうしも1つにする。
 //   root: 対象の入れ物 / cell: まとめる範囲の1辺（m）。画面の外の範囲を描かないよう、範囲ごとに分ける
 //   near: 毎フレーム調べる距離（m）
+//   deferred: true なら、作った時点ではまとめない。steps() を最後まで進めてまとめる（数千個を一度にまとめると描画が止まるため、フレームに分ける）
 //   exclude: まとめないメッシュ（頻繁に出し入れすることが分かっている物）
 // まとめたメッシュは layers から外れるため、Raycaster で個々のメッシュを直接調べる物には使わない
 import * as THREE from 'three';
@@ -18,6 +19,7 @@ const toScope = new THREE.Matrix4();
 const local = new THREE.Matrix4();
 const eye = new THREE.Vector3();
 const FAR_INTERVAL = 8;
+const STEP_MESHES = 100; // 1回で調べるメッシュの数
 
 function canBatch(mesh) {
   const { material, geometry } = mesh;
@@ -73,7 +75,7 @@ class Place {
   }
 }
 
-export function createLiveBatches({ root, cell = 12, near = 16, exclude = [] }) {
+export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], deferred = false }) {
   const batches = new Set(); // { sources, mesh, nodes（途中の親）, materials（色を書き込んだ材質） }
   const excluded = new Set(exclude);
   const moving = new Set(); // 動いたことのある親。まとめる単位の境界にする
@@ -150,10 +152,12 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [] }) 
   }
 
   // root の行列は更新済みとする
-  function build(meshes) {
+  function* buildSteps(meshes) {
     const buckets = new Map();
     const bakeKeys = new Map();
+    let count = 0;
     for (const mesh of meshes) {
+      if (++count % STEP_MESHES === 0) yield;
       const found = describe(mesh);
       if (!found) continue;
       const { material } = mesh;
@@ -167,7 +171,14 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [] }) 
       if (!buckets.has(key)) buckets.set(key, { color, list: [] });
       buckets.get(key).list.push(found);
     }
-    for (const { color, list } of buckets.values()) if (list.length > 1) join(color, list);
+    for (const { color, list } of buckets.values()) {
+      if (list.length < 2) continue;
+      join(color, list);
+      yield;
+    }
+  }
+  function build(meshes) {
+    for (const _ of buildSteps(meshes));
   }
   function join(color, list) {
     const [{ scope, mesh: { material, castShadow, receiveShadow } }] = list;
@@ -175,6 +186,9 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [] }) 
     const parts = [];
     const sources = [];
     for (const found of list) {
+      // 分けて進める間に変化した物は、今の状態で判断する
+      if (!canBatch(found.mesh)) continue;
+      found.mesh.updateWorldMatrix(true, false);
       local.multiplyMatrices(toScope, found.mesh.matrixWorld);
       if (local.determinant() <= 0) continue; // 裏返しの物は、まとめると面の向きが逆になる
       // clone() は元の形（BoxGeometry など）を作り直してから写すため、BufferGeometry へ直接写す
@@ -211,14 +225,19 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [] }) 
     }
   }
 
-  root.updateWorldMatrix(true, true);
-  const candidates = [];
-  root.traverse((mesh) => {
-    if (!excluded.has(mesh) && canBatch(mesh)) candidates.push(mesh);
-  });
-  build(candidates);
+  function* steps() {
+    root.updateWorldMatrix(true, true);
+    const candidates = [];
+    root.traverse((mesh) => {
+      if (!excluded.has(mesh) && canBatch(mesh)) candidates.push(mesh);
+    });
+    yield* buildSteps(candidates);
+  }
+  if (!deferred) for (const _ of steps());
 
   return {
+    // deferred のときに1度だけ使う。少しずつまとめるジェネレーターを返す。終わる前に update() を呼ばない
+    steps,
     // 描画の直前に呼ぶ
     update(camera = null) {
       tick++;

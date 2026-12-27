@@ -39,6 +39,24 @@ test('同じ材質の物を1つにまとめ、描く範囲は変わらない', (
   assert.equal(root.children.length, 4);
 });
 
+test('deferred では、進めるまでまとめず、途中で変化した物を今の位置で扱う', () => {
+  const { root, meshes } = setup(250);
+  const batches = createLiveBatches({ root, deferred: true });
+  assert.deepEqual(batches.stats(), { batches: 0, sources: 0 });
+  const steps = batches.steps();
+  steps.next();
+  meshes[0].visible = false;
+  meshes[1].position.y = 5;
+  let count = 1;
+  while (!steps.next().done) count++;
+  assert.ok(count > 10, String(count));
+  const before = batches.stats();
+  assert.equal(before.sources, 249);
+  assert.equal(union(drawnBounds(root)).max.y, 5.5);
+  batches.update();
+  assert.deepEqual(batches.stats(), before);
+});
+
 for (const [name, change] of Object.entries({
   移動: (mesh) => mesh.position.setY(3),
   回転: (mesh) => { mesh.rotation.z = 1; },

@@ -103,10 +103,12 @@ export function createRoomWarmup({ renderer, scene, camera, rooms, currentId, ne
     while (jobs.length) {
       showing(id, preview, () => {
         const count = renderer.info.programs.length;
-        while (jobs.length && renderer.info.programs.length < count + COMPILE_PROGRAMS) {
+        // 準備済みの物が続くと何度も調べることになるため、時間でも区切る
+        const end = performance.now() + STEP_MS;
+        do {
           const { object, toTexture } = jobs.shift();
           compileSample(renderer, scene, camera, object, { toTexture });
-        }
+        } while (jobs.length && renderer.info.programs.length < count + COMPILE_PROGRAMS && performance.now() < end);
       });
       do yield;
       while (!allReady());

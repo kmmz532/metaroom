@@ -343,18 +343,20 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
 
   // 展示が多く、同じ材質の小さな部品が数千個になるため、動いていない物をまとめて描く
   let batches = null;
+  function* build() {
+    const made = createLiveBatches({ root: group, exclude: cameraCutaways.flatMap(({ object, lower }) => [object, lower]), deferred: true });
+    yield* made.steps();
+    batches = made;
+  }
   hooks.filter('render:frame', (draw, view) => () => {
-    if (group.visible) {
-      batches ??= createLiveBatches({ root: group, exclude: cameraCutaways.flatMap(({ object, lower }) => [object, lower]) });
-      batches.update(view);
-    }
+    if (group.visible) batches?.update(view);
     return draw();
   });
 
   host.registries.register('room', AI_TEST_ROOM, {
     // AIルームは身体同士が柔らかく押し合う
     avatarCollision: 'soft',
-    group, bounds: AI_TEST_BOUNDS,
+    group, build, bounds: AI_TEST_BOUNDS,
     cameraCutaway: { parts: cameraCutaways },
     colliders: () => colliders, supports: () => colliders,
     ceilingAt: pos => {
