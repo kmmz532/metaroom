@@ -1130,7 +1130,7 @@ class Lamp extends EntityObject {
 
 class LampView extends ObjectView {
   constructor(lamp) { super(lamp); this.add(this.light = new THREE.PointLight()); }
-  update() { this.light.visible = this.object.state.on; }
+  update() { this.light.intensity = this.object.state.on ? 6 : 0; }
 }
 
 // setup(context) の中
@@ -1148,6 +1148,7 @@ context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(
 - `state`・`position`・`parent` など、本体が使う名前は、操作・メソッド・欄の名前に使用できない。置く時点でエラーになる。
 - 継承した `state` と `actions` は親の分と合わさる。複数の種類の物に付ける動作は[部品](#部品を付ける)にする。
 - 音などの一時的な表示は、状態に回数を持たせ、`update()` で変化を検出して出す。音は `this.playSound('audio/success')` で鳴らす。
+- 明かりを消す場合は、`light.visible` ではなく `light.intensity` を0にする。光源の数が変わると、表示が一時的に止まる。
 - ほかの物は `this.world` から取得する。使用できるのは `time`・`random()`・`secretRandom()`・`players`・`player(id)`・`object(id)`・`objects`・`components(部品)`・`spawn()`・`remove()`・`clone()` とする。`this.world.object(id)` は指定した物、`this.world.objects` は全部の物の配列、`this.world.components(Holdable)` は指定した[部品](#部品を付ける)の配列を返す。例：鉢の数は `this.world.objects.filter((object) => object instanceof Pot).length`。
 
 | 名前 | 内容 |

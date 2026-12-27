@@ -22,7 +22,7 @@ function pluginCafe() {
     }
     update() {
       const { on } = this.object.state;
-      this.light.visible = on;
+      this.light.intensity = on ? 6 : 0;
       this.shade.material.emissiveIntensity = on ? 1 : 0;
     }
   }

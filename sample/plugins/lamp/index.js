@@ -49,7 +49,7 @@ export class LampView extends ObjectView {
 
   update() {
     const { on } = this.object.state;
-    this.light.visible = on;
+    this.light.intensity = on ? 6 : 0;
     this.shadeMaterial.emissiveIntensity = on ? 1 : 0;
   }
 }

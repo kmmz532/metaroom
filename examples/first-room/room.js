@@ -17,7 +17,7 @@ function pluginRoom() {
     update() {
       const { on } = this.object.state;
       this.bulb.material.color.set(on ? 0xffe9b0 : 0x555555);
-      this.light.visible = on;
+      this.light.intensity = on ? 6 : 0;
       if (this.on !== undefined && this.on !== on) this.playSound('audio/switch');
       this.on = on;
     }
@@ -84,7 +84,7 @@ function pluginRoom() {
 
       // 窓の外
       context.render.scene.add(context.plugin('daylight').createSky({ radius: 110 }));
-      objects.addFloor({ size: [80, 80], position: [0, -0.1, 0], surface: 'grass' });
+      objects.addFloor({ size: [80, 80], position: [0, -0.1, 0], surface: 'earth' });
     }
   };
 }

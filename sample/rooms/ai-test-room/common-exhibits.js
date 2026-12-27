@@ -98,7 +98,7 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
   const lampTarget = { x: x + diaryX, z: z + diaryZ - 1.05 };
   const applyLamp = on => {
     readingLampOn = on;
-    readingLight.visible = on;
+    readingLight.intensity = on ? 1.8 : 0;
     lampShade.emissiveIntensity = on ? 0.65 : 0;
   };
   shared?.bind('reading-lamp', state => applyLamp(state.on));

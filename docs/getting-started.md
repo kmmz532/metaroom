@@ -115,7 +115,7 @@ function pluginRoom() {
     update() {
       const { on } = this.object.state;
       this.bulb.material.color.set(on ? 0xffe9b0 : 0x555555);
-      this.light.visible = on;
+      this.light.intensity = on ? 6 : 0;
       if (this.on !== undefined && this.on !== on) this.playSound('audio/switch');
       this.on = on;
     }
@@ -129,6 +129,8 @@ function pluginRoom() {
       const lamp = new Lamp();
       entities.place('lamp', lamp, { position: [2, 0.85, -1], view: new LampView(lamp), label: '明かり' });
 ```
+
+明かりは、強さ（`intensity`）を0にして消す。`visible` で消すと、切り替えの際に表示が一時的に止まる。
 
 再読み込みして、テーブルに近づく。「切り替える 明かり」と表示されたら、`E` キーを押す。音が鳴って明かりが切り替わる。
 
@@ -208,7 +210,7 @@ function pluginRoom() {
 ```js
       // 窓の外
       context.render.scene.add(context.plugin('daylight').createSky({ radius: 110 }));
-      objects.addFloor({ size: [80, 80], position: [0, -0.1, 0], surface: 'grass' });
+      objects.addFloor({ size: [80, 80], position: [0, -0.1, 0], surface: 'earth' });
 ```
 
 再読み込みして奥の部屋へ進むと、窓から空と地面が見える。空の色は、端末の時刻に合わせて変わる。時刻を固定する方法は[daylightプラグイン](plugin-api.md#daylight-プラグイン)に示す。

@@ -4,6 +4,8 @@ import * as THREE from 'three';
 // 物を囲む箱どうしの接触をたどり、最も大きいまとまり（床・壁とつながった物）に届かないものを報告する。
 // 意図して浮かせる物は userData.floating = true とし、その中も含めて除く。
 const TOUCH = 0.03; // この距離までは触れているとみなす（m）
+const FLOOR_SIZE = 2; // 幅と奥行きがこれ以上のまとまりは、床のある部屋や台とみなす（m）
+const FLOOR_GAP = 0.5; // 床のあるまとまりは、下の面からこの高さまでは浮いているとしない（m）
 const MIN_SIZE = 0.05; // これより小さい物は報告しない（m）
 
 export function findFloating(scene, { skip } = {}) {
@@ -46,7 +48,11 @@ export function findFloating(scene, { skip } = {}) {
   const size = new THREE.Vector3();
   const measured = [...parts.values()].map(({ box, what }) => ({ box, what, size: box.getSize(size).length() }))
     .sort((a, b) => b.size - a.size);
-  return measured.slice(1).filter((part) => part.size >= MIN_SIZE).map(({ box, what, size: length }) => ({
+  // 地面より少し高い床は、下に面があれば浮いていない
+  const onGround = ({ box, what }) => box.max.x - box.min.x >= FLOOR_SIZE && box.max.z - box.min.z >= FLOOR_SIZE &&
+    items.some(({ object, box: below }) => below.max.y <= box.min.y && below.max.y >= box.min.y - FLOOR_GAP &&
+      below.min.x < box.max.x && below.max.x > box.min.x && below.min.z < box.max.z && below.max.z > box.min.z && !what.includes(object));
+  return measured.slice(1).filter((part) => part.size >= MIN_SIZE && !onGround(part)).map(({ box, what, size: length }) => ({
     kind: 'float', at: box.getCenter(size).toArray().map((v) => +v.toFixed(3)), size: +length.toFixed(3),
     what: what.slice(0, 3).map(({ name, geometry, material }) =>
       `${name || geometry.type.replace('Geometry', '')}#${[material].flat()[0].color?.getHexString?.() ?? ''}`)
