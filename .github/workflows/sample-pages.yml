@@ -126,6 +126,8 @@ jobs:
         include:
           - check: startup
             args: dist-sample
+          - check: offline
+            args: dist-sample
           - check: overlaps
             args: dist-sample
           - check: seats

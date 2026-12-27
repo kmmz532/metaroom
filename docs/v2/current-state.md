@@ -11,7 +11,7 @@
 | 空間・移動 | `src/player/{character,movement,spatial,sitting}.js` と移行後の `src/physics/{collision,collider-query}.js`：歩行・衝突・階段・着席・Surface Query・線分問い合わせ、人とAIで共有するCharacter | 共通の論理Collider/Transform正本、異なる形状・床・到達性の適合試験、物理方式の比較実測 |
 | 操作 | `src/interaction/{actions,geometry,interaction-reach}.js` と `src/player/player-interaction.js`：代表点・明示Shape・距離・自動接近、各種操作登録。移行後は基本遮蔽を候補・接近・実行で確認 | 全対象共通の操作面、形状の所有関係、経路・寿命・Authority再検証は未完成。Shapeは一部対象に導入済み |
 | 遷移 | `src/plugins/portal/`（`destinationRef`でDestination解決、失敗時は留まって理由通知）、`sample/navigation.js`（場所メニュー/再スポーン）、sample-worldのゲート到着登録 | 準備/確定/取消の共通化は場所メニュー側のみ。直接World間Handoff/Federationは別課題 |
-| 状態・同期 | 共有する物の標準は `context.entities`（`src/world/entity/`、[プラグインAPI](../plugin-api.md#共有する物)）。標準プラグインは移行済みで、AIテストルームの一部のゲームと、継続して送る計算結果は個別に送受信する（[移行範囲](state-migration.md)）。`context.shared` と共有のロックは削除済み。ゲーム（night-hotel、which-shoji）はホストが進行を計算し、`SharedGame`（`EntityObject` の派生）で進行と操作を共有する。途中での追加・削除・複製と、物のまとまりに対応する。参加者に見せない状態は `secret` と `reveal` で扱う。`WorldRuntime` は廃止した | 再接続時の扱いは未対応。Host本人に対する秘匿は、P2Pの方式では実現できない（[適用範囲](../world-runtime.md#参加者との共有)） |
+| 状態・同期 | 共有する物の標準は `context.entities`（`src/world/entity/`、[プラグインAPI](../plugin-api.md#共有する物)）。標準プラグインとサンプルのゲームは移行済みで、継続して送る計算結果と、その瞬間だけの出来事は個別に送受信する（[移行範囲](state-migration.md)）。`context.shared` と共有のロックは削除済み。ゲーム（night-hotel、which-shoji）はホストが進行を計算し、`SharedGame`（`EntityObject` の派生）で進行と操作を共有する。途中での追加・削除・複製と、物のまとまりに対応する。参加者に見せない状態は `secret` と `reveal` で扱う。`WorldRuntime` は廃止した | 再接続時の扱いは未対応。Host本人に対する秘匿は、P2Pの方式では実現できない（[適用範囲](../world-runtime.md#参加者との共有)） |
 | 保存 | `src/prefs.js`、既存機能ごとの保存、ゲームSnapshot、`world-snapshot.js` schema v4（`entities.save()` の内容） | 基準WorldのIndexedDB Save/Export/Importは、増減する物とまとまりを含めHeadless Chromeで合格。実機は未検証 |
 | P2P | `@metaroom/p2p` とmultiplayer Plugin：接続・参加者・アバター・共有する物の通信路 | 単一Hostでのv2 WorldAction適合、状態の復元、Host終了方針、通信劣化時の比較実測が必要。Remote Runtime、Sub-Hostは未実装 |
 | Avatar | `src/avatar/`：複数形式ロード、Pose/表情、デフォルトAvatar、個別共有 | Format Providerと論理Avatar/Colliderの境界、入力上限・Placeholder・共通異常処理の整理。全形式の完全互換は未確立 |
@@ -28,6 +28,6 @@
 - PWA文字黒化の根本原因の再現と解消はAndroid/iOS実機で未確認。描画再転送の補修を原因確定とみなさない。
 - 既存のP2Pやブラウザー試験の記録は存在するが、この基準時点の全操作・実機・ネットワーク障害を網羅した試験ではない。
 - 起動・描画・生成等の過去計測はあるが、v2基準Worldの比較値、メモリ上限、通信予算、制作時トークン・手戻りの統一測定はない。
-- [MVP](mvp.md) のシナリオはまだ合格判定していない。実装を再利用することと、受入条件を満たしていることは別。
+- [MVP](mvp.md#総合判定2026-12-27) のシナリオは、2026-12-27にChromeの自動検査の範囲で合格と判定した。
 
 次の実行可能な作業は [task.md](task.md) の優先キューに置く。日々の変更履歴を表に追加せず、境界または判定が変わったときだけ更新する。

@@ -85,6 +85,7 @@
     "sample:build": "vite build --config sample/vite.config.js && vite build experiments/v2-baseline --base=./ --outDir ../../dist-sample/test --emptyOutDir && vite build --config vite.bundle.config.js --outDir dist-sample && vite build --config vite.bundle-core.config.js --outDir dist-sample && vite build --config vite.default-avatars.config.js --outDir dist-sample && node scripts/copy-versioned-bundle.mjs dist-sample && node scripts/check-bundle-css.mjs dist-sample",
     "sample:seats": "node scripts/check-seats.mjs",
     "sample:recovery": "node scripts/check-recovery.mjs",
+    "sample:offline": "node scripts/check-offline.mjs",
     "sample:startup": "node scripts/check-startup.mjs",
     "share:check": "node scripts/check-group-share.mjs",
     "sample:vr": "node scripts/check-vr.mjs",

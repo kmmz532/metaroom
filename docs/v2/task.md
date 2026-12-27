@@ -38,16 +38,13 @@
 - [x] V2-08 単一Hostの共有
 - [ ] V2-09 PluginとAPIの公開契約（残り: 判断）
 - [x] V2-10 制作者向けの配布
-- [ ] V2-11 MVPの総合判定（ほかの完了後）
-- [ ] V2-12 描画とXR（残り: 手元）
+- [x] V2-11 MVPの総合判定
+- [x] V2-12 描画とXR
 - [x] V2-13 共有する物の標準
 
 ### 次に進める作業
 
-手元で進められるものを、優先する順に示す。
-
-1. V2-12 Occlusion Cullingと部分更新の評価
-2. V2-11 MVPの総合判定
+MVPの範囲で手元に残る作業はない。V2-09の判断を除き、[MVPの後の計画](#mvpの後の計画)へ進む。
 
 実機で確認する場合は [手順](../device-check.md) に従う。
 
@@ -128,15 +125,14 @@ A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)。
 - [x] 版番号で固定できるscript版の配信
 - [x] 公開文書だけを用いた、小さいモデルによる新規制作の試験と再試験（A9、[結果](baseline.md#小さいモデルによる試験)）
 
-### V2-11 MVPの総合判定
+### V2-11 MVPの総合判定（完了）
 
 未確認を明示し、重大な問題を解決するまで完了にしない。
 
-- [ ] A1–A11の証拠
-- [ ] 実機・実通信・制作者試験
-- [ ] 基準値の確定
+- [x] A1–A11の証拠と判定（[mvp.md](mvp.md#総合判定2026-12-27)）
+- [x] 起動・描画・Context喪失時のメモリの合格値の確定（[baseline.md](baseline.md#性能の合格値)）
 
-### V2-12 描画とXR
+### V2-12 描画とXR（完了）
 
 [Rendering](rendering.md)。
 
@@ -144,7 +140,7 @@ A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)。
 - [x] 毎フレームのHookの `active` 宣言とCIでの宣言漏れ検出
 - [x] XR・撮影・Context復帰の回帰試験（`npm run sample:recovery`）
 - [x] VRの中でのメニュー・ダイアログ・持ち物・表示面の操作と、模擬の機器による検査（`npm run sample:vr`）
-- [ ] **手元** Occlusion Cullingと部分更新の評価
+- [x] Occlusion Cullingと部分更新の評価（採用しない、[計測](baseline.md#遮蔽カリングと部分更新の評価v2-12)）
 
 ### V2-13 共有する物の標準（完了）
 

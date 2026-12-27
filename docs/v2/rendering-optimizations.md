@@ -307,7 +307,7 @@ SampleのPortal実装も確認した。sample/plugins/portal-gate/index.js は�
 | 候補 | 期待できる効果 | コスト・リスク | 優先度 |
 | --- | --- | --- | --- |
 | Mesh LOD | 遠距離の頂点・Material負荷を減らす | LOD用Assetの用意、切替時の見た目、メモリ増加 | 高・対象Assetを選定 |
-| Occlusion Culling | 室内・壁の裏の描画を減らす | 判定コスト、誤カリング、動的扉・鏡・透明物の扱い | 中・Room構造を活用できるか調査 |
+| Occlusion Culling | 室内・壁の裏の描画を減らす | 判定コスト、誤カリング、動的扉・鏡・透明物の扱い | 採用しない（[計測](baseline.md#遮蔽カリングと部分更新の評価v2-12)） |
 | KTX2 / Basis | Texture転送量・GPUメモリを削減 | Transcoder、端末差、圧縮品質、ロード時CPU | 高・実機比較 |
 | Draco / Meshopt | モデル転送量を削減 | 展開CPU時間、初回表示遅延、Decoder配信 | 中・モデルサイズを測定 |
 | Worker / WASM | Geometry生成・データ変換等のMain Thread負荷を分離 | データ転送、複製、同期、デバッグ複雑化 | ボトルネック確認後 |
@@ -315,7 +315,7 @@ SampleのPortal実装も確認した。sample/plugins/portal-gate/index.js は�
 | Light Baking | 静的空間のLighting負荷を減らす | 動的ライト・影・時間帯・色変更との整合 | 静的Roomで実験 |
 | 汎用Asset Streaming | メモリ上限を守りながら大規模Worldを扱う | 所有Scope、Dispose、再入場、競合、キャッシュ | v2設計と合わせて検討 |
 | Hi-Z / GPU Occlusion | 多数Objectの遮蔽判定をGPU側でまとめる | GPU/Driver差、同期stall、実装難度 | 低・CPU方式の後 |
-| 部分画面再描画 | 画面の一部だけ更新できる可能性 | 3D投影・影・反射・透明・Post Processingで無効化条件が複雑 | 低・用途限定の実験のみ |
+| 部分画面再描画 | 画面の一部だけ更新できる可能性 | 3D投影・影・反射・透明・Post Processingで無効化条件が複雑 | 採用しない（同上） |
 
 ## 5. 導入判断のルール
 

@@ -46,21 +46,27 @@ Local proofは先に完成させるが、MVPをLocalだけで打ち切るかど�
 | A10 信頼境界 | 許可されない操作、存在しないIDや未知Version、巨大/不正な入力、取得失敗に検証・上限・エラー経路がある。初期MVPは信頼できるローカルPluginに限定し、未知の外部コードを自動実行しない。 |
 | A11 通知・運用復帰 | 共通の失敗通知は中立的で、翻訳や表示文を状態判定に使わない。利用者が操作を再実行・終了・復旧できる。重要通知と操作は入力方式や色・音だけに依存しない。複数タブ/旧Build・オフライン・Storage書込失敗で既存保存を破損せず、音声や入力が残留しない。 |
 
-## 証拠の棚卸し（2026-12-24時点）
+## 総合判定（2026-12-27）
 
-| ID | 証拠 | 未証拠・次に埋めるもの |
+**A1〜A11は、Chromeの自動検査の範囲で合格とする。** 実機と、人による制作者試験は、[方針](task.md)により完了条件に含めない。進行不能、データの損失、入力の固着、共有状態の不整合は、既知のものがない。性能の合格値は[baseline.md](baseline.md#性能の合格値)に示す。
+
+「確認していないこと」は、合格の範囲に含まない。
+
+## 証拠
+
+| ID | 証拠 | 確認していないこと |
 | --- | --- | --- |
-| A1 | 基準World階段・座席のNode・Headless Chrome検証、カジノVIPソファ到達シミュレーション | カジノ椅子は利用者確認待ち |
+| A1 | 基準World階段・座席のNode・Headless Chrome検証、カジノVIPソファ到達シミュレーション。全部屋の椅子の着席をChromeで検査（`npm run sample:seats`、CIでは3部屋） | — |
 | A2 | 操作候補・遮蔽・自動接近、近づける距離の外へ動いた対象と登録が解除された対象への接近中止のNode・Headless Chrome検証 | 実機での操作 |
-| A3 | Destination契約と基準World Portal/メニュー・Sampleメニュー接続、Nodeテスト。基準Worldの到着一致・連打と、移動失敗時の通知・その場での操作継続・再試行はHeadless Chromeで確認。準備中の取消はNodeテストで確認 | Sample実ブラウザでの遷移 |
-| A4 | `context.entities` と基準扉・Sample共有装置、表示なし検証、表示破棄・再構築と操作登録の失効テスト | 既存Stateの置換範囲・移行費用 |
+| A3 | Destination契約と基準World Portal/メニュー・Sampleメニュー接続、Nodeテスト。基準Worldの到着一致・連打と、移動失敗時の通知・その場での操作継続・再試行はHeadless Chromeで確認。準備中の取消はNodeテストで確認。Sampleの全部屋への移動はCIのChromeで確認 | — |
+| A4 | `context.entities` と基準扉・Sample共有装置、表示なし検証、表示破棄・再構築と操作登録の失効テスト。サンプルの既存機能の移行と費用は[移行の記録](state-migration.md) | — |
 | A5 | Snapshot保存/Export/Importと競合拒否（V2-06完了）。複数タブの古い版による上書き拒否・破損データの保持・書込失敗時の保持と再試行・増減する物とまとまりの復元はHeadless Chromeで確認 | 実機での保存 |
-| A6 | 途中参加・離脱・再参加のNode検証。実P2PのChrome 4画面で同時操作・途中参加・退出、2画面で退出後と再読込後の再参加・回線切断からの自動復帰・Host終了後の保存からの再開を確認。Sampleの共有装置も実P2Pの2〜3画面で確認 | 現行の実装での実機2台の確認 |
-| A7 | Canvasテクスチャ復帰（可視優先・予算内再アップロード）のNodeテスト。Context Lossからの文字・入力の復帰はHeadless Chromeで確認 | 実機でのバックグラウンド復帰・画面ロック |
+| A6 | 途中参加・離脱・再参加のNode検証。実P2PのChrome 4画面で同時操作・途中参加・退出、2画面で退出後と再読込後の再参加・回線切断からの自動復帰・Host終了後の保存からの再開を確認。Sampleの共有装置も実P2Pの2〜3画面で確認。5・8・12画面での一致、満員時の通知も確認（`npm run share:check`、CIでは8画面） | 現行の実装での実機2台の確認 |
+| A7 | Canvasテクスチャ復帰（可視優先・予算内再アップロード）のNodeテスト。Context Lossからの文字・入力の復帰と、くり返してもメモリが増えないことはHeadless Chromeで確認（`npm run sample:recovery`、CIで実行） | 実機でのバックグラウンド復帰・画面ロック |
 | A8 | Manifest適合検査・登録時拒否・diagnostics。setup失敗時・停止時の登録解除はNodeテストで確認（`test/plugins.test.mjs`、`test/plugin-group.test.mjs`）。標準Pluginの登録と停止を繰り返し、GPU資源・シーンの物・画面の要素・イベント・タイマーが増えないことをChromeで確認（`npm run plugins:verify`、CIで実行） | Sample固有のPluginの資源の解放。アバターを読み込んだ状態での解放 |
-| A9 | 2026-12-24の制作者試験（[baseline.md](baseline.md#制作者試験a9)）。修正後の再試験では、npm版・script版とも別Worldを完成（npm版は本体のソースを参照していない）。どちらもAIによる試験 | 実際の制作者による試験、固定した最小Room/Pluginの継続確認 |
+| A9 | 2026-12-24の制作者試験（[baseline.md](baseline.md#制作者試験a9)）。修正後の再試験では、npm版・script版とも別Worldを完成（npm版は本体のソースを参照していない）。どちらもAIによる試験。2026-12-27に、小さいモデルでも公開文書だけで完成した。最小のRoom/Plugin（`examples/minimal-world`、`examples/first-room`）はNodeテストで継続して確認 | 実際の制作者による試験 |
 | A10 | WorldAction検証・拒否code・サイズ上限、非メンバー拒否。共有する物への不正な操作・状態・親子関係と大量の入力は、規則と画面を止めないことをNodeテストで確認（`test/entity-hostile.test.mjs`）。壊れたアバター・不正な案内・標準アバターの取得失敗でも仮の姿のまま続くことも確認（`test/avatar-exchange-hostile.test.mjs`）。部屋の素材・音声の取得失敗（404・応答なし・壊れた内容）と部屋の組み立ての例外でも、部屋の移動・操作・ほかの音が続くことを実ブラウザーで確認（`scripts/verify-script-tag-browser.mjs`） | 実機の回線断での確認 |
-| A11 | Host離脱通知、遷移失敗時の現状維持 | 通知の入力方式非依存、オフライン・旧Build |
+| A11 | Host離脱通知、遷移失敗時の現状維持。共通の通知は文字で示し、読み上げにも伝える（`test/toast.test.mjs`）。通信のない状態での起動と移動、公開の入れ替えで未取得のファイルが消えた後の移動と歩行をChromeで確認（`npm run sample:offline`、CIで実行）。複数タブの上書き拒否と書込失敗はA5、入力の残留はA7に示す | 読み上げソフトでの聞こえ方 |
 
 2026-12-24に基準Worldを現在のmainで再実行し、Nodeテスト20件合格と計測を[baseline.md](baseline.md)に記録した。表の「実機」の項目は未確認の記録であり、完了条件ではない。
 
