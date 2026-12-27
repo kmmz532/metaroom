@@ -495,7 +495,11 @@ export function createResonanceNodes(THREE, options = {}) {
     undoNote,
     toggleAutoEcho() {
       autoEcho = !autoEcho;
-      if (!autoEcho) restartEcho();
+      // Switching modes must not silently restart a completed melody.
+      if (!autoEcho) {
+        restartEcho();
+        echoRemaining = 0;
+      }
       return autoEcho;
     },
     isAutoEcho: () => autoEcho,
