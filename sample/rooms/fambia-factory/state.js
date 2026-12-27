@@ -182,7 +182,7 @@ export function collectPlate(state) { return collectMachineOutputs(state, 'press
 export function tickFactoryMachines(state, dt) {
   const completed = { ingotReady: false, plateReady: false };
   if (!Number.isFinite(dt) || dt <= 0) return completed;
-  for (const [machineId, machine] of Object.entries(state.machines)) {
+  for (const machine of Object.values(state.machines)) {
     if (machine.remaining <= 0 || !machine.currentRecipe) continue;
     machine.remaining = Math.max(0, machine.remaining - dt);
     if (machine.remaining > 0) continue;
@@ -210,8 +210,8 @@ export function tickFactoryMachines(state, dt) {
       continue;
     }
     for (const [item, amount] of outputTotals) machine.outputs[item] = (machine.outputs[item] ?? 0) + amount;
-    if (machineId === 'furnace') completed.ingotReady = true;
-    if (machineId === 'press') completed.plateReady = true;
+    if ([...outputTotals.keys()].some(item => item === 'ingot' || item.endsWith('-ingot'))) completed.ingotReady = true;
+    if ([...outputTotals.keys()].some(item => item === 'plate' || item.endsWith('-plate'))) completed.plateReady = true;
   }
   return completed;
 }
