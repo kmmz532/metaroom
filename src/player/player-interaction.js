@@ -253,6 +253,8 @@ export function createPlayerInteraction(
     ...finder,
     inspect,
     distanceTo,
+    // 操作する位置までの間に、遮る物がないか
+    hasClearReach: (action) => reachQuery.hasClearReach(action),
     run: (...args) => disposed ? null : run(...args),
     cancelApproach() { approaching = null; },
     isApproaching: () => approaching !== null,

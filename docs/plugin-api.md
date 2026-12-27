@@ -1091,6 +1091,46 @@ context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(
 
 ルームへの参加・退出の際、参加者が持っている物は手を離れる。物は、全員の画面で同じ `id` と同じ `class` で置く。
 
+### 見た目の部品を押す
+
+番号盤・レバー・配電盤のように、1つの物の決まった場所を操作する場合は、`ObjectView` の `button(部品, 操作名, 値)` で部品と操作を結び付ける。画面に重ねる入力画面を作る必要はない。
+
+```js
+class Keypad extends EntityObject {
+  static state = { input: '', open: false };
+  static actions = {
+    press: { label: '押す', accepts: (n) => Number.isInteger(n) && n >= 0 && n <= 9 },
+    clear: { label: '消す' }
+  };
+  press(_player, n) {
+    if (this.state.open) return;
+    this.state.input = (this.state.input + n).slice(-3);
+    if (this.state.input === '427') this.state.open = true;
+  }
+  clear() { this.state.input = ''; }
+}
+
+class KeypadView extends ObjectView {
+  constructor(keypad) {
+    super(keypad);
+    for (let n = 1; n <= 9; n++) {
+      const key = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), new THREE.MeshStandardMaterial({ color: 0xd8d8d0 }));
+      key.position.set(((n - 1) % 3) * 0.1 - 0.1, 0.1 - Math.floor((n - 1) / 3) * 0.1, 0);
+      this.add(key);
+      this.button(key, 'press', n, { label: String(n) });
+    }
+  }
+}
+```
+
+- 狙った部品は明るく表示し、クリック・タップ・VRの光線・操作 `interact`（キー）で押せる。押した結果は、ほかの操作と同じく全員で共有される。
+- 値を渡さない操作は `button(部品, 操作名)` とする。値には、押した時に値を返す関数も指定できる。
+- 部品には、メッシュを入れた `Group` も指定できる。小さい部品には、`material.visible = false` の大きめのメッシュを重ね、押せる範囲を広げる。
+- 届く距離は、操作の `reach` とする。体から部品までの距離と、体から物の位置までの距離の両方で判定するため、大きい盤では `reach` を広げる。`when` が `false` の間は押せない。
+- 閉じた蓋など、同じ物の別の部分や、当たり判定のある壁が手前にある部品は押せない。
+- `accepts` のある操作は値が必要なため、近くの操作としては案内されない。`button` か `perform` で値を渡す。
+- 押し込む・倒れるなどの動きは、`update()` で状態から決める。
+
 ### 状態で変わる当たり判定
 
 `static collider` に、状態から当たり判定を決める関数を書く。閉じている間だけ通れない扉は、次のとおりとする。操作の中で当たり判定を変更する必要はなく、途中から参加した画面でも状態と一致する。

@@ -315,7 +315,7 @@ export function createMetaroom({
   const creator = createCreatorApi({ scene, hooks, registries: host.registries, invalidate });
   // 参加者全員で共有する物（world/entity/）
   const entities = createEntityService({
-    hooks, registries: host.registries, scene, t, invalidate, notify: showToast, player: () => services.player
+    hooks, registries: host.registries, scene, camera: () => camera, t, invalidate, notify: showToast, player: () => services.player
   });
   Object.assign(services, {
     ...creator,

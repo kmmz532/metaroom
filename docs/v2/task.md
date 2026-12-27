@@ -114,6 +114,7 @@ A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)。
 - [x] 配布時の署名・Version選択・更新UIの要否（現時点では作らない。実行中に外部のPluginを導入する機能がなく、版番号付きURLと固定コミットで版を選択できるため。導入画面を作る際に再検討する）
 - [x] 共有する物（`EntityObject`・`Component`）の、将来の変更に対する欠陥の修正（保存の対応を名前にする、状態から決める当たり判定、本体の名前の衝突の検出、規則から内部を参照できない `this.world`）
 - [x] 共有する物の入口（`EntityObject`・`Component`・`ObjectView`）の `stable` 化
+- [ ] `stable` のAPIへのJSDocの追加と、型定義（`.d.ts`）の生成。[見た目の部品を直接押す操作](../plugin-api.md#見た目の部品を押す)・質感・入門文書の後に行う
 - [ ] **判断** 脱出ゲーム（station-meta）での利用実績を材料にした、そのほかの `experimental` の入口を `stable` にする範囲
 
 ### V2-10 制作者向けの配布（完了）

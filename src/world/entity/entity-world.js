@@ -555,6 +555,15 @@ export class EntityWorld {
         if (!spec.accepts && spec.when?.(part, player) !== false) yield { id, object, part, name, spec };
     }
   }
+  // 物の操作 { part, spec }。なければ undefined
+  actionOf(id, name) {
+    return this.#records.get(id)?.actions.get(name);
+  }
+  // この参加者が今その操作を使えるか（when の条件）
+  offers(playerId, id, name) {
+    const player = this.#players.get(playerId), entry = this.actionOf(id, name);
+    return Boolean(player && entry && entry.spec.when?.(entry.part, player) !== false);
+  }
   // ルールを動かす。途中で失敗したら、触れた物を動かす前へ戻す
   #run(rule, actor = '') {
     const random = Math.random;

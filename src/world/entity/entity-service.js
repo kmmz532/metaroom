@@ -5,6 +5,7 @@ import { pointOf } from '../point.js';
 import { DEFAULT_REACH, EntityWorld, followPosition, isPlain, TICK, toLocal, toWorld } from './entity-world.js';
 import { EntityClient, EntityHost } from './entity-session.js';
 import { Motion } from './motion.js';
+import { createViewButtons } from './view-buttons.js';
 
 const LOCAL = 'local';
 const MAX_STEPS = 33;
@@ -14,7 +15,7 @@ function checkOptions(api, unknown) {
   if (names.length) throw new Error(`${api}: 知らない項目 ${names.join('・')} があります`);
 }
 
-export function createEntityService({ hooks, registries, scene, player: getPlayer, t = (key) => key, notify = () => {}, invalidate = () => {} }) {
+export function createEntityService({ hooks, registries, scene, camera = () => null, player: getPlayer, t = (key) => key, notify = () => {}, invalidate = () => {} }) {
   const world = new EntityWorld({ seed: Math.trunc(Math.random() * 0xffffffff) });
   const placed = new Map(); // id → { object, view, motion, label, prompts, dirty }
   const types = new Map(); // 種類 → define の指定
@@ -142,6 +143,8 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     const entry = { object, view, mount: null, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
       offCollider: null, held: null, // 自分の手にある間の表示位置
       seen: onChange && type === undefined ? stateText(object) : null };
+    for (const { action } of view?.buttons?.values() ?? [])
+      if (!world.actionOf(id, action)) throw new Error(`entities.place('${id}'): button の操作 ${action} が static actions にありません`);
     const targetParent = parentFor(object, parent);
     const roomGroup = object.room === null ? null : roomRegistry()?.get(object.room)?.group;
     let viewParent = targetParent;
@@ -185,6 +188,7 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     };
     attempt(() => entry.offCollider?.());
     attempt(() => entry.mount?.removeFromParent());
+    attempt(() => entry.view && buttons.forget(entry.view));
     attempt(() => entry.view?.removeFromParent());
     attempt(() => entry.view?.dispose());
     attempt(invalidate);
@@ -322,6 +326,40 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
       entry.dirty = motion.moving;
     }
   }, { active: needsFrame });
+
+  // 見た目の部品を直接押す操作
+  const entryOf = (view) => placed.get(view.object.id);
+  const pressButton = ({ object }, { action, value }) => perform(object, action, typeof value === 'function' ? value() : value);
+  const buttons = createViewButtons({
+    hooks, camera, invalidate,
+    *views() {
+      for (const { view, object } of placed.values())
+        if (view?.buttons?.size && roomMatches(object)) yield view;
+    },
+    reachOf(view, { action }) {
+      const { id } = view.object;
+      return entryOf(view)?.view === view && world.offers(selfId, id, action) ? world.actionOf(id, action).spec.reach ?? DEFAULT_REACH : null;
+    },
+    clear: (view, point) => getPlayer()?.interaction?.hasClearReach?.({ target: point, worldObject: view.object }) ?? true,
+    press: pressButton,
+    tooFar: () => refused('object.too-far')
+  });
+  // 狙っている部品は、操作 interact（キー・ゲームパッド）でも押せる
+  registries.register('interactable', 'entity-buttons', {
+    stage: 'first',
+    action() {
+      const { hovered } = buttons;
+      if (!hovered) return null;
+      const { view, button, point } = hovered;
+      const { part, spec } = world.actionOf(view.object.id, button.action);
+      const label = button.label || entryOf(view)?.label;
+      return {
+        group: 'button', key: `${view.object.id} ${button.action} ${label}`, worldObject: view.object, target: point,
+        verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? button.action), name: label ? t(label) : '',
+        reach: spec.reach ?? DEFAULT_REACH, approach: false, run: () => pressButton(view, button)
+      };
+    }
+  });
 
   registries.register('interactable', 'entities', {
     action() {
