@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // 物の見た目。this.object の状態を読んで描くだけで、状態は変えられない。
-//   update(dt): 物の状態か位置が変わったフレームで呼ばれる
+//   update(dt): 物の状態か位置が変わったフレームで呼ばれる。前回の update で状態を読んだ、ほかの物が変わったときも呼ばれる
 //   animating(): 状態が変わらなくても毎フレーム update が必要な間、true を返す
 //   playSound(sound): この物の位置で音を鳴らす。update で状態の変化を見つけたときに呼ぶ
 //   button(part, action, value, { label, sound }): 部品（this の中のメッシュかグループ）を直接押せるようにする
@@ -35,7 +35,7 @@ export class ObjectView extends THREE.Group {
   }
   // sound: 音の名前か URL。置く前と、audio プラグインがない場合は鳴らない
   playSound(sound) { this.soundOutput?.(sound); }
-  /** 状態か位置が変わったとき、または animating() が true の間は毎フレーム呼ばれる */
+  /** 状態か位置が変わったとき、前回の update で読んだほかの物が変わったとき、または animating() が true の間は毎フレーム呼ばれる */
   update() {}
   /** 動き続ける見た目では、動いている間 true を返す */
   animating() { return false; }

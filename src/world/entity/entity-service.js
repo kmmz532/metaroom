@@ -151,6 +151,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
   // 物の表示を始める。取り除く関数を返す
   function show(id, object, { view = null, parent, label = '', prompts = true, onChange = null, type } = {}) {
     const entry = { object, view, mount: null, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
+      reads: new Set(), // 前回の update で状態を読んだ物の id
       offCollider: null, held: null, // 自分の手にある間の表示位置
       seen: onChange && type === undefined ? stateText(object) : null };
     for (const { action } of view?.buttons?.values() ?? [])
@@ -245,10 +246,8 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       entry.motion.stepped(entry.object.position);
       if (entry.object.parent && entry.view && entry.view.rotation.y !== entry.object.yaw) entry.dirty = true;
     }
-    for (const id of world.changed) {
-      const entry = placed.get(id);
-      if (entry) entry.dirty = true;
-    }
+    if (world.changed.size) for (const [id, entry] of placed)
+      if (world.changed.has(id) || [...entry.reads].some((read) => world.changed.has(read))) entry.dirty = true;
     if (world.changed.size) invalidate();
     const ids = new Set(world.changed);
     if (ids.size) for (const { object } of placed.values()) if (object.parent) ids.add(object.id);
@@ -333,7 +332,8 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       view.position.copy(position);
       view.parent?.worldToLocal(view.position);
       view.rotation.y = yaw;
-      view.update(dt);
+      entry.reads.clear();
+      world.watch(entry.reads, () => view.update(dt));
       // 補間の途中で止めず、最後の位置まで描く
       entry.dirty = motion.moving;
     }

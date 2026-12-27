@@ -192,7 +192,17 @@ export class EntityWorld {
     return this.#order;
   }
   get players() { return [...this.#players.values()]; }
-  object(id) { return this.#records.get(id)?.object; }
+  object(id) {
+    this.#reads?.add(id);
+    return this.#records.get(id)?.object;
+  }
+  // run の間に読まれた物の id を reads に集める。見た目が、ほかの物の変化に合わせて更新するために使う
+  #reads = null;
+  watch(reads, run) {
+    const outer = this.#reads;
+    this.#reads = reads;
+    try { return run(); } finally { this.#reads = outer; }
+  }
   player(id) { return this.#players.get(id); }
   components(type) {
     return this.objects.flatMap((object) => Object.values(object.components).filter((part) => part instanceof type));
@@ -524,6 +534,7 @@ export class EntityWorld {
   // 物・部品のゲッターが使う。ルールの外では読み取り専用になる
   dataOf(part) {
     const slot = this.#slots.get(part);
+    this.#reads?.add(slot.id);
     const data = this.#data.get(slot.id);
     if (this.#journal) this.#record(slot.id, data);
     const seen = this.#journal ? (value) => value : readonly;

@@ -600,3 +600,35 @@ test('置く前は最初の状態を読め、変更はできない。取り除�
   world.unplace('dial');
   assert.throws(() => dial.state, /取り除かれています/);
 });
+
+test('見た目は、update で読んだほかの物が変わったときも更新される', () => {
+  const services = {};
+  const host = createPluginHost(services);
+  const player = { group: new THREE.Group(), rooms: { currentId: () => null } };
+  const entities = services.entities = createEntityService({
+    hooks: host.hooks, registries: host.registries, scene: new THREE.Group(), player: () => player
+  });
+  class Power extends EntityObject {
+    static state = { on: false };
+    static actions = { toggle: { reach: Infinity } };
+    toggle() { this.state.on = !this.state.on; }
+  }
+  const power = new Power(), other = new Power(), bulb = new EntityObject();
+  const seen = [];
+  class BulbView extends ObjectView { update() { seen.push(power.state.on); } }
+  entities.place('bulb', bulb, { view: new BulbView(bulb) });
+  entities.place('power', power);
+  entities.place('other', other);
+  const frame = () => { host.hooks.emit('simulation:tick', TICK); host.hooks.emit('frame', TICK); };
+  for (let i = 0; i < 4; i++) frame();
+  const settled = seen.length;
+  frame();
+  assert.equal(seen.length, settled, '変化がなければ更新しない');
+  entities.perform('other', 'toggle');
+  frame();
+  assert.equal(seen.length, settled, '読んでいない物の変化では更新しない');
+  entities.perform('power', 'toggle');
+  frame();
+  assert.equal(seen.at(-1), true);
+  assert.ok(seen.length > settled);
+});
