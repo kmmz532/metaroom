@@ -37,7 +37,8 @@ function install() {
     const [x, y, z] = [point.x - pose.position[0], point.y - pose.position[1], point.z - pose.position[2]];
     pose.yaw = Math.atan2(-x, -z);
     pose.pitch = Math.asin(y / Math.hypot(x, y, z));
-    return element.textContent.trim().slice(0, 20) || element.className;
+    // panel: パネルの位置。頭を追って動いている間は変わる
+    return { name: element.textContent.trim().slice(0, 20) || element.className, on: element.contains(page.pointer.hovered()), panel: page.group.matrixWorld.elements.map((v) => v.toFixed(3)).join() };
   };
   test.shot = () => new Promise((done) => {
     const off = app.host.hooks.on('frame', () => { off(); done(app.renderer.domElement.toDataURL('image/jpeg', 0.9)); }, { active: () => false });
@@ -62,10 +63,16 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: tr
     await frames(3);
   };
   const aim = async (selector, place = [0.5, 0.5]) => {
-    const name = await evaluate((...values) => globalThis.vrTest.aim(...values), selector, place);
-    assert.ok(name !== null, `${selector} が画面にありません`);
-    await frames(3);
-    return name;
+    // パネルが止まり、部品にレーザーが乗るまで狙い直す
+    let last = null;
+    for (let i = 0; i < 60; i++) {
+      const found = await evaluate((...values) => globalThis.vrTest.aim(...values), selector, place);
+      assert.ok(found, `${selector} が画面にありません`);
+      if (found.on && found.panel === last) return found.name;
+      last = found.panel;
+      await frames(3);
+    }
+    throw new Error(`${selector} をレーザーで指せません`);
   };
   const shot = async (room, name) => {
     if (!shots) return;
