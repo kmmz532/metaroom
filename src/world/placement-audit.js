@@ -1,14 +1,12 @@
-// 起動時の配置診断（警告のみ）。全部屋の座席・到着地点・接近位置が
-// 宣言された approach 空間を持つか checkPlacement で確かめ、問題は
-// console.warn に出すだけにする。意図的な配置は waiver / opt-out で
-// 尊重し、起動を止めたり配置を勝手に直したりはしない。
+// 部屋ごとの配置診断。座席・到着地点・宣言された接近位置に、立てる場所があるかを
+// checkPlacement で調べる。知らせるだけで、配置は変えない。
 //
 // opt-out の書き方（どれか1つでよい）:
 //   部屋: room.placement === false / room.placement = { waiver: { reason } }
 //         room.placementWaiver = { reason }
 //   座席・操作: seat.waiver / seat.placementWaiver / seat.placement === false
 //   操作は approach === false / occlusion === false も意図的な非物理操作として除く
-import { checkPlacement } from 'metaroom/world';
+import { checkPlacement } from './placement.js';
 
 const waiverOf = (value) => {
   if (!value || typeof value !== 'object') return null;
@@ -113,7 +111,7 @@ function actionRequirements(interactables, rooms) {
 // interactables: [id, entry][]（approachTarget を宣言した操作だけ拾う）
 // 戻り値 { checked, skipped, warnings }。warnings は部屋名つきで、
 // 呼び出し側が console.warn する。例外は投げない。
-export function checkSamplePlacements({ rooms = [], seatsByRoom = {}, spawnsByRoom = {}, interactables = [] } = {}) {
+export function auditPlacements({ rooms = [], seatsByRoom = {}, spawnsByRoom = {}, interactables = [] } = {}) {
   const checked = [];
   const skipped = [];
   const warnings = [];
@@ -141,6 +139,8 @@ export function checkSamplePlacements({ rooms = [], seatsByRoom = {}, spawnsByRo
     if (waiver && !hasReason(waiver)) {
       requirements.push({ targetId: roomId, kind: 'room', approachPoses: [], waiver });
     }
+    // 問題を示す位置。座席は座面、ほかは立つ位置
+    const positions = new Map(requirements.map(({ targetId, approachPoses }) => [targetId, approachPoses[0]?.position]));
     const issues = checkPlacement(requirements, colliders);
     // 座席は、座面の下にある自分の家具のコライダーを除いて確かめる
     // （ベンチに寄って立つ位置は、そのベンチ自体と重なるのが普通）。
@@ -149,7 +149,9 @@ export function checkSamplePlacements({ rooms = [], seatsByRoom = {}, spawnsByRo
         seat.x >= collider.minX && seat.x <= collider.maxX &&
         seat.wz >= collider.minZ && seat.wz <= collider.maxZ &&
         (collider.topY ?? collider.height ?? Infinity) <= (seat.seatY ?? 0.45) + 0.05;
-      issues.push(...checkPlacement([seatRequirement(seat, index)], colliders.filter((c) => !own(c))));
+      const requirement = seatRequirement(seat, index);
+      positions.set(requirement.targetId, [seat.x, seat.seatY ?? 0.45, seat.wz]);
+      issues.push(...checkPlacement([requirement], colliders.filter((c) => !own(c))));
     }
     if (!requirements.length && !(seatsByRoom[roomId] ?? []).length) {
       skipped.push({ room: roomId, reason: 'no seats, spawns or declared approaches at startup (dynamic room)' });
@@ -160,13 +162,13 @@ export function checkSamplePlacements({ rooms = [], seatsByRoom = {}, spawnsByRo
       // tight-clearance は「候補のうち1つだけ空いている」意図的な狭さが多く、
       // 起動時の警告としては騒がしいので、塞がっている場合だけ知らせる。
       if (issue.kind === 'tight-clearance') continue;
-      warnings.push({ room: roomId, ...issue });
+      warnings.push({ room: roomId, ...issue, position: positions.get(issue.targetId) ?? null });
     }
   }
   return { checked, skipped, warnings };
 }
 
-export function warnSamplePlacements(result, warn = console.warn) {
+export function warnPlacements(result, warn = console.warn) {
   for (const warning of result.warnings)
     warn(`[placement] ${warning.room} ${warning.targetId}: ${warning.message}`);
   if (result.warnings.length)

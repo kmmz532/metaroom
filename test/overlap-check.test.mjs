@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyIgnores } from '../scripts/overlap-ignore.mjs';
+import { applyIgnores } from '../src/world/overlap-check.js';
 
 const found = [{ kind: 'face', at: [1, 2, 3] }, { kind: 'sign', at: [5, 2, 3] }];
 

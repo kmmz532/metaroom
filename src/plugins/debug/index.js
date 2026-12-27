@@ -5,12 +5,14 @@
 // 登録先
 //   debug-bar: パネルに加える行。値は bar(log)（要素の配列を返す）
 //   debug-pick: Alt を押しながらクリックしたとき、描かれている材質を調べる物。値は root()（three.js のオブジェクト）
+//   placement: 配置と操作の診断の指定（placement-view.js）
 // パネルは最初のフレームで作る（ほかの機能が登録し終えてから）
-// API: { log, enabled, report() }。コンソールからは metaroomDebug で使う
+// API: { log, enabled, report(), placement }。コンソールからは metaroomDebug で使う
 import { createDebugLog, createDebugPanel, DEBUG_ENABLED, debugButton, pickObject } from '../../debug.js';
 import { savePref } from '../../prefs.js';
 import { sceneStatistics } from '../../performance-monitor.js';
 import { measurePortalRoomCandidates } from '../../world/area-visibility-diagnostics.js';
+import { createPlacementView } from './placement-view.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
@@ -32,7 +34,7 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export default function debug({ log: sharedLog = null } = {}) {
+export default function debug({ log: sharedLog = null, placement: placementOptions = {} } = {}) {
   return {
     id: 'debug',
     lang,
@@ -41,12 +43,14 @@ export default function debug({ log: sharedLog = null } = {}) {
       context.defineRegistry('debug-pick');
       const { t, render: { renderer, scene, performance: monitor, rendering }, ui: { showToast } } = context;
       const log = sharedLog ?? createDebugLog({ renderer });
+      const placement = createPlacementView(context, placementOptions);
       let enabled = DEBUG_ENABLED && Boolean(monitor);
       let panelPreference = enabled;
       let panel = null;
       const setEnabled = value => { panelPreference = enabled = Boolean(value); savePref('debug-panel', enabled); log.enabled = enabled; context.debug.setActive(enabled); if (panel) panel.style.display = enabled ? '' : 'none'; };
       context.settings.addSection({ id: 'debug', order: 999, label: t('metaroom.debug.settings'), items: () => [
         { type: 'toggle', label: t('metaroom.debug.panel'), value: () => panelPreference, set: setEnabled },
+        { type: 'toggle', label: t('metaroom.debug.placement'), value: () => placement.shown, set: placement.setShown },
         { type: 'button', label: t('metaroom.debug.clearCache'), button: t('metaroom.debug.clearCache'),
           run: async () => {
             try {
@@ -58,7 +62,7 @@ export default function debug({ log: sharedLog = null } = {}) {
           } },
         ...context.hooks.applyFilters('settings:debug', [])
       ] });
-      if (!monitor) return { log, enabled, report: () => '' };
+      if (!monitor) return { log, enabled, placement, report: () => '' };
 
       const sceneLines = () => {
         const { top, ...total } = sceneStatistics(scene);
@@ -122,7 +126,7 @@ export default function debug({ log: sharedLog = null } = {}) {
         scene: sceneStatistics(scene, 50),
         portalRoomVisibility: portalRoomVisibility()
       }));
-      const api = { log, get enabled() { return enabled; }, report, data: () => log.data(), reset: monitor.reset };
+      const api = { log, placement, get enabled() { return enabled; }, report, data: () => log.data(), reset: monitor.reset };
       globalThis.metaroomDebug = api;
 
       context.hooks.filter('input:alt-click', (done, event) => {

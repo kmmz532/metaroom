@@ -1,7 +1,7 @@
 // 近くで実行できる操作（アクション）を1つ選ぶ。DOM と three.js に依存しない
 // 操作は登録先 interactable に { action(), stage? } で登録する。action() はそのときの操作を返す。
 // 1つの登録で複数の操作を出す場合は配列を返してもよい。操作の形は次のとおり。
-//   { target, interactionBounds?, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance?, occlusion? }
+//   { target, interactionBounds?, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance?, occlusion?, front? }
 //   group・key: 省略可。同じ登録の中で group が同じ操作は、1つの物の操作として並べて案内する。key はその中の名前
 //   target: 位置（x と z、x と wz、position、getWorldPosition() を持つ物）
 //   margin: 物の大きさの分だけ距離を縮める値 / reach: 届く距離（省略すると既定の届く距離）
@@ -9,6 +9,7 @@
 //   approachTarget: 近づく立ち位置（位置または (playerPosition, action) => 位置）。省略すると target
 //   approachStopDistance: approachTarget から止まる距離（既定 0.2 m）
 //   occlusion: false は意図的な非物理操作で遮蔽条件を無効にする（プレイヤーの操作判定）
+//   front: 操作できる側の向き（角度・{ x, z }・true で対象の +Z）。省略すると、どちらの側からも操作できる
 // stage は判定の順番を表す。
 //   省略: 直接届く操作を自動接近より優先し、同じ区分では距離・視線で選ぶ
 //   first: 手の届く距離にあれば、ほかの操作より優先する。離れているときは、省略した場合と同じく自動接近の候補とする

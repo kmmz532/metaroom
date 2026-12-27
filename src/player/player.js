@@ -635,6 +635,7 @@ export function createPlayer(
     sitState,
     sitting,
     seats: currentSeats, // 今いる部屋の椅子の一覧
+    colliders: collisions, // 移動で使用する当たり判定の一覧
     photo,
     facePreview,
     faceTracking,

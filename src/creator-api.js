@@ -49,6 +49,7 @@
 // 音は audio プラグインの playSfx に一本化した（host.plugins.get('audio').playSfx(name, { volume, shared, at })）。
 // 細かい見た目が要る場合は今までどおり THREE を直接使ってよい。ここは入口を短くするためのもの。
 import * as THREE from 'three';
+import { frontOf } from './interaction/interaction-reach.js';
 import { colliderFromObject } from './world/collider.js';
 import { attachToWall, measureSeat } from './world/shape-probe.js';
 import { StaticObject, WorldObject } from './world/world-object.js';
@@ -99,18 +100,18 @@ function sizeOf(api, options, fallback) {
 }
 
 // ---- 宣言の検査（作る時点で理由付きエラーにする） ----
-const INTERACT_KEYS = new Set(['verb', 'name', 'run', 'reach', 'approach', 'available']);
+const INTERACT_KEYS = new Set(['verb', 'name', 'run', 'reach', 'approach', 'available', 'front']);
 function normalizeInteract(interact) {
   const specs = (Array.isArray(interact) ? interact : [interact]).map((spec, i) => {
     const value = typeof spec === 'function' ? { run: spec } : spec;
     checkKeys('addInteractable', value, INTERACT_KEYS);
-    const { verb = '調べる', name, run, reach, approach, available } = value;
+    const { verb = '調べる', name, run, reach, approach, available, front } = value;
     if (typeof run !== 'function')
       throw new Error('addInteractable: run（操作したときに呼ぶ関数）が必要です');
     if (reach !== undefined) positive('addInteractable', 'reach', reach);
     if (available !== undefined && typeof available !== 'function')
       throw new Error('addInteractable: available は関数で指定してください');
-    return { verb: String(verb), name: name === undefined ? undefined : String(name), run, reach, approach, available, key: i };
+    return { verb: String(verb), name: name === undefined ? undefined : String(name), run, reach, approach, available, front, key: i };
   });
   if (!specs.length) throw new Error('addInteractable: 操作を1つ以上指定してください');
   return specs;
@@ -513,6 +514,7 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
           reach: spec.reach,
           approach: spec.approach,
           available: spec.available,
+          front: spec.front === true ? () => frontOf({ target: mesh, front: true }) : spec.front,
           ...(specs.length > 1 ? { group: id, key: spec.key } : {}),
           run: () => spec.run(owner)
         }))

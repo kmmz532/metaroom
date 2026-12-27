@@ -29,6 +29,21 @@ export function interactionDistance(player, target, maxVerticalDistance = 1.75) 
   return Math.hypot(target.x - player.x, target.z - player.z);
 }
 
+// 操作できる側の水平な向き。front は角度（ラジアン）、{ x, z }、true（対象の +Z）、またはそれらを返す関数
+export function frontOf(action) {
+  const front = typeof action.front === 'function' ? action.front() : action.front;
+  if (front === undefined || front === null || front === false) return null;
+  if (Number.isFinite(front)) return { x: Math.sin(front), z: Math.cos(front) };
+  if (front === true) {
+    const target = typeof action.target === 'function' ? action.target() : action.target;
+    if (!target?.matrixWorld) return null;
+    target.updateWorldMatrix?.(true, false);
+    const { elements } = target.matrixWorld;
+    return { x: elements[8], z: elements[10] };
+  }
+  return Number.isFinite(front.x) && Number.isFinite(front.z) ? { x: front.x, z: front.z } : null;
+}
+
 // Actor-specific geometry policy. Owns reusable query buffers, not actions,
 // navigation, camera, UI, or collider lifetime.
 export class InteractionReach {
@@ -56,21 +71,34 @@ export class InteractionReach {
   }
 
   hasClearReach(action) {
+    return this.obstacle(action) === null;
+  }
+
+  // 操作できない理由 { reason, collider? }。遮る物がなければ null
+  //   destroyed: 対象が破棄済み / behind: 操作できない側にいる / occluded: 途中にコライダーがある / invalid: 位置を求められない
+  obstacle(action) {
     const instance = action.worldObject ?? WorldObject.of(action.target);
-    if (instance && !instance.active) return false;
-    if (action.occlusion === false) return true;
+    if (instance && !instance.active) return { reason: 'destroyed' };
+    const front = frontOf(action);
+    if (front) {
+      const anchor = this.point(action.target, action, this.#point);
+      const { x, z } = this.#position();
+      if (anchor && (x - anchor.x) * front.x + (z - anchor.z) * front.z <= 0) return { reason: 'behind' };
+    }
+    if (action.occlusion === false) return null;
     const target = this.point(action.target, action, this.#point);
     const actor = this.#position();
-    if (!target || !finitePoint(actor)) return false;
+    if (!target || !finitePoint(actor)) return { reason: 'invalid' };
     this.#origin.copy(actor);
     this.#origin.y += this.#reachHeight();
-    if (!finitePoint(this.#origin)) return false;
+    if (!finitePoint(this.#origin)) return { reason: 'invalid' };
     // Implicit point anchors may be inside their furniture. Explicit bounds
     // describe a reachable surface and require an unobstructed segment.
-    return !this.#query.findOccluder(this.#origin, target, {
+    const collider = this.#query.findOccluder(this.#origin, target, {
       allowTargetInterior: action.interactionBounds == null
         ? collider => WorldObject.of(collider) === instance
         : false
     });
+    return collider ? { reason: 'occluded', collider } : null;
   }
 }

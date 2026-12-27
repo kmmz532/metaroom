@@ -784,6 +784,39 @@ body.photo-mode > *:not(.metaroom-canvas):not(:has(.metaroom-canvas)):not(#photo
 .debug-panel-bar > span {
   flex: 1;
 }
+/* 配置と操作の診断 */
+.debug-placement {
+  position: fixed;
+  left: 12px;
+  top: 64px;
+  z-index: 50;
+  width: min(340px, calc(calc(100vw / var(--ui-scale, 1)) - 32px));
+  max-height: 45dvh;
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--panel-bg);
+  color: var(--panel-text);
+  font: 12px / 1.4 var(--ui-font);
+}
+.debug-placement button {
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #fff;
+}
+.debug-placement-list button {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.debug-placement-list button.selected {
+  outline: 2px solid #fff;
+}
+
 /* ポーズ確認の行: 説明を1行目に置き、ボタンは幅に合わせて折り返す */
 .debug-panel-bar + .debug-panel-bar {
   flex-wrap: wrap;

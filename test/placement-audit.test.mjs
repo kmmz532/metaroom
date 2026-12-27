@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkSamplePlacements, seatRequirement, warnSamplePlacements } from '../placement-check.js';
+import { auditPlacements, seatRequirement, warnPlacements } from '../src/world/placement-audit.js';
 
 const wall = [{ id: 'wall', minX: -1, maxX: 1, minZ: 0.2, maxZ: 1.2, topY: 3 }];
 const room = (colliders, extra = {}) => ({ bounds: { minX: -4, maxX: 4, minZ: -4, maxZ: 4 }, colliders: () => colliders, ...extra });
 const seat = { x: 0, wz: 0, seatY: 0.45, faceYaw: 0 };
 
 test('blocked seat and spawn warn with the room name, free ones do not', () => {
-  const result = checkSamplePlacements({
+  const result = auditPlacements({
     rooms: [['lobby', room(wall)], ['garden', room([])]],
     seatsByRoom: { lobby: [seat], garden: [seat] },
     spawnsByRoom: { lobby: [{ id: 'spawn', x: 0, z: 0.7 }], garden: [{ x: 0, z: 0 }] }
@@ -18,7 +18,7 @@ test('blocked seat and spawn warn with the room name, free ones do not', () => {
 });
 
 test('waivers and opt-outs are respected for rooms, seats and actions', () => {
-  const result = checkSamplePlacements({
+  const result = auditPlacements({
     rooms: [
       ['intentional', room(wall, { placement: { waiver: { reason: '意図的に狭い' } } })],
       ['off', room(wall, { placement: false })],
@@ -41,7 +41,7 @@ test('waivers and opt-outs are respected for rooms, seats and actions', () => {
 });
 
 test('declared approachTarget inside a room is checked; broken entries never throw', () => {
-  const result = checkSamplePlacements({
+  const result = auditPlacements({
     rooms: [['lobby', room(wall)], ['dynamic', { colliders: () => { throw new Error('not built yet'); } }]],
     interactables: [
       ['door', { action: () => ({ target: { x: 0, z: 1 }, approachTarget: { x: 0, z: 0.7 } }) }],
@@ -55,7 +55,7 @@ test('declared approachTarget inside a room is checked; broken entries never thr
 });
 
 test('waiver without a reason warns instead of silently skipping', () => {
-  const result = checkSamplePlacements({
+  const result = auditPlacements({
     rooms: [['lobby', room([], { placementWaiver: {} })]],
     seatsByRoom: { lobby: [{ ...seat, waiver: {} }] }
   });
@@ -70,13 +70,13 @@ test('seat approach poses stand in front of the seat at floor height', () => {
   assert.equal(requirement.approachPoses[0].position[2], 2);
 });
 
-test('warnSamplePlacements only warns', () => {
+test('warnPlacements only warns', () => {
   const lines = [];
-  const result = checkSamplePlacements({
+  const result = auditPlacements({
     rooms: [['lobby', room(wall)]],
     seatsByRoom: { lobby: [seat] }
   });
-  warnSamplePlacements(result, (line) => lines.push(line));
+  warnPlacements(result, (line) => lines.push(line));
   assert.match(lines[0], /^\[placement\] lobby /);
   assert.match(lines.at(-1), /1 warning\(s\) in lobby/);
 });

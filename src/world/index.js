@@ -5,4 +5,5 @@ export { Component, EntityObject } from './entity/entity-object.js';
 export { EntityWorld } from './entity/entity-world.js';
 export { createDestinationRegistry, createTransition, destinationKey } from './destination.js';
 export { checkPlacement, poseBlocker, auditColliderHeights } from './placement.js';
+export { auditPlacements, warnPlacements } from './placement-audit.js';
 export { attach, createAttachment } from './attachment.js';

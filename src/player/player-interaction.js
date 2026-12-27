@@ -227,8 +227,31 @@ export function createPlayerInteraction(
           run: () => sitting.sitDown(seat)
         }))
     }));
+  // 診断用。登録されている操作と、今の位置から使えるかを返す
+  //   state: ready（届く）・approach（近づいて使う）・far・behind・occluded・destroyed・invalid・unavailable
+  function inspect() {
+    const list = [];
+    for (const { id, value: entry } of host.registries.of('interactable').registrations()) {
+      let result;
+      try { result = entry.action?.(); } catch (error) { list.push({ id, state: 'invalid', error }); continue; }
+      for (const action of Array.isArray(result) ? result : [result]) {
+        if (!action?.target) continue;
+        const point = reachQuery.point(action.target, action, new THREE.Vector3());
+        const distance = distanceTo(action.target, action) - (action.margin ?? 0);
+        const limit = action.reach ?? activeReach();
+        const range = action.approach === false ? limit : Math.max(limit, action.approachRange ?? approachRange);
+        const obstacle = reachQuery.obstacle(action);
+        const state = !point ? 'invalid' : distance > range ? 'far' : obstacle ? obstacle.reason
+          : action.available?.() === false || !acceptAction(action) ? 'unavailable' : distance > limit ? 'approach' : 'ready';
+        list.push({ id, action, point, distance, limit, state, blocker: state === 'occluded' ? obstacle.collider : null });
+      }
+    }
+    return list;
+  }
+
   return {
     ...finder,
+    inspect,
     distanceTo,
     run: (...args) => disposed ? null : run(...args),
     cancelApproach() { approaching = null; },

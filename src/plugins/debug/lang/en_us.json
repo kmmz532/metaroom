@@ -6,5 +6,17 @@
   "metaroom.debug.settings": "Debug",
   "metaroom.debug.panel": "Debug display",
   "metaroom.debug.reload": "Changes take effect after reloading the page.",
-  "metaroom.debug.apply": "Reload to apply"
+  "metaroom.debug.apply": "Reload to apply",
+  "metaroom.debug.placement": "Placement and interaction check",
+  "metaroom.debug.placement.count": "Placement and interaction issues: {count}",
+  "metaroom.debug.placement.rescan": "Check again",
+  "metaroom.debug.placement.no-approach": "No free place to stand",
+  "metaroom.debug.placement.spawn-blocked": "Arrival point is blocked",
+  "metaroom.debug.placement.waiver-without-reason": "Exclusion has no reason",
+  "metaroom.debug.placement.occluded": "Blocked by an object",
+  "metaroom.debug.placement.behind": "Not usable from behind",
+  "metaroom.debug.placement.destroyed": "Object was destroyed",
+  "metaroom.debug.placement.invalid": "Position cannot be resolved",
+  "metaroom.debug.placement.face": "Overlapping surfaces",
+  "metaroom.debug.placement.sign": "Sign is covered"
 }

@@ -131,7 +131,7 @@ export function installGarden(context, group) {
         label: 'Garden: Map', dialog: true, run: openMap
       },
       {
-        target: boardTarget, interactionBounds: garden.boardBounds,
+        target: boardTarget, interactionBounds: garden.boardBounds, front: Math.PI / 2,
         name: 'ホワイトボード',
         verb: '描く',
         reach: 1.25,

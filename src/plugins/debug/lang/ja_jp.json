@@ -6,5 +6,17 @@
   "metaroom.debug.settings": "デバッグ",
   "metaroom.debug.panel": "デバッグ表示",
   "metaroom.debug.reload": "変更はページの再読み込み後に反映される。",
-  "metaroom.debug.apply": "再読み込みして適用"
+  "metaroom.debug.apply": "再読み込みして適用",
+  "metaroom.debug.placement": "配置と操作の診断",
+  "metaroom.debug.placement.count": "配置と操作の問題: {count}件",
+  "metaroom.debug.placement.rescan": "再検査",
+  "metaroom.debug.placement.no-approach": "立つ位置が塞がっている",
+  "metaroom.debug.placement.spawn-blocked": "到着地点が塞がっている",
+  "metaroom.debug.placement.waiver-without-reason": "除外の理由がない",
+  "metaroom.debug.placement.occluded": "物に遮られて操作できない",
+  "metaroom.debug.placement.behind": "裏側のため操作できない",
+  "metaroom.debug.placement.destroyed": "破棄済みの物",
+  "metaroom.debug.placement.invalid": "操作の位置を求められない",
+  "metaroom.debug.placement.face": "面の重なり",
+  "metaroom.debug.placement.sign": "遮られた看板"
 }
