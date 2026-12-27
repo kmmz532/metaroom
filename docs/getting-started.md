@@ -19,23 +19,23 @@
 `index.html`：
 
 ```html
-<!doctype html>
+<!DOCTYPE HTML>
 <html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>はじめての部屋</title>
-<link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css">
-</head>
-<body>
-<script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
-<script src="room.js"></script>
-<script>
-  const app = Metaroom.createMetaroom({ title: 'はじめての部屋', plugins: [pluginRoom()] });
-  const player = Metaroom.createPlayer(app);
-  app.start();
-</script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>はじめての部屋</title>
+    <link rel="stylesheet" href="https://kmmz.jp/metaroom/metaroom.min.css" />
+  </head>
+  <body>
+    <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
+    <script src="room.js"></script>
+    <script>
+      const app = Metaroom.createMetaroom({ title: 'はじめての部屋', plugins: [pluginRoom()] });
+      const player = Metaroom.createPlayer(app);
+      app.start();
+    </script>
+  </body>
 </html>
 ```
 
