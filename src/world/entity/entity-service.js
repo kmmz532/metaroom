@@ -95,11 +95,19 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
   }
   const refused = (reason) => notify(t(reason));
 
-  // 当たり判定。設計（static collider / place・define の collider / setCollider）で
-  // 物ごとに 'soft'・'hard'・'none' を決める。位置は共有データが正本で、形は毎回読む。
+  // 当たり判定。設計（static collider / place・define の collider）で
+  // 物ごとに 'soft'・'hard'・'none' を決める。位置と状態は共有データが正本で、形は毎回読む。
   // 柔らかい物は押し合ってすり抜けられるが、共有位置は勝手に動かさない（権威を壊さない）
   function entityCollider(object) {
-    const spec = () => object.colliderSpec;
+    let last = { mode: 'none' }, failed = false;
+    // 状態から決める関数の失敗で、移動の計算ごと止めない。最後に決まった形を使う
+    const spec = () => {
+      try { last = object.colliderSpec; } catch (error) {
+        if (!failed) console.error(error);
+        failed = true;
+      }
+      return last;
+    };
     const at = () => object.position;
     const half = () => {
       const s = spec();
@@ -123,14 +131,13 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     };
     return hooks.filter('player:colliders', (list, context = {}) => {
       const room = Object.hasOwn(context, 'room') ? context.room : currentRoom();
-      if (!roomMatches(object, room) || object.colliderMode === 'none') return list;
+      if (!roomMatches(object, room) || spec().mode === 'none') return list;
       return [...list, shape];
     });
   }
 
   // 物の表示を始める。取り除く関数を返す
-  function show(id, object, { view = null, parent, label = '', prompts = true, onChange = null, type, collider } = {}) {
-    if (collider !== undefined) object.setCollider(collider);
+  function show(id, object, { view = null, parent, label = '', prompts = true, onChange = null, type } = {}) {
     const entry = { object, view, mount: null, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
       offCollider: null, held: null, // 自分の手にある間の表示位置
       seen: onChange && type === undefined ? stateText(object) : null };
@@ -353,14 +360,15 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     //   label: 案内に出す名前。prompts: false か、案内を出すかを返す関数
     //   onChange(object): 状態か位置が変わったときに呼ばれる。自分の操作、ほかの参加者の操作、途中参加で
     //     届いた状態を区別しない。見た目のない物で、状態に画面を合わせるために使う
-    //   collider: 当たり判定の上書き（'soft'・'hard'・'none'・{ mode, radius, height, softness }）
+    //   collider: 当たり判定の上書き（'soft'・'hard'・'none'・{ mode, radius, height, softness } か、
+    //     状態から決める関数 (object) => 指定）
     place(id, object, { position, yaw, state, view, parent, room, label, prompts, onChange, collider, ...unknown } = {}) {
       checkOptions(`entities.place('${id}')`, unknown);
       const assignedRoom = resolveRoom(room, parent);
       syncRole();
-      world.add(id, object, { position, yaw, state, room: assignedRoom });
+      world.add(id, object, { position, yaw, state, room: assignedRoom, collider });
       try {
-        show(id, object, { view, parent, label, prompts, onChange, collider });
+        show(id, object, { view, parent, label, prompts, onChange });
       } catch (error) {
         world.unplace(id);
         throw error;
@@ -381,9 +389,9 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
     define(type, create, { canSpawn, canRemove, view, parent, room, label, prompts, onChange, onRemove, collider, ...unknown } = {}) {
       checkOptions(`entities.define('${type}')`, unknown);
       const assignedRoom = resolveRoom(room, parent);
-      const options = { view, parent, room: assignedRoom, label, prompts, onChange, onRemove, collider };
+      const options = { view, parent, room: assignedRoom, label, prompts, onChange, onRemove };
       syncRole();
-      const undefine = world.define(type, create, { canSpawn, canRemove, room: assignedRoom });
+      const undefine = world.define(type, create, { canSpawn, canRemove, room: assignedRoom, collider });
       types.set(type, options);
       syncSpawned();
       session.refresh?.();

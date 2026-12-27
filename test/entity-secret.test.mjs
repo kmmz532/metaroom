@@ -157,7 +157,7 @@ test('時間で進む規則と部品でも使え、参加者の画面ではエ�
     awake() { return !this.state.rang; }
     reveal(player) { return player.id === 'a' ? this.secret.ticks > 0 : null; }
   }
-  class Clock extends EntityObject { components = [new Fuse()]; }
+  class Clock extends EntityObject { components = { fuse: new Fuse() }; }
   const logged = [], errors = console.error; console.error = (error) => logged.push(error);
   const room = connect((place) => place('clock', new Clock()), { guests: ['a', 'b'] });
   room.run(40);
@@ -178,12 +178,12 @@ test('保存は Host の secret を含み、形が合わない内容では何も
   assert.equal(a.service.save().secrets, undefined);
   await act(room, a, 'draw');
   const before = JSON.stringify(host.service.save());
-  assert.throws(() => host.service.load({ ...saved, secrets: { table: [{}] } }), /secret/);
+  assert.throws(() => host.service.load({ ...saved, secrets: { table: { self: 1 } } }), /secret/);
   assert.equal(JSON.stringify(host.service.save()), before);
   host.service.load(saved);
   room.run(40);
   assert.deepEqual(hand(a), mine);
-  assert.equal(host.service.save().secrets.table[0].deck.length, CARDS.length - 2);
+  assert.equal(host.service.save().secrets.table.self.deck.length, CARDS.length - 2);
 });
 
 test('Host が別の部屋にいても参加者だけで進み、Host には札を配らない', async () => {
@@ -209,8 +209,8 @@ test('Host がいなくなると、secret を使う物は最初の状態に戻�
   });
   one.tick();
   const { objects } = createScreen(fill).service.save();
-  objects.table.states[0].claps = 5;
-  end.receive('host', { type: 'state', tick: 1, random: 1, counts: {}, ack: 0, objects, removed: [], players: ['host', 'a'], refused: [], revealed: { table: [{ hand: ['x'] }] } });
+  objects.table.states.self.claps = 5;
+  end.receive('host', { type: 'state', tick: 1, random: 1, counts: {}, ack: 0, objects, removed: [], players: ['host', 'a'], refused: [], revealed: { table: { self: { hand: ['x'] } } } });
   one.tick();
   assert.equal(one.table.state.claps, 5);
   assert.deepEqual(hand(one), ['x']);

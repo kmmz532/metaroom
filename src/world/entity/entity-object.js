@@ -7,12 +7,14 @@ import { WorldObject } from '../world-object.js';
 // 個体として状態・位置を管理する物。分類軸は原則固定かどうかで、共有するかどうかではない。
 // 家具移動プラグインなどで座標が動く・共有されるようになった StaticObject は、こちらへ昇格しうる。
 //
-//   static state   : 最初の状態。共有・保存される。JSON にできる値だけを入れる。継承した分と合わせる
+//   static state   : 最初の状態。共有・保存される。JSON にできる値だけを入れる。継承した分と合わせる。
+//                    項目は後から追加してよい。古い保存データに無い項目は、ここに書いた値になる
 //   static secret  : Host だけが持つ状態の最初の値。ほかの参加者へ送らない。操作・tick・playerLeft・reveal の中でだけ
 //                    this.secret で読める。触れた操作は Host の結果を待つ（それ以外の操作は先に動かす）
 //   static collider: 当たり判定の設計。'soft'（柔らかい）・'hard'（硬い）・'none'（なし、既定）か
-//     { mode, radius, height, softness, top, size }。物ごとに決める。置く側の指定
-//     （entities.place / define の collider）や setCollider() で個体ごとに上書きできる。
+//     { mode, radius, height, softness, top, size }。状態で変わる物は、状態から決める関数にする:
+//     static collider = (door) => (door.state.open ? 'none' : 'hard')
+//     置く側の指定（entities.place / define の collider）で個体ごとに上書きできる。
 //     StaticObject は硬い判定が原則、AvatarEntity は柔らかい判定が既定（部屋・個体で切れる）
 //   static actions : プレイヤーが実行できるメソッド。{ メソッド名: { label?, reach?, accepts?, when? } }
 //     label  : 案内に出す動詞（言語ファイルのキーか文字列）。(part) => 文字列 でもよい
@@ -38,14 +40,56 @@ export const initialStateOf = (part) => structuredClone(inherited(part.construct
 export const initialSecretOf = (part) => structuredClone(inherited(part.constructor, 'secret'));
 export const actionsOf = (part) => inherited(part.constructor, 'actions');
 
-// 当たり判定の宣言。継承した分と合わせ、近い宣言が勝つ。宣言が無ければ 'none'
+// 物 → 置かれている EntityWorld。物と部品からは this.world（規則用の窓口）だけを見せる
+const homes = new WeakMap();
+const homeOf = (object) => {
+  const home = homes.get(object);
+  if (!home) throw new Error(`${object.constructor.name} は置かれていないか、取り除かれています`);
+  return home;
+};
+
+function designOf(value, part, label, defaults) {
+  if (typeof value !== 'function') return normalizeColliderSpec(value, label, defaults);
+  const spec = value(part);
+  if (spec === undefined) throw new Error(`${label}: 関数が当たり判定を返していません（無しにする場合は 'none' を返す）`);
+  return normalizeColliderSpec(spec, label, defaults);
+}
+// 当たり判定の宣言。近い宣言が勝つ。宣言が無ければ 'none'
 export function colliderSpecOf(part, override) {
   let declared;
   for (let c = part.constructor; c && c !== Function.prototype; c = Object.getPrototypeOf(c))
     if (Object.hasOwn(c, 'collider')) { declared = c.collider; break; }
-  const base = normalizeColliderSpec(declared, `${part.constructor.name}.collider`, { mode: 'none' });
+  const base = designOf(declared, part, `${part.constructor.name}.collider`, { mode: 'none' });
   return override === undefined ? base
-    : normalizeColliderSpec(override, `${part.constructor.name} collider`, base);
+    : designOf(override, part, `${part.constructor.name} collider`, base);
+}
+
+// 本体の名前を隠すと、状態や保存が黙って壊れる。置くときに知らせる
+const HOOKS = ['tick', 'awake', 'playerLeft', 'reveal'];
+const LIFECYCLE = ['constructor', 'attach', 'detach', 'activate', 'deactivate', 'dispose'];
+const namesOf = new Map();
+// 基底クラスが使う名前。{ own: インスタンスの欄, all: 操作の名前に使えないもの }
+function baseNames(Base) {
+  if (!namesOf.has(Base)) {
+    const own = new Set(Object.getOwnPropertyNames(new Base())), all = new Set([...own, ...HOOKS]);
+    for (let p = Base.prototype; p; p = Object.getPrototypeOf(p))
+      for (const name of Object.getOwnPropertyNames(p)) all.add(name);
+    namesOf.set(Base, { own, all });
+  }
+  return namesOf.get(Base);
+}
+const baseOf = (part) => (part instanceof Component ? Component : EntityObject);
+export const isReservedAction = (part, name) => baseNames(baseOf(part)).all.has(name);
+export function checkNames(id, part) {
+  const Base = baseOf(part), { own, all } = baseNames(Base), type = part.constructor.name;
+  const taken = (name) => all.has(name) && !HOOKS.includes(name) && !LIFECYCLE.includes(name);
+  for (const name of Object.getOwnPropertyNames(part))
+    if (taken(name) && !own.has(name))
+      throw new Error(`${id}: ${type} の ${name} は本体が使う名前です${
+        name === 'state' || name === 'secret' ? `。最初の値は static ${name} = { … } と書いてください` : '。別の名前にしてください'}`);
+  for (let p = Object.getPrototypeOf(part); p && p !== Base.prototype; p = Object.getPrototypeOf(p))
+    for (const name of Object.getOwnPropertyNames(p))
+      if (taken(name)) throw new Error(`${id}: ${type} の ${name} は本体が使う名前です。別の名前にしてください`);
 }
 
 // 操作を断るときの戻り値。reason は言語ファイルのキーか、表示する文
@@ -56,10 +100,11 @@ export class Refusal {
 export class Component {
   #object = null;
   get object() { return this.#object; }
-  get world() { return this.#object?.world; }
-  get state() { return this.world.dataOf(this).state; }
-  get secret() { return this.world.secretOf(this); }
-  get revealed() { return this.world.revealedOf(this); }
+  get world() { return this.#object?.world ?? null; }
+  get state() { return this.#home.dataOf(this).state; }
+  get secret() { return this.#home.secretOf(this); }
+  get revealed() { return this.#home.revealedOf(this); }
+  get #home() { return homeOf(this.#object ?? this); }
   refuse(reason) { return new Refusal(reason); }
   // 物に取り付ける。EntityWorld が呼ぶ
   attach(object) {
@@ -76,18 +121,18 @@ export class Component {
 }
 
 export class EntityObject extends WorldObject {
-  // 物に付ける部品。class ではなく、作った部品を並べる: components = [new 部品()]
-  components = [];
-  #world = null;
-  #colliderOverride = undefined;
+  // 物に付ける部品。名前を付けて並べる: components = { 名前: new 部品() }
+  // 状態は名前で保存されるため、名前を変えると、その部品の保存した状態は引き継がれない
+  components = {};
 
   constructor() {
     super(null, undefined);
   }
-  get world() { return this.#world; }
+  // 規則の中で使う窓口（RuleWorld）。置かれていない間は null
+  get world() { return homes.get(this)?.rules ?? null; }
   // Entityの所属Roomは共有・保存されるWorldデータが正本。
   // roomの変更は操作ルール内で行い、Host確定後に全員へ反映する。
-  get room() { return this.#world ? this.#world.roomOf(this) : null; }
+  get room() { return homes.get(this)?.roomOf(this) ?? null; }
   set room(value) { this.#home.setRoom(this, value); }
   // 基底の setRoom は配置前に自分の欄へ書くため、ここで置き換えないと指定が黙って失われる
   setRoom(room) {
@@ -95,10 +140,7 @@ export class EntityObject extends WorldObject {
     return this;
   }
 
-  get #home() {
-    if (!this.#world) throw new Error(`${this.constructor.name} は置かれていないか、取り除かれています`);
-    return this.#world;
-  }
+  get #home() { return homeOf(this); }
   get state() { return this.#home.dataOf(this).state; }
   get secret() { return this.#home.secretOf(this); }
   // reveal() が自分に見せた内容。届くまでは null
@@ -126,36 +168,31 @@ export class EntityObject extends WorldObject {
       ? { player: target.player, point: target.point, right, up, forward } : null;
   }
 
-  // 当たり判定の設計（宣言＋個体の上書き）。mode は 'soft'・'hard'・'none'
-  get colliderSpec() { return colliderSpecOf(this, this.#colliderOverride); }
+  // 当たり判定の設計（宣言＋置く側の上書き）。mode は 'soft'・'hard'・'none'
+  get colliderSpec() { return colliderSpecOf(this, homes.get(this)?.colliderOf(this)); }
   get colliderMode() { return this.colliderSpec.mode; }
-  // 個体ごとに当たり判定を変える。置く前でも後でもよい（登録側が毎回読む）
-  setCollider(spec) {
-    this.#colliderOverride = spec;
-    colliderSpecOf(this, spec); // 不正な指定はここで理由付きエラー
-    return this;
-  }
 
-  component(type) { return this.components.find((part) => part instanceof type); }
+  // この種類の部品。同じ種類を2つ以上付けた物では、this.components.名前 を使う
+  component(type) { return Object.values(this.components).find((part) => part instanceof type); }
   refuse(reason) { return new Refusal(reason); }
   // World に置く・外す。EntityWorld が呼ぶ
   attach(world, id) {
     if (!world) {
-      this.#world = null;
+      homes.delete(this);
       this.deactivate();
       // disposed 個体は再利用できないため、診断用に最後のIDを残す。
       if (this.phase === 'placing') this.id = null;
       return;
     }
-    if (this.#world) throw new Error(`${this.constructor.name} はすでに置かれています`);
+    if (homes.has(this)) throw new Error(`${this.constructor.name} はすでに置かれています`);
     if (this.phase !== 'placing')
       throw new Error(`Cannot attach object ${this.id} in phase ${this.phase}`);
-    this.#world = world;
+    homes.set(this, world);
     this.id = id;
     try {
       this.activate();
     } catch (error) {
-      this.#world = null;
+      homes.delete(this);
       this.id = null;
       throw error;
     }

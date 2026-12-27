@@ -33,7 +33,7 @@ function hostWith(...guests) {
     run: (ticks = 6) => { for (let i = 0; i < ticks; i++) it.session.step({ pose }); }
   };
 }
-const block = (parent) => ({ type: 'block', position: { x: 0, y: 0, z: 0 }, yaw: 0, velocity: { x: 0, y: 0, z: 0 }, following: null, states: [{}], ...(parent && { parent }) });
+const block = (parent) => ({ type: 'block', position: { x: 0, y: 0, z: 0 }, yaw: 0, velocity: { x: 0, y: 0, z: 0 }, following: null, states: { self: {} }, ...(parent && { parent }) });
 const state = (over = {}) => ({ type: 'state', tick: 10, random: 1, ack: 0, counts: {}, objects: {}, removed: [], players: ['me'], refused: [], revealed: {}, ...over });
 
 test('accepts が例外を出す値が届いても、その操作だけを断り、ほかの参加者の操作は進む', () => {
@@ -124,7 +124,7 @@ test('1つの物の状態だけが壊れていれば、その物を保ち、ほ�
 test('いない参加者が持ったままの保存内容を復元すると、物は手を離れ、また持てる', async () => {
   const { Holdable } = await import('../src/plugins/objects/holdable.js');
   const { createRoom, createScreen } = await import('./support/entity-room.mjs');
-  class Can extends EntityObject { components = [new Holdable()]; }
+  class Can extends EntityObject { components = { holdable: new Holdable() }; }
   const fill = (place) => place('can', new Can(), { position: { x: 1, y: 0, z: 0 } });
   const room = createRoom(fill), { host, screens: { a } } = room;
   a.service.perform('can', 'pickUp');

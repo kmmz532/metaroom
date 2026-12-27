@@ -2,7 +2,7 @@
 // 物ごとの中身は、復元するときに entities.load() が確かめる
 import { immutableData, validId } from './world-data.js';
 
-export const WORLD_SNAPSHOT_SCHEMA_VERSION = 3;
+export const WORLD_SNAPSHOT_SCHEMA_VERSION = 4;
 export const MAX_SNAPSHOT_TEXT_LENGTH = 4_000_000;
 const positiveVersion = value => Number.isSafeInteger(value) && value > 0;
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);

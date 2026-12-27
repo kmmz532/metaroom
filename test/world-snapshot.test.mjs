@@ -43,10 +43,13 @@ test('decoder rejects malformed, incompatible, excessive and non-data snapshots'
   assert.equal(read, false, 'accessors are rejected without invoking them');
 });
 
-test('a snapshot whose object state does not match the definition changes nothing', () => {
+test('a snapshot whose object state does not match the definition changes nothing, and missing fields use their initial value', () => {
   const { entities } = JSON.parse(encoded(opened()).text);
   const next = createHeadlessBaseline();
-  entities.objects['annex-door'].states = [{ open: true }];
+  entities.objects['annex-door'].states = { self: 1 };
   assert.throws(() => next.entities.load(entities), /annex-door/);
   assert.deepEqual({ ...next.door.state }, { open: false, count: 0 });
+  entities.objects['annex-door'].states = { self: { open: true } };
+  next.entities.load(entities);
+  assert.deepEqual({ ...next.door.state }, { open: true, count: 0 });
 });

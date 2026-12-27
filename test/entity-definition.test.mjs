@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Component, EntityObject } from '../src/world/entity/entity-object.js';
+import { EntityWorld } from '../src/world/entity/entity-world.js';
+
+const quiet = () => { const errors = []; return { errors, world: new EntityWorld({ onError: (error) => errors.push(error.message) }) }; };
+const near = { position: { x: 0, y: 0, z: 0 }, yaw: 0, points: {} };
+const wire = (world) => JSON.parse(JSON.stringify(world.save()));
+
+test('state・secret に項目を足しても、古い保存データをほかの物ごと復元できる', () => {
+  class OldDoor extends EntityObject { static state = { open: false }; static secret = { code: 1 }; }
+  class Door extends OldDoor { static state = { locked: true }; static secret = { tries: 3 }; reveal() { return { ...this.secret }; } }
+  class Lamp extends EntityObject { static state = { on: false }; }
+  const { world: old } = quiet(), { world, errors } = quiet();
+  old.add('door', new OldDoor(), { state: { open: true } });
+  old.add('lamp', new Lamp(), { state: { on: true } });
+  const door = world.add('door', new Door()), lamp = world.add('lamp', new Lamp());
+  const saved = wire(old);
+  world.check(saved);
+  world.load(saved);
+  assert.deepEqual({ ...door.state }, { open: true, locked: true });
+  assert.equal(lamp.state.on, true);
+  world.join('p', near);
+  assert.deepEqual(world.revealFor('door', 'p').self, { code: 1, tries: 3 });
+  assert.deepEqual(errors, []);
+});
+
+test('部品の状態は名前で対応し、順番の変更・追加・削除で入れ替わらない', () => {
+  class Count extends Component { static state = { n: 0 }; }
+  const made = (components) => { const box = new EntityObject(); box.components = components; return box; };
+  const { world: old } = quiet(), { world, errors } = quiet();
+  old.add('box', made({ left: new Count(), right: new Count(), gone: new Count() }));
+  const saved = wire(old);
+  Object.assign(saved.objects.box.states, { left: { n: 1 }, right: { n: 2 }, gone: { n: 3 } });
+  const box = world.add('box', made({ added: new Count(), right: new Count(), left: new Count() }));
+  world.check(saved);
+  world.load(saved);
+  const { left, right, added } = box.components;
+  assert.deepEqual([left.state.n, right.state.n, added.state.n], [1, 2, 0]);
+  assert.deepEqual(Object.keys(world.dataFor('box').states).sort(), ['added', 'left', 'right', 'self']);
+  assert.equal(world.components(Count).length, 3, '同じ種類の部品も全て返す');
+  assert.throws(() => { box.components.late = new Count(); }, TypeError);
+  for (const name of ['self', '1st', '__proto__x'])
+    assert.throws(() => world.add('bad', made({ [name]: new Count() })), /部品の名前/);
+  assert.deepEqual(errors, []);
+});
+
+test('状態から決めた当たり判定は、途中参加と失敗した操作の後でも状態と一致する', () => {
+  class Door extends EntityObject {
+    static state = { open: false };
+    static actions = { toggle: {}, broken: {} };
+    static collider = (door) => (door.state.open ? 'none' : { mode: 'hard', size: [1, 0.2] });
+    toggle() { this.state.open = !this.state.open; }
+    broken() { this.toggle(); throw new Error('failed'); }
+  }
+  const { world } = quiet(), { world: late } = quiet();
+  const door = world.add('door', new Door()), seen = late.add('door', new Door());
+  world.join('p', near);
+  assert.equal(door.colliderMode, 'hard');
+  world.perform('p', { id: 'door', name: 'broken' });
+  assert.equal(door.colliderMode, 'hard');
+  world.perform('p', { id: 'door', name: 'toggle' });
+  assert.equal(door.colliderMode, 'none');
+  late.load(wire(world));
+  assert.equal(seen.colliderMode, 'none');
+});
+
+test('本体が使う名前は、操作・メソッド・欄のどれに付けても置くときに知らせる', () => {
+  const { world } = quiet();
+  for (const name of ['parent', 'children', 'tick', 'awake', 'reveal', 'playerLeft', 'seats', 'colliders', 'state', 'toString']) {
+    class Wrong extends EntityObject { static actions = { [name]: {} }; }
+    assert.throws(() => world.add('wrong', new Wrong()), /予約されています/, name);
+  }
+  class PartAction extends Component { static actions = { tick: {} }; tick() {} }
+  class Part extends EntityObject { components = { part: new PartAction() }; }
+  assert.throws(() => world.add('wrong', new Part()), /予約されています/);
+
+  class Field extends EntityObject { state = { open: false }; }
+  assert.throws(() => world.add('wrong', new Field()), /static state = /);
+  class Getter extends EntityObject { get parent() { return 1; } }
+  assert.throws(() => world.add('wrong', new Getter()), /parent は本体が使う名前/);
+  class Fine extends EntityObject { note = 1; tick() {} awake() { return false; } dispose() { return super.dispose(); } }
+  world.add('fine', new Fine());
+  assert.equal(world.object('wrong'), undefined);
+});
+
+test('規則の中の this.world から、保存・進行・参加者の出入りは触れない', () => {
+  const { world } = quiet();
+  const object = world.add('box', new EntityObject());
+  for (const name of ['save', 'load', 'step', 'perform', 'join', 'leave', 'dataOf', 'setAuthority', 'unplace'])
+    assert.equal(name in object.world, false, name);
+  assert.equal(object.world.object('box'), object);
+  world.unplace('box');
+  assert.equal(object.world, null);
+});

@@ -2,7 +2,7 @@
 // 全データを save / load できるため、確定した状態へ戻して計算し直せる（entity-session.js）。
 import { immutableData, validId } from '../world-data.js';
 import { pointOf } from '../point.js';
-import { actionsOf, Component, EntityObject, initialSecretOf, initialStateOf, Refusal } from './entity-object.js';
+import { actionsOf, checkNames, Component, EntityObject, initialSecretOf, initialStateOf, isReservedAction, Refusal } from './entity-object.js';
 
 export const TICK = 1 / 30;
 export const DEFAULT_REACH = 1.6;
@@ -11,17 +11,9 @@ const REACH_MARGIN = 1;
 const MAX_SPAWNED = 4096;
 const MAX_COORDINATE = 1e5; // 増やす要求で受け付ける位置（m）
 const MAX_DEPTH = 32; // 物に物を付けられる段数
-// Action names must not replace the object/component lifecycle or state API.
-const RESERVED_ENTITY_ACTIONS = new Set([
-  'id', 'typeId', 'room', 'world', 'phase', 'active', 'disposed', 'added',
-  'activate', 'deactivate', 'dispose', 'setRoom', 'bind', 'addSeat', 'addCollider',
-  'state', 'secret', 'revealed', 'position', 'velocity', 'yaw', 'following',
-  'attach', 'attachTo', 'follow', 'colliderSpec', 'colliderMode', 'setCollider',
-  'component', 'components', 'refuse'
-]);
-const RESERVED_COMPONENT_ACTIONS = new Set([
-  'object', 'world', 'state', 'secret', 'revealed', 'attach', 'detach', 'refuse'
-]);
+// 物そのものの状態を入れる名前。部品は、付けた名前で並ぶ
+const SELF = 'self';
+const PART_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
 // ルールの外から見せる状態。書き換えると、その場で理由付きのエラーにする
@@ -90,10 +82,19 @@ function fits(data, own) {
     validRoom(data.room) &&
     (data.following === null || (typeof data.following?.player === 'string' && typeof data.following.point === 'string' &&
       ['right', 'up', 'forward'].every((key) => Number.isFinite(data.following[key])))) &&
-    Array.isArray(data.states) && data.states.length === own.initial.length &&
-    data.states.every((state, i) => state && typeof state === 'object' &&
-      Object.keys(own.initial[i]).every((key) => Object.hasOwn(state, key)));
+    namedFits(data.states, own.initial);
 }
+// 状態は「物・部品の名前 → 値」。項目や部品の過不足は、定義が変わったものとして受け入れる
+function namedFits(values, initial) {
+  return isPlain(values) &&
+    Object.keys(initial).every((name) => !Object.hasOwn(values, name) || isPlain(values[name]));
+}
+// 足りない項目は最初の値で補い、なくなった部品の分は捨てる
+const filled = (values, initial) => Object.fromEntries(Object.entries(initial).map(([name, first]) =>
+  [name, copy({ ...first, ...(Object.hasOwn(values, name) && values[name]) })]));
+const hasSecret = ({ initialSecret }) => Object.values(initialSecret).some((secret) => Object.keys(secret).length);
+const partsOf = (object) => [[SELF, object], ...Object.entries(object.components)];
+const named = (parts, read) => Object.fromEntries(parts.map(([name, part]) => [name, read(part)]));
 
 // 親子関係は循環・深さ超過だけでなく、Room境界をまたいでもいけない。
 export const parentsEnd = (objects, id) => {
@@ -110,21 +111,40 @@ export const validCounts = (counts) => isPlain(counts) &&
   Object.values(counts).every((n) => Number.isSafeInteger(n) && n >= 0 && n < 2 ** 52);
 export const isPlain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-const secretFits = (secrets, own) => Array.isArray(secrets) && secrets.length === own.length &&
-  secrets.every((secret, i) => secret && typeof secret === 'object' && Object.keys(own[i]).every((key) => Object.hasOwn(secret, key)));
-
 // 部品の書き間違いは、操作が出ないだけで気付けないため、置くときに知らせる
 function checkComponents(id, object) {
   const { components, constructor } = object;
-  if (!Array.isArray(components) || !components.every((part) => part instanceof Component) ||
-    (components.length === 0 && constructor.components))
-    throw new Error(`${id}: components には、作った部品を並べてください（static を付けず、components = [new 部品()] と書く）`);
-  if (new Set(components).size !== components.length)
+  const list = isPlain(components) ? Object.values(components) : [];
+  if (!isPlain(components) || !list.every((part) => part instanceof Component) || (!list.length && constructor.components))
+    throw new Error(`${id}: components には、作った部品を名前付きで並べてください（static を付けず、components = { 名前: new 部品() } と書く）`);
+  for (const name of Object.keys(components))
+    if (name === SELF || !PART_NAME.test(name))
+      throw new Error(`${id}: 部品の名前 ${name} は使えません（英字で始まる英数字。${SELF} は物自身の名前）`);
+  if (new Set(list).size !== list.length)
     throw new Error(`${id}: 同じ Component インスタンスを複数回登録できません`);
+  // 置いた後に足した部品は、状態も操作も持てない
+  Object.freeze(components);
+}
+
+// 規則の中で this.world から使えるもの。保存・通信・進行は EntityWorld だけが持つ
+class RuleWorld {
+  #world;
+  constructor(world) { this.#world = world; }
+  get time() { return this.#world.time; }
+  get players() { return this.#world.players; }
+  get objects() { return this.#world.objects; }
+  player(id) { return this.#world.player(id); }
+  object(id) { return this.#world.object(id); }
+  components(type) { return this.#world.components(type); }
+  random() { return this.#world.random(); }
+  secretRandom() { return this.#world.secretRandom(); }
+  spawn(type, options) { return this.#world.spawn(type, options); }
+  remove(object) { return this.#world.remove(object); }
+  clone(object, options) { return this.#world.clone(object, options); }
 }
 
 export class EntityWorld {
-  #records = new Map(); // id → { object, parts, actions, initial, initialSecret, secrets, type, failed }。type は spawn で増やした物だけにある
+  #records = new Map(); // id → { object, parts: [[名前, 物か部品]], actions, collider, initial, initialSecret, secrets, type, failed }。type は spawn で増やした物だけにある
   #authority = true; // Host か。false の間は secret を持たない
   #secretsBefore = new Map(); // ルールの実行中に secret へ触れた記録 → 実行前の値
   #needsHost = false;
@@ -140,7 +160,7 @@ export class EntityWorld {
   #undo = []; // ルールの実行中に増減した物を戻す処理
   #actor = '';
   #data = new Map(); // id → 共有・保存するデータ
-  #slots = new Map(); // 物または部品 → { id, index }
+  #slots = new Map(); // 物または部品 → { id, name }
   #players = new Map();
   #tick = 0;
   #random;
@@ -154,6 +174,7 @@ export class EntityWorld {
     this.#onError = onError;
     this.changed = new Set(); // データが変わったか、増減した物の id。読んだ側が消す
     this.revision = 0; // 物が増減するたびに増える
+    this.rules = new RuleWorld(this);
   }
 
   get tick() { return this.#tick; }
@@ -174,7 +195,7 @@ export class EntityWorld {
   object(id) { return this.#records.get(id)?.object; }
   player(id) { return this.#players.get(id); }
   components(type) {
-    return this.objects.map((object) => object.component(type)).filter(Boolean);
+    return this.objects.flatMap((object) => Object.values(object.components).filter((part) => part instanceof type));
   }
 
   // 0以上1未満。種も共有するため、先に動かした結果と確定した結果が揃う
@@ -202,29 +223,29 @@ export class EntityWorld {
   secretOf(part) {
     if (!this.#journal && !this.#revealing) throw new Error('secret はルールと reveal() の中でだけ読めます');
     this.#requireHost();
-    const { id, index } = this.#slots.get(part), record = this.#records.get(id);
-    if (this.#revealing) return readonly(record.secrets[index]);
+    const { id, name } = this.#slots.get(part), record = this.#records.get(id);
+    if (this.#revealing) return readonly(record.secrets[name]);
     if (!this.#secretsBefore.has(record)) this.#secretsBefore.set(record, copy(record.secrets));
-    return record.secrets[index];
+    return record.secrets[name];
   }
   revealedOf(part) {
     if (this.#journal || this.#revealing) throw new Error('revealed は画面ごとに違うため、ルールの中では使えません');
-    const { id, index } = this.#slots.get(part);
-    return readonly(this.#revealed.get(id)?.[index] ?? null);
+    const { id, name } = this.#slots.get(part);
+    return readonly(this.#revealed.get(id)?.[name] ?? null);
   }
   // Host が、この参加者に見せる内容を部品ごとに求める。reveal のない物は null
   revealFor(id, playerId) {
     const { parts } = this.#records.get(id), player = this.#players.get(playerId);
-    if (!player || !parts.some((part) => part.reveal)) return null;
+    if (!player || !parts.some(([, part]) => part.reveal)) return null;
     this.#revealing = true;
     try {
-      return parts.map((part) => {
+      return named(parts, (part) => {
         const value = assertSynchronous(part.reveal?.(player) ?? null, `${part.constructor.name}.reveal`, this.#onError);
         return copy(immutableData(copy(value)));
       });
     } catch (error) {
       this.#onError(error);
-      return parts.map(() => null);
+      return named(parts, () => null);
     } finally {
       this.#revealing = false;
     }
@@ -248,7 +269,7 @@ export class EntityWorld {
     if (!authority) this.#waitingSecrets.clear();
     for (const [id, record] of this.#records) {
       record.secrets = authority ? copy(record.initialSecret) : null;
-      if (authority && record.initialSecret.some((secret) => Object.keys(secret).length)) {
+      if (authority && hasSecret(record)) {
         this.#data.get(id).states = copy(record.initial);
         this.#loaded.delete(id);
       }
@@ -265,13 +286,13 @@ export class EntityWorld {
 
   // 動かしている途中で増やせる種類を決める。type は class か、物を作る関数。
   // 取り消す関数を返す。取り消すと、その種類の物を片付ける
-  define(type, source, { canSpawn = null, canRemove = null, room = null } = {}) {
+  define(type, source, { canSpawn = null, canRemove = null, room = null, collider } = {}) {
     if (typeof source !== 'function') throw new Error(`${type}: class か、物を作る関数を指定してください`);
     const create = source === EntityObject || source.prototype instanceof EntityObject ? () => new source() : source;
     if (!validId(type) || type.length > 64 || type.includes('#') || this.#types.has(type))
       throw new Error(`物の種類の名前が不正か、重複しています: ${type}`);
     if (!validRoom(room)) throw new TypeError(String(type) + '.room は null または Room id で指定してください');
-    const entry = { create, canSpawn, canRemove, room };
+    const entry = { create, canSpawn, canRemove, room, collider };
     this.#types.set(type, entry);
     for (const [id, data] of [...this.#waiting])
       if (data.type === type) { this.#waiting.delete(id); this.#adopt(id, data); this.#apply(id, data); this.#applySecrets(id); }
@@ -291,7 +312,7 @@ export class EntityWorld {
     const definition = this.#types.get(type);
     const object = parked?.type === type ? parked.object : definition.create();
     if (!(object instanceof EntityObject)) throw new Error(String(type) + ': EntityObject を継承した class を指定してください');
-    const placement = { ...options };
+    const placement = { ...options, collider: definition.collider };
     if (!Object.hasOwn(placement, 'room')) placement.room = definition.room;
     this.#insert(id, object, placement, type);
     this.#parked.delete(id);
@@ -337,7 +358,7 @@ export class EntityWorld {
       const made = this.spawn(this.#records.get(source.id)?.type, { position: source.position, yaw: source.yaw, room: source.room });
       this.writableDataOf(made).states = copy(this.#data.get(source.id).states);
       const record = this.#records.get(source.id);
-      if (record.initialSecret.some((secret) => Object.keys(secret).length)) {
+      if (hasSecret(record)) {
         this.#requireHost();
         this.#records.get(made.id).secrets = copy(record.secrets);
       }
@@ -355,28 +376,36 @@ export class EntityWorld {
     for (const id of this.#parked.keys()) if (!mayReturn(id)) this.#parked.delete(id);
   }
 
-  #insert(id, object, { position = { x: 0, y: 0, z: 0 }, yaw = 0, state = {}, room = null } = {}, type) {
+  #insert(id, object, { position = { x: 0, y: 0, z: 0 }, yaw = 0, state = {}, room = null, collider } = {}, type) {
     if (!validId(id) || this.#records.has(id)) throw new Error(`物の id が不正か、重複しています: ${id}`);
     if (!validRoom(room)) throw new TypeError(String(id) + '.room は null または Room id で指定してください');
     const at = pointOf(position, { name: `${id}: position`, partial: true });
     checkComponents(id, object);
-    const parts = [object, ...object.components];
+    const parts = partsOf(object);
     const actions = new Map();
-    for (const part of parts)
+    for (const [, part] of parts) {
       for (const [name, spec] of Object.entries(actionsOf(part))) {
-        const reserved = part === object ? RESERVED_ENTITY_ACTIONS : RESERVED_COMPONENT_ACTIONS;
-        if (reserved.has(name)) throw new Error(`${id}: 操作 ${name} はCore APIのため予約されています`);
+        if (isReservedAction(part, name)) throw new Error(`${id}: 操作 ${name} はCore APIのため予約されています`);
         if (actions.has(name)) throw new Error(`${id}: 操作 ${name} が重複しています`);
         if (typeof part[name] !== 'function')
           throw new Error(`${id}: 操作 ${name} のメソッドが ${part.constructor.name} にありません`);
         actions.set(name, { part, spec });
       }
-    const initial = parts.map((part) => copy(immutableData({ ...initialStateOf(part), ...(part === object && state) })));
-    const initialSecret = parts.map((part) => copy(immutableData(initialSecretOf(part))));
-    this.#attach(id, { object, parts, actions, initial, initialSecret, secrets: this.#authority ? copy(initialSecret) : null, type, failed: false }, {
+      checkNames(id, part);
+    }
+    const initial = named(parts, (part) => copy(immutableData({ ...initialStateOf(part), ...(part === object && state) })));
+    const initialSecret = named(parts, (part) => copy(immutableData(initialSecretOf(part))));
+    this.#attach(id, { object, parts, actions, collider, initial, initialSecret, secrets: this.#authority ? copy(initialSecret) : null, type, failed: false }, {
       ...(type !== undefined && { type }),
       position: at, yaw, velocity: { x: 0, y: 0, z: 0 }, following: null, room, states: copy(initial)
     });
+    try {
+      void object.colliderSpec; // 当たり判定の書き間違いも、置くときに知らせる
+    } catch (error) {
+      this.#detach(id);
+      this.#parked.delete(id);
+      throw error;
+    }
     return object;
   }
   #attach(id, record, data) {
@@ -384,7 +413,7 @@ export class EntityWorld {
     const attachedParts = [];
     try {
       object.attach(this, id);
-      for (const part of object.components) {
+      for (const part of Object.values(object.components)) {
         // attach 自体が例外を出した場合も、その呼び出しだけを安全に取り消せるよう先に記録する。
         attachedParts.push(part);
         part.attach(object);
@@ -394,13 +423,13 @@ export class EntityWorld {
       for (const part of attachedParts.reverse()) {
         try { part.detach(object); } catch (cleanupError) { failures.push(cleanupError); }
       }
-      if (object.world === this) {
+      if (object.world === this.rules) {
         try { object.attach(null); } catch (cleanupError) { failures.push(cleanupError); }
       }
       if (failures.length > 1) throw new AggregateError(failures, `${id}: EntityWorld への登録と後始末に失敗しました`);
       throw error;
     }
-    parts.forEach((part, index) => { this.#slots.set(part, { id, index }); });
+    for (const [name, part] of parts) this.#slots.set(part, { id, name });
     this.#records.set(id, record);
     this.#data.set(id, data);
     this.#moved(id);
@@ -408,7 +437,7 @@ export class EntityWorld {
   #detach(id, { release = true } = {}) {
     if (release) for (const child of this.#childIds(id)) this.#release(child);
     const record = this.#records.get(id), data = this.#data.get(id);
-    for (const part of record.parts) this.#slots.delete(part);
+    for (const [, part] of record.parts) this.#slots.delete(part);
     this.#records.delete(id);
     this.#data.delete(id);
     this.#loaded.delete(id);
@@ -436,6 +465,7 @@ export class EntityWorld {
     const local = toLocal(parent, { position: position ?? parent.position, yaw: yaw ?? 0 });
     if (position) data.position = local.position; else data.yaw = local.yaw;
   }
+  colliderOf(object) { return this.#records.get(this.#slots.get(object)?.id)?.collider; }
   roomOf(part) {
     const slot = this.#slots.get(part);
     return slot ? (this.#data.get(slot.id)?.room ?? null) : null;
@@ -481,7 +511,7 @@ export class EntityWorld {
   setParent(object, parent) {
     const data = this.writableDataOf(object), { id } = object;
     if (parent === null) { if (data.parent !== undefined) this.#release(id); return; }
-    if (parent?.world !== this) throw new Error('付ける先の物が置かれていません');
+    if (parent?.world !== this.rules) throw new Error('付ける先の物が置かれていません');
     if ((data.room ?? null) !== (this.#data.get(parent.id)?.room ?? null))
       throw new Error('異なるRoomの物同士は、親子としてまとめられません');
     let depth = 1;
@@ -501,7 +531,7 @@ export class EntityWorld {
     const pose = data.parent === undefined ? null : this.#pose(slot.id);
     return {
       position: pose ? Object.freeze({ ...pose.position }) : seen(data.position), velocity: seen(data.velocity), yaw: (pose ?? data).yaw,
-      following: seen(data.following), state: seen(data.states[slot.index])
+      following: seen(data.following), state: seen(data.states[slot.name])
     };
   }
   writableDataOf(part) {
@@ -655,10 +685,10 @@ export class EntityWorld {
       if (this.#records.get(key) !== record) continue;
       const { object, parts } = record;
       const held = object.following?.player === id;
-      if (!held && !parts.some((part) => part.playerLeft)) continue;
+      if (!held && !parts.some(([, part]) => part.playerLeft)) continue;
       this.#guarded(object.id, () => {
         if (held) object.follow(null);
-        for (const part of parts) if (this.#slots.has(part)) part.playerLeft?.(player);
+        for (const [, part] of parts) if (this.#slots.has(part)) part.playerLeft?.(player);
       });
     }
     this.#players.delete(id);
@@ -678,7 +708,7 @@ export class EntityWorld {
   }
 
   #awake({ object, parts }) {
-    return object.following !== null || parts.some((part) => part.tick && (part.awake?.() ?? true));
+    return object.following !== null || parts.some(([, part]) => part.tick && (part.awake?.() ?? true));
   }
   // 動いている物があるか。なければ step は不要
   get awake() {
@@ -702,7 +732,7 @@ export class EntityWorld {
       const { object, parts } = record;
       this.#guarded(id, () => {
         this.#follow(object);
-        for (const part of parts) if (this.#slots.has(part) && part.tick && (part.awake?.() ?? true)) part.tick(TICK);
+        for (const [, part] of parts) if (this.#slots.has(part) && part.tick && (part.awake?.() ?? true)) part.tick(TICK);
       });
     }
     this.#tick++;
@@ -724,7 +754,7 @@ export class EntityWorld {
   // 全データ。保存・計算し直しで同じ形を使う。Host の保存には secret も含む
   save() {
     const secrets = this.#authority ? Object.fromEntries([...this.#waitingSecrets,
-      ...[...this.#records].filter(([, { initialSecret }]) => initialSecret.some((secret) => Object.keys(secret).length))
+      ...[...this.#records].filter(([, record]) => hasSecret(record))
         .map(([id, record]) => [id, record.secrets])]) : {};
     return copy({
       ...(Object.keys(secrets).length && { secrets }),
@@ -758,7 +788,7 @@ export class EntityWorld {
     const record = this.#records.get(id), secrets = this.#waitingSecrets.get(id);
     this.#waitingSecrets.delete(id);
     if (!record || !this.#authority) return;
-    record.secrets = secrets && secretFits(secrets, record.initialSecret) ? secrets : copy(record.initialSecret);
+    record.secrets = filled(secrets && namedFits(secrets, record.initialSecret) ? secrets : {}, record.initialSecret);
     this.changed.add(id);
   }
   #apply(id, data) {
@@ -769,7 +799,7 @@ export class EntityWorld {
       record.failed = true;
       return;
     }
-    this.#data.set(id, copy(data));
+    this.#data.set(id, { ...copy(data), states: filled(data.states, record.initial) });
     this.#loaded.set(id, data);
     this.changed.add(id);
   }
@@ -784,11 +814,11 @@ export class EntityWorld {
       if (!own) {
         const type = this.#types.get(data.type);
         if (!type) { if (typeof data.type !== 'string') fail(id); continue; }
-        const object = type.create();
-        own = { type: data.type, initial: [object, ...object.components].map(initialStateOf), initialSecret: [object, ...object.components].map(initialSecretOf) };
+        const parts = partsOf(type.create());
+        own = { type: data.type, initial: named(parts, initialStateOf), initialSecret: named(parts, initialSecretOf) };
       }
       if (!validId(id) || !fits(data, own)) fail(id);
-      if (Object.hasOwn(secrets, id) && !secretFits(secrets[id], own.initialSecret)) fail(`${id} の secret`);
+      if (Object.hasOwn(secrets, id) && !namedFits(secrets[id], own.initialSecret)) fail(`${id} の secret`);
       if (!parentsEnd(objects, id)) fail(`${id} の付いている先`);
     }
   }

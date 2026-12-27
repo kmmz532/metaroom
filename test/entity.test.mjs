@@ -23,7 +23,7 @@ class ColorLamp extends Lamp {
   static actions = { changeColor: {} };
   changeColor() { this.state.color = this.state.color === 'white' ? 'orange' : 'white'; }
 }
-class Mug extends EntityObject { components = [new Holdable()]; }
+class Mug extends EntityObject { components = { holdable: new Holdable() }; }
 const ANSWER = 1;
 class Quiz extends EntityObject {
   static state = { phase: 'waiting', question: 0, answers: {}, scores: {}, endsAt: 0 };
@@ -115,7 +115,7 @@ test('ルールが途中で失敗したら変更を残さず、ほかの物は�
 
 test('操作名の重複とメソッドの書き忘れは、置いた時点で失敗する', () => {
   class Twin extends Component { static actions = { toggle: {} }; toggle() {} }
-  class TwinLamp extends Lamp { components = [new Twin()]; }
+  class TwinLamp extends Lamp { components = { twin: new Twin() }; }
   class Missing extends EntityObject { static actions = { open: {} }; }
   assert.throws(() => quietWorld().add('a', new TwinLamp()), /重複/);
   assert.throws(() => quietWorld().add('b', new Missing()), /メソッド/);
@@ -226,7 +226,7 @@ test('Guestはtransportが指定したHost以外からのEntity Snapshotを受�
   });
   const saved = entities.save();
   const changed = structuredClone(saved.objects.lamp);
-  changed.states[0].on = false;
+  changed.states.self.on = false;
   const message = {
     type: 'state', tick: saved.tick + 1, random: saved.random, ack: 0, counts: saved.counts,
     objects: { lamp: changed }, removed: [], players: ['trusted-host', 'guest'],
@@ -274,8 +274,8 @@ test('EntityWorldへの登録に失敗したら、ObjectとComponentの関連付
   class Part extends Component {}
   const shared = new Part();
   const partial = new Part();
-  class First extends EntityObject { components = [shared]; }
-  class Failing extends EntityObject { components = [partial, shared]; }
+  class First extends EntityObject { components = { shared }; }
+  class Failing extends EntityObject { components = { partial, shared }; }
   const world = quietWorld();
   const first = world.add('first', new First());
   const failed = new Failing();
@@ -293,7 +293,7 @@ test('EntityWorldへの登録に失敗したら、ObjectとComponentの関連付
 test('同じComponentインスタンスの重複と破棄済みEntityの登録を拒否する', () => {
   class Part extends Component {}
   const repeated = new Part();
-  class Duplicate extends EntityObject { components = [repeated, repeated]; }
+  class Duplicate extends EntityObject { components = { first: repeated, second: repeated }; }
   const world = quietWorld();
   const duplicate = new Duplicate();
   assert.throws(() => world.add('duplicate', duplicate), /同じ Component インスタンス/);

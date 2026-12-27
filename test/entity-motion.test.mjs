@@ -57,7 +57,7 @@ test('長い中断の後に、止まっていた時間の分をまとめて進�
   near(view.position.x - before, 6 * FRAME, 1e-6, '再開直後の移動量');
 });
 
-class Mug extends EntityObject { components = [new Holdable({ throwSpeed: 6 })]; }
+class Mug extends EntityObject { components = { holdable: new Holdable({ throwSpeed: 6 }) }; }
 
 test('投げた物は、手にあった位置から途切れずに動き出す', async () => {
   const mug = new Mug();

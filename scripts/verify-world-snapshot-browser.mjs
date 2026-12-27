@@ -115,7 +115,7 @@ try {
   assert.notEqual(openLabel, closedLabel);
   const savedOpen = await save(a, 1);
   const openObjects = JSON.parse(savedOpen.text).entities.objects;
-  assert.equal(openObjects['annex-door'].states[0].open, true);
+  assert.equal(openObjects['annex-door'].states.self.open, true);
 
   const download = a.waitForEvent('download');
   await press(a, 'export');

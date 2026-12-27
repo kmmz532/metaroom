@@ -10,6 +10,7 @@ import { createHooks, createRegistries } from '../src/plugins.js';
 import { AvatarEntity } from '../src/player/avatar-entity.js';
 import { resolveAvatarPush } from '../src/player/avatar-push.js';
 import { createEntityService } from '../src/world/entity/entity-service.js';
+import { EntityWorld } from '../src/world/entity/entity-world.js';
 import { EntityObject } from '../src/world/entity/entity-object.js';
 
 const box = (extra = {}) => ({ minX: -0.3, maxX: 0.3, minZ: -0.3, maxZ: 0.3, round: true, ...extra });
@@ -150,12 +151,12 @@ test('EntityObject collider is designed per entity: soft, hard, none', () => {
   assert.equal(new Door().colliderMode, 'hard');
   assert.equal(new Lamp().colliderMode, 'none');
 
-  const cushion = new Cushion();
-  cushion.setCollider('none');
-  assert.equal(cushion.colliderMode, 'none');
-  cushion.setCollider({ mode: 'hard' });
-  assert.equal(cushion.colliderSpec.radius, 0.5);
-  assert.throws(() => cushion.setCollider('bouncy'), /mode は/);
+  const world = new EntityWorld();
+  assert.equal(world.add('none', new Cushion(), { collider: 'none' }).colliderMode, 'none');
+  assert.equal(world.add('hard', new Cushion(), { collider: { mode: 'hard' } }).colliderSpec.radius, 0.5);
+  assert.throws(() => world.add('bad', new Cushion(), { collider: 'bouncy' }), /mode は/);
+  assert.throws(() => world.add('bad', new Cushion(), { collider: () => {} }), /当たり判定を返していません/);
+  assert.equal(world.object('bad'), undefined);
 });
 
 test('placed EntityObject registers its collider and unregisters on removal', () => {
@@ -166,8 +167,7 @@ test('placed EntityObject registers its collider and unregisters on removal', ()
   class Lamp extends EntityObject {}
 
   const offCushion = entities.place('cushion', new Cushion(), { position: { x: 1, y: 0, z: 0 } });
-  const rock = new Rock();
-  const offRock = entities.place('rock', rock, { position: { x: 3, y: 0, z: 0 } });
+  const offRock = entities.place('rock', new Rock(), { position: { x: 3, y: 0, z: 0 } });
   entities.place('lamp', new Lamp(), { position: { x: 5, y: 0, z: 0 } });
 
   const list = colliders();
@@ -179,12 +179,12 @@ test('placed EntityObject registers its collider and unregisters on removal', ()
   resolveColliderXZ(pos, hard, 0.35);
   assert.ok(Math.abs(pos.x - 3.75) < 1e-6);
 
-  // 個体で切ると登録から消える
-  rock.setCollider('none');
+  offRock();
+  // 置く側で切った物は、当たり判定に出ない
+  entities.place('rock', new Rock(), { collider: 'none' });
   assert.deepEqual(colliders().map((c) => c.mode), ['soft']);
 
   offCushion();
-  offRock();
   assert.equal(colliders().length, 0);
 });
 

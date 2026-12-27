@@ -57,11 +57,11 @@ test('規則の中の位置の代入も同じ書き方で、軸が足りなけ�
 
 test('components の書き間違いと、知らない項目を知らせる', () => {
   const { service } = createScreen();
-  class StaticPart extends EntityObject { static components = [new Holdable()]; }
-  class ClassPart extends EntityObject { components = [Holdable]; }
-  class ObjectPart extends EntityObject { components = { hold: new Holdable() }; }
-  for (const Wrong of [StaticPart, ClassPart, ObjectPart])
-    assert.throws(() => service.place('can', new Wrong()), /can: components には、作った部品を/);
+  class StaticPart extends EntityObject { static components = { hold: new Holdable() }; }
+  class ClassPart extends EntityObject { components = { hold: Holdable }; }
+  class ListPart extends EntityObject { components = [new Holdable()]; }
+  for (const Wrong of [StaticPart, ClassPart, ListPart])
+    assert.throws(() => service.place('can', new Wrong()), /can: components には、作った部品を名前付きで/);
   assert.throws(() => service.place('box', new Box(), { pos: [1, 2, 3] }), /知らない項目 pos/);
   assert.throws(() => service.define('box', Box, { onchange() {} }), /知らない項目 onchange/);
 });
@@ -138,7 +138,7 @@ test('標準のプラグインは、登録するだけで文言が入る', () =>
 
 test('持った物は足元か指定した高さに置かれ、退出した人の物も空中に残らない', () => {
   const put = (part, finish) => {
-    class Can extends EntityObject { components = [part]; }
+    class Can extends EntityObject { components = { part }; }
     const world = new EntityWorld();
     const can = world.add('can', new Can());
     world.join('p', { position: { x: 0, y: 0.25, z: 0 }, yaw: 0, points: { rightHand: { x: 0.3, y: 1, z: 0.4 } } });
