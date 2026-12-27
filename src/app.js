@@ -5,7 +5,7 @@
 //     title: 上部のバーのアプリ名 / help: 操作ガイド（文字列はテキスト。書式付きは Node または関数）
 //     locales: 使う言語（既定 ['ja_jp', 'en_us']）/ lang: 追加する文字列の表の配列（{ ja_jp: {...}, en_us: {...} }）
 //     container: 描画先の要素の id か要素（既定 'canvas-container'。既定の要素がなければ作る）
-//     renderer: WebGLRenderer の追加の設定 / background: 背景色
+//     renderer: WebGLRenderer の追加の設定 / background: 背景色（既定は明るい灰色。lighting: false では黒に近い色）
 //     menu: { label, canOpen(), onOpen(), onClose(relock), isMovementKey(code) }（createRadialMenu に渡す）。
 //       既定では、開くときにポインターロックを外し、閉じるときにフック menu:relock で戻すよう知らせる。
 //       開けるかどうかはフック menu:open（判定）、移動のキーかどうかはフック menu:movement-key（書き換え。false とキーのコード）で決める
@@ -62,7 +62,7 @@ export function createMetaroom({
   lang = [],
   container,
   renderer: rendererOptions = {},
-  background = 0xe2e8f0,
+  background,
   autoHide,
   menu: menuOptions = {},
   keys = {},
@@ -145,7 +145,7 @@ export function createMetaroom({
 
   // ---- 描画 ----
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(background);
+  scene.background = new THREE.Color(background ?? (lighting ? 0xe2e8f0 : 0x05070a));
   // 何も置かなくてもアバターや物が見える明るさ。照明を自分で持つ部屋は
   // createMetaroom({ lighting: false }) で切る。app.lights から後で調整もできる
   const lights = lighting
@@ -312,7 +312,7 @@ export function createMetaroom({
   const { invalidate, keepRendering, scheduleAt, scheduleIn, rendering } = loop;
   // 制作者向けの小さなAPI（objects.addBox 等。creator-api.js。音は audio プラグインの playSfx）。
   // app にもプラグインの context にも同じものを出す（objects 名前空間と直下の関数形の両方）
-  const creator = createCreatorApi({ scene, hooks, registries: host.registries, invalidate, avatar: () => services.player?.group });
+  const creator = createCreatorApi({ scene, hooks, registries: host.registries, invalidate, camera, avatar: () => services.player?.group });
   // 参加者全員で共有する物（world/entity/）
   const entities = createEntityService({
     hooks, registries: host.registries, scene, camera: () => camera, t, invalidate, notify: showToast, player: () => services.player

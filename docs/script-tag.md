@@ -22,6 +22,7 @@
 
 既定で半球光＋平行光が入るので、何も置かなくても暗くならない
 （`createMetaroom({ lighting: false })` で切り、`app.lights` で調整できる）。
+壁や空のない方向には背景色が見える。背景色は `createMetaroom({ background: 0x101418 })` で指定する。既定は明るい灰色、`lighting: false` では黒に近い色とする。
 
 JSは2種類ある。公開API・CSS（`metaroom.min.css` 共通）は同じで、
 違いは既定プラグインの組（下の「既定プラグイン」）を含むかどうかだけ。
@@ -477,6 +478,21 @@ app.objects.remove(npc);
   （クラス形 `new LightObject(...)` を作って `app.objects.add(...)`）で点光源が出る。
   `type: 'directional'`（平行光）・`'ambient'`（全体光）も可。`dispose()` で消せる
 - 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
+
+### 文章を読ませる
+
+メモ・手紙・張り紙は、`addNote` で紙として置く。操作すると紙が目の前へ持ち上がり、もう一度操作するか、離れると元の場所へ戻る。
+
+```js
+app.objects.addNote('照明 → 改札 → 放送 の順に入れること。', {
+  title: '係員のメモ', position: [0, 0.75, -1.5], rotationY: 0.2 // 机の上面。紙は水平に置かれる
+});
+app.objects.addNote('本日の営業は終了しました。', { title: 'お知らせ', position: [1.3, 1.5, -2.8], wall: true }); // 壁に貼る
+```
+
+- `width`・`height`（m。既定はA4）、`paper`・`ink`（紙と文字の色）、`reach`（届く距離）、`available`（読める条件の関数）、`onRead`（読んだときの関数）を指定できる
+- 改行は自動で行い、長い文章は紙に収まるまで文字を小さくする。`setText()` で書き換え、`dispose()` で消せる
+- ダイアログは、名前の入力や設定など、空間の中の物で表しにくいものに使用する
 
 ### モデルと画像を置く
 

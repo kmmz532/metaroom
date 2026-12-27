@@ -57,6 +57,7 @@ const app = createMetaroom({
   title: 'metaroom sample',
   // 照明は sample-world プラグインが持つので、既定の明るさは切る
   lighting: false,
+  background: 0xe2e8f0,
   assets,
   shaders,
   lang: [

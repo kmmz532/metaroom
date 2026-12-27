@@ -35,6 +35,7 @@
 //   app.objects.addFloor({ size: [10, 10], color: 0x334155 });
 //   app.objects.addText('ようこそ', { position: [0, 2, -3] }); // setText() で書き換え
 //   app.objects.addText('案内', { position: [0, 2, -5], wall: true }); // 近くの壁の表面に付ける
+//   app.objects.addNote('始発は 5:12。', { title: '係員のメモ', position: [0, 0.75, -2] }); // 手に取って読む紙
 //   app.objects.addLight({ position: [0, 3, -3], color: 0xffd9a0 });
 //   app.objects.addModel('./chair.glb', { height: 0.9, position: [1, 0, -2] }); // position は底面の中央
 //
@@ -56,6 +57,7 @@ import { frontOf } from './interaction/interaction-reach.js';
 import { colliderFromObject } from './world/collider.js';
 import { surfaceColor, surfaceMaterial, surfaceUV } from './surfaces.js';
 import { fitModel, loadModel } from './world/model.js';
+import { createNote } from './world/note.js';
 import { findFloating } from './world/floating-check.js';
 import { findOverlaps } from './world/overlap-check.js';
 import { attachToFloor, attachToWall, measureSeat } from './world/shape-probe.js';
@@ -483,7 +485,7 @@ export class Seat extends CreatorAttachment {
 }
 
 // ---- 部屋への登録（app / context 側） ----
-export function createCreatorApi({ scene, hooks, registries, invalidate = () => {}, avatar = () => null } = {}) {
+export function createCreatorApi({ scene, hooks, registries, invalidate = () => {}, avatar = () => null, camera = null } = {}) {
   if (!scene?.add) throw new Error('createCreatorApi: scene が必要です');
   if (!hooks?.filter || !hooks?.on || !hooks?.emit) throw new Error('createCreatorApi: hooks が必要です');
 
@@ -668,6 +670,38 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
     return group;
   }
 
+  // 手に取って読む紙。操作すると目の前へ持ち上がる。position は紙の中央（床や机の上面、wall: true では壁の近く）
+  const NOTE_KEYS = new Set(['title', 'position', 'rotationY', 'width', 'height', 'wall', 'paper', 'ink', 'name', 'reach', 'available', 'onRead', 'parent']);
+  function addNote(text, options = {}) {
+    checkKeys('addNote', options, NOTE_KEYS);
+    const { title, wall = false, paper, ink, rotationY = 0, reach = 1.6, available, onRead, parent = scene } = options;
+    if (!camera) throw new Error('addNote: createMetaroom 経由で使ってください');
+    for (const key of ['width', 'height']) if (options[key] !== undefined) positive('addNote', key, options[key]);
+    if (!Number.isFinite(rotationY)) throw new Error('addNote: rotationY は数で指定してください');
+    if (!parent?.add) throw new Error('addNote: parent は THREE の Group / Scene で指定してください');
+    const note = createNote(text, { title, wall, paper, ink, width: options.width, height: options.height, scene, camera, hooks, avatar, invalidate });
+    const { object } = note;
+    object.name = String(options.name ?? title ?? 'メモ');
+    object.position.set(...positionOf('addNote', options.position, [0, 1, -3]));
+    object.rotation.y = rotationY;
+    parent.add(object);
+    if (wall) env.placeOnWall(object, { keepYaw: options.rotationY !== undefined });
+    const id = `creator-note-${++interactableCount}`;
+    const off = registries.register('interactable', id, {
+      action: () => ({
+        target: object.position, reach, name: object.name, verb: note.reading ? '戻す' : '読む',
+        available: () => note.reading || (available?.() ?? true),
+        run: () => {
+          note.toggle();
+          if (note.reading) onRead?.(object);
+        }
+      })
+    });
+    object.setText = note.setText;
+    object.dispose = () => { off(); note.dispose(); };
+    return object;
+  }
+
   // 置き間違い（ちらつく面の重なり・遮られた看板・宙に浮いた物）を調べ、Console に示して一覧を返す
   const PROBLEMS = { face: '同じ面で重なり、ちらつきます', sign: '物に遮られています', float: '何にも触れず宙に浮いています' };
   function inspect() {
@@ -689,7 +723,7 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
   // addBox 等は直下の関数形（app.addBox 等）と同じ関数。
   const objects = Object.freeze({
     add, remove,
-    addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight, addModel,
+    addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addNote, addLight, addModel,
     attachToWall: attached(attachToWall, '壁'), attachToFloor: attached(attachToFloor, '床'), inspect
   });
   return {
