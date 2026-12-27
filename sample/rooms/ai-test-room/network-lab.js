@@ -234,11 +234,11 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   // Room shell. The main entrance remains open on the east side.
   box(-41, -0.1, -18, 22, 0.2, 18, floor);
   box(-41, 0.014, -18, 21.3, 0.025, 17.3, floor);
-  box(-52, 2, -18, 0.3, 4, 18, wall);
-  box(-41, 2, -27, 22, 4, 0.3, wall);
-  box(-41, 2, -9, 22, 4, 0.3, wall);
-  box(-30, 2, -23.4, 0.3, 4, 7.2, wall);
-  box(-30, 2, -12.6, 0.3, 4, 7.2, wall);
+  box(-52, 2, -18, 0.3, 4, 18.3, wall);
+  box(-41, 2, -27, 21.7, 4, 0.3, wall);
+  box(-41, 2, -9, 21.7, 4, 0.3, wall);
+  box(-30, 2, -23.475, 0.3, 4, 7.35, wall);
+  box(-30, 2, -12.525, 0.3, 4, 7.35, wall);
   box(-41, 3.98, -18, 21.8, 0.12, 17.8, ceiling);
 
   // Open portal entrance: only slim side jambs and a light canopy frame the passage.
@@ -248,14 +248,14 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     box(-29.82, 1.94, dz, 0.14, 3.88, 0.14, entranceSteel);
     box(-29.72, 1.96, dz, 0.025, 3.45, 0.025, brass);
   }
-  box(-29.82, 3.86, -18, 0.14, 0.16, 3.82, entranceSteel);
+  box(-29.82, 3.86, -18, 0.148, 0.16, 3.82, entranceSteel);
 
   // There are deliberately no door leaves or glass across the opening.
   // The 3.6 m structural opening remains visually and physically unobstructed.
   // Slim canopy: enough to identify the entrance, without a heavy gate-like fascia.
   box(-28.68, 3.58, -18, 1.78, 0.13, 4.34, entranceDark);
   box(-28.68, 3.50, -18, 1.55, 0.035, 4.12, deskWood);
-  box(-27.78, 3.28, -18, 0.12, 0.48, 4.32, entranceSteel);
+  box(-27.78, 3.28, -18, 0.128, 0.48, 4.32, entranceSteel);
   for (const dz of [-20.08, -15.92]) {
     box(-27.78, 1.72, dz, 0.12, 3.44, 0.12, entranceSteel);
     box(-28.20, 3.19, dz, 0.84, 0.08, 0.08, entranceSteel);

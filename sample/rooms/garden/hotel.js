@@ -73,7 +73,7 @@ export function createHotelExterior(kit, m) {
     const front=dz+d/2;
     b(dx,h/2,dz,w,h,d,brick);
     solid(x+dx,z+dz,w,d);
-    for (const y of [.35,3.05,5.85,h-.12]) b(dx,y,dz,w+.18,.18,d+.18,trim);
+    for (const y of [.35,3.05,5.85,h-.12]) b(dx,y,dz,w+.18,central ? .19 : .18,d+.18,trim);
     for (const side of [-1,1]) b(dx+side*(w/2-.15),h/2,front+.09,.3,h,.22,trim);
     for (let floor=0;floor<3;floor++) {
       for (let col=0;col<Math.floor(w/1.9);col++) {

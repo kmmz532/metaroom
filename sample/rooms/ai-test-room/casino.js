@@ -534,7 +534,7 @@ export function installCasino({ x, z, group, box, material, canvasTexture, exhib
   const pocketColors = [rubyGlow, dark, felt];
   for (let i = 0; i < 37; i++) {
     const a = i / 37 * Math.PI * 2;
-    const pocket = addMesh(new THREE.BoxGeometry(0.13, 0.035, 0.22), pocketColors[i === 0 ? 2 : i % 2], -18 + Math.cos(a) * 0.83, 1.29, -17.5 + Math.sin(a) * 0.83, -a);
+    const pocket = addMesh(new THREE.BoxGeometry(0.12, 0.035, 0.22), pocketColors[i === 0 ? 2 : i % 2], -18 + Math.cos(a) * 0.83, 1.29, -17.5 + Math.sin(a) * 0.83, -a);
     pocket.userData.number = i;
   }
   const ball = addMesh(new THREE.SphereGeometry(0.09, 12, 10), cream, -18 + 0.85, 1.38, -17.5);

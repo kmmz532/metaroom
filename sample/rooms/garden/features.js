@@ -164,8 +164,8 @@ export function park(kit, m) {
     }
   }
   // Ring beams and a boarded ceiling close the roof from below.
-  for (const dz of [-2.1, 2.1]) kit.box(15, 2.9, -15 + dz, 5.7, 0.2, 0.16, m.wood);
-  for (const dx of [-2.7, 2.7]) kit.box(15 + dx, 2.9, -15, 0.16, 0.2, 4.4, m.wood);
+  for (const dz of [-2.1, 2.1]) kit.box(15, 2.9, -15 + dz, 5.7, 0.196, 0.16, m.wood);
+  for (const dx of [-2.7, 2.7]) kit.box(15 + dx, 2.9, -15, 0.16, 0.19, 4.36, m.wood);
   for (let i = 0; i < 15; i++) kit.box(15, 3, -15 - 2.66 + i * 0.38, 5.7, 0.06, 0.375, m.accent);
   for (const dx of [-2.7, 2.7]) {
     for (const dz of [-2.1, 2.1]) {
@@ -405,7 +405,7 @@ export function westCourts(kit, m) {
       vine(x + Math.cos(angle) * 0.14, 0.45 + i * 0.45, -8.5 + Math.sin(angle) * 0.14, i, 0.3, 0.3, 0.3);
     }
   }
-  kit.box(-14.5, 3.35, -8.5, 5.1, 0.24, 0.34, m.accent);
+  kit.box(-14.5, 3.35, -8.5, 5.1, 0.24, 0.35, m.accent);
   kit.box(-14.5, 3.5, -8.5, 5.3, 0.08, 0.5, m.accent);
   kit.detail(-14.5, -8.5, 5.1, 0.34, { minY: 3.23, height: 3.54 });
   for (let i = 0; i < 11; i++) {

@@ -67,10 +67,10 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   group.add(siteMesh);
 
   // A dark stone border makes the property read as one coherent campus rather than loose props.
-  box(-55, 0.16, -36, 0.34, 0.32, 66, border);
-  box(-29.25, 0.16, -69, 51.5, 0.32, 0.34, border);
-  box(-30.6, 0.16, -3, 48.8, 0.32, 0.34, border);
-  box(-3.5, 0.16, -63.5, 0.34, 0.32, 11, border);
+  box(-55, 0.16, -36, 0.34, 0.32, 66.34, border);
+  box(-29.25, 0.16, -69, 51.16, 0.32, 0.34, border);
+  box(-30.515, 0.16, -3, 48.63, 0.32, 0.34, border);
+  box(-3.5, 0.16, -63.585, 0.34, 0.32, 11.17, border);
   box(-3.5, 0.16, -44.79, 0.34, 0.32, 5.42, border);
 
   // Collision walls follow the visible border. The east side remains open at the casino approach.
@@ -381,7 +381,7 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   // Join the grove and dry stream with flush stone paths, keeping the
   // planted islands and seating clear.
   kit.ground(-40, -44.8, 2.0, 5.4, garden.stone, 0.025);
-  kit.ground(-38.5, -47.5, 3.0, 2.0, garden.stone, 0.026);
+  kit.ground(-38.5, -47.5, 3.0, 2.0, garden.stone, 0.031);
   kit.ground(-39.8, -57, 3.0, 1.8, garden.stone, 0.025);
   lamp(kit, garden, -40, -59.8);
 

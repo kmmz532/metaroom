@@ -124,7 +124,7 @@ export function buildLayout({ x, z, box, material }) {
     }
   }
   for (const edgeZ of [5.94, -41.94]) {
-    box(12, 2.91, edgeZ, 35.76, 0.18, 0.12, ceilingBand);
+    box(12, 2.91, edgeZ, 35.76, 0.17, 0.11, ceilingBand);
     box(12, 2.83, edgeZ + (edgeZ > 0 ? -0.07 : 0.07), 35.76, 0.035, 0.025, lightStrip);
   }
   // Recessed-looking wall panels give each gallery a distinct colour landmark.

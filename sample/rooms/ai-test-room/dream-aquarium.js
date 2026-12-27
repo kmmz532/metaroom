@@ -62,7 +62,7 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
   surface.rotation.x = -Math.PI / 2;
   surface.position.set(x + tank.x, 1.98, z + tank.z);
   group.add(surface);
-  box(tank.x, 0.84, tank.z, 2.26, 0.1, 1.31, new THREE.MeshStandardMaterial({
+  box(tank.x, 0.84, tank.z, 2.25, 0.1, 1.3, new THREE.MeshStandardMaterial({
     roughness: 0.95,
     map: canvasTexture(256, 160, (ctx, w, h) => {
       const gradient = ctx.createLinearGradient(0, 0, w, h);
@@ -147,9 +147,13 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
     tail.scale.x = 0.3;
     swimmer.add(tail);
     group.add(swimmer);
-    fish.push({ swimmer, tail, phase: i * Math.PI * 2 / 12,
+    const entry = { swimmer, tail, phase: i * Math.PI * 2 / 12,
       radiusX: 0.55 + (i % 4) * 0.14, radiusZ: 0.26 + (i % 3) * 0.11,
-      baseY: 1.18 + (i % 5) * 0.14, speed: 0.5 + (i % 4) * 0.09 });
+      baseY: 1.18 + (i % 5) * 0.14, speed: 0.5 + (i % 4) * 0.09 };
+    // They only swim while someone is near, so they start inside the tank.
+    swimmer.position.set(x + tank.x + Math.cos(entry.phase) * entry.radiusX, entry.baseY,
+      z + tank.z + Math.sin(entry.phase) * entry.radiusZ);
+    fish.push(entry);
   }
   const turtle = new THREE.Group();
   const shell = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 12), material(0x3f7d5a));
@@ -167,6 +171,7 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
     turtle.add(flipper);
     flippers.push(flipper);
   }
+  turtle.position.set(x + tank.x + 0.72, 1.34, z + tank.z);
   group.add(turtle);
   const jellyMaterial = new THREE.MeshStandardMaterial({
     color: 0xf9a8d4, transparent: true, opacity: 0.55, depthWrite: false

@@ -103,8 +103,8 @@ export function createRyokanExterior(kit, m) {
   for (const side of [-1, 1]) {
     for (let i = 0; i <= 5; i++) b(side * (width / 2 + 0.03), 1.75, -front + i * depth / 5, 0.17, 2.9, 0.17, wood);
     for (const [y, h] of [[0.38, 0.12], [1.02, 0.1], [3.08, 0.16]]) {
-      b(side * 5.15, y, front + 0.04, 3.7, h, 0.15, wood);
-      b(side * (width / 2 + 0.04), y, 0, 0.15, h, depth, wood);
+      if (y < 3) b(side * 5.15, y, front + 0.04, 3.7, h, 0.13, wood);
+      b(side * (width / 2 + 0.04), y, 0, 0.13, h, depth, wood);
     }
     // Overlapping boards held by battens.
     b(side * 5.15, 0.7, front + 0.02, 3.6, 0.56, 0.06, pale);
@@ -113,7 +113,7 @@ export function createRyokanExterior(kit, m) {
     for (const dx of [4.28, 6.06]) lattice(side * dx, 1.95, 1.45, 1.6, 0, front);
     for (const dz of [-2.7, 0, 2.7]) lattice(dz, 1.95, 1.5, 1.5, side, width / 2);
   }
-  b(0, 3.08, front + 0.04, width, 0.16, 0.15, wood);
+  b(0, 3.08, front + 0.04, width, 0.16, 0.13, wood);
 
   // Upper floor: a run of paper screens behind a railing.
   const upper = { w: 10.4, d: 5.6, floor: 3.95, h: 2.15 }, upperFront = upper.d / 2;
@@ -177,7 +177,7 @@ export function createRyokanExterior(kit, m) {
   put(porchBand(0, 0.12, 2.35), tiles, 0, 0, front - 0.05);
   put(porchBand(-0.06, 0, 2.25), pale, 0, 0, front - 0.02);
   put(porchBand(-0.26, 0.03, 0.09), wood, 0, 0, front + 2.2);
-  put(porchBand(-0.3, -0.25, 0.1), gold, 0, 0, front + 2.2);
+  put(porchBand(-0.3, -0.25, 0.1), gold, 0, 0, front + 2.204);
   put(porchBand(() => 2.88, -0.2, 0.06, 2.1), plaster, 0, 0, front + 1.48);
   for (const dx of [-0.75, 0, 0.75]) b(dx, 2.98 + (dx ? 0.05 : 0.22), front + 1.56, 0.1, dx ? 0.34 : 0.68, 0.07, wood);
   b(0, 3.58, front + 2.3, 0.3, 0.34, 0.05, gold);

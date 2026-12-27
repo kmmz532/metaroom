@@ -297,7 +297,7 @@ function clubHut(kit, m) {
   for (const side of [-1, 1]) {
     at.box(side * 1.76, 1.72, FRONT + 0.015, 0.72, 1.1, 0.04, bench);
     windowFrame(at, side * 1.76, 1.72, FRONT + 0.04, 0.72, 1.1, frame, 2);
-    at.box(side * (width / 2 + 0.005), 1.72, middle + 0.2, 0.04, 1, 1.4, bench);
+    at.box(side * (width / 2 + 0.01), 1.72, middle + 0.2, 0.04, 1, 1.4, bench);
     for (const y of [1.2, 2.24]) at.box(side * (width / 2 + 0.03), y, middle + 0.2, 0.07, 0.06, 1.5, frame);
     for (const z of [-0.72, 0, 0.72]) at.box(side * (width / 2 + 0.03), 1.72, middle + 0.2 + z, 0.07, 1.04, 0.05, frame);
   }

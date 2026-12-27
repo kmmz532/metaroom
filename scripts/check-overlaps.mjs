@@ -18,8 +18,9 @@ const rooms = names.length ? names : ROOMS;
 async function openSources() {
   const skipMerge = [
     [/src\/static-batch\.js$/, /(export function mergeStaticMeshes\([^)]*\) \{)/, '$1 return 0;'],
-    [/src\/live-batch\.js$/, /(export function createLiveBatches\([^)]*\}\) \{)/, '$1 exclude = [root];'],
-    [/night-hotel\/render\.js$/, /(export function batchRoom\(group\) \{)/, '$1 return;']
+    [/src\/live-batch\.js$/, /(function\* steps\(\) \{)/, '$1 return;'],
+    [/night-hotel\/render\.js$/, /(export function batchRoom\(group\) \{)/, '$1 return;'],
+    [/night-hotel\/optimize\.js$/, /mergeScope\(scope, referenced\);/, '']
   ];
   const record = `import { Mesh } from 'three';
     const update = Mesh.prototype.updateMorphTargets;
@@ -57,7 +58,8 @@ await withSample({ outDir, server: traced ? await openSources() : undefined, que
         ? `  面の重なり [${at}] ${size} m² ${what.join(' と ')}`
         : kind === 'float' ? `  宙に浮いた物 [${at}] ${size} m ${what.join('・')}`
         : `  遮られた看板 [${at}] ${Math.round(size * 100)}% ${what[0]} の前に ${what.slice(1).join('・')}`);
-    for (const { at, min, max, reason } of unused) console.log(`  不要な除外 [${at ?? `${min} 〜 ${max}`}] ${reason}`);
+    // まとめた後は看板として数えない物があるため、除外の要否は元の形で判断する
+    if (traced) for (const { at, min, max, reason } of unused) console.log(`  不要な除外 [${at ?? `${min} 〜 ${max}`}] ${reason}`);
   }
 });
 process.exit(total ? 1 : 0);
