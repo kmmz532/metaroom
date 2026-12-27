@@ -2,6 +2,7 @@ import { createDiscordConfig } from './config.js';
 import { isDiscordWebhookUrl, postDiscordWebhook } from './webhook.js';
 
 const COMMANDS = [
+  { id: 'help', description: 'ヘルプを表示する' },
   { id: 'status', description: '連携状態を表示する' },
   { id: 'set', description: 'Webhook URLを設定する' },
   { id: 'remove', description: 'Webhook設定を削除する' },
@@ -17,6 +18,7 @@ const COMMANDS = [
 
 const HELP = [
   'Discord Link',
+  '/discord help — このヘルプ',
   '/discord status',
   '/discord set <Webhook URL>',
   '/discord remove',
@@ -27,7 +29,7 @@ const HELP = [
   '/discord lifecycle on | off',
   '/discord join on | off',
   '/discord leave on | off'
-].join('\n');
+].join('\\n');
 
 function formatDuration(milliseconds) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -85,11 +87,11 @@ export default function discordLink({ fetchImpl, FormDataImpl } = {}) {
           `参加通知: ${current.notifications.join ? 'ON' : 'OFF'}`,
           `退出通知: ${current.notifications.leave ? 'ON' : 'OFF'}`,
           `マルチプレイ: ${multiplayer.isConnected() ? (multiplayer.isHost() ? 'ホスト' : '参加中') : '未接続'}`
-        ].join('\n');
+        ].join('\\n');
       }
 
       async function runCommand(args, { reply = () => {} } = {}) {
-        const [action = '', ...rest] = String(args ?? '').trim().split(/\s+/);
+        const [action = '', ...rest] = String(args ?? '').trim().split(/\\s+/);
         const value = rest.join(' ').trim();
 
         switch (action.toLowerCase()) {
@@ -168,7 +170,7 @@ export default function discordLink({ fetchImpl, FormDataImpl } = {}) {
       // 自分が入力した発言。commandフィルターを通過した通常メッセージだけが届く。
       addHookOff(hooks.on('chat:send', (text) => {
         if (!enabled('chat') || typeof text !== 'string' || !text.trim()) return;
-        void send(`🗨️ ${multiplayer.selfName?.() || 'プレイヤー'}:\n${text}`);
+        void send(`🗨️ ${multiplayer.selfName?.() || 'プレイヤー'}:\\n${text}`);
       }));
 
       // ホストは、参加者から届いたチャットを一度だけ転送する。
@@ -176,7 +178,7 @@ export default function discordLink({ fetchImpl, FormDataImpl } = {}) {
       addHookOff(hooks.filter('chat:receive', (message, senderId) => {
         if (enabled('chat') && multiplayer.isHost() && message?.text) {
           const name = message.name || multiplayer.memberLabel(senderId);
-          void send(`🗨️ ${name || 'プレイヤー'}:\n${message.text}`);
+          void send(`🗨️ ${name || 'プレイヤー'}:\\n${message.text}`);
         }
         return message;
       }));
@@ -186,7 +188,7 @@ export default function discordLink({ fetchImpl, FormDataImpl } = {}) {
         void send([
           '🟢 **Metaroom マルチプレイを開始しました**',
           session?.inviteUrl ? `参加URL: ${session.inviteUrl}` : ''
-        ].filter(Boolean).join('\n'));
+        ].filter(Boolean).join('\\n'));
       }));
 
       addHookOff(hooks.on('multiplayer:session-close', (session) => {
@@ -198,7 +200,7 @@ export default function discordLink({ fetchImpl, FormDataImpl } = {}) {
           '🔴 **Metaroom マルチプレイを終了しました**',
           session?.inviteUrl ? `参加URL: ${session.inviteUrl}` : '',
           duration
-        ].filter(Boolean).join('\n'), { keepalive: true, quiet: true });
+        ].filter(Boolean).join('\\n'), { keepalive: true, quiet: true });
       }));
 
       addHookOff(hooks.on('multiplayer:member-join', (member) => {
