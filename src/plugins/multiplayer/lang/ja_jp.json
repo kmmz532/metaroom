@@ -60,6 +60,7 @@
   "multiplayer.panel.host": "ルーム作成",
   "multiplayer.panel.join": "参加",
   "multiplayer.panel.leave": "退出",
+  "multiplayer.panel.autoHost": "ページを開いたときにルームを作成",
   "multiplayer.panel.name": "表示名",
   "multiplayer.panel.namePlaceholder": "ほかの参加者に表示する名前",
   "multiplayer.panel.avatar": "アバター共有",

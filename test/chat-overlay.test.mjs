@@ -15,7 +15,11 @@ class StubElement {
     };
   }
   setAttribute() {}
-  addEventListener() {}
+  addEventListener(type, handler) {
+    this.handlers ??= {};
+    this.handlers[type] = handler;
+  }
+  setSelectionRange() {}
   append(...nodes) {
     this.children.push(...nodes);
   }
@@ -50,6 +54,41 @@ test('chat input stays hidden without CSS until opened', () => {
     overlay.close();
     assert.equal(form.hidden, true);
     assert.equal(root.classList.contains('is-open'), false);
+  } finally {
+    globalThis.document = previousDocument;
+  }
+});
+
+test('上下キーで送信した発言の履歴を呼び出し、下書きに戻る', () => {
+  const previousDocument = globalThis.document;
+  globalThis.document = {
+    createElement: (tag) => new StubElement(tag),
+    createTextNode: (text) => ({ textContent: text })
+  };
+  try {
+    const parent = new StubElement('body');
+    const overlay = createChatOverlay({
+      config: { maxLength: 100, maxLines: 10, visibleMs: 1000, fadeMs: 100 },
+      t: (key) => key,
+      parent
+    });
+    const form = parent.children[0].children.find((node) => node.tagName === 'form');
+    const input = form.children.find((node) => node.tagName === 'input');
+    const press = (key) => input.handlers.keydown({ key, preventDefault() {}, stopPropagation() {} });
+    const send = (text) => {
+      overlay.open({ immediate: true });
+      input.value = text;
+      form.handlers.submit({ preventDefault() {} });
+    };
+    send('one');
+    send('two');
+    overlay.open({ immediate: true });
+    input.value = 'draft';
+    const seen = ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowDown'].map((key) => {
+      press(key);
+      return input.value;
+    });
+    assert.deepEqual(seen, ['two', 'one', 'one', 'two', 'draft', 'draft']);
   } finally {
     globalThis.document = previousDocument;
   }

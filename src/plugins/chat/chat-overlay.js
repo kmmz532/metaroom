@@ -1,8 +1,11 @@
 // チャットの画面（画面左下に重ねて表示する）
 // - 届いた発言は一定時間表示し、徐々に消す
 // - open() で入力欄を開き、Enter で送信、Esc で閉じる。開いている間は過去の発言も表示する
+// - 入力欄で上下キーを押すと、送信した発言の履歴を呼び出す（ページを閉じるまで保持する）
 // - 送信した文字列は onSend に渡す。送受信そのものはこの画面の外で行う
 import { createElement as el } from '../../util.js';
+
+const HISTORY_LIMIT = 50;
 
 export function createChatOverlay({ config, t, onSend, renderMessage = (parent, text) => parent.append(parent.ownerDocument.createTextNode(text)), suggestions = () => [], parent = document.body, toolbar }) {
   const root = el('div', 'chat-overlay');
@@ -40,7 +43,23 @@ export function createChatOverlay({ config, t, onSend, renderMessage = (parent, 
     updateHint();
   };
   form.append(hint, input);
-  input.addEventListener('input', updateHint);
+  // 送信した発言の履歴。cursor が history.length のときは、入力中の下書き
+  const history = [];
+  let cursor = 0;
+  let draft = '';
+  const recall = (step) => {
+    const next = cursor + step;
+    if (next < 0 || next > history.length) return;
+    if (cursor === history.length) draft = input.value;
+    cursor = next;
+    input.value = history[cursor] ?? draft;
+    input.setSelectionRange(input.value.length, input.value.length);
+    updateHint();
+  };
+  input.addEventListener('input', () => {
+    cursor = history.length;
+    updateHint();
+  });
   root.append(log, form);
   parent.append(root);
 
@@ -52,6 +71,7 @@ export function createChatOverlay({ config, t, onSend, renderMessage = (parent, 
     root.classList.add('is-open');
     form.hidden = false;
     input.value = '';
+    cursor = history.length;
     updateHint();
     // 開くキーの文字が入力欄に入らないよう、次のフレームで移る
     if (immediate) input.focus({ preventScroll: true });
@@ -85,7 +105,10 @@ export function createChatOverlay({ config, t, onSend, renderMessage = (parent, 
     e.preventDefault();
     const text = input.value.trim();
     close();
-    if (text) onSend?.(text);
+    if (!text) return;
+    if (history.at(-1) !== text) history.push(text);
+    if (history.length > HISTORY_LIMIT) history.shift();
+    onSend?.(text);
   });
   input.addEventListener('keydown', (e) => {
     // 部屋の操作キーやメニューの Esc として扱わない
@@ -94,6 +117,11 @@ export function createChatOverlay({ config, t, onSend, renderMessage = (parent, 
     if (e.key === 'Tab' && matches.length) {
       e.preventDefault();
       complete(matches[0]);
+      return;
+    }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      recall(e.key === 'ArrowUp' ? -1 : 1);
       return;
     }
     if (e.key === 'Escape') {

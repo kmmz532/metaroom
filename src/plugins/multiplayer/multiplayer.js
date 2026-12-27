@@ -51,6 +51,7 @@ import {
   packAction,
   packPose
 } from '../../multiplayer/remote-action.js';
+import { shouldAutoHost } from '../../multiplayer/auto-host.js';
 import { createHostedCharacters } from '../../multiplayer/hosted-characters.js';
 import { spatialFootstep } from '../../avatar/footsteps.js';
 import { decodeState, encodeState, PROTOCOL_VERSION } from '../../multiplayer/state-codec.js';
@@ -59,7 +60,7 @@ import { AvatarEntity, roomAvatarCollision } from '../../player/avatar-entity.js
 import { createCharacter } from '../../player/character.js';
 import { createChatRelay } from '../chat/chat-relay.js';
 import { carryValue } from '../../carry.js';
-import { choicePref } from '../../prefs.js';
+import { choicePref, loadPref, savePref } from '../../prefs.js';
 import { eventProblem } from './event-message.js';
 import { cleanText, loadName, MAX_NAME_LENGTH, saveName } from '../chat/chat-text.js';
 import { createAvatarExchange } from './avatar-exchange.js';
@@ -728,6 +729,11 @@ export function createMultiplayer({
   panel.querySelector('[data-host]').onclick = () => start(true);
   panel.querySelector('[data-join]').onclick = () => start(false);
   panel.querySelector('[data-leave]').onclick = leave;
+  const autoHostInput = panel.querySelector('[data-auto-host]');
+  autoHostInput.checked = loadPref('auto-host', false);
+  autoHostInput.addEventListener('change', () => savePref('auto-host', autoHostInput.checked));
+  // 招待の指定は下で URL から消すため、先に判定する
+  const autoHost = shouldAutoHost(autoHostInput.checked, location);
   // 招待リンクから開いたときは、パネルを開いてそのまま参加する
   const invited = parseInviteHash(location.hash);
   if (invited) {
@@ -735,6 +741,8 @@ export function createMultiplayer({
     input.value = invited;
     if (openPanel()) void start(false);
   }
+  // 設定が有効なら、パネルを開かずにルームを作成する
+  if (autoHost) void session.start(true);
   // タブが裏にある間は描画のループが止まるため、一定間隔で同期だけを続ける（止まると相手からは固まって見える）
   let backgroundTimer = null;
   let backgroundTick = 0;

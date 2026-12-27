@@ -60,6 +60,7 @@
   "multiplayer.panel.host": "Create room",
   "multiplayer.panel.join": "Join",
   "multiplayer.panel.leave": "Leave",
+  "multiplayer.panel.autoHost": "Create a room when the page opens",
   "multiplayer.panel.name": "Display name",
   "multiplayer.panel.namePlaceholder": "Name shown to other members",
   "multiplayer.panel.avatar": "Avatar sharing",
