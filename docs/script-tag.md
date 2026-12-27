@@ -61,7 +61,7 @@ JSは2種類ある。公開API・CSS（`metaroom.min.css` 共通）は同じで�
 <script src="cafe.js"></script>
 <script>
   const app = Metaroom.createMetaroom({ title: 'my room', plugins: [pluginCafe()] });
-  Metaroom.createPlayer(app);
+  const player = Metaroom.createPlayer(app); // player.group.position が今の位置
   app.start();
 </script>
 ```

@@ -1307,13 +1307,13 @@ host.use(portal({
 | `destination(from)` | 通り抜けた先の `{ x, z }`。`from` は出発した部屋 |
 | `destinationRef(from)` | `destination` の代わりに、Destination（`{ worldId, roomId, spawnId }`）を返す。`portal` の `destinations`（`createDestinationRegistry()`）の登録側が位置と向きを決める |
 | `reach` / `approachRange` | 使用できる距離（既定 0.62 m）/ 案内する距離（既定 2.5 m） |
-| `verb` / `name` | 案内の文言 |
+| `verb` / `name` | 案内の文言。側によって変える場合は関数にする（`name: (from) => (from === 'cafe' ? '倉庫' : '喫茶店')`） |
 | `auto` | `true` で、`reach` に入ると操作なしで通る |
 | `teleport` / `facing(from)` | `true` で、歩かずに移動する / 移動した後の向き |
 | `prepare(dt, info)` / `finish(dt, info)` | 通る前と後の演出。終了時に `true` を返す |
 | `canUse()` / `waypoint(from, position, destination)` | 使用できる条件。`false` の間は案内せず、通れない / 途中で向かう位置 |
 
-最初の部屋は `room` で指定する（省略すると最初に登録した部屋）。登録後の追加は `host.plugins.get('portal').add(出入口)`、現在地は `room()` / `setRoom(id)` とする。到着地点が決まらない場合や演出が例外を出した場合はその場に留まり、利用者へ通知して `portal:failed` で理由を渡す。
+最初の部屋は `room` で指定する（省略すると最初に登録した部屋）。登録後の追加は `host.plugins.get('portal').add(出入口)`、プラグインの中からは `requires: ['portal']` を書いて `context.plugin('portal').add(出入口)` とする（`portal` を先に登録する）。現在地は `room()` / `setRoom(id)` とする。到着地点が決まらない場合や演出が例外を出した場合はその場に留まり、利用者へ通知して `portal:failed` で理由を渡す。
 
 ### 物体表面の画面（screen / monitor）
 

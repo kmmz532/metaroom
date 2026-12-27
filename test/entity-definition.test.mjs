@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
+import { InteractionReach } from '../src/interaction/interaction-reach.js';
+import { createHooks, createRegistries } from '../src/plugins.js';
+import { createEntityService } from '../src/world/entity/entity-service.js';
 import { Component, EntityObject } from '../src/world/entity/entity-object.js';
 import { EntityWorld } from '../src/world/entity/entity-world.js';
 
@@ -92,4 +96,26 @@ test('規則の中の this.world から、保存・進行・参加者の出入�
   assert.equal(object.world.object('box'), object);
   world.unplace('box');
   assert.equal(object.world, null);
+});
+
+test('硬い当たり判定の物は、自分の判定に遮られずに操作でき、手前の壁には遮られる', () => {
+  class Door extends EntityObject {
+    static state = { open: false };
+    static actions = { toggle: {} };
+    static collider = (door) => (door.state.open ? 'none' : { mode: 'hard', size: [0.2, 1.6], height: 2.2, top: false });
+    toggle() { this.state.open = !this.state.open; }
+  }
+  const hooks = createHooks(), registries = createRegistries(hooks);
+  const player = { group: new THREE.Group() };
+  const service = createEntityService({ hooks, registries, scene: new THREE.Scene(), player: () => player });
+  service.place('door', new Door(), { position: [1, 0, 0] });
+  hooks.emit('simulation:tick', 1 / 30);
+  const [action] = registries.of('interactable').get('entities').action();
+  const walls = [];
+  const reach = new InteractionReach({ position: () => player.group.position,
+    colliders: () => [...hooks.applyFilters('player:colliders', [], { room: null }), ...walls] });
+  assert.equal(hooks.applyFilters('player:colliders', [], { room: null }).length, 1);
+  assert.equal(reach.obstacle(action), null);
+  walls.push({ minX: 0.4, maxX: 0.6, minZ: -2, maxZ: 2, minY: 0, height: 3 });
+  assert.equal(reach.obstacle(action).reason, 'occluded');
 });

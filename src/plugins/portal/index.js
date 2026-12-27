@@ -5,7 +5,7 @@
 //   portals: 出入口の配列（後から add でも追加できる）。各要素は次のとおり
 //     id: 一意の名前 / rooms: [部屋, 部屋] この出入口がつなぐ2つの部屋
 //     anchor: 近づく位置。[x, y, z]・{ x, y?, z }・three.js のオブジェクト（ドアノブなど）/ reach: 使える距離（既定 0.62 m）
-//     name・verb: 操作の案内の文言（文字列か、文字列を返す関数）
+//     name・verb: 操作の案内の文言（文字列か、今いる部屋の id を受け取って文字列を返す関数）
 //     destination(from): 通り抜けた先の位置 { x, z }。from は出発した部屋
 //     destinationRef(from): 省略可。Destination { worldId, roomId, spawnId }。options.destinations
 //       （createDestinationRegistry）で解決し、到着位置・向きは登録側が決める。解決できなければ
@@ -33,7 +33,7 @@
 import { pointOf } from '../../world/point.js';
 import { wrapAngle } from '../../util.js';
 
-const call = (value) => (typeof value === 'function' ? value() : value);
+const call = (value, ...args) => (typeof value === 'function' ? value(...args) : value);
 
 // 書き忘れは、案内が出ないだけで気付けないため、追加するときに知らせる
 function checkPortal(portal) {
@@ -309,8 +309,8 @@ export default function portal({ actions = true, ...options } = {}) {
                 return current.clone?.() ?? current;
               },
               approachStopDistance: Math.max(0.12, (near.reach ?? 0.62) - 0.08),
-              verb: call(near.verb) ?? context.t('worldLink.verb'),
-              name: call(near.name) ?? near.id,
+              verb: call(near.verb, api.room()) ?? context.t('worldLink.verb'),
+              name: call(near.name, api.room()) ?? near.id,
               run: () => api.use(near.id)
             };
           }

@@ -9,6 +9,7 @@
 //   approachTarget: 近づく立ち位置（位置または (playerPosition, action) => 位置）。省略すると target
 //   approachStopDistance: approachTarget から止まる距離（既定 0.2 m）
 //   occlusion: false は意図的な非物理操作で遮蔽条件を無効にする（プレイヤーの操作判定）
+//   worldObject: 省略可。操作する物（WorldObject）。その物自身の当たり判定では遮られず、破棄した後は操作できない
 //   front: 操作できる側の向き（角度・{ x, z }・true で対象の +Z）。省略すると、どちらの側からも操作できる
 // stage は判定の順番を表す。
 //   省略: 直接届く操作を自動接近より優先し、同じ区分では距離・視線で選ぶ

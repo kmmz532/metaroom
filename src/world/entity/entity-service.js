@@ -129,6 +129,7 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
         return s.mode === 'hard' && s.top !== false ? at().y + (s.height ?? 1) : undefined;
       }
     };
+    object.bind(shape);
     return hooks.filter('player:colliders', (list, context = {}) => {
       const room = Object.hasOwn(context, 'room') ? context.room : currentRoom();
       if (!roomMatches(object, room) || spec().mode === 'none') return list;
@@ -330,7 +331,7 @@ export function createEntityService({ hooks, registries, scene, player: getPlaye
         if (prompts === false || (typeof prompts === 'function' && !prompts())) continue;
             const { x, y, z } = object.position;
         list.push({
-          group: id, key: name, target: { x, y, z }, name: label ? t(label) : '',
+          group: id, key: name, worldObject: object, target: { x, y, z }, name: label ? t(label) : '',
           verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? name),
           reach: spec.reach ?? DEFAULT_REACH,
           available: () => roomMatches(object) && (!view || visibleInTree(view)),
