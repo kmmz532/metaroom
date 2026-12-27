@@ -356,7 +356,7 @@ test('every exhibit can be operated and has its text in both languages', (t) => 
   const fakeElement = (tag = 'div') => ({
     tagName: tag.toUpperCase(), width: 0, height: 0, style: {}, dataset: {},
     attributes: {}, children: [], className: '', textContent: '', value: '',
-    hidden: false, disabled: false, getContext: context2d,
+    hidden: false, disabled: false, getContext: context2d, toDataURL: () => 'data:,', click() {},
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     append(...nodes) { this.children.push(...nodes); },
     appendChild(node) { this.children.push(node); return node; },
