@@ -43,6 +43,10 @@
 
 three.jsはContextの復帰時に `renderer.info` を作り直し、作成済みのシェーダーを失う。`renderer.info` は控えずに毎回読み、シェーダーの準備状況を記録する処理は復帰時に記録を消す。
 
+`npm run sample:vr -- [--shots=画像の保存先] [ビルド先] [部屋...]` は、模擬のコントローラーで、円形のメニューの選択、ダイアログのボタン・スライダー・スクロール、移動と回転、手の位置、Night Hotelの持ち物欄と懐中電灯の向きを確認する。CIでは `inspect (vr)` が実行する。
+
+VRの間、`renderer.xr` の両目のカメラは `matrixWorldAutoUpdate` を `false` にする。three.jsの両目のカメラは親を持たないため、`onBeforeRender` などで `getWorldPosition` を呼ぶと位置が原点に戻り、以降の物が原点から見た絵になる。
+
 ヘッドセットでの見え方と操作、スマートフォンでのContextの喪失は、実機で確認する。
 
 ## Visibility / Cullingの現状

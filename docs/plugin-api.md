@@ -429,6 +429,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `world-link:leave` | 通知 | `{ link, url, newTab }`。ほかのサーバーへ移る直前 |
 | `world-link:arrive` | 通知 | `{ spawn, from }`。ほかのサーバーから着いたとき |
 | `action:enabled` | 判定 | なし。`false` を返すと、createPlayer は近くの操作を選ばない |
+| `action:direction` | 書き換え | 操作する物を選ぶときの向き（世界座標の `Vector3`）。既定はカメラの向き。vr プラグインが右手の向きに変える |
 | `action:accept` | 書き換え | 候補にするか（`true`）と操作。`false` を返すとその操作を候補から除く |
 | `action:find` | 判定 | なし。`false` を返すと操作を選ばない（出入口を通っている間は portal プラグインが止める） |
 | `action:select` | 書き換え | 選んだ操作と、届く操作（`[登録, 操作, 距離]`）の一覧。`null` を返すと操作を出さない |
@@ -745,7 +746,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 
 ## menu プラグイン
 
-`menu` はアクションメニューへの入口（右下の「メニュー」ボタン `btn-action-menu`・開く操作 `menu` とキー・標準項目「設定」と「ツール → 操作ガイド」）を出す。放射メニューそのものと項目の登録先（`context.menu.add`）はCoreの土台で、このプラグインを外すとボタン・キー・標準項目が消える（ほかのプラグインが登録した項目と `context.menu.toggle()` は残る）。オプションは `buttonId`（既定 `btn-action-menu`。`null` でボタンを作らない）・`label`・`key`（既定 `KeyR`。`null` でキーを登録しない）・`items`（既定 `true`。`false` で標準項目を加えない）。既に同じidのボタンがあればそれを使う。戻り値の API は `toggle()`・`open()`・`close()`・`state`・`button`。全部入り版では既定で入り、`plugins: { exclude: ['menu'] }` で外せる。script版では従来の `createMetaroom({ menuKey, menu: { button, items } })` もこのプラグインの設定として受け付ける（`plugins.options.menu` が優先）。
+`menu` はアクションメニューへの入口（右下の「メニュー」ボタン `btn-action-menu`・開く操作 `menu` とキー・標準項目「設定」と「ツール → 操作ガイド」）を出す。放射メニューそのものと項目の登録先（`context.menu.add`）はCoreの土台で、このプラグインを外すとボタン・キー・標準項目が消える（ほかのプラグインが登録した項目と `context.menu.toggle()` は残る）。オプションは `buttonId`（既定 `btn-action-menu`。`null` でボタンを作らない）・`label`・`key`（既定 `KeyR`。`null` でキーを登録しない）・`items`（既定 `true`。`false` で標準項目を加えない）。既に同じidのボタンがあればそれを使う。戻り値の API は `toggle()`・`open()`・`close()`・`state`・`button`。スティックでの選択には、`context.menu.steer(x, y)`（倒した向き、-1〜1）と `context.menu.confirm()`（決定）を使用する。全部入り版では既定で入り、`plugins: { exclude: ['menu'] }` で外せる。script版では従来の `createMetaroom({ menuKey, menu: { button, items } })` もこのプラグインの設定として受け付ける（`plugins.options.menu` が優先）。
 
 ## avatar-loader プラグイン
 
@@ -776,7 +777,19 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 - `gamepad` は、`action`（操作 `interact` を実行）・`back`（ダイアログを閉じるか Esc と同じ）・`settings`（設定画面を開く）を登録し、左スティックの押し込みで走る（フック `input:sprint`）。接続と切断は通知で知らせる。`defaults: false` でこれらを行わない。画面を開いている間は `back`・`settings` だけを受け付け、画面やメニューを開いている間はスティックで動かない。
 - 移動量はフック `input:move` に加え、視点は `look:rotate` で回す。createPlayer はどちらも扱う。
 - `vr` の間は、フック `camera:update` でカメラの制御を止める。描画ループは `renderer.setAnimationLoop` で回す（createMetaroom の `start` が行う）。
-- `vr` は、options を省略すると、アプリのレンダラーとカメラを使い、プレイヤーの位置と視線の向きに置く。VR の間は1人称にして自分のアバターを隠し、終えると元の視点に戻す。
+- `vr` は、options を省略すると、アプリのレンダラーとカメラを使い、プレイヤーの位置と視線の向きに置く。VR の間は1人称にして自分のアバターは腕だけを表示し、終えると元の視点に戻す。体と移動の向きは、頭の向きに合わせる。
+- `vr` の間は、ページの HTML（メニュー・ダイアログ・持ち物欄・操作の案内・通知）を目の前のパネルに写す。プラグインが VR 用の画面を別に用意する必要はない。画面を開いている間は正面に固定し、歩行と回転を止める。
+- `vr` のアバターの腕と持ち物は、コントローラーの位置に合わせる。右手が指す向きは `player.handDirection`（世界座標の `Vector3`。コントローラーがなければ `null`）で得られ、フック `action:direction` で操作する物の選択にも用いる。
+
+| VR の入力 | 通常 | メニュー・ダイアログを開いている間 |
+|---|---|---|
+| 左スティック | 移動 | なし |
+| 右スティック | 30°ずつ回転 | 円形のメニューの選択・ダイアログのスクロール |
+| 右トリガー | `action`（パネルのボタンを指しているときは押す） | レーザーで指した部品を押す・引く、選択中の項目を決定する |
+| 右 A / 右 B | `jump` / `back` | 右 B で1つ戻る・閉じる |
+| 左 X / 左 Y | `menu` / `interactNext` | 左 X でメニューを閉じる |
+
+パネルに写せないものは、別サイトの iframe、ブラウザーが画面の外に出す選択肢の一覧（押すたびに次の選択肢へ進む）、`file:` で開いたときの外部ファイルの画像、頭上の吹き出しと名札である。3D の画面をマウスで直接操作する仕掛けは、VR では操作できない。
 - `vr` は、VR に対応した環境でだけ、設定画面に VR を開始・終了する節を加える。`settings: false` で加えない。
 - `input:sprint`（書き換え）: 走るキーのほかに走るか。既定は `false`
 

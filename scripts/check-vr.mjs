@@ -92,6 +92,14 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: tr
     await frames(10);
     await shot(room, '1-hud');
 
+    // ---- 両目のカメラ。描画の後も、プレイヤーの位置にある ----
+    const eyes = await evaluate(() => {
+      const { renderer, player } = globalThis.metaroomSample;
+      const { x, z } = player.group.position;
+      return renderer.xr.getCamera().cameras.map(({ matrixWorld: { elements } }) => Math.hypot(elements[12] - x, elements[14] - z));
+    });
+    assert.ok(eyes.length === 2 && eyes.every((distance) => distance < 0.1), `${room}: 両目のカメラがプレイヤーの位置から ${eyes.map((v) => v.toFixed(1)).join('・')} m 離れています`);
+
     // ---- 手。コントローラーの位置に、アバターの手首が来る ----
     const gap = await evaluate(() => {
       const { player } = globalThis.metaroomSample;
@@ -101,7 +109,7 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: tr
       const [x, y, z] = globalThis.vrHeadset.hands.right.pose.position;
       return wrist.distanceTo(rig.localToWorld(rig.position.clone().set(x, y, z)));
     });
-    console.log(room, '手首とコントローラー', gap.toFixed(3), 'm');
+    assert.ok(gap < 0.12, `${room}: 手がコントローラーの位置に来ません（${gap.toFixed(2)} m）`);
 
     // ---- 円形のメニュー ----
     const before = await state();
@@ -134,6 +142,8 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: tr
     assert.deepEqual(await state().then(({ menu, modal }) => [menu, modal]), [false, true], `${room}: メニューから設定を開けません`);
 
     // ---- ダイアログ。レーザーで押す・引く、スティックでスクロールする ----
+    await aim('dialog[open] .settings > nav button'); // 前に開いた節を覚えているため、最初の節に揃える
+    await press('right', TRIGGER);
     await shot(room, '3-settings');
     const range = 'dialog[open] input[type=range]';
     const value = () => evaluate((selector) => Number(document.querySelector(selector).value), range);
@@ -176,7 +186,8 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: tr
     const to = await state();
     const heading = Math.atan2(to.at[0] - from.at[0], to.at[1] - from.at[1]);
     const turned = Math.atan2(Math.sin(heading - from.yaw - 0.5), Math.cos(heading - from.yaw - 0.5));
-    console.log(room, '歩いた距離', Math.hypot(to.at[0] - from.at[0], to.at[1] - from.at[1]).toFixed(2), '向きの差', turned.toFixed(2));
+    assert.ok(Math.hypot(to.at[0] - from.at[0], to.at[1] - from.at[1]) > 0.1, `${room}: 左スティックで歩けません`);
+    assert.ok(Math.abs(turned) < 0.1, `${room}: 頭を向けた方へ歩きません（差 ${turned.toFixed(2)}）`);
     await evaluate(() => { globalThis.vrHeadset.head.yaw = 0; });
     await frames(3);
     await stick('right', 1, 0);
@@ -185,8 +196,35 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: tr
     assert.ok(Math.abs(Math.atan2(Math.sin(snap + Math.PI / 6), Math.cos(snap + Math.PI / 6))) < 0.02, `${room}: 右スティックで30°回りません（${snap.toFixed(2)}）`);
     await shot(room, '5-turn');
 
-    console.log(room, await evaluate(() => globalThis.vrTest.vr.page.stats));
+    // ---- ホテルの持ち物欄。レーザーで選び、懐中電灯がコントローラーの向きを照らす ----
+    if (room === 'night-hotel') {
+      await evaluate(() => {
+        globalThis.vrTest.beam = () => {
+          let light = null;
+          globalThis.metaroomSample.scene.traverse((object) => { if (object.isSpotLight && object.intensity > 0 && object.visible) light ??= object; });
+          return light && light.target.position.clone().sub(light.position).normalize().toArray();
+        };
+      });
+      const lit = () => evaluate(() => globalThis.vrTest.beam());
+      const use = async (on) => {
+        await aim('.night-hotel-slot');
+        await press('right', TRIGGER);
+        await until(on ? '点灯' : '消灯', (want) => Boolean(globalThis.vrTest.beam()) === want, on);
+      };
+      if (await lit()) await use(false);
+      await use(true);
+      await evaluate(() => Object.assign(globalThis.vrHeadset.hands.right.pose, { yaw: 0.5, pitch: -0.2 }));
+      await frames(6);
+      const beam = await lit();
+      const hand = await evaluate(() => globalThis.metaroomSample.player.handDirection.toArray());
+      assert.ok(beam.reduce((sum, v, i) => sum + v * hand[i], 0) > 0.999, `懐中電灯がコントローラーの向きを照らしません（${beam} / ${hand}）`);
+      await shot(room, '6-light');
+    }
+
+    const { draws, cost } = await evaluate(() => globalThis.vrTest.vr.page.stats);
     await evaluate(() => globalThis.vrTest.vr.exit());
+    assert.deepEqual(await evaluate(() => [document.documentElement.classList.contains('is-vr'), globalThis.vrTest.vr.page.group.parent, globalThis.metaroomSample.player.handDirection]), [false, null, null], `${room}: VRを終えた後に、VR用の状態が残ります`);
+    console.log(`${room}: 合格（画面の描き写し ${draws}回、直近 ${cost.toFixed(1)} ms）`);
     await wait(300);
   }
   if (errors.length) throw new Error(`ページのエラー ${errors.length}件\n${[...new Set(errors)].join('\n')}`);

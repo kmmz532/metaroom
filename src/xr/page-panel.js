@@ -3,12 +3,14 @@
 // 位置はすべて rig（プレイヤーの足もと）を基準にする
 import * as THREE from 'three';
 import { createDomPainter } from '../ui/dom-painter.js';
+import { uiScale } from '../ui/ui-scale.js';
 import { controlAt, createVirtualPointer } from '../ui/virtual-pointer.js';
 
 const DISTANCE = 1.5; // 目からパネルまで（m）
 const MAX_WIDTH = 1.75;
 const MAX_HEIGHT = 1.2;
 const MAX_PIXELS = 2048;
+const LAYOUT_WIDTH = 1000; // 画面の幅（CSS の px）がこれより広いときは、読める大きさまで部品を拡大する
 const DRAW_INTERVAL = 150; // 描き直す間隔の下限（ms）
 const LIVE_INTERVAL = 500; // 動画など、変化を知らせない中身がある間の間隔（ms）
 const COST_SHARE = 0.08; // 描き直しに使ってよい時間の割合。重い画面では間隔を空ける
@@ -59,6 +61,7 @@ export function createPagePanel({ rig, camera, renderer, page = document.body })
   function resize() {
     const { innerWidth: width, innerHeight: height } = window;
     if (width === size.width && height === size.height) return;
+    uiScale.magnify(Math.max(1, width / LAYOUT_WIDTH));
     const w = Math.min(MAX_WIDTH, (MAX_HEIGHT * width) / height);
     Object.assign(size, { width, height, w, h: (w * height) / width });
     const zoom = Math.min(2, MAX_PIXELS / Math.max(width, height));
@@ -179,6 +182,8 @@ export function createPagePanel({ rig, camera, renderer, page = document.body })
       active = false;
       pointer.cancel();
       pointer.uninstall();
+      uiScale.magnify(1);
+      size.width = 0; // 次に始めるときに、倍率を合わせ直す
       observer.disconnect();
       for (const type of ['input', 'change', 'scroll', 'load', 'focusin', 'focusout']) document.removeEventListener(type, touch, true);
       document.fonts?.removeEventListener?.('loadingdone', touch);

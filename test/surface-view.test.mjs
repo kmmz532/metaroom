@@ -17,7 +17,8 @@ test('a surface view eases to the surface, shows its content there, and returns 
   Object.assign(globalThis, { document: { body, documentElement: { dataset: {} }, createElement: element, querySelector: () => null }, innerWidth: 1280, innerHeight: 720 });
   const { createSurfaceView } = await import('../src/ui/surface-view.js');
   const filters = {};
-  const hooks = { filter: (name, fn) => { filters[name] = fn; }, guard: (name, fn) => { filters[name] = fn; }, on: (name, fn) => { filters[name] = fn; } };
+  let cameraMoves = true;
+  const hooks = { check: () => cameraMoves, filter: (name, fn) => { filters[name] = fn; }, guard: (name, fn) => { filters[name] = fn; }, on: (name, fn) => { filters[name] = fn; } };
   const opened = new Set();
   const modal = { open: (id) => opened.add(id), close: (id) => opened.delete(id), isOpen: () => opened.size > 0 };
   const camera = new THREE.PerspectiveCamera(60, 1280 / 720, 0.02, 30);
@@ -47,4 +48,17 @@ test('a surface view eases to the surface, shows its content there, and returns 
   frameAt(2);
   assert.ok(camera.position.distanceTo(new THREE.Vector3(2, 1.6, 4)) < 1e-9);
   assert.equal(view.active() || opened.has('sign') || classes.size > 0, false);
+
+  // while the camera cannot be placed (VR), the content is centered on the page instead
+  cameraMoves = false;
+  const before = camera.position.toArray();
+  view.open({ object: new THREE.Object3D(), center: [0, 1.5, 0], size: [1, 0.6] }, element());
+  filters['player:render']();
+  filters['player:render']();
+  const [left, shown] = ['left', 'width'].map((side) => Number.parseFloat(frame.style[side]));
+  assert.equal(frame.style.opacity, '1');
+  assert.ok(Math.abs(left * 2 + shown - 1280) < 1e-6 && shown > 600);
+  view.close();
+  assert.equal(view.active() || opened.has('sign'), false);
+  assert.deepEqual(camera.position.toArray(), before);
 });

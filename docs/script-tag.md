@@ -141,7 +141,7 @@ Core自体はプラグイン0個でも動く土台のままで、npm版・sample
 | `stairs` | 階段の生成API（`addStairs`）と階段アニメーション（勾配で足の振り上げ・前傾） | `createMetaroom` |
 | `photo` | 写真モードへの入口（右下の「写真」ボタン） | `createPlayer` の直後 |
 | `avatar-loader` | アバター読み込み（モデル読込・フォルダ・衣装切替・標準に戻す・名前・ドロップ読み込み） | `createPlayer` の直後 |
-| `vr` | VR（WebXR）の表示と入力。対応した環境でだけ、設定画面に「VR」を出す | `createPlayer` の直後 |
+| `vr` | VR（WebXR）の表示と入力。VRの中でも、メニュー・ダイアログ・持ち物欄をレーザーで操作できる。対応した環境でだけ、設定画面に「VR」を出す | `createPlayer` の直後 |
 | `multiplayer` | ルーム作成・参加、参加者表示、共有する物の配信（topbarにボタン） | `createPlayer` の直後 |
 
 `photo`・`avatar-loader`・`vr`・`multiplayer` はプレイヤーが要るので `createPlayer`（または

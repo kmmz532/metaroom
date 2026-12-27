@@ -401,6 +401,7 @@ html[data-motion="reduce"] #top-bar {
 .settings {
   display: grid;
   grid-template-columns: 140px 1fr;
+  grid-template-rows: minmax(0, 1fr);
   gap: 16px;
   height: min(420px, calc(calc(100dvh / var(--ui-scale, 1)) - 180px));
 }
@@ -408,10 +409,12 @@ html[data-motion="reduce"] #top-bar {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow-y: auto;
   padding-right: 12px;
   border-right: 1px solid rgba(255, 255, 255, 0.1);
 }
 .settings > nav button {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -586,14 +589,7 @@ html[data-motion="reduce"] #top-bar {
     margin-top: 0;
   }
   .settings {
-    grid-template-rows: minmax(0, 1fr);
     height: calc(calc(100dvh / var(--ui-scale, 1)) - 130px);
-  }
-  .settings > nav {
-    overflow-y: auto;
-  }
-  .settings > nav button {
-    flex: none;
   }
 }
 

@@ -134,6 +134,12 @@ jobs:
           - check: recovery
             name: recovery indoors
             args: dist-sample room night-hotel
+          - check: vr
+            name: vr garden
+            args: dist-sample garden
+          - check: vr
+            name: vr hotel
+            args: dist-sample night-hotel
     name: inspect (${{ matrix.name || matrix.check }})
     steps:
       - uses: actions/checkout@v5

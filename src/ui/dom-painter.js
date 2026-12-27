@@ -273,10 +273,11 @@ export function createDomPainter({ exclude = () => false, onLoad = () => {} } = 
     if (!center) context.clip();
     context.fillStyle = color;
     context.textAlign = center ? 'center' : 'left';
-    context.textBaseline = 'middle';
+    // 行の高さの中央に置く。フォントによって、字の中央と行の中央はずれる
+    const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = context.measureText(text);
     context.translate(center ? r.left + r.width / 2 : r.left, r.top + r.height / 2);
     context.scale(scale, scale);
-    context.fillText(text, 0, 0);
+    context.fillText(text, 0, (ascent - descent) / 2);
     context.restore();
   }
 
@@ -361,6 +362,7 @@ export function createDomPainter({ exclude = () => false, onLoad = () => {} } = 
       context.fill();
       context.beginPath();
       context.arc(x, y, knob / 2, 0, Math.PI * 2);
+      context.fillStyle = '#fff';
       context.fill();
       return;
     }
