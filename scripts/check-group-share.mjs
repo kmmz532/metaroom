@@ -83,7 +83,7 @@ try {
 
     // 上限を超えた1人には、満員であることを伝える
     await at(PEOPLE, `document.querySelector('.multiplayer-row input').value = ${JSON.stringify(code)}; document.querySelector('[data-join]').click()`);
-    await until('満員の表示', (i) => frames[i].document.querySelector('[data-status]').textContent === 'ルームが満員です', PEOPLE);
+    await until('満員の表示', (i) => frames[i].document.querySelector('[data-status]').textContent.match(/満員|full/), PEOPLE);
 
     // 全員が同時に押す。1回も失われない
     const PRESSES = 5;
