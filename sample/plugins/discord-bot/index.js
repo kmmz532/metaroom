@@ -34,7 +34,7 @@ function validRelayMessage(message) {
   );
 }
 
-export default function discordBot({ WebSocketImpl } = {}) {
+export default function discordBot({ WebSocketImpl, gatewayOptions = {} } = {}) {
   return {
     id: 'discord-bot',
     requires: ['command', 'multiplayer'],
@@ -132,6 +132,7 @@ export default function discordBot({ WebSocketImpl } = {}) {
         setState('connecting');
         try {
           gateway = createDiscordGateway(activeToken, {
+            ...gatewayOptions,
             WebSocketImpl,
             onMessage: receiveDiscordMessage,
             onStatus(state, user) {
