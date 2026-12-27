@@ -22,6 +22,8 @@ export default function multiplayer(options = {}) {
       'multiplayer:event',
       'multiplayer:footstep',
       'multiplayer:leave',
+      'multiplayer:member-join',
+      'multiplayer:member-leave',
       'multiplayer:names',
       'multiplayer:receive-action',
       'multiplayer:remote-visible',
@@ -30,6 +32,8 @@ export default function multiplayer(options = {}) {
       'multiplayer:send',
       'multiplayer:send-action',
       'multiplayer:send-to',
+      'multiplayer:session-close',
+      'multiplayer:session-open',
       'multiplayer:state-received'
     ],
     setup(context) {
