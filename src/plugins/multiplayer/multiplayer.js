@@ -963,6 +963,16 @@ export function createMultiplayer({
       actionAt: at
     };
   }
+  // コード（招待コード）のルームへ参加する。自分だけのルームは閉じてから参加する。失敗の理由（code・busy）を返す
+  function join(code) {
+    const normalized = normalizeRoomCode(code);
+    if (!normalized) return 'code';
+    if (session.isActive && (!session.isHost || members.size)) return 'busy';
+    session.leave();
+    input.value = normalized;
+    void session.start(false, normalized);
+    return null;
+  }
   return {
     update: updateMultiplayer,
     updateNetwork,
@@ -984,6 +994,8 @@ export function createMultiplayer({
     openPanel,
     isPanelOpen: () => panel.open,
     leave,
+    host: () => void session.start(true),
+    join,
     dispose
   };
 }

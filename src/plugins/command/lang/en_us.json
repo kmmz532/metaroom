@@ -36,5 +36,21 @@
   "command.usage.speed": "Usage: /speed 1–5",
   "command.speedValue": "Movement speed: {value}",
   "command.topbar": "Top bar visibility (auto / always / hidden)",
-  "command.usage.topbar": "Usage: /topbar auto | always | hidden"
+  "command.usage.topbar": "Usage: /topbar auto | always | hidden",
+  "command.open": "Enter a command",
+  "command.arg.help": "[command]",
+  "command.arg.join": "<invite code>",
+  "command.host": "Create a room",
+  "command.join": "Join a room",
+  "command.leave": "Leave the room",
+  "command.invite": "Copy the invite link",
+  "command.hosting": "Creating a room (/invite for the invite link)",
+  "command.joining": "Joining the room",
+  "command.left": "Left the room",
+  "command.alreadyOpen": "A room is already open",
+  "command.notHost": "You are not hosting a room",
+  "command.join.code": "Invalid invite code",
+  "command.join.busy": "Already connected. Run /leave first",
+  "command.usage.join": "Usage: /join <invite code>",
+  "command.invite.copied": "Invite link copied: {url}"
 }

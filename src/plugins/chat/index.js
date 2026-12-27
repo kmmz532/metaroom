@@ -29,9 +29,9 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
     setup(context = {}) {
       const translate = t || context.t || ((key) => key);
       // 送信はフック chat:send でも受け取れる。onSend を渡せばそちらも呼ぶ
-      const reply = (text, { open = false } = {}) => {
+      const reply = (text, { open = false, error = false } = {}) => {
         if (open) overlay.open({ immediate: true });
-        overlay.show({ text, kind: 'system' });
+        overlay.show({ text, kind: error ? 'error' : 'system' });
       };
       const send = (text) => {
         const message = context.hooks ? context.hooks.applyFilters('chat:input', text, reply) : text;

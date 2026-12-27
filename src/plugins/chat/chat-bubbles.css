@@ -186,5 +186,7 @@ body.photo-mode .chat-bubble-layer {
   font-size: 12px;
   cursor: pointer;
 }
+.chat-input-suggestion.is-selected { color: #fde047; background: rgba(148, 163, 184, 0.2); }
 .chat-input-suggestion:hover,
 .chat-input-suggestion:focus-visible { background: rgba(148, 163, 184, 0.2); }
+.chat-overlay-line.is-error { color: #fca5a5; }

@@ -36,5 +36,21 @@
   "command.usage.speed": "使い方: /speed 1〜5",
   "command.speedValue": "移動速度: {value}",
   "command.topbar": "上部バーの設定（auto / always / hidden）",
-  "command.usage.topbar": "使い方: /topbar auto | always | hidden"
+  "command.usage.topbar": "使い方: /topbar auto | always | hidden",
+  "command.open": "コマンドを入力",
+  "command.arg.help": "[コマンド名]",
+  "command.arg.join": "<招待コード>",
+  "command.host": "ルームを作成",
+  "command.join": "ルームに参加",
+  "command.leave": "ルームから退出",
+  "command.invite": "招待リンクをコピー",
+  "command.hosting": "ルームを作成しています（/invite で招待リンク）",
+  "command.joining": "ルームに参加しています",
+  "command.left": "ルームから退出しました",
+  "command.alreadyOpen": "ルームは作成済みです",
+  "command.notHost": "ルームを作成していません",
+  "command.join.code": "招待コードが正しくありません",
+  "command.join.busy": "接続中です。先に /leave を実行してください",
+  "command.usage.join": "使い方: /join 招待コード",
+  "command.invite.copied": "招待リンクをコピーしました: {url}"
 }

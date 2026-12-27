@@ -1241,9 +1241,9 @@ class CardTableView extends ObjectView {
 
 `host.use(command())` で独立したスラッシュコマンド機能を有効にする。chat がなくても `context.plugin('command').execute('/view first', { reply })` から実行できる。戻り値は通常の発言（文字列）か、コマンドを処理済みの場合は `null`。reply の既定はトースト通知。
 
-拡張は `context.register('slash-command', 'name', { description, run(args, { reply }), acceptsArgs: true, suggest: () => [{ id, description }] })` で登録する（command プラグインを先に読み込む）。引数を取る場合は acceptsArgs を true にする。suggest は省略可。未知・失敗したコマンドは発言として送信しない。非同期 run の失敗もローカル通知する。
+拡張は `context.register('slash-command', 'name', { description, run(args, { reply }), acceptsArgs: true, usage: '<値>', suggest: (args) => [{ id, description }] })` で登録する（command プラグインを先に読み込む）。引数を取る場合は acceptsArgs を true にする。usage（引数の書式）と suggest は省略可。suggest の候補は、入力中の引数全体に前方一致で絞り込む。引数が複数段の場合は `id` を「1段目 2段目」の形で返す。未知・失敗したコマンドは発言として送信しない。非同期 run の失敗もローカル通知する。
 
-chat 自身は `chat:input` フィルター（文字列を変換し、null で送信を抑止。第2引数 reply）と `chat:suggestions` フィルター（候補配列、第2引数は入力文字列）を提供する。command を導入すると `/help` で一覧、`//` でスラッシュ付き発言のエスケープ、候補のタップまたは Tab で補完。chat 単体では通常の発言として扱う。
+chat 自身は `chat:input` フィルター（文字列を変換し、null で送信を抑止。第2引数 reply）と `chat:suggestions` フィルター（候補配列、第2引数は入力文字列）を提供する。command を導入すると `/help` で一覧、`//` でスラッシュ付き発言のエスケープ。`/` キーで「/」を入力した状態の入力欄を開く。候補は上下キーで選び、Enter・Tab・タップで補完する（Tab を続けて押すと次の候補）。マルチプレイの組み込みは `/host`・`/join 招待コード`・`/leave`・`/invite`。chat 単体では通常の発言として扱う。
 
 標準コマンド: `/help [名前]`、`/view [first|second|third]`、`/photo`、`/jump`、`/sit`、`/crouch`、`/prone`、`/fullscreen`、`/menu`、`/controls`、`/interact`、`/emote [ID]`、`/wave`、`/cheer`、`/clap`、`/point`、`/speed [1–5]`、`/topbar [auto|always|hidden]`、`/where`、`/portal [ID]`、`/players`、`/volume [0–100]`、`/clear`、`/names [on|off|toggle]`、`/bubbles [on|off|toggle]`。既存の操作・ポータル制限を再利用する。対象プラグインや操作がなければ実行不能を通知する。Night Hotel は追加の `/flashlight` と `/slot 1–5` を登録する。
 

@@ -43,7 +43,8 @@ test('command completion supports names, arguments and escaping', () => {
   assert.deepEqual(router.suggestions('/view s').map((x) => x.completion), ['/view second']);
   assert.deepEqual(router.suggestions('/emote w').map((x) => x.completion), ['/emote wave']);
   assert.deepEqual(router.suggestions('//v'), []);
-  assert.ok(router.suggestions('/').length <= 8);
+  assert.equal(router.suggestions('/view ').length, 3);
+  assert.deepEqual(router.suggestions('/join AB').map((x) => [x.label, x.hint]), [['/join command.arg.join', true]]);
 });
 test('standard controls are reused and honor input restrictions', () => {
   const { execute, runs, replies, hooks } = fixture();
@@ -121,4 +122,13 @@ test('speed changes reuse the game rule and only supported levels are accepted',
   execute('/speed 1');
   assert.equal(movement.state.speedLevel, 2);
   assert.equal(replies.at(-1).message, 'command.unavailable');
+});
+
+test('複数段の引数は、入力中の引数に合わせて候補を出す', () => {
+  const router = createCommandRouter({
+    t: (key) => key,
+    list: () => [{ id: 'x', acceptsArgs: true, suggest: (args) => (args.includes(' ') ? [{ id: 'set on' }, { id: 'set off' }] : [{ id: 'set ' }]) }]
+  });
+  assert.deepEqual(router.suggestions('/x s').map((item) => item.completion), ['/x set ']);
+  assert.deepEqual(router.suggestions('/x set of').map((item) => item.completion), ['/x set off']);
 });

@@ -6,6 +6,8 @@ export function parseCommand(text) {
   return { kind: 'command', name: (match?.[1] ?? '').toLowerCase(), args: match?.[2]?.trim() ?? '' };
 }
 
+export const syntax = (cmd) => '/' + cmd.id + (cmd.usage ? ' ' + cmd.usage : '');
+
 export function createCommandRouter({ list, t, onError = () => {} }) {
   function suggestions(text) {
     if (!text.startsWith('/') || text.startsWith('//')) return [];
@@ -14,13 +16,17 @@ export function createCommandRouter({ list, t, onError = () => {} }) {
     const [, name, args] = match;
     const commands = list();
     if (args === undefined) {
-      return commands.filter((cmd) => cmd.id.startsWith(name.toLowerCase())).slice(0, 8).map((cmd) => ({
-        id: cmd.id, description: cmd.description, completion: '/' + cmd.id + (cmd.acceptsArgs ? ' ' : '')
+      return commands.filter((cmd) => cmd.id.startsWith(name.toLowerCase())).map((cmd) => ({
+        id: cmd.id, description: cmd.description, label: syntax(cmd), completion: '/' + cmd.id + (cmd.acceptsArgs ? ' ' : '')
       }));
     }
     const cmd = commands.find((item) => item.id === name.toLowerCase());
-    return (cmd?.suggest?.() ?? []).filter((item) => item.id.toLowerCase().startsWith(args.toLowerCase())).slice(0, 8)
-      .map((item) => ({ ...item, completion: '/' + cmd.id + ' ' + item.id }));
+    if (!cmd) return [];
+    const items = (cmd.suggest?.(args) ?? []).filter((item) => item.id.toLowerCase().startsWith(args.toLowerCase()))
+      .map((item) => ({ ...item, label: item.id, completion: '/' + cmd.id + ' ' + item.id }));
+    // 引数の候補がないときは、書式だけを表示する（hint は選択も補完もしない）
+    if (items.length || !cmd.usage) return items;
+    return [{ id: cmd.id, description: cmd.description, label: syntax(cmd), completion: text, hint: true }];
   }
 
   // Return a message to forward, or null when the command was consumed.
@@ -30,16 +36,16 @@ export function createCommandRouter({ list, t, onError = () => {} }) {
     const { name, args } = parsed;
     const cmd = list().find((item) => item.id === name);
     if (!cmd) {
-      reply(t('command.unknown', { name }));
+      reply(t('command.unknown', { name }), { error: true });
       return null;
     }
     if (args && !cmd.acceptsArgs) {
-      reply('/' + name + ' — ' + cmd.description);
+      reply(syntax(cmd) + ' — ' + cmd.description, { error: true });
       return null;
     }
     const fail = (error) => {
       onError(error);
-      reply(t('command.failed'));
+      reply(t('command.failed'), { error: true });
     };
     try {
       const result = cmd.run(args, { reply });

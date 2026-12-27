@@ -16,6 +16,22 @@ const COMMANDS = [
   { id: 'leave', description: '退出通知を切り替える' }
 ];
 
+// 値を取る操作。候補は「操作 値」の2段目で出す
+const VALUES = {
+  persistence: ['temporary', 'permanent'],
+  chat: ['on', 'off'],
+  lifecycle: ['on', 'off'],
+  join: ['on', 'off'],
+  leave: ['on', 'off']
+};
+
+function suggest(args = '') {
+  const [action, value] = args.split(/\s+/);
+  if (value === undefined)
+    return COMMANDS.map((item) => (VALUES[item.id] ? { ...item, id: item.id + ' ' } : item));
+  return (VALUES[action.toLowerCase()] ?? []).map((id) => ({ id: action.toLowerCase() + ' ' + id, description: '' }));
+}
+
 const HELP = [
   'Discord Link — Metaroom → Discord (Webhook)',
   'チャット欄で入力します。',
@@ -218,7 +234,8 @@ export default function discordLink({ fetchImpl, FormDataImpl } = {}) {
       context.register('slash-command', 'discord', {
         description: 'Discord Webhook連携を設定・確認する',
         acceptsArgs: true,
-        suggest: () => COMMANDS,
+        usage: '<操作> [値]',
+        suggest,
         run: runCommand
       });
 

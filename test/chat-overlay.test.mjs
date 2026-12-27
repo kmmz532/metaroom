@@ -93,3 +93,39 @@ test('上下キーで送信した発言の履歴を呼び出し、下書きに�
     globalThis.document = previousDocument;
   }
 });
+
+test('候補は上下キーで選び、Enter と Tab で入力欄に入れる', () => {
+  const previousDocument = globalThis.document;
+  globalThis.document = {
+    createElement: (tag) => new StubElement(tag),
+    createTextNode: (text) => ({ textContent: text })
+  };
+  try {
+    const parent = new StubElement('body');
+    const sent = [];
+    const overlay = createChatOverlay({
+      config: { maxLength: 100, maxLines: 10, visibleMs: 1000, fadeMs: 100 },
+      t: (key) => key,
+      parent,
+      onSend: (text) => sent.push(text),
+      suggestions: (text) => ['/aa', '/ab', '/ac'].filter((c) => c.startsWith(text)).map((completion) => ({ completion }))
+    });
+    const form = parent.children[0].children.find((node) => node.tagName === 'form');
+    const input = form.children.find((node) => node.tagName === 'input');
+    const press = (key) => input.handlers.keydown({ key, preventDefault() {}, stopPropagation() {} });
+    overlay.open({ immediate: true, text: '/' });
+    press('ArrowDown');
+    press('Enter');
+    assert.equal(input.value, '/ab');
+    overlay.close();
+    overlay.open({ immediate: true, text: '/' });
+    const seen = ['Tab', 'Tab', 'Tab', 'Tab'].map(() => {
+      press('Tab');
+      return input.value;
+    });
+    assert.deepEqual(seen, ['/aa', '/ab', '/ac', '/aa']);
+    assert.deepEqual(sent, []);
+  } finally {
+    globalThis.document = previousDocument;
+  }
+});

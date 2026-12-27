@@ -1,8 +1,10 @@
+import { syntax } from './router.js';
+
 // Built-ins delegate to the same operations as the keyboard, settings and menus.
 export function registerBuiltins(context, add, list) {
   const t = context.t;
   const plugin = (id) => context.plugin(id, { optional: true });
-  const unavailable = (reply) => reply(t('command.unavailable'));
+  const unavailable = (reply) => reply(t('command.unavailable'), { error: true });
   const options = (ids) => ids.map((id) => ({ id, description: '' }));
   const allow = (id) => context.hooks.applyFilters('input:command', true, id) !== false;
   const runControl = (id, reply) => {
@@ -13,8 +15,8 @@ export function registerBuiltins(context, add, list) {
   register('help', (args, { reply }) => {
     const commands = args ? list().filter((cmd) => cmd.id === args.replace(/^\//, '').toLowerCase()) : list();
     if (!commands.length) return reply(t('command.unknown', { name: args }));
-    for (const cmd of commands) reply('/' + cmd.id + ' — ' + cmd.description, { open: true });
-  }, { acceptsArgs: true, suggest: () => list() });
+    for (const cmd of commands) reply(syntax(cmd) + ' — ' + cmd.description, { open: true });
+  }, { acceptsArgs: true, usage: t('command.arg.help'), suggest: () => list() });
 
   const views = new Map([['first', 'firstView'], ['second', 'secondView'], ['third', 'thirdView'],
     ['1', 'firstView'], ['2', 'secondView'], ['3', 'thirdView']]);
@@ -22,7 +24,7 @@ export function registerBuiltins(context, add, list) {
     const action = args ? views.get(args.toLowerCase()) : 'cycleView';
     if (!action) return reply(t('command.usage.view'));
     runControl(action, reply);
-  }, { acceptsArgs: true, suggest: () => options(['first', 'second', 'third']) });
+  }, { acceptsArgs: true, usage: '[first|second|third]', suggest: () => options(['first', 'second', 'third']) });
 
   for (const [id, action] of [
     ['photo', 'photo'], ['jump', 'jump'], ['sit', 'sit'], ['crouch', 'crouch'], ['prone', 'prone'],
@@ -44,7 +46,7 @@ export function registerBuiltins(context, add, list) {
       return;
     }
     play(args, reply);
-  }, { acceptsArgs: true, suggest: emoteOptions });
+  }, { acceptsArgs: true, usage: '[ID]', suggest: emoteOptions });
   for (const id of ['wave', 'cheer', 'clap', 'point']) register(id, (_args, { reply }) => play(id, reply));
 
   const speedOptions = () => (context.player?.movement?.SPEED_LEVELS ?? [])
@@ -59,7 +61,7 @@ export function registerBuiltins(context, add, list) {
       movement.setSpeedLevel(Number(level.id) - 1);
     }
     reply(t('command.speedValue', { value: movement.SPEED_LEVELS[movement.state.speedLevel].label }));
-  }, { acceptsArgs: true, suggest: speedOptions });
+  }, { acceptsArgs: true, usage: '[1-5]', suggest: speedOptions });
   register('topbar', (args, { reply }) => {
     const frame = context.ui.frame;
     if (!frame?.topBarMode) return unavailable(reply);
@@ -69,7 +71,7 @@ export function registerBuiltins(context, add, list) {
       frame.setTopBarMode(mode);
     }
     reply('/topbar: ' + frame.topBarMode());
-  }, { acceptsArgs: true, suggest: () => options(['auto', 'always', 'hidden']) });
+  }, { acceptsArgs: true, usage: '[auto|always|hidden]', suggest: () => options(['auto', 'always', 'hidden']) });
 
   register('where', (_args, { reply }) => {
     const position = context.player?.group?.position;
@@ -85,14 +87,45 @@ export function registerBuiltins(context, add, list) {
   register('portal', (args, { reply }) => {
     const portal = plugin('portal');
     if (!portal || !allow('interact') || !portal.use(args || undefined)) unavailable(reply);
-  }, { acceptsArgs: true, suggest: portalOptions });
+  }, { acceptsArgs: true, usage: '[ID]', suggest: portalOptions });
 
   register('players', (_args, { reply }) => {
     const mp = plugin('multiplayer');
-    if (!mp?.isConnected()) return reply(t('command.offline'));
+    if (!mp?.isConnected()) return reply(t('command.offline'), { error: true });
     const self = mp.selfId();
     const ids = new Set([self, ...mp.members()].filter(Boolean));
     reply(t('command.playerList', { count: ids.size, names: [...ids].map((id) => mp.memberLabel(id)).join(', ') }));
+  });
+  register('host', (_args, { reply }) => {
+    const mp = plugin('multiplayer');
+    if (!mp) return unavailable(reply);
+    if (mp.inviteUrl()) return reply(t('command.alreadyOpen'), { error: true });
+    mp.host();
+    reply(t('command.hosting'));
+  });
+  register('join', (args, { reply }) => {
+    const mp = plugin('multiplayer');
+    if (!mp) return unavailable(reply);
+    if (!args) return reply(t('command.usage.join'), { error: true });
+    const error = mp.join(args);
+    if (error) return reply(t('command.join.' + error), { error: true });
+    reply(t('command.joining'));
+  }, { acceptsArgs: true, usage: t('command.arg.join') });
+  register('leave', (_args, { reply }) => {
+    const mp = plugin('multiplayer');
+    if (!mp) return unavailable(reply);
+    mp.leave();
+    reply(t('command.left'));
+  });
+  register('invite', async (_args, { reply }) => {
+    const url = plugin('multiplayer')?.inviteUrl();
+    if (!url) return reply(t('command.notHost'), { error: true });
+    try {
+      await navigator.clipboard.writeText(url);
+      reply(t('command.invite.copied', { url }), { open: true });
+    } catch {
+      reply(url, { open: true });
+    }
   });
   register('volume', (args, { reply }) => {
     const audio = plugin('audio');
@@ -102,7 +135,7 @@ export function registerBuiltins(context, add, list) {
       audio.setVolume(Number(args) / 100);
     }
     reply(t('command.volumeValue', { value: Math.round(audio.volume() * 100) }));
-  }, { acceptsArgs: true, suggest: () => options(['0', '25', '50', '75', '100']) });
+  }, { acceptsArgs: true, usage: '[0-100]', suggest: () => options(['0', '25', '50', '75', '100']) });
 
   register('clear', (_args, { reply }) => {
     const overlay = plugin('chat')?.overlay;
@@ -118,6 +151,6 @@ export function registerBuiltins(context, add, list) {
       if (mode && !['on', 'off', 'toggle'].includes(mode)) return reply(t('command.usage.toggle', { name: id }));
       if (mode) display.set(pref, mode === 'toggle' ? !current : mode === 'on');
       reply('/' + id + ': ' + (display.get(pref) ? 'on' : 'off'));
-    }, { acceptsArgs: true, suggest: () => options(['on', 'off', 'toggle']) });
+    }, { acceptsArgs: true, usage: '[on|off|toggle]', suggest: () => options(['on', 'off', 'toggle']) });
   }
 }

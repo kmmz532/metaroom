@@ -2,6 +2,7 @@
 // - 届いた発言は一定時間表示し、徐々に消す
 // - open() で入力欄を開き、Enter で送信、Esc で閉じる。開いている間は過去の発言も表示する
 // - 入力欄で上下キーを押すと、送信した発言の履歴を呼び出す（ページを閉じるまで保持する）
+// - 入力の候補は上下キーで選び、Tab で補完する（続けて押すと次の候補）
 // - 送信した文字列は onSend に渡す。送受信そのものはこの画面の外で行う
 import { createElement as el } from '../../util.js';
 
@@ -25,22 +26,48 @@ export function createChatOverlay({ config, t, onSend, renderMessage = (parent, 
   input.setAttribute('enterkeyhint', 'send');
   const hint = el('div', 'chat-input-suggestions', { hidden: true });
   let matches = [];
+  // choices: 選べる候補 / selected: 選んでいる位置 / picked: 上下キーで選んだ / cycling: Tab で順に補完している
+  let choices = [];
+  let selected = 0;
+  let picked = false;
+  let cycling = false;
+  const select = (index) => {
+    selected = (index + choices.length) % choices.length;
+    matches.forEach((item, i) => {
+      const option = hint.children[i];
+      const active = item === choices[selected];
+      option.classList[active ? 'add' : 'remove']('is-selected');
+      if (active) option.scrollIntoView?.({ block: 'nearest' });
+    });
+  };
   const updateHint = () => {
     matches = suggestions(input.value);
+    choices = matches.filter((item) => !item.hint);
+    picked = cycling = false;
     hint.hidden = !matches.length;
     hint.replaceChildren();
     for (const item of matches) {
       const option = el('button', 'chat-input-suggestion', { type: 'button' });
-      option.textContent = item.completion + (item.description ? ' — ' + item.description : '');
+      const label = item.label ?? item.completion;
+      option.textContent = label + (item.description ? ' — ' + item.description : '');
       option.addEventListener('pointerdown', (e) => e.preventDefault());
-      option.addEventListener('click', () => complete(item));
+      option.addEventListener('click', () => { if (!item.hint) complete(item); });
       hint.append(option);
     }
+    if (choices.length) select(0);
   };
   const complete = (item) => {
     input.value = item.completion;
     input.focus({ preventScroll: true });
     updateHint();
+  };
+  // 候補が1つなら補完して次の引数へ進み、複数なら Tab を押すたびに切り替える
+  const tab = (step) => {
+    if (choices.length === 1) return complete(choices[0]);
+    if (cycling) select(selected + step);
+    cycling = true;
+    // 末尾の空白は付けない。空白を入力すると次の引数の候補が出る
+    input.value = choices[selected].completion.trimEnd();
   };
   form.append(hint, input);
   // 送信した発言の履歴。cursor が history.length のときは、入力中の下書き
@@ -64,13 +91,13 @@ export function createChatOverlay({ config, t, onSend, renderMessage = (parent, 
   parent.append(root);
 
   let isOpen = false;
-  const open = ({ immediate = false } = {}) => {
+  const open = ({ immediate = false, text = '' } = {}) => {
     if (isOpen) return;
     isOpen = true;
     document.exitPointerLock?.();
     root.classList.add('is-open');
     form.hidden = false;
-    input.value = '';
+    input.value = text;
     cursor = history.length;
     updateHint();
     // 開くキーの文字が入力欄に入らないよう、次のフレームで移る
@@ -87,7 +114,7 @@ export function createChatOverlay({ config, t, onSend, renderMessage = (parent, 
     log.scrollTop = log.scrollHeight;
   };
 
-  // kind: chat（発言）/ self（自分の発言）/ system（参加・退出などのお知らせ）
+  // kind: chat（発言）/ self（自分の発言）/ system（参加・退出などのお知らせ）/ error（コマンドの失敗）
   const show = ({ name = '', text, kind = 'chat' }) => {
     const atBottom = !isOpen || log.scrollHeight - log.scrollTop - log.clientHeight <= 24;
     const line = el('li', `chat-overlay-line is-${kind}`);
@@ -114,14 +141,26 @@ export function createChatOverlay({ config, t, onSend, renderMessage = (parent, 
     // 部屋の操作キーやメニューの Esc として扱わない
     e.stopPropagation();
     if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === 'Tab' && matches.length) {
+    if (e.key === 'Tab' && choices.length) {
       e.preventDefault();
-      complete(matches[0]);
+      tab(e.shiftKey ? -1 : 1);
       return;
     }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
-      recall(e.key === 'ArrowUp' ? -1 : 1);
+      const step = e.key === 'ArrowUp' ? -1 : 1;
+      // 履歴をたどっている間は、候補が表示されていても履歴を優先する
+      if (choices.length && cursor === history.length) {
+        select(selected + step);
+        picked = true;
+        cycling = false;
+      } else recall(step);
+      return;
+    }
+    // 上下キーで選んだ候補は、Enter で入力欄に入れる
+    if (e.key === 'Enter' && picked && choices[selected].completion.trim() !== input.value.trim()) {
+      e.preventDefault();
+      complete(choices[selected]);
       return;
     }
     if (e.key === 'Escape') {
