@@ -139,19 +139,21 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   // A readable status board makes the prototype legible without opening a separate UI.
   const canvas = document.createElement('canvas');
   canvas.width = 640;
-  canvas.height = 320;
+  canvas.height = 400;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const board = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), new THREE.MeshBasicMaterial({ map: texture }));
   board.position.set(origin.x + 0.1, 2.15, origin.z + 2.2);
   group.add(board);
-  const machineInputs = machine => {
-    const entries = Object.entries(machine.inputs).filter(([, amount]) => amount > 0);
+  const summarizeBuffer = buffer => {
+    const entries = Object.entries(buffer).filter(([, amount]) => amount > 0);
     return entries.length
       ? entries.map(([item, amount]) => `${itemLabel(item)} ×${amount}`).join(' / ')
       : t('sample.factory.emptyInputs');
   };
+  const machineInputs = machine => summarizeBuffer(machine.inputs);
+  const machineOutputs = machine => summarizeBuffer(machine.outputs);
   const renderBoard = () => {
     ctx.fillStyle = '#17232a'; ctx.fillRect(0, 0, 640, 320);
     ctx.fillStyle = '#e8b44c'; ctx.fillRect(0, 0, 640, 12);
@@ -169,10 +171,12 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     ctx.fillText(t('sample.factory.furnaceState', { state: furnaceState }), 340, 112);
     ctx.fillText(t('sample.factory.pressState', { state: pressState }), 340, 158);
     ctx.fillText(t('sample.factory.machineInputs', { items: machineInputs(furnace) }), 340, 204);
-    ctx.fillText(t('sample.factory.beltQueue', { count: beltCargo.length }), 30, 250);
     ctx.fillText(t('sample.factory.machineInputs', { items: machineInputs(press) }), 340, 250);
+    ctx.fillText(t('sample.factory.beltQueue', { count: beltCargo.length }), 30, 296);
+    ctx.fillText(t('sample.factory.machineOutputs', { items: machineOutputs(furnace) }), 340, 296);
+    ctx.fillText(t('sample.factory.machineOutputs', { items: machineOutputs(press) }), 340, 342);
     ctx.fillStyle = '#e8b44c'; ctx.font = '20px sans-serif';
-    ctx.fillText('FAMBIA FACTORY  /  PROTOTYPE', 30, 282);
+    ctx.fillText('FAMBIA FACTORY  /  PROTOTYPE', 30, 374);
     texture.needsUpdate = true;
   };
   renderBoard();
