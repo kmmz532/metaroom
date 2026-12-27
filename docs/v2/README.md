@@ -31,6 +31,7 @@ v2の設計方針・候補・タスクを管理する。個別仕様の正本は
 
 | 文書 | 担当範囲 |
 | --- | --- |
+| [station-review.md](station-review.md) | AIが作成した脱出ゲームの評価と、本体への反映 |
 | [vision.md](vision.md) | ビジョン、原則、判断基準 |
 | [architecture.md](architecture.md) | Client / World Runtime、Local / Remote、State、WorldAction、Authority |
 | [object-model.md](object-model.md) | World / Room、Object、Entity、ObjectGroup、Prefab |

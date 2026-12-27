@@ -478,6 +478,29 @@ app.objects.remove(npc);
   `type: 'directional'`（平行光）・`'ambient'`（全体光）も可。`dispose()` で消せる
 - 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
 
+### モデルと画像を置く
+
+```js
+const train = app.objects.addModel(MODELS.train, { height: 3.2, position: [6, -1.1, 0], rotationY: Math.PI / 2 });
+await train.ready; // 省略可。読み込みを待つ
+```
+
+- 形式は `.glb` または `.gltf` とする。1つにまとまった `.glb` を推奨する
+- `position` は底面の中央。`width`・`height`・`depth`（m）のうち1つを指定すると、比率を保って大きさを合わせる
+- `collider`（既定 `true`）は全体を囲む箱の当たり判定。中へ入れる車両や建物は `false` とし、壁と床を `addBox` で作る
+- 同じURLのモデルは、何個置いても1度だけ読み込む。`dispose()` で消せる。アニメーションは `animations` に入る
+- 読み込めない場合は、理由をConsoleに表示する
+
+直接開いたページ（`file://`）では、手元の `.glb`・画像・音声のファイルを読み込めない。データURLに変換したJavaScriptファイルを作り、`<script src>` で読み込む。
+
+```sh
+node -e "const f=require('fs');f.writeFileSync('models.js','const MODELS = '+JSON.stringify({train:'data:model/gltf-binary;base64,'+f.readFileSync('train.glb','base64')}))"
+```
+
+画像は `data:image/jpeg;base64,`、音声は `data:audio/mpeg;base64,` とし、`new THREE.TextureLoader().load(URL)`、`playSfx(URL)` に渡す。
+
+外部のモデル・画像・音声は、CC0など再配布できるライセンスを確認し、出典とライセンスを記録する。
+
 ### 位置を合わせる・置き間違いを調べる
 
 壁に付ける物や台に置く物は、おおよその位置に置いてから、面に合わせる。壁・床・台を先に置く。

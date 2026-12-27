@@ -399,13 +399,15 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       for (const { id, part, name, spec } of world.actionsFor(selfId)) {
         const { label, prompts, view, object } = placed.get(id);
         if (prompts === false || (typeof prompts === 'function' && !prompts())) continue;
-            const { x, y, z } = object.position;
+        const { x, y, z } = object.position;
+        // 値を渡さない部品のボタンがあれば、それを押したのと同じ扱いにする
+        const button = [...view?.buttons?.values() ?? []].find((each) => each.action === name && each.value === null);
         list.push({
           group: id, key: name, worldObject: object, target: { x, y, z }, name: label ? t(label) : '',
           verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? name),
           reach: spec.reach ?? DEFAULT_REACH,
           available: () => roomMatches(object) && (!view || visibleInTree(view)),
-          run: () => perform(id, name)
+          run: () => button ? pressButton(view, button) : perform(id, name)
         });
       }
       return list;

@@ -36,6 +36,7 @@
 //   app.objects.addText('ようこそ', { position: [0, 2, -3] }); // setText() で書き換え
 //   app.objects.addText('案内', { position: [0, 2, -5], wall: true }); // 近くの壁の表面に付ける
 //   app.objects.addLight({ position: [0, 3, -3], color: 0xffd9a0 });
+//   app.objects.addModel('./chair.glb', { height: 0.9, position: [1, 0, -2] }); // position は底面の中央
 //
 // 自分で作った物への付属も同じ形。作って objects.add() で有効になる。
 //
@@ -50,9 +51,11 @@
 // 音は audio プラグインの playSfx に一本化した（host.plugins.get('audio').playSfx(name, { volume, shared, at })）。
 // 細かい見た目が要る場合は今までどおり THREE を直接使ってよい。ここは入口を短くするためのもの。
 import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { frontOf } from './interaction/interaction-reach.js';
 import { colliderFromObject } from './world/collider.js';
 import { surfaceColor, surfaceMaterial, surfaceUV } from './surfaces.js';
+import { fitModel, loadModel } from './world/model.js';
 import { findFloating } from './world/floating-check.js';
 import { findOverlaps } from './world/overlap-check.js';
 import { attachToFloor, attachToWall, measureSeat } from './world/shape-probe.js';
@@ -622,6 +625,49 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
   const addInteractable = (target, interact) => attach(new Interactable(target, interact));
   const addSeat = (target, options) => attach(new Seat(target, options));
 
+  // モデル（.glb・.gltf）を置く。すぐに空の Group を返し、読み込みが終わると中身が入る。
+  // position は底面の中央。ready は読み込みの完了を待つ Promise（失敗すると null）
+  const MODEL_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'depth', 'collider', 'castShadow', 'receiveShadow', 'name', 'parent']);
+  function addModel(url, options = {}) {
+    checkKeys('addModel', options, MODEL_KEYS);
+    const { rotationY = 0, collider = true, castShadow = true, receiveShadow = true, name, parent = scene } = options;
+    const sizes = ['width', 'height', 'depth'].filter((key) => options[key] !== undefined);
+    if (sizes.length > 1) throw new Error(`addModel: 大きさは ${sizes.join('・')} のうち1つだけを指定してください（比率は保たれます）`);
+    for (const key of sizes) positive('addModel', key, options[key]);
+    if (!Number.isFinite(rotationY)) throw new Error('addModel: rotationY は数で指定してください');
+    if (!parent?.add) throw new Error('addModel: parent は THREE の Group / Scene で指定してください');
+    const colliderSpec = collider ? normalizeCollider(collider) : null;
+    const group = new THREE.Group();
+    if (name !== undefined) group.name = String(name);
+    group.position.set(...positionOf('addModel', options.position, [0, 0, -3]));
+    group.rotation.y = rotationY;
+    parent.add(group);
+    let attached = null;
+    let removed = false;
+    group.dispose = () => {
+      removed = true;
+      attached?.remove();
+      group.removeFromParent();
+      invalidate();
+    };
+    group.ready = loadModel(url).then((gltf) => {
+      if (removed) return null;
+      const model = cloneSkinned(gltf.scene);
+      model.traverse((node) => { if (node.isMesh) Object.assign(node, { castShadow, receiveShadow }); });
+      group.add(fitModel(model, options));
+      group.animations = gltf.animations;
+      if (colliderSpec) attached = env.registerCollider(group, colliderSpec);
+      invalidate();
+      return group;
+    }).catch((error) => {
+      const shown = String(url).slice(0, 80);
+      const local = globalThis.location?.protocol === 'file:' && !/^(https?|data|blob):/.test(url);
+      console.warn(`[metaroom] モデル ${shown} を読み込めません: ${local ? '直接開いたページからは、手元のファイルを読み込めません。データURLに変換してください（docs/script-tag.md の「モデルと画像を置く」）' : error?.message ?? error}`);
+      return null;
+    });
+    return group;
+  }
+
   // 置き間違い（ちらつく面の重なり・遮られた看板・宙に浮いた物）を調べ、Console に示して一覧を返す
   const PROBLEMS = { face: '同じ面で重なり、ちらつきます', sign: '物に遮られています', float: '何にも触れず宙に浮いています' };
   function inspect() {
@@ -643,7 +689,7 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
   // addBox 等は直下の関数形（app.addBox 等）と同じ関数。
   const objects = Object.freeze({
     add, remove,
-    addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight,
+    addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight, addModel,
     attachToWall: attached(attachToWall, '壁'), attachToFloor: attached(attachToFloor, '床'), inspect
   });
   return {
