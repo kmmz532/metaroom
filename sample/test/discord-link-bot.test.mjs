@@ -119,7 +119,7 @@ test('the host relays Bot messages to Metaroom participants without echoing them
   }).setup(context);
 
   try {
-    assert.equal(api.connect('bot-token', CHANNEL_ID), true);
+    assert.equal(api.connectBot('bot-token', CHANNEL_ID), true);
     const socket = FakeWebSocket.instances[0];
     socket.receive({ op: 10, d: { heartbeat_interval: 45000 } });
     socket.receive({ op: 0, t: 'READY', s: 1, d: { session_id: 's', user: { username: 'BridgeBot' } } });
@@ -137,9 +137,9 @@ test('the host relays Bot messages to Metaroom participants without echoing them
     assert.equal(relay[1], DISCORD_LINK_EVENT);
     assert.equal(relay[2].text, 'こんにちは');
     assert.equal(hooks.emitted.some(([name]) => name === 'chat:send'), false);
-    assert.equal(api.isConnected(), true);
+    assert.equal(api.isBotConnected(), true);
   } finally {
-    api.disconnect();
+    api.disconnectBot();
   }
 });
 
