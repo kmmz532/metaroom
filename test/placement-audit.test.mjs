@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { auditPlacements, seatRequirement, warnPlacements } from '../src/world/placement-audit.js';
 
-const wall = [{ id: 'wall', minX: -1, maxX: 1, minZ: 0.2, maxZ: 1.2, topY: 3 }];
+// 座席を四方から囲む物。座席には、周りのどこかに立てれば座れる
+const wall = [{ id: 'wall', minX: -1, maxX: 1, minZ: -1, maxZ: 1.2, topY: 3 }];
 const room = (colliders, extra = {}) => ({ bounds: { minX: -4, maxX: 4, minZ: -4, maxZ: 4 }, colliders: () => colliders, ...extra });
 const seat = { x: 0, wz: 0, seatY: 0.45, faceYaw: 0 };
 
@@ -52,6 +53,16 @@ test('declared approachTarget inside a room is checked; broken entries never thr
   assert.deepEqual(result.warnings.map((w) => [w.room, w.targetId, w.kind]),
     [['lobby', 'action:door', 'no-approach']]);
   assert.deepEqual(result.skipped, [{ room: 'dynamic', reason: 'colliders unavailable at startup' }]);
+});
+
+test('正面が塞がっていても、横に立てる座席は警告しない。到着地点は配列でも書ける', () => {
+  const result = auditPlacements({
+    rooms: [['lobby', room([{ minX: -0.3, maxX: 0.3, minZ: 0.2, maxZ: 3, topY: 3 }])]],
+    seatsByRoom: { lobby: [seat] },
+    spawnsByRoom: { lobby: [{ id: 'spawn', position: [2, 0, 0] }] },
+    interactables: [['door', { action: () => ({ target: { x: 0, z: 1 }, approachTarget: { x: 0, z: 1 }, approachStopDistance: 0.54 }) }]]
+  });
+  assert.deepEqual(result.warnings, []);
 });
 
 test('waiver without a reason warns instead of silently skipping', () => {

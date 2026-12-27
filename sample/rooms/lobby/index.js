@@ -370,13 +370,13 @@ export function createLobby(room, half, ceiling) {
     seats.push({ x: -3.17, wz: z, seatY: 0.455, faceYaw: Math.PI / 2 });
   }
   // Low table: the collider is its full outline, the frame is open.
-  colliders.push({ minX: -2.34, maxX: -1.66, minZ: 1.16, maxZ: 1.84, topY: 0.48 });
-  soft(-2.0, 0.455, 1.5, 0.80, 0.05, 0.80, dark, 0.02);
-  box(-2.0, 0.40, 1.5, 0.66, 0.06, 0.66, walnut);
-  box(-2.0, 0.13, 1.5, 0.64, 0.03, 0.64, walnut);
-  for (const dx of [-0.31, 0.31]) for (const dz of [-0.31, 0.31]) box(-2.0 + dx, 0.215, 1.5 + dz, 0.055, 0.43, 0.055, dark);
-  book(-2.05, 0.48, 1.5, 0.27, 0.2, material(0x2f4a5a));
-  book(-2.03, 0.52, 1.49, 0.22, 0.17, material(0x8a6a3c));
+  colliders.push({ minX: -2.0, maxX: -1.32, minZ: 1.16, maxZ: 1.84, topY: 0.48 });
+  soft(-1.66, 0.455, 1.5, 0.80, 0.05, 0.80, dark, 0.02);
+  box(-1.66, 0.40, 1.5, 0.66, 0.06, 0.66, walnut);
+  box(-1.66, 0.13, 1.5, 0.64, 0.03, 0.64, walnut);
+  for (const dx of [-0.31, 0.31]) for (const dz of [-0.31, 0.31]) box(-1.66 + dx, 0.215, 1.5 + dz, 0.055, 0.43, 0.055, dark);
+  book(-1.71, 0.48, 1.5, 0.27, 0.2, material(0x2f4a5a));
+  book(-1.69, 0.52, 1.49, 0.22, 0.17, material(0x8a6a3c));
   // Quiet framed landscape, rather than destination billboards.
   const art = material(0xffffff, { map: canvasTexture((ctx) => {
     const sky = ctx.createLinearGradient(0, 0, 0, 512);
@@ -527,21 +527,22 @@ export function createLobby(room, half, ceiling) {
         spineMaterial(bookColors[(i + shelf * 2) % bookColors.length]));
     }
   }
-  colliders.push({ minX: -3.05, maxX: -2.15, minZ: -3.45, maxZ: -2.75, minY: FY, topY: FY + 0.46 });
-  soft(-2.6, FY + 0.44, -3.1, 0.9, 0.05, 0.7, dark, 0.02);
-  for (const dx of [-0.38, 0.38]) for (const dz of [-0.28, 0.28]) {
-    box(-2.6 + dx, FY + 0.21, -3.1 + dz, 0.05, 0.42, 0.05, dark);
+  // 机は本棚に寄せ、手すりとの間に奥の椅子まで歩ける幅（0.7 m）を残す
+  colliders.push({ minX: -3.05, maxX: -2.15, minZ: -3.5, maxZ: -3.16, minY: FY, topY: FY + 0.46 });
+  soft(-2.6, FY + 0.44, -3.33, 0.9, 0.05, 0.34, dark, 0.02);
+  for (const dx of [-0.38, 0.38]) for (const dz of [-0.12, 0.12]) {
+    box(-2.6 + dx, FY + 0.21, -3.33 + dz, 0.05, 0.42, 0.05, dark);
   }
-  book(-2.65, FY + 0.47, -3.1, 0.27, 0.2, material(0x6d2c32));
+  book(-2.65, FY + 0.47, -3.33, 0.27, 0.2, material(0x6d2c32));
   for (const side of [-1, 1]) {
     const cx = -2.6 + side * 0.78;
-    seats.push({ x: cx, wz: -3.1, seatY: FY + 0.45, faceYaw: side < 0 ? Math.PI / 2 : -Math.PI / 2 });
-    box(cx, FY + 0.4, -3.1, 0.44, 0.05, 0.44, walnut);
-    soft(cx, FY + 0.45, -3.1, 0.45, 0.07, 0.43, fabric, 0.03);
+    seats.push({ x: cx, wz: -3.28, seatY: FY + 0.45, faceYaw: side < 0 ? Math.PI / 2 : -Math.PI / 2 });
+    box(cx, FY + 0.4, -3.28, 0.44, 0.05, 0.44, walnut);
+    soft(cx, FY + 0.45, -3.28, 0.45, 0.07, 0.43, fabric, 0.03);
     for (const dx of [-0.18, 0.18]) for (const dz of [-0.18, 0.18]) {
-      box(cx + dx, FY + 0.19, -3.1 + dz, 0.04, 0.38, 0.04, dark);
+      box(cx + dx, FY + 0.19, -3.28 + dz, 0.04, 0.38, 0.04, dark);
     }
-    box(cx + side * 0.21, FY + 0.72, -3.1, 0.04, 0.6, 0.44, walnut);
+    box(cx + side * 0.21, FY + 0.72, -3.28, 0.04, 0.6, 0.44, walnut);
   }
   rod(0.6, FY + 0.75, -3.7, 0.03, 0.05, 1.5, bronze, 10);
   rod(0.6, FY + 1.58, -3.7, 0.13, 0.2, 0.24, lamp, 20);

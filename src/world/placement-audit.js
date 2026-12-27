@@ -8,6 +8,8 @@
 //   操作は approach === false / occlusion === false も意図的な非物理操作として除く
 import { checkPlacement } from './placement.js';
 
+const BODY_RADIUS = 0.35; // checkPlacement の既定と同じ（m）
+
 const waiverOf = (value) => {
   if (!value || typeof value !== 'object') return null;
   if (value.placement === false) return { reason: 'placement opt-out' };
@@ -21,31 +23,28 @@ const hasReason = (waiver) =>
 const positionOf = (value) => {
   const point = value?.position ?? value;
   if (!point) return null;
+  if (Array.isArray(point)) return point.length === 3 && point.every(Number.isFinite) ? point : null;
   const x = point.x;
   const y = point.y ?? 0;
   const z = point.wz ?? point.z;
   return [x, y, z].every(Number.isFinite) ? [x, y, z] : null;
 };
 
-// 座席の前（approachYaw ?? faceYaw の向き）に立つ候補。正面だけでなく
-// 横にずれた位置も試し、1つでも空いていれば座れる配置とみなす
-// （座る動作は立つ位置を当たり判定の外へ寄せるため、正面の一点だけでは
-// テーブル際の椅子が全部警告になってしまう）。
+// 座る動作は、座面の中心から SEAT_REACH 以内のどの向きからでも始められる（player/sitting.js の SIT_RANGE）。
+// 正面を先頭に、周りの立てる位置を候補とし、1つでも空いていれば座れる配置とみなす
+const SEAT_REACH = 0.88;
+const SEAT_DISTANCES = [0.42, 0.55, 0.65, 0.78, SEAT_REACH];
+const SEAT_SIDES = 16;
 export function seatRequirement(seat, index = 0) {
   const yaw = seat.approachYaw ?? seat.faceYaw ?? 0;
   const floorY = seat.floorY ?? Math.max(0, (seat.seatY ?? 0.45) - 0.45);
-  const distances = [...new Set([seat.approachDistance ?? 0.42, 0.65, 0.9])];
-  const laterals = [0, -0.3, 0.3, -0.6, 0.6];
   return {
     targetId: seat.id ?? `seat:${seat.kind ?? seat.label ?? 'seat'}#${index}@${seat.x},${seat.wz}`,
     kind: 'seat',
-    approachPoses: distances.flatMap((distance) => laterals.map((lateral) => ({
-      position: [
-        seat.x + Math.sin(yaw) * distance + Math.cos(yaw) * lateral,
-        floorY,
-        seat.wz + Math.cos(yaw) * distance - Math.sin(yaw) * lateral
-      ]
-    }))),
+    approachPoses: SEAT_DISTANCES.flatMap((distance) => Array.from({ length: SEAT_SIDES }, (_, side) => {
+      const angle = yaw + (side / SEAT_SIDES) * Math.PI * 2;
+      return { position: [seat.x + Math.sin(angle) * distance, floorY, seat.wz + Math.cos(angle) * distance] };
+    })),
     ...(waiverOf(seat) ? { waiver: waiverOf(seat) } : {})
   };
 }
@@ -76,6 +75,8 @@ function actionRequirements(interactables, rooms) {
     for (const action of actions) {
       if (!action || action.approach === false || action.occlusion === false) continue;
       if (action.approachTarget === undefined || action.approachTarget === null) continue;
+      // 身体の半径より手前で止まる操作は、その位置に立たない（出入口など）
+      if (action.approachStopDistance > BODY_RADIUS) continue;
       if (optedOut(action) && hasReason(waiverOf(action))) continue;
       let target = action.approachTarget;
       try {

@@ -146,8 +146,8 @@ export function createPlayerInteraction(
       state.lastRemaining = remaining(state, pointB);
       state.range = (action.approachRange ?? approachRange) + 0.25;
       // 宣言された立ち位置そのものが塞がっていたら、押し続ける前に止める。
-      // 既定の接近先は対象の点（家具の内部）なので対象外。
-      if (customTarget) {
+      // 対象そのものへ寄る接近（既定の接近先や、身体の半径より手前で止まるもの）は対象外。
+      if (customTarget && state.stopDistance <= radius) {
         const pose = approachPosition(state, pointB);
         const blocker = pose && poseBlocker([pose.x, group.position.y, pose.z], colliders(), { radius });
         if (blocker) return failApproach(action, 'approach-blocked', { blockerId: blocker.id ?? null });

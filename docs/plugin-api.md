@@ -284,7 +284,7 @@ player.playEmote('eat-bread', bread.eat(player), {});
 
 物を置いたときと片付けたときに、フック `object:place`（`{ id, instance, def, object }`）と `object:remove`（`{ id, instance }`）を通知する。`objects.instance(id)` は配置個体の `WorldObject` を返す。`instance.active` は配置済み・未破棄を表し、`instance.bind(resource)` でCollider・操作対象などを同じ個体に関連付けられる。`WorldObject.of(resource)` で参照を取得できる。これはローカル実行時の識別であり保存/通信データではない。
 
-`interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, group?, key?, interactionBounds?, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance?, occlusion?, worldObject? }`）を返し、なければ `null` を返す。複数の操作を出す場合は配列を返す。`group` が同じ操作は1つの物の操作として一覧で案内する（`key` は `group` の中での名前）。`target` は位置、または `position`・`getWorldPosition()` を持つオブジェクト、`interactionBounds` は任意のワールド座標の Collider 形式（1個・配列・それらを返す関数）で、指定時は最も近い操作面を距離・向き・接近に使う。上下範囲がない形状には target の高さを使う。操作候補と実行時に、プレイヤーの身体から操作点まで論理Colliderによる遮蔽を確認する。`interactionBounds` のない点がCollider内部にある場合は終端の内部区間を許容する。管理済みObjectでは対象とColliderの `WorldObject` が一致する場合に限り、未管理同士では従来の許容を残す。座標・関数アンカーでは `worldObject` で対象個体を明示できる。破棄済み個体と解除済みの登録への自動接近は取り消す。意図的な非物理操作では `occlusion: false` を指定できる。これは距離・利用条件・Authorityの認可を無効にしない。`margin` は従来の補正値（通常は形状と重複させない）、`reach` は届く距離（省略すると既定の距離）とする。`approach` を `false` にすると自動接近しない。`approachRange` は自動接近を始める最大距離（既定 2.5 m）、`approachTarget` は実際に近づく立ち位置（位置または `(playerPosition, action) => position`）、`approachStopDistance` はその位置から止まる距離（既定 0.2 m）とする。指定がなければ `target` の届く距離まで近づく。自動接近はプレイヤーの通常移動と当たり判定を使い、手動入力・操作不能・一定時間進めない場合は中止する。直線方向の接近なので、壁や家具で経路が塞がれた場合は経路探索で迂回せず中止する。`stage` は判定の順番を表す。
+`interactable` には `{ action(), stage? }` を登録する。`action()` は、そのときに行える操作（`{ target, group?, key?, interactionBounds?, margin?, reach?, verb, name?, run, available?, opensUi?, approach?, approachRange?, approachTarget?, approachStopDistance?, occlusion?, front?, worldObject? }`）を返し、なければ `null` を返す。複数の操作を出す場合は配列を返す。`group` が同じ操作は1つの物の操作として一覧で案内する（`key` は `group` の中での名前）。`target` は位置、または `position`・`getWorldPosition()` を持つオブジェクト、`interactionBounds` は任意のワールド座標の Collider 形式（1個・配列・それらを返す関数）で、指定時は最も近い操作面を距離・向き・接近に使う。上下範囲がない形状には target の高さを使う。操作候補と実行時に、プレイヤーの身体から操作点まで論理Colliderによる遮蔽を確認する。`interactionBounds` のない点がCollider内部にある場合は終端の内部区間を許容する。管理済みObjectでは対象とColliderの `WorldObject` が一致する場合に限り、未管理同士では従来の許容を残す。座標・関数アンカーでは `worldObject` で対象個体を明示できる。破棄済み個体と解除済みの登録への自動接近は取り消す。意図的な非物理操作では `occlusion: false` を指定できる。これは距離・利用条件・Authorityの認可を無効にしない。`front` は操作できる側の水平な向きで、角度（ラジアン）・`{ x, z }`・`true`（対象の +Z）、またはそれらを返す関数とする。指定した場合は反対側から操作できない。省略すると、どちらの側からも操作できる。`margin` は従来の補正値（通常は形状と重複させない）、`reach` は届く距離（省略すると既定の距離）とする。`approach` を `false` にすると自動接近しない。`approachRange` は自動接近を始める最大距離（既定 2.5 m）、`approachTarget` は実際に近づく立ち位置（位置または `(playerPosition, action) => position`）、`approachStopDistance` はその位置から止まる距離（既定 0.2 m）とする。指定がなければ `target` の届く距離まで近づく。自動接近はプレイヤーの通常移動と当たり判定を使い、手動入力・操作不能・一定時間進めない場合は中止する。直線方向の接近なので、壁や家具で経路が塞がれた場合は経路探索で迂回せず中止する。`stage` は判定の順番を表す。
 
 | stage | 判定 |
 |---|---|
@@ -768,6 +768,17 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | `[scene]` | 見えている物の数と、三角形の多い順の内訳。コピー・保存のときだけ調べる |
 
 「コピー」は貼り付け用の文、「詳細」はJSON、「保存」はJSONファイルを出力する。「計測をやり直す」は、起動時の値を除いて計測する場合に使用する。コンソールからは `metaroomDebug.report()`・`metaroomDebug.data()`・`metaroomDebug.reset()` を使用できる。GPUの時間は、`EXT_disjoint_timer_query_webgl2` に対応しない端末では表示しない。
+
+設定の「デバッグ」→「配置と操作の診断」は、今いる部屋を調べ、一覧と3Dの線で示す。`?debug=1` がなくても使用できる。
+
+| 線 | 内容 |
+|---|---|
+| 水色・灰色の枠 | 当たり判定（灰色は身体などの柔らかい判定） |
+| 緑の円と線 | 座席と座る向き |
+| 十字 | 操作の位置。緑は届く、黄は近づいて使用する、赤は遮蔽などにより使用できない、灰色は範囲外または利用条件を満たさない |
+| 赤い縦線 | 一覧に表示した問題（立つ位置がない座席、塞がった到着地点、操作できない物、面の重なり、遮られた看板）。一覧で選ぶと白くなる |
+
+`debug({ placement: { spawns, ignoreOverlaps } })` で、到着地点（部屋のIDごとの配列を返す関数）と、意図した面の重なり（`{ room, at, radius?, reason }` の配列）を指定できる。
 
 パネルの行は登録先 `debug-bar`（`(log) => 要素の配列`）、Altキーを押しながらのクリックで材質を調べる物は `debug-pick`（`() => three.js のオブジェクト`）に登録する。
 

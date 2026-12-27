@@ -35,7 +35,7 @@ test('遮られた操作は、遮った物を返す', () => {
 
 test('配置診断は、問題のある位置を返す', () => {
   const { warnings } = auditPlacements({
-    rooms: [['a', { colliders: () => [{ id: 'box', minX: -3, maxX: 3, minZ: 0.1, maxZ: 3, topY: 2 }] }]],
+    rooms: [['a', { colliders: () => [{ id: 'box', minX: -3, maxX: 3, minZ: -3, maxZ: 3, topY: 2 }] }]],
     seatsByRoom: { a: [{ id: 'chair', x: 0, wz: 0, seatY: 0.4, faceYaw: 0 }] }
   });
   assert.deepEqual(warnings.map(({ targetId, position }) => [targetId, position]), [['chair', [0, 0.4, 0]]]);
