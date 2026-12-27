@@ -522,16 +522,33 @@ app.objects.addText('照明 → 改札 → 放送 の順に入れること。', 
 
 ### モデルと画像を置く
 
-1. 素材を1つのフォルダー（例：`assets/`）に入れる。
-2. フォルダーの中身を、1つの `assets.js` にまとめる。方法は次のどちらかとする。
-   - [素材をまとめるページ](https://kmmz.jp/metaroom/embed.html) を開き、フォルダーを置いて保存する。
-   - Node.jsで変換する。
+`addModel` には、モデルのURLか、`createMetaroom({ assets })` に渡した素材の名前を指定する。
 
-     ```sh
-     curl -O https://kmmz.jp/metaroom/embed-assets.mjs
-     node embed-assets.mjs assets assets.js
-     ```
-3. `assets.js` を読み込み、`createMetaroom` に渡す。素材は、フォルダーからのパスから拡張子を除いた名前で指定する。
+```js
+app.objects.addModel('./train.glb', { height: 3.2, position: [6, -1.1, 0], rotationY: Math.PI / 2 });
+```
+
+- モデルの形式は `.glb` または `.gltf` とする。`.gltf` は、参照する `.bin` と画像を元の配置のまま同じフォルダーに入れる。`.fbx`・`.obj`・`.blend` は、Blenderなどで `.glb` に書き出す
+- `position` は底面の中央。`width`・`height`・`depth`（m）のうち1つを指定すると、比率を保って大きさを合わせる
+- `collider`（既定 `true`）は全体を囲む箱の当たり判定。中へ入れる車両や建物は `false` とし、壁と床を `addBox` で作る
+- 同じモデルは、何個置いても1度だけ読み込む。`dispose()` で消せる。アニメーションは `animations` に入る
+- 戻り値の `ready` で読み込みの完了を待てる（省略可）。読み込めない場合は、理由をConsoleに表示する
+
+#### 直接開くページで素材を使用する
+
+`index.html` を直接開いたページ（`file://`）では、ブラウザーの制限により、手元のファイルをURLで読み込めない。素材をデータURLに変換し、JavaScriptファイルとして読み込む。変換の方法は問わない。Webサイトとして公開するだけの場合は、変換は不要である。
+
+変換には、次の道具を利用できる。フォルダーの中身を、1つの `assets.js` にまとめる。
+
+- [素材をまとめるページ](https://kmmz.jp/metaroom/embed.html)：フォルダーを置いて保存する
+- Node.jsのコマンド
+
+  ```sh
+  curl -O https://kmmz.jp/metaroom/embed-assets.mjs
+  node embed-assets.mjs assets assets.js
+  ```
+
+素材の名前は、フォルダーからのパスから拡張子を除いたものになる。
 
 ```html
 <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
@@ -539,7 +556,7 @@ app.objects.addText('照明 → 改札 → 放送 の順に入れること。', 
 <script>
   const app = Metaroom.createMetaroom({ assets: MetaroomAssets });
   // assets/train.glb
-  app.objects.addModel('train', { height: 3.2, position: [6, -1.1, 0], rotationY: Math.PI / 2 });
+  app.objects.addModel('train', { height: 3.2, position: [6, -1.1, 0] });
   // assets/images/poster.jpg
   const poster = new Metaroom.THREE.TextureLoader().load(app.assets.url('images/poster'));
   // assets/sounds/bell.mp3
@@ -547,13 +564,7 @@ app.objects.addText('照明 → 改札 → 放送 の順に入れること。', 
 </script>
 ```
 
-`index.html` を直接開いたページ（`file://`）では、手元のファイルをそのまま読み込めないため、この変換が必要である。Webサイトとして公開する場合は、変換せずに `addModel('./train.glb')` のようにURLでも指定できる。
-
-- モデルの形式は `.glb` または `.gltf` とする。`.gltf` は、参照する `.bin` と画像を元の配置のまま同じフォルダーに入れる。`.fbx`・`.obj`・`.blend` は、Blenderなどで `.glb` に書き出す
-- `position` は底面の中央。`width`・`height`・`depth`（m）のうち1つを指定すると、比率を保って大きさを合わせる
-- `collider`（既定 `true`）は全体を囲む箱の当たり判定。中へ入れる車両や建物は `false` とし、壁と床を `addBox` で作る
-- 同じモデルは、何個置いても1度だけ読み込む。`dispose()` で消せる。アニメーションは `animations` に入る
-- 戻り値の `ready` で読み込みの完了を待てる（省略可）。読み込めない場合は、理由をConsoleに表示する
+#### 素材のライセンス
 
 外部のモデル・画像・音声は、CC0など再配布できるライセンスを確認し、出典とライセンスを記録する。
 

@@ -693,7 +693,7 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
       const local = globalThis.location?.protocol === 'file:' && !/^(https?|data|blob):/.test(url);
       const known = assets?.names().filter((each) => !each.startsWith('audio/')) ?? [];
       const unnamed = !/[.:]/.test(shown);
-      console.warn(`[metaroom] モデル ${shown} を読み込めません: ${unnamed ? `その名前の素材はありません（ある素材：${known.join('・') || 'なし。createMetaroom の assets に渡してください'}）` : local ? '直接開いたページからは、手元のファイルを読み込めません。embed-assets.mjs で変換してください（docs/script-tag.md の「モデルと画像を置く」）' : error?.message ?? error}`);
+      console.warn(`[metaroom] モデル ${shown} を読み込めません: ${unnamed ? `その名前の素材はありません（ある素材：${known.join('・') || 'なし。createMetaroom の assets に渡してください'}）` : local ? '直接開いたページからは、手元のファイルを読み込めません。データURLに変換してください（方法：docs/script-tag.md の「モデルと画像を置く」）' : error?.message ?? error}`);
       return null;
     });
     return group;
