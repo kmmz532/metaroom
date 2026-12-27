@@ -7,6 +7,7 @@ import '../extrapack/src/plugins/which-shoji/style.css';
 import './style.css';
 import { createMetaroom, createPluginGroupManager } from 'metaroom';
 import { createSampleNavigation } from './navigation.js';
+import { checkSamplePlacements, warnSamplePlacements } from './placement-check.js';
 import * as THREE from 'three';
 import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
 import { installAiTestRoom, AI_TEST_ROOM, AI_TEST_ORIGIN } from './rooms/ai-test-room/index.js';
@@ -353,6 +354,47 @@ hooks.guard('input:keydown', (e) => {
 
 // ---- 調べる ----
 // 近くの操作は、登録先 interactable から createPlayer が選び、案内のボタン（btn-action）に出す
+
+// ---- 配置診断（警告のみ） ----
+// 全部屋の座席・到着地点・接近位置を checkPlacement で確かめ、塞がっている
+// ものは console.warn に出す。意図的な配置は waiver / opt-out を尊重し、
+// 起動は止めない（placement-check.js）。
+const placementWarned = new Set();
+function runPlacementCheck() {
+  try {
+    const seatsByRoom = { room: seats, garden: garden.seats, [AI_TEST_ROOM]: aiTestSeats };
+    for (const entry of host.registries.of('seat').values()) {
+      const seat = entry.seat ?? entry;
+      if (seat.room) (seatsByRoom[seat.room] ??= []).push(seat);
+    }
+    const result = checkSamplePlacements({
+      rooms: host.registries.of('room').entries(),
+      seatsByRoom,
+      spawnsByRoom: {
+        room: [{ id: 'lobby-spawn', position: SPAWN.toArray() }],
+        garden: [{ id: 'garden-stage', ...garden.spawnPoint('stage') }],
+        [AI_TEST_ROOM]: [{ id: 'ai-test-arrival', x: AI_TEST_ORIGIN.x, z: AI_TEST_ORIGIN.z + 3.8 }],
+        [CODE_LAB_ROOM]: [{ id: 'code-lab-arrival', x: CODE_LAB_ORIGIN.x + 22, z: CODE_LAB_ORIGIN.z - 2.5 }],
+        [FAMBIA_FACTORY_ROOM]: [{ id: 'factory-arrival', x: FAMBIA_FACTORY_ORIGIN.x, z: FAMBIA_FACTORY_ORIGIN.z + 5 }]
+      },
+      interactables: host.registries.of('interactable').entries()
+    });
+    result.warnings = result.warnings.filter((warning) => {
+      const key = `${warning.room}:${warning.targetId}:${warning.kind}`;
+      if (placementWarned.has(key)) return false;
+      placementWarned.add(key);
+      return true;
+    });
+    warnSamplePlacements(result);
+    if (globalThis.metaroomSample) globalThis.metaroomSample.placementCheck = result;
+  } catch (error) {
+    console.warn('[placement] check failed', error);
+  }
+}
+runPlacementCheck();
+// 庭など遅れて組み立てる部屋は、組み立てが進んだ頃にもう一度だけ確かめる
+// （同じ警告は繰り返さない）。
+setTimeout(runPlacementCheck, 30000);
 
 // ---- 毎フレーム ----
 // 移動・ポーズ・カメラ・描画は createPlayer の update が行う（autoUpdate 既定オンで登録済み）

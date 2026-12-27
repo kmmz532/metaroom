@@ -1,0 +1,175 @@
+// 起動時の配置診断（警告のみ）。全部屋の座席・到着地点・接近位置が
+// 宣言された approach 空間を持つか checkPlacement で確かめ、問題は
+// console.warn に出すだけにする。意図的な配置は waiver / opt-out で
+// 尊重し、起動を止めたり配置を勝手に直したりはしない。
+//
+// opt-out の書き方（どれか1つでよい）:
+//   部屋: room.placement === false / room.placement = { waiver: { reason } }
+//         room.placementWaiver = { reason }
+//   座席・操作: seat.waiver / seat.placementWaiver / seat.placement === false
+//   操作は approach === false / occlusion === false も意図的な非物理操作として除く
+import { checkPlacement } from 'metaroom/world';
+
+const waiverOf = (value) => {
+  if (!value || typeof value !== 'object') return null;
+  if (value.placement === false) return { reason: 'placement opt-out' };
+  const waiver = value.waiver ?? value.placementWaiver ?? value.placement?.waiver;
+  return waiver ?? null;
+};
+const optedOut = (value) => waiverOf(value) !== null;
+const hasReason = (waiver) =>
+  typeof waiver?.reason === 'string' && waiver.reason.trim().length > 0;
+
+const positionOf = (value) => {
+  const point = value?.position ?? value;
+  if (!point) return null;
+  const x = point.x;
+  const y = point.y ?? 0;
+  const z = point.wz ?? point.z;
+  return [x, y, z].every(Number.isFinite) ? [x, y, z] : null;
+};
+
+// 座席の前（approachYaw ?? faceYaw の向き）に立つ候補。正面だけでなく
+// 横にずれた位置も試し、1つでも空いていれば座れる配置とみなす
+// （座る動作は立つ位置を当たり判定の外へ寄せるため、正面の一点だけでは
+// テーブル際の椅子が全部警告になってしまう）。
+export function seatRequirement(seat, index = 0) {
+  const yaw = seat.approachYaw ?? seat.faceYaw ?? 0;
+  const floorY = seat.floorY ?? Math.max(0, (seat.seatY ?? 0.45) - 0.45);
+  const distances = [...new Set([seat.approachDistance ?? 0.42, 0.65, 0.9])];
+  const laterals = [0, -0.3, 0.3, -0.6, 0.6];
+  return {
+    targetId: seat.id ?? `seat:${seat.kind ?? seat.label ?? 'seat'}#${index}@${seat.x},${seat.wz}`,
+    kind: 'seat',
+    approachPoses: distances.flatMap((distance) => laterals.map((lateral) => ({
+      position: [
+        seat.x + Math.sin(yaw) * distance + Math.cos(yaw) * lateral,
+        floorY,
+        seat.wz + Math.cos(yaw) * distance - Math.sin(yaw) * lateral
+      ]
+    }))),
+    ...(waiverOf(seat) ? { waiver: waiverOf(seat) } : {})
+  };
+}
+
+function spawnRequirement(spawn, index) {
+  const position = positionOf(spawn);
+  return {
+    targetId: spawn?.id ?? `spawn#${index}`,
+    kind: 'spawn',
+    approachPoses: position ? [{ position }] : [],
+    ...(waiverOf(spawn) ? { waiver: waiverOf(spawn) } : {})
+  };
+}
+
+// 明示された接近位置（approachTarget）を持つ操作だけを対象にする。
+// 接近位置の宣言がない操作は、届く距離の判定が別にあるため除く。
+function actionRequirements(interactables, rooms) {
+  const byRoom = new Map();
+  const seen = new Set();
+  for (const [id, entry] of interactables ?? []) {
+    let actions;
+    try {
+      const result = entry?.action?.();
+      actions = Array.isArray(result) ? result : [result];
+    } catch {
+      continue; // 操作の生成に失敗する登録は診断の対象外（起動は止めない）
+    }
+    for (const action of actions) {
+      if (!action || action.approach === false || action.occlusion === false) continue;
+      if (action.approachTarget === undefined || action.approachTarget === null) continue;
+      if (optedOut(action) && hasReason(waiverOf(action))) continue;
+      let target = action.approachTarget;
+      try {
+        if (typeof target === 'function') target = target(positionOf(action.target) ?? [0, 0, 0], action);
+      } catch {
+        continue;
+      }
+      const position = positionOf(target);
+      if (!position) continue;
+      const roomId = action.room ?? rooms.find(([, room]) => {
+        const bounds = room?.bounds;
+        return bounds && position[0] >= bounds.minX && position[0] <= bounds.maxX &&
+          position[2] >= bounds.minZ && position[2] <= bounds.maxZ;
+      })?.[0];
+      if (!roomId) continue;
+      const key = `${roomId}:${id}:${position.join(',')}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const list = byRoom.get(roomId) ?? [];
+      list.push({
+        targetId: `action:${id}`,
+        kind: 'interactable',
+        approachPoses: [{ position }],
+        ...(waiverOf(action) ? { waiver: waiverOf(action) } : {})
+      });
+      byRoom.set(roomId, list);
+    }
+  }
+  return byRoom;
+}
+
+// rooms: [roomId, room][] / seatsByRoom・spawnsByRoom: { roomId: [...] }
+// interactables: [id, entry][]（approachTarget を宣言した操作だけ拾う）
+// 戻り値 { checked, skipped, warnings }。warnings は部屋名つきで、
+// 呼び出し側が console.warn する。例外は投げない。
+export function checkSamplePlacements({ rooms = [], seatsByRoom = {}, spawnsByRoom = {}, interactables = [] } = {}) {
+  const checked = [];
+  const skipped = [];
+  const warnings = [];
+  const actionsByRoom = actionRequirements(interactables, rooms);
+  for (const [roomId, room] of rooms) {
+    const waiver = waiverOf(room);
+    if (waiver && hasReason(waiver)) {
+      skipped.push({ room: roomId, reason: waiver.reason });
+      continue;
+    }
+    let colliders;
+    try {
+      colliders = typeof room?.colliders === 'function' ? room.colliders() : room?.colliders;
+    } catch {
+      colliders = null;
+    }
+    if (!Array.isArray(colliders)) {
+      skipped.push({ room: roomId, reason: 'colliders unavailable at startup' });
+      continue;
+    }
+    const requirements = [
+      ...(spawnsByRoom[roomId] ?? []).map((spawn, index) => spawnRequirement(spawn, index)),
+      ...(actionsByRoom.get(roomId) ?? [])
+    ];
+    if (waiver && !hasReason(waiver)) {
+      requirements.push({ targetId: roomId, kind: 'room', approachPoses: [], waiver });
+    }
+    const issues = checkPlacement(requirements, colliders);
+    // 座席は、座面の下にある自分の家具のコライダーを除いて確かめる
+    // （ベンチに寄って立つ位置は、そのベンチ自体と重なるのが普通）。
+    for (const [index, seat] of (seatsByRoom[roomId] ?? []).entries()) {
+      const own = (collider) =>
+        seat.x >= collider.minX && seat.x <= collider.maxX &&
+        seat.wz >= collider.minZ && seat.wz <= collider.maxZ &&
+        (collider.topY ?? collider.height ?? Infinity) <= (seat.seatY ?? 0.45) + 0.05;
+      issues.push(...checkPlacement([seatRequirement(seat, index)], colliders.filter((c) => !own(c))));
+    }
+    if (!requirements.length && !(seatsByRoom[roomId] ?? []).length) {
+      skipped.push({ room: roomId, reason: 'no seats, spawns or declared approaches at startup (dynamic room)' });
+      continue;
+    }
+    checked.push(roomId);
+    for (const issue of issues) {
+      // tight-clearance は「候補のうち1つだけ空いている」意図的な狭さが多く、
+      // 起動時の警告としては騒がしいので、塞がっている場合だけ知らせる。
+      if (issue.kind === 'tight-clearance') continue;
+      warnings.push({ room: roomId, ...issue });
+    }
+  }
+  return { checked, skipped, warnings };
+}
+
+export function warnSamplePlacements(result, warn = console.warn) {
+  for (const warning of result.warnings)
+    warn(`[placement] ${warning.room} ${warning.targetId}: ${warning.message}`);
+  if (result.warnings.length)
+    warn(`[placement] ${result.warnings.length} warning(s) in ${[...new Set(result.warnings.map((w) => w.room))].join(', ')} (checked: ${result.checked.join(', ')})`);
+  return result;
+}
