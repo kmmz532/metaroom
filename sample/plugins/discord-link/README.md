@@ -6,7 +6,7 @@ Metaroom Sample と Discord を Discord Incoming Webhook で一方向連携す�
 
 チャット欄で実行します。
 
-- `/discord` — ヘルプ
+- `/discord` / `/discord help` — ヘルプ
 - `/discord status` — 設定状態
 - `/discord set <Webhook URL>` — Webhookを設定（設定すると連携も有効化）
 - `/discord remove` — Webhookと保存済み設定を削除
