@@ -476,7 +476,8 @@ app.objects.remove(npc);
   改行も可。`setText()` で書き換え、`dispose()` で消せる。`interact` も付けられる
 - `app.objects.addLight({ position, color, intensity, distance })`
   （クラス形 `new LightObject(...)` を作って `app.objects.add(...)`）で点光源が出る。
-  `type: 'directional'`（平行光）・`'ambient'`（全体光）も可。`dispose()` で消せる
+  `type: 'directional'`（平行光）・`'ambient'`（全体光）も可。`dispose()` で消せる。
+  戻り値はTHREEの光源で、`light.intensity = 0` のように後から変更できる
 - 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
 
 ### 部屋と壁

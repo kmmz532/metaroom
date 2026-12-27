@@ -10,7 +10,7 @@
     <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
     <script src="room.js"></script>
     <script>
-      const app = Metaroom.createMetaroom({ title: 'はじめての部屋', plugins: [pluginRoom()] });
+      const app = Metaroom.createMetaroom({ title: 'はじめての部屋', plugins: [Metaroom.daylightPlugin(), pluginRoom()] });
       const player = Metaroom.createPlayer(app);
       app.start();
     </script>

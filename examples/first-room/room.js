@@ -18,6 +18,8 @@ function pluginRoom() {
       const { on } = this.object.state;
       this.bulb.material.color.set(on ? 0xffe9b0 : 0x555555);
       this.light.visible = on;
+      if (this.on !== undefined && this.on !== on) this.playSound('audio/switch');
+      this.on = on;
     }
   }
   const COLORS = [0xffb46b, 0x7fd4ff, 0xff8fb8];
@@ -57,7 +59,7 @@ function pluginRoom() {
 
       // 置く物
       // 壁と天井
-      objects.addRoom({ size: [8, 12], floor: false });
+      objects.addRoom({ size: [8, 12], floor: false, openings: { north: [{ width: 3, height: 1.2, bottom: 0.9 }] } });
       // 奥の部屋との仕切り。中央に幅1.6 mの出入口を空ける
       objects.addWall({ from: [-4, -3], to: [4, -3], openings: [{ width: 1.6, height: 2.1 }] });
 
@@ -79,6 +81,10 @@ function pluginRoom() {
       // 扉
       const door = new Door({ width: 1.6 });
       entities.place('door', door, { position: [0, 0, -3], view: new DoorView(door, { style: 'double', window: true }), label: '扉' });
+
+      // 窓の外
+      context.render.scene.add(context.plugin('daylight').createSky({ radius: 110 }));
+      objects.addFloor({ size: [80, 80], position: [0, -0.1, 0], surface: 'grass' });
     }
   };
 }

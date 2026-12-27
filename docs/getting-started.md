@@ -1,6 +1,6 @@
 # はじめての部屋
 
-約40分で、自分の部屋を1つ作る。椅子に座り、明かりを切り替え、壁の照明の色を選び、扉を開けて奥の部屋へ進める。明かり・照明・扉は、招待した人にも同じ状態で表示される。
+約45分で、自分の部屋を1つ作る。椅子に座り、明かりを切り替え、壁の照明の色を選び、扉を開けて、窓から空の見える奥の部屋へ進める。明かり・照明・扉は、招待した人にも同じ状態で表示される。
 
 必要なものは、パソコン、Chrome、文字を編集するアプリ（メモ帳でもよい）だけである。インストールは不要である。作りたい物が決まっている場合は、[作りたい物から探す](#作りたい物から探す)を先に見る。完成した形は [examples/first-room](../examples/first-room/README.md) にある。
 
@@ -11,7 +11,9 @@
 | 3 | 明かりを操作できるようにする | 8分 |
 | 4 | ボタンで色を選べる照明を作る | 10分 |
 | 5 | 扉を作る | 5分 |
-| 6 | ほかの人を招待する | 5分 |
+| 6 | 窓の外に空と地面を作る | 5分 |
+| 7 | 置き方を確かめる | 2分 |
+| 8 | ほかの人を招待する | 5分 |
 
 ## 1. 歩ける部屋を表示する
 
@@ -32,7 +34,7 @@
     <script src="https://kmmz.jp/metaroom/metaroom.min.js"></script>
     <script src="room.js"></script>
     <script>
-      const app = Metaroom.createMetaroom({ title: 'はじめての部屋', plugins: [pluginRoom()] });
+      const app = Metaroom.createMetaroom({ title: 'はじめての部屋', plugins: [Metaroom.daylightPlugin(), pluginRoom()] });
       const player = Metaroom.createPlayer(app);
       app.start();
     </script>
@@ -72,7 +74,7 @@ function pluginRoom() {
 
 ```js
       // 壁と天井
-      objects.addRoom({ size: [8, 12], floor: false });
+      objects.addRoom({ size: [8, 12], floor: false, openings: { north: [{ width: 3, height: 1.2, bottom: 0.9 }] } });
       // 奥の部屋との仕切り。中央に幅1.6 mの出入口を空ける
       objects.addWall({ from: [-4, -3], to: [4, -3], openings: [{ width: 1.6, height: 2.1 }] });
 
@@ -84,11 +86,9 @@ function pluginRoom() {
       objects.addText('ようこそ', { position: [-2.4, 1.8, -2.88], width: 1.6, height: 0.5, background: '#33475b' });
 ```
 
-保存してページを再読み込みする。壁は通り抜けられない。椅子に近づいて `X` キーを押すと座り、もう一度押すと立つ。
+保存してページを再読み込みする。`openings` は壁に空ける穴で、`bottom` を指定すると窓になる。壁は通り抜けられない。椅子に近づいて `X` キーを押すと座り、もう一度押すと立つ。
 
 `surface` は質感の名前である。`'tile'`・`'concrete'`・`'brick'`・`'metal'` などに変えて試す（[質感の一覧](plugin-api.md#質感)）。色も変える場合は `color` を併せて指定する。
-
-物が見えない場合や、面がちらつく場合は、「Console」に `app.objects.inspect()` と入力する。重なった面、遮られた看板、宙に浮いた物の位置が表示される。
 
 ## 3. 明かりを操作できるようにする
 
@@ -116,6 +116,8 @@ function pluginRoom() {
       const { on } = this.object.state;
       this.bulb.material.color.set(on ? 0xffe9b0 : 0x555555);
       this.light.visible = on;
+      if (this.on !== undefined && this.on !== on) this.playSound('audio/switch');
+      this.on = on;
     }
   }
 ```
@@ -128,7 +130,9 @@ function pluginRoom() {
       entities.place('lamp', lamp, { position: [2, 0.85, -1], view: new LampView(lamp), label: '明かり' });
 ```
 
-再読み込みして、テーブルに近づく。「切り替える 明かり」と表示されたら、`E` キーを押す。
+再読み込みして、テーブルに近づく。「切り替える 明かり」と表示されたら、`E` キーを押す。音が鳴って明かりが切り替わる。
+
+`playSound` は、物の位置から音を鳴らす。内蔵の音は `'audio/switch'`・`'audio/success'`・`'audio/error'`・`'audio/unlock'`・`'audio/door'`・`'audio/chime'`・`'audio/click'` で、音声ファイルのURLも指定できる。
 
 操作を増やす場合は、`actions` に名前を追加し、同じ名前のメソッドを書く。状態を変更できるのは、このメソッドの中だけである。
 
@@ -197,7 +201,23 @@ function pluginRoom() {
 
 番号盤や鍵で開く扉も、同じ部品で作る（[扉と番号盤](plugin-api.md#扉と番号盤)）。
 
-## 6. ほかの人を招待する
+## 6. 窓の外に空と地面を作る
+
+`setup` の最後に追加する。
+
+```js
+      // 窓の外
+      context.render.scene.add(context.plugin('daylight').createSky({ radius: 110 }));
+      objects.addFloor({ size: [80, 80], position: [0, -0.1, 0], surface: 'grass' });
+```
+
+再読み込みして奥の部屋へ進むと、窓から空と地面が見える。空の色は、端末の時刻に合わせて変わる。時刻を固定する方法は[daylightプラグイン](plugin-api.md#daylight-プラグイン)に示す。
+
+## 7. 置き方を確かめる
+
+「Console」に `app.objects.inspect()` と入力する。重なってちらつく面、遮られた看板、宙に浮いた物があると、種類と位置が表示される。空の配列 `[]` であれば問題はない。物を追加するたびに確かめる。
+
+## 8. ほかの人を招待する
 
 1. 画面上部の「マルチ」を開き、部屋を作成する。
 2. 表示された招待コードを相手に伝える。
