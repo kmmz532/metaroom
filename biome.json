@@ -60,7 +60,8 @@
     },
     {
       "includes": [
-        "examples/script-tag/*.js"
+        "examples/script-tag/*.js",
+        "examples/first-room/*.js"
       ],
       "javascript": {
         "globals": [
