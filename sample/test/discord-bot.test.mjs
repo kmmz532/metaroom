@@ -109,13 +109,14 @@ test('the host relays Bot messages to Metaroom participants without echoing them
     onDispose() {}
   };
   const api = discordBot({
-    WebSocketImpl: FakeWebSocket
-  }).setup(context, {
-    setTimeoutImpl: timers.setTimeout,
-    clearTimeoutImpl: timers.clearTimeout,
-    setIntervalImpl: timers.setInterval,
-    clearIntervalImpl: timers.clearInterval
-  });
+    WebSocketImpl: FakeWebSocket,
+    gatewayOptions: {
+      setTimeoutImpl: timers.setTimeout,
+      clearTimeoutImpl: timers.clearTimeout,
+      setIntervalImpl: timers.setInterval,
+      clearIntervalImpl: timers.clearInterval
+    }
+  }).setup(context);
 
   try {
     assert.equal(api.connect('bot-token', CHANNEL_ID), true);
