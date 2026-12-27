@@ -322,6 +322,27 @@ const screen = Metaroom.createScreen({ group: app.scene, hooks: app.hooks, posit
 `floating`（上下動。ホログラム既定オン、スクリーン既定オフ）。
 未知のキーは理由付きエラーになる。
 
+既定の色は水色の光る画面とする。設備や看板に使用する場合は、次の指定で場所に合わせる。
+
+| 指定 | 内容 |
+|---|---|
+| `background` | 面の色。`'transparent'` で背景を透過し、後ろの物をそのまま見せる |
+| `accent` | 枠とボタンの縁の色 |
+| 要素の `style: { fill, stroke, color, fontScale, radius }` | 要素の塗り・縁・文字の色、文字の大きさの倍率、角の丸み |
+
+```js
+const panel = Metaroom.createScreen({
+  group: app.scene, hooks: app.hooks, position: [0, 1.4, -2.9], width: 0.4, height: 0.3,
+  background: '#2b2f33', accent: '#6d7378', sides: 'front'
+});
+const key = { fill: '#d8d8d0', color: '#222222', stroke: '#777777', radius: 6 };
+panel.setContent({ elements: [{ type: 'row', children: [1, 2, 3].map((n) => (
+  { type: 'button', label: String(n), style: key, onClick: () => press(n) }
+)) }] });
+```
+
+ボタン自体を立体にする場合は、[見た目の部品を押す](plugin-api.md#見た目の部品を押す)を使用する。
+
 ## 物を置く・音を鳴らす（Three.js を直接触らない入口）
 
 よくある物は `app.objects` にまとめた入口から置くのが推奨である。
