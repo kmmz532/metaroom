@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDiscordGateway } from '../plugins/discord-bot/gateway.js';
+import { createDiscordGateway } from '../plugins/discord-link/gateway.js';
 
 class FakeWebSocket {
   static instances = [];
