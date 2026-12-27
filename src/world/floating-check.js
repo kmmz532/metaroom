@@ -6,6 +6,7 @@ import * as THREE from 'three';
 const TOUCH = 0.03; // この距離までは触れているとみなす（m）
 const FLOOR_SIZE = 2; // 幅と奥行きがこれ以上のまとまりは、床のある部屋や台とみなす（m）
 const FLOOR_GAP = 0.5; // 床のあるまとまりは、下の面からこの高さまでは浮いているとしない（m）
+const FLOOR_THICKNESS = 0.3; // 床とみなす板の厚さの上限（m）
 const MIN_SIZE = 0.05; // これより小さい物は報告しない（m）
 
 export function findFloating(scene, { skip } = {}) {
@@ -52,7 +53,14 @@ export function findFloating(scene, { skip } = {}) {
   const onGround = ({ box, what }) => box.max.x - box.min.x >= FLOOR_SIZE && box.max.z - box.min.z >= FLOOR_SIZE &&
     items.some(({ object, box: below }) => below.max.y <= box.min.y && below.max.y >= box.min.y - FLOOR_GAP &&
       below.min.x < box.max.x && below.max.x > box.min.x && below.min.z < box.max.z && below.max.z > box.min.z && !what.includes(object));
-  return measured.slice(1).filter((part) => part.size >= MIN_SIZE && !onGround(part)).map(({ box, what, size: length }) => ({
+  // 床の上に物が載っているまとまりは、離れた建物や部屋であり、浮いた物ではない
+  const boxes = new Map(items.map(({ object, box }) => [object, box]));
+  const isPlace = ({ what }) => what.some((object) => {
+    const { min, max } = boxes.get(object);
+    return max.x - min.x >= FLOOR_SIZE && max.z - min.z >= FLOOR_SIZE && max.y - min.y <= FLOOR_THICKNESS &&
+      what.some((other) => boxes.get(other).max.y > max.y + FLOOR_THICKNESS && boxes.get(other).min.y <= max.y + TOUCH);
+  });
+  return measured.slice(1).filter((part) => part.size >= MIN_SIZE && !onGround(part) && !isPlace(part)).map(({ box, what, size: length }) => ({
     kind: 'float', at: box.getCenter(size).toArray().map((v) => +v.toFixed(3)), size: +length.toFixed(3),
     what: what.slice(0, 3).map(({ name, geometry, material }) =>
       `${name || geometry.type.replace('Geometry', '')}#${[material].flat()[0].color?.getHexString?.() ?? ''}`)

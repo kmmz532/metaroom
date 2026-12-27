@@ -1139,7 +1139,7 @@ context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(
 ```
 
 - 当たり判定は物ごとに設計する。`static collider` で `'soft'`（柔らかい。押し合ってすり抜けられる）・`'hard'`（硬い。完全に塞ぐ）・`'none'`（なし、既定）か `{ mode, radius, height, softness, top, size }` を宣言する。`size` は世界のx方向とz方向の長さとし、`yaw` では回転しない。開閉などで変わる物は、[状態から決める関数](#状態で変わる当たり判定)にする。`place` / `define` の `collider` で個体ごとに上書きできる。StaticObject は硬い判定が原則、AvatarEntity（身体）は柔らかい判定が既定で、個体の `collider: false` や部屋定義の `avatarCollision: 'none'` で切れる。詳細は [object-model.md](object-model.md) の「当たり判定の設計」
-- `static state` は最初の状態とする。JSONにできる値だけを入れる。共有・保存されるのは `state` と位置・向き・速度だけである。全員に届くため、秘密の値は[`static secret`](#参加者に見せない状態)に入れる。項目は後から追加してよい。保存した内容にない項目は、`static state` の値になる。
+- `static state` は最初の状態とする。JSONにできる値だけを入れる。共有・保存されるのは `state` と位置・向き・速度だけである。置く前（見た目のコンストラクタなど）に読むと、最初の状態を返す。全員に届くため、秘密の値は[`static secret`](#参加者に見せない状態)に入れる。項目は後から追加してよい。保存した内容にない項目は、`static state` の値になる。
 - `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞。`place` の `label` と並べて「切り替える ランプ」と表示する。1つの物に案内できる操作が複数ある場合は一覧で表示し、操作 `interactNext`（既定はQキー）かタップで選択する）、値を受け取る操作のメソッドは `press(player, value)` のように、1つ目に操作した参加者、2つ目に値を受け取る。`reach`（操作を実行できる距離、既定 1.6 m。`Infinity` は距離制限なし。操作案内の表示可否とは独立）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
 - 操作を断る場合は `return this.refuse('理由')` とする。理由は操作した参加者へ通知される。断る前に状態を変更していた場合、その変更は残る。
 - 時間で変化する物は `tick(dt)` に書く。静止中に処理を止めるため、必要な間だけ `true` を返す `awake()` を併せて書く。

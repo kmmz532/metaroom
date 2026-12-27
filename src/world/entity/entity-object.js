@@ -48,6 +48,20 @@ const homeOf = (object) => {
   return home;
 };
 
+// 見た目のコンストラクタなど、置く前にも最初の状態を読めるようにする。変更はできない
+const drafts = new WeakMap(); // 物・部品 → 最初の状態。一度置いた物は null
+const frozen = (value) => {
+  if (value && typeof value === 'object') Object.values(value).forEach(frozen);
+  return Object.freeze(value);
+};
+function stateOf(part, owner) {
+  const home = homes.get(owner);
+  if (home) return home.dataOf(part).state;
+  if (drafts.get(owner) === null) return homeOf(owner); // 取り除いた物はエラーにする
+  if (!drafts.has(part)) drafts.set(part, frozen(initialStateOf(part)));
+  return drafts.get(part);
+}
+
 function designOf(value, part, label, defaults) {
   if (typeof value !== 'function') return normalizeColliderSpec(value, label, defaults);
   const spec = value(part);
@@ -101,7 +115,7 @@ export class Component {
   #object = null;
   get object() { return this.#object; }
   get world() { return this.#object?.world ?? null; }
-  get state() { return this.#home.dataOf(this).state; }
+  get state() { return stateOf(this, this.#object ?? this); }
   get secret() { return this.#home.secretOf(this); }
   get revealed() { return this.#home.revealedOf(this); }
   get #home() { return homeOf(this.#object ?? this); }
@@ -141,7 +155,7 @@ export class EntityObject extends WorldObject {
   }
 
   get #home() { return homeOf(this); }
-  get state() { return this.#home.dataOf(this).state; }
+  get state() { return stateOf(this, this); }
   get secret() { return this.#home.secretOf(this); }
   // reveal() が自分に見せた内容。届くまでは null
   get revealed() { return this.#home.revealedOf(this); }
@@ -189,6 +203,7 @@ export class EntityObject extends WorldObject {
     if (this.phase !== 'placing')
       throw new Error(`Cannot attach object ${this.id} in phase ${this.phase}`);
     homes.set(this, world);
+    drafts.set(this, null);
     this.id = id;
     try {
       this.activate();

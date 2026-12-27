@@ -31,3 +31,12 @@ test('地面より少し高い床のある部屋は、浮いた物としない',
   const high = box([6, 0.02, 6], [0, 3, 0]);
   assert.deepEqual(findFloating(new THREE.Group().add(ground, high)).map(({ at }) => at), [[0, 3, 0]]);
 });
+
+test('地面から離れた部屋は、浮いた物としない', () => {
+  const ground = box([60, 0.02, 60], [0, 0, -60]);
+  const floor = box([6, 0.2, 6], [0, 1.9, 0]);
+  const wall = box([6, 3, 0.2], [0, 3.5, -3]);
+  const canopy = box([4, 0.1, 4], [20, 3, 0]);
+  const lamp = box([0.3, 0.3, 0.3], [20, 2.8, 0]);
+  assert.deepEqual(findFloating(new THREE.Group().add(ground, floor, wall, canopy, lamp)).map(({ at }) => at[0]), [20]);
+});

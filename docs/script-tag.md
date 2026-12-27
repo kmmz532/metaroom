@@ -498,7 +498,7 @@ app.objects.addWall({ from: [-3, 1], to: [3, 1], openings: [{ width: 1 }] });   
 - 開口部の `at` は壁の中央からの距離（m。東か南が正。`addWall` では `from` から `to` の向きが正）、`bottom` は床からの高さとする。`height` の既定は2.1 m。`bottom` が0の開口部は通れ、窓は通れない
 - 壁は内側の広さの外に厚み（`thickness`、既定0.2 m）を持つ。隣り合う部屋は、片方の壁を `open` で省き、その壁の厚みだけ離して置く
 - `wall`・`floor`・`ceiling` は質感の名前か `{ surface, color }` とする。`floor` と `ceiling` は `false` で省く。屋外に続く場所は `ceiling: false` とし、`daylight` プラグインで空を出す
-- 戻り値の `dispose()` で消せる
+- 戻り値は `{ floor, ceiling, walls: { north, south, east, west }, dispose() }` とする。`floor` などは個々のメッシュである。`addWall` は壁のメッシュを返す。どちらも `dispose()` で消せる
 
 ### 手に取って見る・文章を読ませる
 
