@@ -87,3 +87,41 @@ test('configured roof is hidden only when the third-person camera rises above it
   cutaway.update(room, camera, { x: 0, y: 0, z: 0 }, 1.6, true);
   assert.equal(roof.visible, true);
 });
+
+test('walls and ceilings are cut without a definition, and other objects are kept', () => {
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 3.4, 4);
+  camera.updateMatrixWorld(true);
+  const box = (size, position) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size));
+    mesh.position.set(...position);
+    return mesh;
+  };
+  const wall = box([4, 3, 0.2], [0, 1.5, 2]);
+  const ceiling = box([6, 0.1, 6], [0, 3, 0]);
+  const far = box([4, 3, 0.2], [0, 1.5, -2]);
+  const table = box([1, 0.8, 0.5], [0, 0.4, 1]);
+  const group = new THREE.Group().add(wall, ceiling, far, table);
+  group.updateMatrixWorld(true);
+  const cutaway = createRoomCameraCutaway();
+  const shown = () => [wall, ceiling, far, table].map((mesh) => mesh.layers.mask !== 0);
+  const actor = { x: 0, y: 0, z: 0 };
+
+  camera.position.y = 1.5;
+  camera.updateMatrixWorld(true);
+  cutaway.update({ group }, camera, actor, 1.6, true);
+  assert.deepEqual(shown(), [false, true, true, true]);
+  camera.position.set(0, 5, 1);
+  camera.updateMatrixWorld(true);
+  cutaway.update({ group }, camera, actor, 1.6, true);
+  assert.deepEqual(shown(), [true, false, true, true]);
+  cutaway.update({ group }, camera, actor, 1.6, false);
+  assert.deepEqual(shown(), [true, true, true, true]);
+  // 部屋のないページでは、シーン全体から探す
+  camera.position.set(0, 1.5, 4);
+  camera.updateMatrixWorld(true);
+  cutaway.update(null, camera, actor, 1.6, true, group);
+  assert.equal(shown()[0], false);
+  cutaway.update({ group, cameraCutaway: false }, camera, actor, 1.6, true);
+  assert.deepEqual(shown(), [true, true, true, true]);
+});

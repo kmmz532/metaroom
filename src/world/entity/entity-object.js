@@ -162,10 +162,11 @@ export class EntityObject extends WorldObject {
   // 参加者の体の点（player.point(名前)）に付いて動く。null で解除する。
   // offset は参加者の向きを基準にしたずれ { right?, up?, forward? }（m）
   get following() { return this.#home.dataOf(this).following; }
-  follow(target, { right = 0, up = 0, forward = 0 } = {}) {
+  // 右手に付けた物は、腕を前へ出して持つ姿勢になる。arm: false で姿勢を変えない
+  follow(target, { right = 0, up = 0, forward = 0, arm = true } = {}) {
     if (target) this.attachTo(null);
     this.#home.writableDataOf(this).following = target
-      ? { player: target.player, point: target.point, right, up, forward } : null;
+      ? { player: target.player, point: target.point, right, up, forward, ...(arm ? {} : { arm: false }) } : null;
   }
 
   // 当たり判定の設計（宣言＋置く側の上書き）。mode は 'soft'・'hard'・'none'

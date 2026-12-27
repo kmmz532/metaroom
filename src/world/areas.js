@@ -8,7 +8,8 @@
 //   colliders(): 省略可。この部屋にいる間の当たり判定の箱の配列
 //   avatarCollision: 省略可。身体（AvatarEntity）の当たり判定の部屋ごとの既定
 //     'soft'（柔らかい、既定）・'hard'・'none'・false。個体の collider 指定が勝つ
-//   cameraCutaway: 省略可。三人称カメラとアバターの間にある壁を一時的に隠す設定
+//   cameraCutaway: 省略可。三人称カメラとアバターの間の壁と天井は、指定がなくても自動で隠す（箱と平面でできた物）。false で隠さない。
+//   低い壁を残す場合や、壁と飾りをまとめて隠す場合に指定する
 //   { parts: [{ object, lower?, bounds: { min: {x,y,z}, max: {x,y,z} } }], roof?: { object, cameraHeight } }
 //   object はカットする壁、lower はカット中に残す低い壁。衝突判定や壁の実体は変えない。
 //   三人称以外・写真モード・別ルームでは自動で元の表示へ戻す。

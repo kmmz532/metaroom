@@ -1,6 +1,7 @@
 // context.entities。物を置き、操作の案内・実行・表示・共有をまとめて受け持つ。
 // 通信は connect() に渡された通信路を使う。なければ1人で動く。
 import * as THREE from 'three';
+import { resolvePalm } from '../../avatar/hand-item.js';
 import { pointOf } from '../point.js';
 import { DEFAULT_REACH, EntityWorld, followPosition, isPlain, TICK, toLocal, toWorld } from './entity-world.js';
 import { EntityClient, EntityHost } from './entity-session.js';
@@ -9,6 +10,8 @@ import { createViewButtons } from './view-buttons.js';
 
 const LOCAL = 'local';
 const MAX_STEPS = 33;
+const HAND_ITEM = 'entity'; // 手に物を持っていることを、ほかの持ち物（player.handItems）へ示す名前
+const GRIP_DEPTH = 0.025; // 手のひらの面から、握った物の中心まで（m）
 
 function checkOptions(api, unknown) {
   const names = Object.keys(unknown);
@@ -36,8 +39,15 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     if (!player?.group) return null;
     const { position: { x, y, z }, rotation } = player.group;
     const yaw = rotation.y;
-    const bone = player.poseContext?.()?.rig?.rightHand;
-    if (bone?.isObject3D) bone.getWorldPosition(hand);
+    const rig = player.poseContext?.()?.rig;
+    const bone = rig?.rightHand;
+    if (bone?.isObject3D) {
+      bone.getWorldPosition(hand);
+      // 手首ではなく、握った指の内側に合わせる
+      const palm = resolvePalm(rig);
+      if (palm) hand.addScaledVector(palm.direction, palm.offset);
+      if (palm?.palm) hand.addScaledVector(palm.palm, GRIP_DEPTH);
+    }
     else hand.set(x + Math.sin(yaw) * 0.65, y + 1, z + Math.cos(yaw) * 0.65);
     const own = { rightHand: { x: hand.x, y: hand.y, z: hand.z } };
     for (const [name, read] of points) {
@@ -326,6 +336,25 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       entry.dirty = motion.moving;
     }
   }, { active: needsFrame });
+
+  // 右手に物を持つ間は、腕を前へ出して握る
+  let holding = 0;
+  const holdsItem = () => {
+    for (const { object } of placed.values()) {
+      const { following } = object;
+      if (following?.player === selfId && following.point === 'rightHand' && following.arm !== false) return true;
+    }
+    return false;
+  };
+  hooks.on('frame', (dt) => {
+    const target = Number(holdsItem());
+    const hands = getPlayer()?.handItems;
+    if (target) hands?.claim(HAND_ITEM);
+    else hands?.release(HAND_ITEM);
+    holding = THREE.MathUtils.damp(holding, target, 12, dt);
+    if (Math.abs(holding - target) < 0.001) holding = target;
+  }, { active: () => holding !== Number(holdsItem()) });
+  hooks.filter('player:pose-context', (pose) => holding > 0 ? { ...pose, heldRight: Math.max(pose.heldRight ?? 0, holding) } : pose);
 
   // 見た目の部品を直接押す操作
   const entryOf = (view) => placed.get(view.object.id);

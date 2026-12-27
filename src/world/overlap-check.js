@@ -2,68 +2,182 @@ import * as THREE from 'three';
 
 // 描画中の物から、ちらつきの原因になる面の重なりと、物に遮られた看板を探す。
 // [{ kind: 'face' | 'sign', at, size, what: [物, 物] }] を大きい順に返す。skip とその中は調べない。
-// 軸に沿った箱と平面だけを調べる。曲面、斜めの物、インスタンス描画、動く物の途中の位置は対象外。
+// 面の重なりは、形を問わず三角形どうしで比べる。インスタンス描画と、動く物の途中の位置は対象外。
+const FACE_GAP = 0.0015; // 面どうしがこれより近ければ重なりとみなす（m）
+const MIN_TRIANGLE = 0.002; // これより小さい三角形は調べない（m²）
+const MIN_AREA = 0.01; // これより小さい重なりは報告しない（m²）
+const CELL = 2; // 面を分けて調べる升目の大きさ（m）
+
+const labelOf = ({ name, geometry, material }) =>
+  `${name || geometry.type.replace('Geometry', '')}#${material.color?.getHexString?.() ?? ''}`;
+
+// 同じ平面にある三角形をまとめる。normal は面の向き、u・v は面の上の軸
+function facesOf(object, planes) {
+  const { geometry, material } = object;
+  const { position, uv } = geometry.attributes;
+  const count = geometry.index?.count ?? position.count;
+  const vertex = (i) => geometry.index ? geometry.index.getX(i) : i;
+  const corners = [0, 1, 2].map(() => new THREE.Vector3());
+  const [ab, ac] = [new THREE.Vector3(), new THREE.Vector3()];
+  const mirrored = object.matrixWorld.determinant() < 0;
+  const start = Math.max(0, geometry.drawRange.start);
+  const end = Math.min(count, start + geometry.drawRange.count);
+  for (let i = start; i + 2 < end; i += 3) {
+    const ids = [vertex(i), vertex(i + 1), vertex(i + 2)];
+    corners.forEach((corner, k) => corner.fromBufferAttribute(position, ids[k]).applyMatrix4(object.matrixWorld));
+    const normal = ab.subVectors(corners[1], corners[0]).cross(ac.subVectors(corners[2], corners[0]));
+    const length = normal.length();
+    if (!(length / 2 >= MIN_TRIANGLE)) continue;
+    normal.divideScalar(mirrored ? -length : length);
+    const uvs = uv && ids.map((id) => [uv.getX(id), uv.getY(id)]);
+    const sides = material.side === THREE.DoubleSide ? [1, -1] : [material.side === THREE.BackSide ? -1 : 1];
+    for (const side of sides) {
+      const n = normal.toArray().map((v) => v * side);
+      if (n[1] < -0.7) continue; // 下向きの面はほとんど見えない
+      const axis = n.reduce((best, v, k) => (Math.abs(v) > Math.abs(n[best]) + 1e-6 ? k : best), 0);
+      const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
+      const points = corners.map((corner) => [corner.getComponent(u), corner.getComponent(v)]);
+      const face = {
+        object, n, axis, u, v, points, uvs,
+        d: n[0] * corners[0].x + n[1] * corners[0].y + n[2] * corners[0].z,
+        min: [Math.min(...points.map((p) => p[0])), Math.min(...points.map((p) => p[1]))],
+        max: [Math.max(...points.map((p) => p[0])), Math.max(...points.map((p) => p[1]))]
+      };
+      const key = n.map((value) => Math.round(value * 50) + 0).join();
+      if (!planes.has(key)) planes.set(key, []);
+      planes.get(key).push(face);
+    }
+  }
+}
+
+const cross = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+
+// 三角形どうしの重なり。{ area, center, min, max }、重ならなければ null
+function overlapOf(a, b) {
+  let shape = a.points;
+  const turn = Math.sign(cross(...b.points));
+  for (let i = 0; i < 3 && shape.length; i++) {
+    const [from, to] = [b.points[i], b.points[(i + 1) % 3]];
+    const clipped = [];
+    shape.forEach((point, k) => {
+      const next = shape[(k + 1) % shape.length];
+      const [now, then] = [cross(from, to, point) * turn, cross(from, to, next) * turn];
+      if (now >= 0) clipped.push(point);
+      if (now * then < 0) clipped.push(point.map((value, j) => value + (next[j] - value) * now / (now - then)));
+    });
+    shape = clipped;
+  }
+  let [area, x, y] = [0, 0, 0];
+  for (let i = 1; i + 1 < shape.length; i++) {
+    const part = Math.abs(cross(shape[0], shape[i], shape[i + 1])) / 2;
+    area += part;
+    x += part * (shape[0][0] + shape[i][0] + shape[i + 1][0]) / 3;
+    y += part * (shape[0][1] + shape[i][1] + shape[i + 1][1]) / 3;
+  }
+  if (area < 1e-6) return null;
+  return {
+    area: area / Math.abs(a.n[a.axis]), center: [x / area, y / area],
+    min: [0, 1].map((k) => Math.min(...shape.map((p) => p[k]))), max: [0, 1].map((k) => Math.max(...shape.map((p) => p[k])))
+  };
+}
+
+// 面の上の点の、模様の座標
+function uvAt({ points: [a, b, c], uvs }, point) {
+  const whole = cross(a, b, c);
+  const [wa, wb, wc] = [cross(b, c, point) / whole, cross(c, a, point) / whole, cross(a, b, point) / whole];
+  return [0, 1].map((k) => wa * uvs[0][k] + wb * uvs[1][k] + wc * uvs[2][k]);
+}
+
+// 重なっていても見た目が変わらない組み合わせ
+function looksSame(a, b, point) {
+  const [m, n] = [a.object.material, b.object.material];
+  if (!m.map && !n.map) return m === n || (m.color?.getHex() === n.color?.getHex() && m.type === n.type);
+  if (m !== n || !a.uvs || !b.uvs) return false;
+  const other = uvAt(b, point);
+  return uvAt(a, point).every((value, k) => Math.abs(value - other[k]) < 0.005);
+}
+
+const heightOn = ({ n, d, axis, u, v }, [x, y]) => (d - n[u] * x - n[v] * y) / n[axis];
+
+function faceOverlaps(meshes, boxes) {
+  const planes = new Map();
+  for (const object of meshes) facesOf(object, planes);
+  const found = new Map();
+  for (const faces of planes.values()) {
+    const cells = new Map();
+    faces.forEach((face, index) => {
+      face.index = index;
+      for (let x = Math.floor(face.min[0] / CELL); x <= Math.floor(face.max[0] / CELL); x++)
+        for (let y = Math.floor(face.min[1] / CELL); y <= Math.floor(face.max[1] / CELL); y++) {
+          const key = `${x},${y}`;
+          if (!cells.has(key)) cells.set(key, []);
+          cells.get(key).push(face);
+        }
+    });
+    const compared = new Set();
+    for (const list of cells.values()) {
+      list.sort((a, b) => a.d - b.d);
+      for (let i = 0; i < list.length; i++)
+        for (let j = i + 1; j < list.length && list[j].d - list[i].d < FACE_GAP; j++) {
+          const [a, b] = [list[i], list[j]];
+          if (a.axis !== b.axis || a.max[0] <= b.min[0] || b.max[0] <= a.min[0] || a.max[1] <= b.min[1] || b.max[1] <= a.min[1]) continue;
+          if (a.object.material.polygonOffset || b.object.material.polygonOffset) continue;
+          const pair = a.index < b.index ? a.index * faces.length + b.index : b.index * faces.length + a.index;
+          if (compared.has(pair)) continue;
+          compared.add(pair);
+          const overlap = overlapOf(a, b);
+          if (!overlap || looksSame(a, b, overlap.center)) continue;
+          const { axis, u, v, n } = a;
+          const height = heightOn(a, overlap.center);
+          if (Math.abs(height - heightOn(b, overlap.center)) > FACE_GAP) continue;
+          // 別の物が密着して隠している面は見えない
+          const front = height + Math.sign(n[axis]) * 0.004;
+          if (boxes.some((box) => box.object !== a.object && box.object !== b.object &&
+            box.min[axis] < front && box.max[axis] > front && [u, v].every((k, side) =>
+            box.min[k] <= overlap.min[side] + 0.01 && box.max[k] >= overlap.max[side] - 0.01))) continue;
+          const ids = [a.object.id, b.object.id].sort((x, y) => x - y);
+          const key = [...ids, axis, Math.round(a.d * 100)].join();
+          const issue = found.get(key) ?? { size: 0, sum: [0, 0, 0], what: [labelOf(a.object), labelOf(b.object)] };
+          issue.size += overlap.area;
+          issue.sum[axis] += height * overlap.area;
+          issue.sum[u] += overlap.center[0] * overlap.area;
+          issue.sum[v] += overlap.center[1] * overlap.area;
+          found.set(key, issue);
+        }
+    }
+  }
+  return [...found.values()].filter(({ size }) => size >= MIN_AREA)
+    .map(({ size, sum, what }) => ({ kind: 'face', at: sum.map((value) => round(value / size)), size: round(size), what }));
+}
+
+const round = (value) => +value.toFixed(3);
+
 export function findOverlaps(scene, { skip } = {}) {
-  const FACE_GAP = 0.0015; // 面どうしがこれより近ければ重なりとみなす（m）
-  const MIN_SIDE = 0.02;
-  const MIN_AREA = 0.02; // これより小さい重なりは報告しない（m²）
   const SIGN_VIEW = 0.5; // 看板の正面のこの範囲にある物を調べる（m）
   const SIGN_HIDDEN = 0.2; // 看板のこの割合を超えて隠れたら報告する
   scene.updateMatrixWorld(true);
   const items = [];
   const signs = [];
+  const meshes = [];
   (function walk(object) {
     if (!object.visible || object.type.includes('Helper') || object === skip) return;
     const { material, geometry } = object;
-    if (object.isMesh && !object.isSkinnedMesh && !object.isInstancedMesh && geometry && !Array.isArray(material) &&
-      material.visible !== false && !(material.transparent && material.opacity < 0.05)) {
+    if (object.isMesh && !object.isSkinnedMesh && !object.isInstancedMesh && !object.isBatchedMesh && geometry?.attributes.position &&
+      !Array.isArray(material) && material.visible !== false && !(material.transparent && material.opacity < 0.05)) {
       const e = object.matrixWorld.elements;
       const aligned = [0, 4, 8].every((i) => [e[i], e[i + 1], e[i + 2]].filter((v) => Math.abs(v) > 1e-4).length === 1);
       const flat = geometry.type === 'PlaneGeometry';
       if (!geometry.boundingBox) geometry.computeBoundingBox();
       const { min, max } = geometry.boundingBox.clone().applyMatrix4(object.matrixWorld);
-      const item = {
-        object, flat, material,
-        box: [...min.toArray(), ...max.toArray()],
-        color: material.color?.getHexString?.() ?? '',
-        label: `${object.name || geometry.type.replace('Geometry', '')}#${material.color?.getHexString?.() ?? ''}`
-      };
+      const item = { object, material, box: [...min.toArray(), ...max.toArray()], min: min.toArray(), max: max.toArray(), label: labelOf(object) };
+      meshes.push(object);
       if (aligned && (flat || geometry.type === 'BoxGeometry')) items.push(item);
       const { width, height } = geometry.parameters ?? {};
       if (flat && material.map && width * height > 0.02 && width < 12) signs.push(item);
     }
     object.children.forEach(walk);
   })(scene);
-  const found = [];
-  const round = (v) => +v.toFixed(3);
-  for (let axis = 0; axis < 3; axis++) {
-    const [u, w] = [(axis + 1) % 3, (axis + 2) % 3];
-    for (const side of [0, 3]) {
-      if (axis === 1 && !side) continue; // 下向きの面は見えない
-      const list = items.filter((m) => !m.flat || m.box[axis + 3] - m.box[axis] < 1e-4)
-        .sort((a, b) => a.box[axis + side] - b.box[axis + side]);
-      for (let i = 0; i < list.length; i++)
-        for (let j = i + 1; j < list.length && list[j].box[axis + side] - list[i].box[axis + side] < FACE_GAP; j++) {
-          const [a, b] = [list[i], list[j]];
-          if (a.material.polygonOffset || b.material.polygonOffset || a.material === b.material) continue;
-          if (a.color === b.color && !a.material.map && !b.material.map) continue; // 同じ色なら見分けられない
-          const span = (k) => [Math.max(a.box[k], b.box[k]), Math.min(a.box[k + 3], b.box[k + 3])];
-          const [su, sw] = [span(u), span(w)];
-          const [du, dw] = [su[1] - su[0], sw[1] - sw[0]];
-          if (du < MIN_SIDE || dw < MIN_SIDE || du * dw < MIN_AREA) continue;
-          const at = a.box[axis + side];
-          const front = at + (side ? 0.004 : -0.004);
-          // 別の物が密着して隠している面は見えない
-          if (items.some((m) => m !== a && m !== b && m.box[axis] < front && m.box[axis + 3] > front &&
-            [[u, su], [w, sw]].every(([k, s]) => m.box[k] <= s[0] + 0.01 && m.box[k + 3] >= s[1] - 0.01))) continue;
-          const point = [];
-          point[axis] = at;
-          point[u] = (su[0] + su[1]) / 2;
-          point[w] = (sw[0] + sw[1]) / 2;
-          found.push({ kind: 'face', at: point.map(round), size: round(du * dw), what: [a.label, b.label] });
-        }
-    }
-  }
+  const found = faceOverlaps(meshes, items.filter(({ material }) => !material.transparent));
   const [COLUMNS, ROWS] = [9, 5];
   for (const sign of signs) {
     const { width, height } = sign.object.geometry.parameters;

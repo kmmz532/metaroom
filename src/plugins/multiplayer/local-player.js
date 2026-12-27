@@ -82,17 +82,18 @@ export function connectPlayer(context, player, multiplayer) {
     ...action,
     room: typeof raw.room === 'string' && rooms.get(raw.room) ? raw.room : null
   }));
-  // 物を持つ腕の向きを送り、参加者のアバターに当てる
+  // 物を持つ腕の上げ具合（held）と向きを送り、参加者のアバターに当てる
   hooks.filter('multiplayer:action', (action) => {
     const { heldRight, heldAim, manualArm } = player.poseContext?.() ?? {};
-    return heldRight > 0 ? { ...action, heldAim: clampHeldAim(heldAim).map((v) => Math.round(v * 100) / 100), ...(manualArm ? { manualArm: true } : {}) } : action;
+    return heldRight > 0 ? { ...action, ...(manualArm ? {} : { held: Math.round(heldRight * 100) / 100 }), heldAim: clampHeldAim(heldAim).map((v) => Math.round(v * 100) / 100), ...(manualArm ? { manualArm: true } : {}) } : action;
   });
   hooks.filter('multiplayer:receive-action', (action, raw) => ({
     ...action,
     avatarScale: clampAvatarHeightScale(raw.avatarScale, 1),
+    ...(Number.isFinite(raw.held) ? { held: Math.max(0, Math.min(1, raw.held)) } : {}),
     ...(raw.heldAim === undefined ? {} : { heldAim: clampHeldAim(raw.heldAim), ...(raw.manualArm === true ? { manualArm: true } : {}) })
   }));
-  hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldAim: action?.heldAim, ...(action?.manualArm === true ? { manualArm: true, heldRight: 1 } : {}) }));
+  hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldAim: action?.heldAim, ...(action?.held > 0 ? { heldRight: Math.max(pose.heldRight ?? 0, action.held) } : {}), ...(action?.manualArm === true ? { manualArm: true, heldRight: 1 } : {}) }));
   hooks.guard(
     'multiplayer:remote-visible',
     (remote) => !remote.action?.room || (rooms.get(remote.action.room)?.group?.visible ?? true)

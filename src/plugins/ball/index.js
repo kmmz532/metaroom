@@ -50,11 +50,10 @@ export default function ballPlugin({ group, room, storage, bounds, colliders = (
         finally { busy = false; }
       }
       context.hooks.filter('player:pose-context', pose => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, holdBlend), ballThrow: Math.max(pose.ballThrow ?? 0, throwPhase), ballKick: Math.max(pose.ballKick ?? 0, kickPhase) }));
-      context.hooks.filter('multiplayer:action', action => ({ ...action, ballHold: Math.max(action.ballHold ?? 0, holdBlend), ballThrow: Math.max(action.ballThrow ?? 0, throwPhase), ballKick: Math.max(action.ballKick ?? 0, kickPhase) }));
-      context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, heldRight: Math.max(pose.heldRight ?? 0, THREE.MathUtils.clamp(Number(action.ballHold) || 0, 0, 1)), ballThrow: THREE.MathUtils.clamp(Number(action.ballThrow) || 0, 0, 1), ballKick: THREE.MathUtils.clamp(Number(action.ballKick) || 0, 0, 1) }));
+      context.hooks.filter('multiplayer:action', action => ({ ...action, ballThrow: Math.max(action.ballThrow ?? 0, throwPhase), ballKick: Math.max(action.ballKick ?? 0, kickPhase) }));
+      context.hooks.filter('player:remote-pose-context', (pose, action) => ({ ...pose, ballThrow: THREE.MathUtils.clamp(Number(action.ballThrow) || 0, 0, 1), ballKick: THREE.MathUtils.clamp(Number(action.ballKick) || 0, 0, 1) }));
       context.hooks.filter('multiplayer:receive-action', (action, raw) => ({
         ...action,
-        ballHold: Number.isFinite(raw.ballHold) ? THREE.MathUtils.clamp(raw.ballHold, 0, 1) : 0,
         ballThrow: Number.isFinite(raw.ballThrow) ? THREE.MathUtils.clamp(raw.ballThrow, 0, 1) : 0,
         ballKick: Number.isFinite(raw.ballKick) ? THREE.MathUtils.clamp(raw.ballKick, 0, 1) : 0
       }));

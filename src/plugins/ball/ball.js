@@ -20,7 +20,7 @@ export class Ball extends EntityObject {
     this.storage = storage;
     this.radius = radius;
     this.components = {
-      holdable: new Holdable({ throwSpeed: 6, offset: { forward: radius * 0.75, up: radius * 0.65 } }),
+      holdable: new Holdable({ throwSpeed: 6, arm: false, offset: { forward: radius * 0.75, up: radius * 0.65 } }),
       rolling: new Rolling({ radius, bounce, friction, colliders, bounds })
     };
   }

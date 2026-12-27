@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyIgnores } from '../src/world/overlap-check.js';
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { applyIgnores, findOverlaps } from '../src/world/overlap-check.js';
 
 const found = [{ kind: 'face', at: [1, 2, 3] }, { kind: 'sign', at: [5, 2, 3] }];
 
@@ -22,4 +24,30 @@ test('範囲と種類で除外を指定できる', () => {
 
 test('理由のない除外は受け付けない', () => {
   assert.throws(() => applyIgnores('a', found, [{ room: 'a', at: [1, 2, 3] }]));
+});
+
+const mesh = (geometry, color, position = [0, 0, 0]) => {
+  const object = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color }));
+  object.position.set(...position);
+  return object;
+};
+const check = (...objects) => findOverlaps(new THREE.Group().add(...objects));
+
+test('壁と同じ面に置いた看板を見つけ、離した看板と背中合わせの面は報告しない', () => {
+  const wall = () => mesh(new THREE.BoxGeometry(4, 3, 0.2), 'gray', [0, 1.5, 0]);
+  const [issue] = check(wall(), mesh(new THREE.PlaneGeometry(2, 0.5), 'green', [0, 2, 0.1]));
+  assert.deepEqual([issue.kind, issue.at, issue.size], ['face', [0, 2, 0.1], 1]);
+  assert.deepEqual(check(wall(), mesh(new THREE.PlaneGeometry(2, 0.5), 'green', [0, 2, 0.105])), []);
+  assert.deepEqual(check(wall(), mesh(new THREE.BoxGeometry(4, 3, 0.2), 'red', [0, 1.5, 0.2])), []);
+});
+
+test('まとめた形と、斜めの面の重なりも見つける', () => {
+  const merged = mergeGeometries([new THREE.BoxGeometry(1, 0.1, 1), new THREE.BoxGeometry(1, 0.1, 1).translate(3, 0, 0)]);
+  const shape = new THREE.Shape([[-1, -1], [1, -1], [0, 1]].map((point) => new THREE.Vector2(...point)));
+  const carpet = mesh(new THREE.ShapeGeometry(shape), 'red', [3, 0.05, 0]);
+  carpet.rotation.x = -Math.PI / 2;
+  assert.equal(check(mesh(merged, 'tan'), carpet).length, 1);
+  const tilted = [mesh(new THREE.PlaneGeometry(1, 1), 'red'), mesh(new THREE.PlaneGeometry(1, 1), 'blue')];
+  for (const object of tilted) object.rotation.set(0.4, 0.7, 0);
+  assert.equal(check(...tilted)[0].size, 1);
 });

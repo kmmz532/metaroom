@@ -605,7 +605,8 @@ export function createPlayer(
       renderCamera,
       group.position,
       avatar.height,
-      view.state.mode === VIEW.THIRD && !photo.state.active && !renderer.xr?.isPresenting
+      view.state.mode === VIEW.THIRD && !photo.state.active && !renderer.xr?.isPresenting,
+      app.scene
     );
     app.renderDistance?.useRoom(currentRoom);
     renderCamera.updateWorldMatrix?.(true, false);
