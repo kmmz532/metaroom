@@ -15,12 +15,26 @@ import { createHooks, createPluginHost } from '../../src/plugins.js';
 import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
+import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
   get: (_, key) => (key === 'createRadialGradient' || key === 'createLinearGradient' ? () => ({ addColorStop() {} })
     : key === 'getImageData' || key === 'createImageData' ? () => ({ data: new Uint8ClampedArray(512 * 512 * 4) }) : () => {}),
   set: () => true
+});
+
+test('flock lantern harvest pays more for a wider spread and a longer combo', () => {
+  assert.ok(flockHarvestPoints(0.9, 0) > flockHarvestPoints(0.4, 0));
+  assert.ok(flockHarvestPoints(0.4, 0) > flockHarvestPoints(0.1, 0));
+  assert.ok(flockHarvestPoints(0.8, 4) > flockHarvestPoints(0.8, 0));
+  // Out-of-range inputs are clamped instead of producing nonsense scores.
+  assert.equal(flockHarvestPoints(5, 99), flockHarvestPoints(1, 8));
+  assert.equal(flockHarvestPoints(Number.NaN, Number.NaN), flockHarvestPoints(0, 0));
+  assert.equal(flockLevel(0), 1);
+  assert.equal(flockLevel(FLOCK_GOALS[0]), 2);
+  assert.equal(flockLevel(FLOCK_GOALS.at(-2)), 5);
+  assert.equal(flockLevel(FLOCK_GOALS.at(-1)), 5);
 });
 
 test('AI room NPC visibility is limited by distance and floor height', () => {

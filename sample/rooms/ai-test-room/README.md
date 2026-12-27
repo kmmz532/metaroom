@@ -17,7 +17,7 @@ A〜Lの12室の展示に加え、西側に独立した施設敷地を持つ。�
 | meteor-strike.js | 流星ストライク（対戦同期を含む） |
 | resonance-nodes.js | Logic & Gravity Sandbox |
 | reaction-table.js | 反応拡散のテーブル、波紋、音（部屋E、作成: Claude Haiku 5.5） |
-| flock-lantern.js | 群れて動く吊り灯籠（部屋H、作成: Claude Haiku 5.5） |
+| flock-lantern.js | 群れ灯籠の星集め（部屋H、作成: Claude Haiku 5.5 / Muse。散らして星屑を溜め、広がった状態で集めて収穫。広さとコンボで得点が増え、Lv5を満たすと満天クリアで周回。ホスト権威で得点・レベル・クリア回数を共有） |
 | peg-drop.js | ピンボード形式の番制ゲーム。対戦とAIに対応（部屋H、作成: Claude Haiku 5.5） |
 | modular-sandbox.js | モジュラー・サンドボックス（部屋D。ブロックを直接選択し、ラベル付き操作で移動・回転・色変更・リセット。作成: plamo-3.1-prime） |
 | tidal-orrery.js | 潮汐の天球儀（部屋A、作者プレート: Sakana AI / Fugu Max 1.0） |
