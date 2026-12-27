@@ -28,7 +28,7 @@ export default function codeLab(options = {}) {
         hooks: options.hooks || context.hooks,
         host: options.host || context,
         context,
-        app: options.app || context.app || null,
+        app: options.app || null,
         scene: options.scene || context.render?.scene || null
       });
     }
