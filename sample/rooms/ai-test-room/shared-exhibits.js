@@ -5,7 +5,7 @@ import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 
 export const SHARED_EXHIBITS = {
   'weather-dome': { weather: 0, wind: 0, precipitating: true },
-  aquarium: { theme: 0, current: 0, feeding: false },
+  aquarium: { theme: 0, current: 0 },
   'globe-browser': { season: 0, city: 0, spinning: true },
   'tidal-orrery': { mode: 0, forward: true },
   'reading-lamp': { on: true },

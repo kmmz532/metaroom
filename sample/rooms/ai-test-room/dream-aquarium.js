@@ -1,7 +1,67 @@
 import * as THREE from 'three';
+import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 import { roomPoint } from './layout.js';
 
-export function installDreamAquarium({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, trim, colliders, nameplate, shared, isNearby = () => true }) {
+// Growth game on top of the tank: scatter food and the school gathers to eat
+// for a few seconds. A meal pays most when the tank's colour theme matches
+// what the fish currently crave (shown on the board, changes after every
+// meal), and a stronger current adds a bonus — except that a whirlpool
+// sweeps unmatched food away for almost nothing. Growth raises the level
+// (the fish and turtle visibly grow); filling level 5 clears the tank once
+// in a golden celebration and starts a new round, keeping the clear count.
+// Theme and current stay in the simple shared exhibits; the growth itself
+// is this entity, so every visitor feeds the same fish.
+export const AQUARIUM_GOALS = [40, 90, 150, 220, 300]; // cumulative growth to Lv2-5, then clear
+export const AQUARIUM_EAT_SECONDS = 8;
+
+export function aquariumLevel(growth) {
+  let level = 1;
+  for (const goal of AQUARIUM_GOALS.slice(0, -1)) if (growth >= goal) level++;
+  return level;
+}
+
+export function aquariumMealPoints({ theme, craving, current }) {
+  const matched = theme === craving;
+  if (current === 2 && !matched) return 4; // the whirlpool sweeps the food away
+  return 8 + (matched ? 12 : 0) + [0, 4, 8][current];
+}
+
+// One meal against a growth state at time `now`. Returns false while the
+// fish are still eating the previous meal.
+export function applyAquariumMeal(state, { theme, current }, now) {
+  if (now < state.fedUntil) return false;
+  const points = aquariumMealPoints({ theme, craving: state.craving, current });
+  state.lastGain = points;
+  state.meals++;
+  state.fedUntil = now + AQUARIUM_EAT_SECONDS;
+  // The next craving is always a different theme, so the colour button
+  // stays part of every round of feeding.
+  state.craving = (state.craving + 1 + (state.meals % 3)) % 4;
+  state.growth += points;
+  if (state.growth >= AQUARIUM_GOALS.at(-1)) {
+    state.clears++;
+    state.growth = 0;
+    state.celebrateUntil = now + 6;
+  }
+  return true;
+}
+
+export class AquariumGrowth extends EntityObject {
+  static state = { growth: 0, meals: 0, clears: 0, craving: 0, lastGain: 0, fedUntil: 0, celebrateUntil: 0 };
+  static actions = {
+    feed: {
+      accepts: value => Number.isInteger(value?.theme) && value.theme >= 0 && value.theme < 4 &&
+        Number.isInteger(value?.current) && value.current >= 0 && value.current < 3,
+      reach: 4
+    }
+  };
+  feed(_player, meal) {
+    if (!applyAquariumMeal(this.state, meal, this.world.time))
+      return this.refuse('sample.aiTest.aquariumFeed.eating');
+  }
+}
+
+export function installDreamAquarium({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, trim, colliders, nameplate, shared, entities, isNearby = () => true }) {
   // B: a dream aquarium in the north-east corner, beside the nursery.
   // A school of procedural fish circles the tank with jellyfish, bubbles
   // and swaying seaweed; visitors can recolor the whole tank, raise the
@@ -110,7 +170,7 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
     { fish: [0xfb923c, 0xf43f5e, 0xfacc15], water: 0x7c3f58, coral: 0xfb923c, tint: 0xffc4a3 },
     { fish: [0x5eead4, 0xa3e635, 0x67e8f9], water: 0x134e4a, coral: 0x5eead4, tint: 0xa7f3d0 }
   ];
-  let theme = 0, current = 0, feeding = false, tankTime = 0;
+  let theme = 0, current = 0, tankTime = 0;
   const currents = [0.55, 1, 1.8];
   const fishTexture = canvasTexture(128, 64, (ctx, w, h) => {
     const gradient = ctx.createLinearGradient(0, 0, 0, h);
@@ -224,19 +284,102 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
   food.visible = false;
   group.add(food);
   const themeButton = new THREE.MeshBasicMaterial({ color: themes[0].fish[0] });
+
+  // Growth state: shared through the entity when available, local otherwise.
+  const growth = new AquariumGrowth();
+  const localGrowth = { growth: 0, meals: 0, clears: 0, craving: 0, lastGain: 0, fedUntil: 0, celebrateUntil: 0 };
+  let placed = false;
+  const growthState = () => placed ? growth.state : localGrowth;
+  const worldNow = () => placed ? growth.world.time : performance.now() / 1000;
+  const eating = () => worldNow() < growthState().fedUntil;
+  const celebrating = () => worldNow() < growthState().celebrateUntil;
+  let shownEating = false, shownCelebrating = false;
+
   const updateTheme = () => {
-    themes[theme].fish.forEach((color, i) => fishMaterials[i].color.setHex(color));
+    const fishColors = celebrating() ? [0xffd95e, 0xf5bd68, 0xfff2c8] : themes[theme].fish;
+    fishColors.forEach((color, i) => fishMaterials[i].color.setHex(color));
     waterMaterial.color.setHex(themes[theme].water);
     backdropMaterial.color.setHex(themes[theme].tint);
     coralMaterial.color.setHex(themes[theme].coral);
     jellyMaterial.color.setHex(themes[theme].fish[2]);
     themeButton.color.setHex(themes[theme].fish[0]);
   };
+
+  // Growth board on the front of the stand, right of the nameplate: level,
+  // progress to the next level, what the fish crave now, and the last meal.
+  // Redrawn only when the state (or eating/celebrating) changes.
+  const plateCanvas = document.createElement('canvas');
+  plateCanvas.width = 640;
+  plateCanvas.height = 240;
+  const pctx = plateCanvas.getContext('2d', { willReadFrequently: true });
+  const plateTexture = new THREE.CanvasTexture(plateCanvas);
+  plateTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawBoard = () => {
+    const state = growthState();
+    const level = aquariumLevel(state.growth);
+    const goal = AQUARIUM_GOALS[level - 1];
+    const prev = level > 1 ? AQUARIUM_GOALS[level - 2] : 0;
+    pctx.fillStyle = 'rgba(10, 42, 64, 0.94)';
+    pctx.fillRect(0, 0, 640, 240);
+    pctx.strokeStyle = celebrating() ? '#ffd95e' : '#7dd3e8';
+    pctx.lineWidth = 6;
+    pctx.strokeRect(8, 8, 624, 224);
+    pctx.textAlign = 'center';
+    pctx.fillStyle = '#ffffff';
+    pctx.font = 'bold 38px sans-serif';
+    pctx.fillText(text('aquariumBoard.title'), 320, 50);
+    pctx.font = 'bold 34px sans-serif';
+    pctx.fillText(text('aquariumBoard.status', { level, growth: state.growth, goal }), 320, 98);
+    pctx.fillStyle = '#1d4e63';
+    pctx.fillRect(120, 112, 400, 18);
+    pctx.fillStyle = '#f5bd68';
+    pctx.fillRect(120, 112, 400 * Math.min(1, (state.growth - prev) / (goal - prev)), 18);
+    pctx.font = '27px sans-serif';
+    pctx.fillStyle = '#bfe9f5';
+    pctx.fillText(text('aquariumBoard.meals', { meals: state.meals, clears: state.clears }), 320, 162);
+    pctx.font = 'bold 29px sans-serif';
+    pctx.fillStyle = celebrating() ? '#ffd95e' : eating() ? '#a5d6a7' : '#ffe0b2';
+    const hint = celebrating() ? text('aquariumBoard.cleared')
+      : eating() ? text('aquariumBoard.gain', { points: state.lastGain })
+      : text('aquariumBoard.craving', {
+          craving: text('aquarium.theme.' + (state.craving + 1)),
+          theme: text('aquarium.theme.' + (theme + 1))
+        });
+    pctx.fillText(hint, 320, 206, 600);
+    plateTexture.needsUpdate = true;
+  };
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.525),
+    new THREE.MeshBasicMaterial({ map: plateTexture }));
+  plate.position.set(x + tank.x + 0.55, 0.38, z + tank.z + 0.86);
+  group.add(plate);
+
+  const applyGrowth = () => {
+    const scale = 0.78 + aquariumLevel(growthState().growth) * 0.11;
+    for (const entry of fish) entry.swimmer.scale.setScalar(scale);
+    turtle.scale.setScalar(scale);
+    food.visible = eating();
+    shownEating = eating();
+    shownCelebrating = celebrating();
+    updateTheme();
+    drawBoard();
+  };
+  if (entities) {
+    entities.place('ai-test-room.aquarium-growth', growth, {
+      position: { x: x + tank.x, y: 0, z: z + tank.z }, prompts: false, onChange: applyGrowth
+    });
+    placed = true;
+  }
   updateTheme();
+  applyGrowth();
   shared?.bind('aquarium', state => {
-    theme = state.theme; current = state.current; feeding = state.feeding;
-    food.visible = feeding; updateTheme();
+    theme = state.theme; current = state.current;
+    updateTheme();
+    drawBoard(); // the craving line names the current theme too
   });
+  const feed = () => {
+    if (placed) entities.perform(growth, 'feed', { theme, current });
+    else if (applyAquariumMeal(localGrowth, { theme, current }, worldNow())) applyGrowth();
+  };
   const controls = [
     ['ai-test-aquarium', -0.8, themeButton,
       () => text('aquarium', { theme: text('aquarium.theme.' + (theme + 1)) }),
@@ -247,9 +390,9 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
       () => text('aquariumCurrent.verb'),
       () => shared ? shared.cycle('aquarium', 'current') : (current = (current + 1) % currents.length)],
     ['ai-test-aquarium-feed', 0.8, new THREE.MeshBasicMaterial({ color: 0xf5bd68 }),
-      () => text(feeding ? 'aquariumFeed.feeding' : 'aquariumFeed.idle'),
-      () => text(feeding ? 'aquariumFeed.stop' : 'aquariumFeed.scatter'),
-      () => shared ? shared.toggle('aquarium', 'feeding') : (feeding = !feeding, food.visible = feeding)]
+      () => text(eating() ? 'aquariumFeed.eating' : 'aquariumFeed.idle'),
+      () => text('aquariumFeed.scatter'),
+      feed]
   ];
   for (const [id, offset, buttonMaterial, name, verb, run] of controls) {
     box(tank.x + offset, 0.79, tank.z + 0.68, 0.26, 0.14, 0.26, buttonMaterial);
@@ -266,6 +409,10 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
     // Clamp resumed/background-tab frames to avoid fish and particles jumping.
     const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.05);
     tankTime += step;
+    const feeding = eating();
+    // Eating and celebrating end by the clock, not by a state change, so
+    // refresh the board, food and golden colours when either flips.
+    if (feeding !== shownEating || celebrating() !== shownCelebrating) applyGrowth();
     const direction = current === 2 ? -1 : 1;
     for (const [i, entry] of fish.entries()) {
       const angle = entry.phase + tankTime * entry.speed * currents[current] * direction;
@@ -316,5 +463,5 @@ export function installDreamAquarium({ x, z, group, box, material, canvasTexture
       foodGeometry.attributes.position.needsUpdate = true;
     }
   }, { active: aquariumActive });
-  nameplate(tank.x, 0.4, tank.z + 0.87);
+  nameplate(tank.x - 0.85, 0.4, tank.z + 0.87); // left of the growth board
 }

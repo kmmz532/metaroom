@@ -16,6 +16,7 @@ import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
+import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -35,6 +36,31 @@ test('flock lantern harvest pays more for a wider spread and a longer combo', ()
   assert.equal(flockLevel(FLOCK_GOALS[0]), 2);
   assert.equal(flockLevel(FLOCK_GOALS.at(-2)), 5);
   assert.equal(flockLevel(FLOCK_GOALS.at(-1)), 5);
+});
+
+test('aquarium meals pay for matching the craving and punish a whirlpool mismatch', () => {
+  assert.ok(aquariumMealPoints({ theme: 1, craving: 1, current: 0 }) >
+    aquariumMealPoints({ theme: 0, craving: 1, current: 0 }));
+  assert.ok(aquariumMealPoints({ theme: 1, craving: 1, current: 2 }) >
+    aquariumMealPoints({ theme: 1, craving: 1, current: 1 }));
+  assert.ok(aquariumMealPoints({ theme: 0, craving: 1, current: 2 }) <
+    aquariumMealPoints({ theme: 0, craving: 1, current: 0 }));
+  assert.equal(aquariumLevel(0), 1);
+  assert.equal(aquariumLevel(AQUARIUM_GOALS[0]), 2);
+  assert.equal(aquariumLevel(AQUARIUM_GOALS.at(-2)), 5);
+  // A meal starts an eating window, changes the craving, and a second meal
+  // inside the window is refused without changing anything.
+  const state = { growth: 0, meals: 0, clears: 0, craving: 0, lastGain: 0, fedUntil: 0, celebrateUntil: 0 };
+  assert.equal(applyAquariumMeal(state, { theme: 0, current: 1 }, 10), true);
+  assert.equal(state.growth, 24);
+  assert.notEqual(state.craving, 0);
+  assert.equal(applyAquariumMeal(state, { theme: state.craving, current: 2 }, 12), false);
+  assert.equal(state.meals, 1);
+  // Filling level 5 clears the tank and starts a new round.
+  state.growth = AQUARIUM_GOALS.at(-1) - 10;
+  assert.equal(applyAquariumMeal(state, { theme: state.craving, current: 0 }, 30), true);
+  assert.deepEqual([state.growth, state.clears], [0, 1]);
+  assert.ok(state.celebrateUntil > 30);
 });
 
 test('AI room NPC visibility is limited by distance and floor height', () => {

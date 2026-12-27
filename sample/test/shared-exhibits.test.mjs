@@ -10,11 +10,11 @@ const party = options => createRoom((_place, one) => {
 test('exhibits converge for the host, a guest and a late guest', () => {
   const room = party();
   room.host.exhibits.cycle('weather-dome', 'weather');
-  room.host.exhibits.toggle('aquarium', 'feeding');
+  room.host.exhibits.cycle('aquarium', 'theme');
   room.run(20);
   const guest = room.screens.a.exhibits;
   assert.equal(guest.state('weather-dome').weather, 1);
-  assert.equal(guest.state('aquarium').feeding, true);
+  assert.equal(guest.state('aquarium').theme, 1);
 
   guest.cycle('workshop', 'scene');
   guest.cycle('workshop', 'ripple1');

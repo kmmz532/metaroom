@@ -12,8 +12,8 @@ A〜Lの12室の展示に加え、西側に独立した施設敷地を持つ。�
 | workshop-exhibits.js | モザイク、石庭、記憶ゲーム、劇場、休憩所 |
 | globe-browser.js | 地球儀ブラウザ |
 | weather-dome.js | 天気ドーム |
-| shared-exhibits.js | 単純な切り替え展示（天気・水族館・地球儀・潮汐・読書灯・日記・科学・石庭・劇場・新年ツリー）の共有状態（`context.entities` で共有する。展示側はbindとcycle/toggleだけ） |
-| dream-aquarium.js | 夢の水槽 |
+| shared-exhibits.js | 単純な切り替え展示（天気・水槽のテーマと水流・地球儀・潮汐・読書灯・日記・科学・石庭・劇場・新年ツリー）の共有状態（`context.entities` で共有する。展示側はbindとcycle/toggleだけ） |
+| dream-aquarium.js | 夢の水槽・育成（部屋B。好みの色テーマに合わせて餌をまくと成長し、水流ボーナス／渦巻き不一致の減点、Lvで魚と亀が大きくなり、Lv5を満たすと満潮クリアで金色化して周回。テーマ・水流は共有展示、成長は専用entityで全員共有、Muse 作） |
 | meteor-strike.js | 流星ストライク（対戦同期を含む） |
 | resonance-nodes.js | Logic & Gravity Sandbox |
 | reaction-table.js | 反応拡散のテーブル、波紋、音（部屋E、作成: Claude Haiku 5.5） |

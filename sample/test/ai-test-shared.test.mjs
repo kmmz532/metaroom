@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createRoom } from '../../test/support/entity-room.mjs';
 import { isValidFortune, TreeVisits } from '../rooms/ai-test-room/new-year-tree.js';
 import { NpcChoice } from '../rooms/ai-test-room/npc.js';
+import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
 
 test('おみくじは参加者の画面でもHostの結果だけを示し、開いている間は引き直せない', () => {
   const shown = { host: [], a: [] };
@@ -46,4 +47,20 @@ test('NPCのアバターは誰が選んでも全員に届き、一覧にない�
   const late = join('b');
   run(40);
   for (const one of [screens.host, screens.a, late]) assert.equal(one.state('npc').avatarId, 'voxel');
+});
+
+test('水槽の餌やりは全員で同じ魚を育て、食べている間は重ねてまけない', () => {
+  const { screens, run, join } = createRoom((place) => place('aquarium', new AquariumGrowth(), { prompts: false }));
+  screens.a.service.perform('aquarium', 'feed', { theme: 0, current: 1 });
+  run(20);
+  // Still eating: a second meal from another visitor changes nothing.
+  screens.host.service.perform('aquarium', 'feed', { theme: 1, current: 2 });
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { growth, meals, craving } = one.state('aquarium');
+    assert.deepEqual([growth, meals], [24, 1]);
+    assert.notEqual(craving, 0);
+  }
 });
