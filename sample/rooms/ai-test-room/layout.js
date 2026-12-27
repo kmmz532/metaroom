@@ -384,5 +384,11 @@ export function buildLayout({ x, z, box, material }) {
       0.12, 0.56, 0.12, timber);
   }
   box(loggia.x, 3.78, loggia.z - 5.55, 8.0, 0.12, 0.16, timber);
+  // Room J: tie the vault ribs to continuous timber springing beams.
+  // The beams define the long axis of the hall without enclosing the sky.
+  for (const side of [-1, 1]) {
+    box(vault.x + side * vaultRadius, 3.40, vault.z,
+      0.22, 0.20, 8.58, vaultWood);
+  }
   return { partitions, cameraCutaways };
 }
