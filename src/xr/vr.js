@@ -62,6 +62,21 @@ export function createVr({
     onChange(true);
     return session;
   }
+  // 両目のカメラは親を持たず、three.js が位置を直接決める。描画中に getWorldPosition などで計算し直すと、
+  // rig の位置が失われ、以降の物が原点から見た絵になるため、計算し直さないようにする。
+  // カメラは最初のフレームで揃うため、毎フレーム描画の前に呼ぶ
+  function holdEyes() {
+    const eyes = renderer.xr.getCamera?.();
+    for (const eye of eyes ? [eyes, ...eyes.cameras] : []) eye.matrixWorldAutoUpdate = false;
+  }
+  // コントローラーの位置と向き（rig 基準）。space は targetRaySpace（指す向き）か gripSpace（握る位置）
+  function pose(side, space = 'targetRaySpace') {
+    const source = [...(session?.inputSources ?? [])].find(({ handedness }) => handedness === side);
+    const frame = renderer.xr.getFrame?.();
+    const base = renderer.xr.getReferenceSpace?.();
+    if (!source?.[space] || !frame || !base) return null;
+    return frame.getPose(source[space], base)?.transform.matrix ?? null;
+  }
   // コントローラーのスティック。左を移動、右を回転に使う
   function controllers() {
     const result = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, buttons: {} };
@@ -85,6 +100,8 @@ export function createVr({
     enter,
     exit: () => session?.end(),
     isPresenting: () => Boolean(session),
-    controllers
+    controllers,
+    holdEyes,
+    pose
   };
 }

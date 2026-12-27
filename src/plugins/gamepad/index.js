@@ -13,6 +13,7 @@
 // 操作の名前は keybind レジストリの label、なければ lang の gamepad.action.<操作> を使う
 import { lang } from './lang/index.js';
 import { runCommand } from '../../input/controls.js';
+import { registerStandardCommands } from '../../input/standard-commands.js';
 import { createGamepadInput, DEFAULT_GAMEPAD_BINDINGS, GAMEPAD_BUTTONS } from '../../input/gamepad.js';
 import { loadPref, savePref } from '../../prefs.js';
 const BUTTON_LABELS = {
@@ -59,18 +60,7 @@ export default function gamepad({
       const t = context.t ?? ((key) => key);
       // 画面を開いている間は、戻る・設定のボタンだけを受け付け、スティックで動かない
       const modalOpen = () => context.ui?.modal?.isOpen() ?? false;
-      if (defaults) {
-        const defaultsList = {
-          action: () => runCommand(context.registry('command'), 'interact'),
-          back: () => {
-            if (context.ui?.dialog?.isDialogOpen()) context.ui.dialog.closeDialog();
-            else context.hooks.applyFilters('escape', false);
-          },
-          settings: () => context.settings.open()
-        };
-        for (const [id, run] of Object.entries(defaultsList))
-          if (!context.registry('command').has(id)) context.register('command', id, run);
-      }
+      if (defaults) registerStandardCommands(context);
       const allowPress = (id) => (!modalOpen() || id === 'back' || id === 'settings') && canPress(id);
       const allowMove = () => !modalOpen() && !context.menu?.state?.open && canMove();
       const saved = settings

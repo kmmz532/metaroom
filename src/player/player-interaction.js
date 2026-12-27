@@ -46,7 +46,8 @@ export function createPlayerInteraction(
     if (!camera) return 1;
     const p = reachQuery.point(target, action, pointB);
     if (!p) return 1;
-    camera.getWorldDirection(look);
+    // 指している向きで選ぶ入力（VR のコントローラーなど）は、フック action:direction で向きを変える
+    look.copy(hooks.applyFilters('action:direction', camera.getWorldDirection(look)));
     if (!finitePlayerPosition()) return 1;
     const dx = p.x - group.position.x, dz = p.z - group.position.z;
     const a = Math.hypot(look.x, look.z), b = Math.hypot(dx, dz);

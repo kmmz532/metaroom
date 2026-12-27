@@ -4,6 +4,7 @@
 // VRは模擬の機器で行う。ヘッドセットでの見え方と操作は、実機で確認する。
 import assert from 'node:assert/strict';
 import { ROOMS, wait, withSample } from './sample-browser.mjs';
+import { connectHeadset } from './vr-headset.mjs';
 
 const [outDir = 'dist-sample', ...names] = process.argv.slice(2);
 const rooms = names.length ? names : ['garden', 'room', 'night-hotel'];
@@ -48,52 +49,6 @@ function install() {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
     document.dispatchEvent(new Event('visibilitychange'));
   };
-
-  // 模擬のVR機器。画面を左右に分けて、両目の分を描かせる
-  test.connectHeadset = () => {
-    const PIXELS = [800, 400];
-    const matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1.6, 0, 1]; // 床から 1.6 m
-    const near = 0.1, far = 100;
-    const projectionMatrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -(far + near) / (far - near), -1, 0, 0, (-2 * far * near) / (far - near), 0]; // 縦横 90°
-    const views = ['left', 'right'].map((eye) => ({ eye, projectionMatrix, transform: { matrix } }));
-    globalThis.XRWebGLLayer = class {
-      framebuffer = null;
-      framebufferWidth = PIXELS[0];
-      framebufferHeight = PIXELS[1];
-      getViewport = ({ eye }) => ({ x: eye === 'left' ? 0 : PIXELS[0] / 2, y: 0, width: PIXELS[0] / 2, height: PIXELS[1] });
-    };
-    class Session extends EventTarget {
-      renderState = {};
-      enabledFeatures = [];
-      inputSources = [];
-      #timers = new Map();
-      #next = 0;
-      delivered = 0;
-      updateRenderState(state) { Object.assign(this.renderState, state); }
-      requestReferenceSpace = async () => ({});
-      requestAnimationFrame(callback) {
-        const id = ++this.#next;
-        this.#timers.set(id, setTimeout(() => {
-          this.#timers.delete(id);
-          this.delivered++;
-          callback(performance.now(), { session: this, getViewerPose: () => ({ views }), getPose: () => null });
-        }, 14));
-        return id;
-      }
-      cancelAnimationFrame(id) {
-        clearTimeout(this.#timers.get(id));
-        this.#timers.delete(id);
-      }
-      async end() {
-        for (const timer of this.#timers.values()) clearTimeout(timer);
-        this.#timers.clear();
-        this.dispatchEvent(Object.assign(new Event('end'), { session: this }));
-      }
-    }
-    const xr = { isSessionSupported: async () => true, requestSession: async () => (test.session = new Session()) };
-    Object.defineProperty(navigator, 'xr', { configurable: true, value: xr });
-    renderer.getContext().makeXRCompatible = async () => {};
-  };
 }
 
 const difference = (a, b) => a.reduce((sum, value, index) => sum + Math.abs(value - b[index]), 0) / a.length / 255;
@@ -102,7 +57,7 @@ const spread = (pixels) => Math.max(...pixels) - Math.min(...pixels);
 
 await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: true, size: [480, 270] }, async ({ send, evaluate, until, enter, errors }) => {
   await evaluate(install);
-  await evaluate(() => globalThis.recovery.connectHeadset());
+  await evaluate(connectHeadset);
   const look = () => evaluate(() => globalThis.recovery.look());
   const state = () => evaluate(() => globalThis.recovery.state());
   const ready = () => until('描画の準備', () => !globalThis.metaroomSample.isPreparing());
@@ -197,9 +152,9 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: tr
     assert.equal(await evaluate(() => globalThis.metaroomSample.rendering.running), false, `${room}: ページを隠しても描画が止まりません`);
     await evaluate(() => globalThis.metaroomSample.host.plugins.get('vr').enter());
     await evaluate(() => globalThis.recovery.hide(false));
-    const start = await evaluate(() => [globalThis.recovery.frames, globalThis.recovery.session.delivered]);
-    await until('VRの描画', () => globalThis.recovery.session.delivered > 10);
-    const [frames, delivered] = await evaluate(() => [globalThis.recovery.frames, globalThis.recovery.session.delivered]);
+    const start = await evaluate(() => [globalThis.recovery.frames, globalThis.vrHeadset.session.delivered]);
+    await until('VRの描画', () => globalThis.vrHeadset.session.delivered > 10);
+    const [frames, delivered] = await evaluate(() => [globalThis.recovery.frames, globalThis.vrHeadset.session.delivered]);
     assert.ok(Math.abs(frames - start[0] - (delivered - start[1])) <= 1, `${room}: VRの描画が ${delivered - start[1]} 回に対し ${frames - start[0]} 回です`);
     // ヘッドセットの表示中は、ページが隠れても描き続ける
     await evaluate(() => globalThis.recovery.hide(true));

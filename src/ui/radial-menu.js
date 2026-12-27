@@ -252,6 +252,25 @@ export function createRadialMenu({
     setHover(Math.round(angle / span) % radial.items.length);
   }
 
+  // スティックを倒した向き（-1〜1、下が正）で選ぶ。数値の項目では、左右で値を1段ずつ変える
+  function steer(x, y) {
+    const level = currentLevel();
+    if (isRangeLevel(level)) {
+      const { radialRange: range } = level;
+      const step = range.step ?? (range.max - range.min) / 100;
+      if (Math.abs(x) > 0.5) setRangeValue(level, readRangeValue(range) + Math.sign(x) * step);
+      return;
+    }
+    const r = itemsEl.getBoundingClientRect();
+    const reach = r.width * 0.34;
+    moveCursor({ pointerType: 'mouse', clientX: r.left + r.width / 2 + x * reach, clientY: r.top + r.height / 2 + y * reach });
+  }
+  // 選んでいる項目を決定する。数値の項目では、前の階層へ戻る
+  function confirm() {
+    if (isRangeLevel()) back();
+    else if (radial.hover >= 0) choose(radial.hover);
+  }
+
   // 項目の上でなくても、選んでいる方向の項目をクリックで決定する
   menu.addEventListener('mousedown', (e) => {
     if (isRangeLevel()) {
@@ -346,6 +365,8 @@ export function createRadialMenu({
     toggle,
     back,
     moveCursor,
+    steer,
+    confirm,
     dispose() {
       if (disposed) return false;
       disposed = true;

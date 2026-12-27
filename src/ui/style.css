@@ -1964,3 +1964,13 @@ body > :not(.metaroom-canvas):not(:has(.metaroom-canvas)):not(canvas):not(.chat-
 .screen-browser-home form { display: flex; flex-wrap: wrap; gap: 8px; width: min(100%, 480px); }
 .screen-browser-home input { flex: 1 1 180px; min-width: 0; padding: 12px; border-radius: 6px; }
 .screen-browser-home button { min-height: 44px; padding: 8px 16px; }
+
+/* VR の間は、ページを目の前のパネルへ描き写す。画面の時計が止まる機器があるため、動きは途中の状態にしない */
+.is-vr *,
+.is-vr *::before,
+.is-vr *::after { transition: none !important; animation: none !important; }
+.is-vr #radial-menu { padding: 0; }
+/* 指で触る操作と、画面用のカメラに合わせて置く名札は出さない */
+.is-vr #touch-actions,
+.is-vr #top-bar-handle,
+.is-vr .chat-bubble-layer { display: none !important; }

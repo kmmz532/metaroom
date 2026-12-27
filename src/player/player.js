@@ -642,6 +642,7 @@ export function createPlayer(
     gait,
     headLook,
     trackedHands,
+    handDirection: null, // コントローラーなどで、右手が指している向き（世界座標。なければ null）
     shownHands,
     display,
     actions,

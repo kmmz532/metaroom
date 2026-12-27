@@ -23,6 +23,8 @@ export function createSurfaceCamera({ camera, hooks, barHeight = () => 0, onSett
   const corner = new THREE.Vector3();
   const look = new THREE.Matrix4();
   const active = () => surface !== null;
+  // カメラを置けない間（VR など）は、寄らずに要素だけを画面の中央に出す
+  const fixed = () => !hooks.check('camera:update');
 
   function settle(on) {
     if (settled === on) return;
@@ -50,7 +52,7 @@ export function createSurfaceCamera({ camera, hooks, barHeight = () => 0, onSett
   // instant: 部屋を移るときなど、元の視点へ戻す動きを省く
   function close({ instant = false } = {}) {
     if (!surface) return;
-    if (instant || reducedMotion.matches) {
+    if (instant || reducedMotion.matches || fixed()) {
       finish();
       return;
     }
@@ -91,6 +93,12 @@ export function createSurfaceCamera({ camera, hooks, barHeight = () => 0, onSett
   function rect() {
     if (!surface || leaving) return null;
     const { object, center, size } = surface;
+    if (fixed()) {
+      settle(true);
+      const scale = Math.min((innerWidth * 0.9) / size[0], (innerHeight - 2 * (barHeight() + 28)) / size[1]);
+      const [width, height] = [size[0] * scale, size[1] * scale];
+      return { left: (innerWidth - width) / 2, top: (innerHeight - height) / 2, width, height };
+    }
     const xs = [];
     const ys = [];
     for (const x of [-0.5, 0.5]) {

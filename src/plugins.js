@@ -515,7 +515,9 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
         get state() { return services.menuUi?.state; },
         toggle: () => services.menuUi?.toggle(),
         open: () => services.menuUi?.open(),
-        close: () => services.menuUi?.close()
+        close: () => services.menuUi?.close(),
+        steer: (x, y) => services.menuUi?.steer(x, y),
+        confirm: () => services.menuUi?.confirm()
       },
       settings: { addSection: track(host.settings.add), open: (...a) => services.settingsUi?.open(...a), show: (...a) => services.settingsUi?.show(...a) }
     });

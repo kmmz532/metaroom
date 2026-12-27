@@ -503,16 +503,23 @@ export function updateRemoteHandTargets(states, input) {
     if (h) [state.targetX, state.targetY, state.targetZ] = h;
   }
 }
+// 体を基準にした位置（m）を、setTrackedHands に渡す値へ直す（applyTrackedHandPose の逆）
+export const trackedHandAt = (point, height) => ({
+  x: 0.5 - point.x / height,
+  y: (1.15 - point.y / height) / 0.85,
+  z: (0.15 - point.z / height) / 0.8
+});
 const trackedHandTargets = { left: new THREE.Vector3(), right: new THREE.Vector3() };
 function applyTrackedHandPose(rig, dt, proneAmt, context) {
   const height = Math.max(context.height ?? 1.6, 0.1);
   for (const side of HAND_SIDES) {
     const state = context.hands?.[side];
     if (!state) continue;
+    const controller = context.vrHands?.[side];
     state.weight = THREE.MathUtils.damp(state.weight, state.targetWeight, 12, dt);
-    state.x = THREE.MathUtils.damp(state.x, state.targetX, 12, dt);
-    state.y = THREE.MathUtils.damp(state.y, state.targetY, 12, dt);
-    state.z = THREE.MathUtils.damp(state.z, state.targetZ, 12, dt);
+    // コントローラーの位置は揺れないため、遅れないようにそのまま使う
+    const follow = controller ? 1 : 1 - Math.exp(-12 * dt);
+    for (const [axis, key] of [['x', 'targetX'], ['y', 'targetY'], ['z', 'targetZ']]) state[axis] += (state[key] - state[axis]) * follow;
     const upper = rig[`${side}UpperArm`];
     const lower = rig[`${side}LowerArm`];
     const hand = rig[`${side}Hand`];
@@ -533,6 +540,11 @@ function applyTrackedHandPose(rig, dt, proneAmt, context) {
     );
     context.actor.localToWorld(target);
     reachHand(upper.bone, lower.bone, hand, target, state.weight, null);
+    if (!controller) continue;
+    twistToPalm(lower.bone, hand, rig[`${side}Palm`], controller.palm, state.weight, context.actor);
+    const finger = rig[`${side}Fingers`]?.find((entry) => entry.finger === 'middle')?.bone;
+    if (finger) aimBone(hand, finger, controller.direction, state.weight, context.actor);
+    context.shownHands?.push(side);
   }
 }
 
@@ -606,6 +618,7 @@ function restHands(rig, actor, hipY, weight) {
 //   local: 自分のアバターか / firstPersonSwing: 1人称で腕を振っているか（腕の向きは別に計算する）
 //   carryPose: 物を持つ姿勢（{ bend, weight, gripWidth, gripHeight, radius, x, y, z }）/ debugGrip: 指の確認用
 //   shownHands: 1人称で表示する手を入れる配列 / hideTrackedHands: 手の追跡を反映しない
+//   vrHands: コントローラーで動かす手（{ left, right }。各 { direction: 指の向き, palm: 手のひらの向き }、体を基準）。持ち物もその手で持つ
 export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, context) {
   const { root, actor, emote = null, crouch = 0, deep = 0, prone = 0, tuck = 0, rig, carryPose = null } = context;
   if (!rig) return;
@@ -778,7 +791,7 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
     }
   } else applyTrackedHandPose(rig, dt, proneAmt, context);
   const throwPhase = THREE.MathUtils.clamp(Number(context.ballThrow) || 0, 0, 1);
-  if ((hold || throwPhase) && rig.rightUpperArm && rig.rightLowerArm && rig.rightHand) {
+  if ((hold || throwPhase) && !context.vrHands?.right && rig.rightUpperArm && rig.rightLowerArm && rig.rightHand) {
     const height = context.height ?? 1.6;
     const aim = clampHeldAim(context.heldAim);
     // 参加者の向きは間隔を空けて届くため、滑らかに近づける

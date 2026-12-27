@@ -1,9 +1,12 @@
 // VR（WebXR）のプラグイン。VR 中はカメラを rig の子にし、rig をプレイヤーの足もとに置く。
 // 左スティックはフィルター input:move に足し、右スティックは30°ずつ look:rotate で回す。
-// ボタンは command レジストリの操作を呼ぶ（既定: 右トリガーで action、右 A で jump、左 X で menu）。
+// ボタンは command レジストリの操作を呼ぶ（既定: 右トリガーで action、右 A で jump、右 B で back、左 X で menu、左 Y で interactNext）。
+// ページの HTML（メニュー・ダイアログ・持ち物欄・案内）は目の前のパネルに出す。右手のレーザーで指し、右トリガーで押す。
+// 円形のメニューは右スティックを倒した向きでも選べる。ダイアログは右スティックでスクロールする。
+// アバターの腕と持ち物は、コントローラーの位置に合わせる。
 // アプリは描画ループを renderer.setAnimationLoop で回し、毎フレーム emit('frame', dt, camera) を呼ぶ。
 // VR 中は isPresenting() が true になるので、アプリはカメラの制御を止める。
-// プレイヤーがいれば、VR の間は1人称にし、目の位置と重なる自分のアバターを隠す。終えると元の視点に戻す
+// プレイヤーがいれば、VR の間は1人称にし、体は頭の向きに合わせ、目の位置と重なる自分のアバターは腕だけを表示する。終えると元の視点に戻す
 //
 // options
 //   renderer・camera・scene: three.js のもの（既定はアプリのもの）
@@ -13,7 +16,11 @@
 //   settings: 設定画面に VR の節を加えるか（既定 true。VR に対応していない環境では加えない）/ order: 節の並び順
 import * as THREE from 'three';
 import { createVr, isVrSupported } from '../../xr/vr.js';
+import { createPageFrames } from '../../xr/page-frames.js';
+import { createPagePanel } from '../../xr/page-panel.js';
+import { createVrHands } from '../../xr/hands.js';
 import { runCommand } from '../../input/controls.js';
+import { registerStandardCommands } from '../../input/standard-commands.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
 import ja_jp from './lang/ja_jp.json' with { type: 'json' };
 
@@ -23,8 +30,13 @@ export const DEFAULT_VR_BINDINGS = {
   rightTrigger: 'action',
   rightPrimary: 'jump',
   leftPrimary: 'menu',
-  rightSecondary: 'back'
+  rightSecondary: 'back',
+  leftSecondary: 'interactNext'
 };
+
+const STICK = 0.6; // スティックを倒したとみなす量
+const SCROLL_SPEED = 900; // px/秒
+const STEER_REPEAT = 0.1; // 円形のメニューを、倒した向きに合わせる間隔（秒）。数値の項目は、この間隔で1段ずつ変わる
 
 export default function vr({
   renderer: ownRenderer,
@@ -41,55 +53,123 @@ export default function vr({
     lang,
     setup(context) {
       const t = context.t ?? ((key) => key);
+      registerStandardCommands(context);
       const renderer = ownRenderer ?? context.render.renderer;
       const camera = ownCamera ?? context.render.camera;
       const scene = ownScene ?? context.render.scene;
       // 視線の向き yaw は +z から測る。カメラは -z を向くため、半回転する
-      const follow = ownFollow ?? (() => ({ position: context.player.group.position, yaw: context.player.view.state.yaw + Math.PI }));
+      const player = ownFollow ? null : context.player;
       const rig = new THREE.Group();
       scene.add(rig);
+      const page = createPagePanel({ rig, camera, renderer });
+      const frames = createPageFrames();
+      const forward = new THREE.Vector3();
+      // 頭を回した分は視線の向きに加え、体と移動の向きを頭に合わせる。rig の向きは、スティックなどで回した分だけ変わる
+      let base = null;
       function place() {
-        const { position, yaw } = follow();
-        rig.position.copy(position);
-        rig.rotation.y = yaw;
+        if (!player) {
+          const { position, yaw } = ownFollow();
+          rig.position.copy(position);
+          rig.rotation.y = yaw;
+        } else {
+          const { view } = player;
+          forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
+          const head = Math.atan2(-forward.x, -forward.z);
+          if (base === null) base = { yaw: view.state.yaw, turn: view.state.yaw + Math.PI, frames: 0 };
+          else base.turn += view.state.yaw - base.yaw;
+          // 頭の向きが届いた最初のフレームで、入る前に見ていた向きを正面にする
+          if (base.frames < 2 && ++base.frames === 2) base.turn = view.state.yaw + Math.PI - head;
+          if (base.frames === 2) {
+            view.setYaw(base.turn + head - Math.PI);
+            view.setPitch(-Math.asin(THREE.MathUtils.clamp(forward.y, -1, 1)));
+          }
+          base.yaw = view.state.yaw;
+          rig.position.copy(player.group.position);
+          rig.rotation.y = base.turn;
+        }
+        rig.updateMatrixWorld();
       }
       let viewBefore = null;
       function change(active) {
         const view = context.player?.view;
+        base = null;
+        document.documentElement.classList.toggle('is-vr', active);
         if (active) {
+          frames.start();
+          page.start();
           place(); // 最初のフレームから、プレイヤーの位置に置く
-          viewBefore = view?.state.mode ?? null;
+          viewBefore = view ? { mode: view.state.mode, pitch: view.state.pitch } : null;
           view?.setMode(1);
-        } else if (viewBefore !== null) {
-          view?.setMode(viewBefore);
+        } else {
+          page.stop();
+          frames.stop();
+          hands.clear();
+          if (viewBefore) {
+            view.setMode(viewBefore.mode);
+            view.setPitch(viewBefore.pitch);
+          }
           viewBefore = null;
+          pressed = {};
         }
         context.hooks.emit('vr:change', { active });
       }
       const api = createVr({ renderer, camera, rig, onChange: change });
       // VR の間は、カメラを VR が動かす（createPlayer はカメラを置かない）
       context.hooks.guard('camera:update', () => !api.isPresenting());
-      // 腕を重ねて描く処理は、画面用のカメラに合わせている
-      context.hooks.guard('view:arms', () => !api.isPresenting());
+      const hands = createVrHands({ vr: api, rig, player });
+      context.hooks.filter('player:pose-context', (value) => (api.isPresenting() ? { ...value, vrHands: hands.pose() } : value));
+      // 操作する物は、右手で指している向きから選ぶ
+      context.hooks.filter('action:direction', (value) => hands.direction() ?? value);
       context.hooks.on('player:render', () => {
         const root = context.player?.avatar.root;
         if (root && api.isPresenting()) root.visible = false;
       }, { active: () => api.isPresenting() });
-      const previous = {};
+      let pressed = {};
       let snapped = false;
+      let repeat = 0;
       let move = { x: 0, y: 0 };
-      context.hooks.on('frame', () => {
-        if (!api.isPresenting()) return;
-        const state = api.controllers();
-        move = state.move;
-        if (Math.abs(state.look.x) > 0.6 && !snapped)
-          context.hooks.emit('look:rotate', { dx: Math.sign(state.look.x) * snapAngle, dy: 0 });
-        snapped = Math.abs(state.look.x) > 0.6;
-        for (const [name, id] of Object.entries(bindings)) {
-          if (state.buttons[name] && !previous[name]) runCommand(context.registry('command'), id);
-          previous[name] = state.buttons[name];
+      const modalOpen = () => context.ui?.modal?.isOpen() ?? false;
+      const menuOpen = () => context.menu?.state.open ?? false;
+      // 円形のメニューを、スティックを倒した向きで選ぶ。数値の項目は左右で変える
+      function steerMenu({ x, y }, dt) {
+        if (Math.hypot(x, y) < STICK) {
+          repeat = 0;
+          return false;
         }
+        repeat -= dt;
+        if (repeat <= 0) {
+          repeat = STEER_REPEAT;
+          context.menu.steer(x, y);
+        }
+        return true;
+      }
+      context.hooks.on('frame', (dt) => {
+        if (!api.isPresenting()) return;
+        frames.run(performance.now());
+        api.holdEyes();
+        const state = api.controllers();
+        const open = modalOpen() || menuOpen();
+        move = open ? { x: 0, y: 0 } : state.move;
+        const turning = Math.abs(state.look.x) > STICK;
+        if (turning && !snapped && !open)
+          context.hooks.emit('look:rotate', { dx: Math.sign(state.look.x) * snapAngle, dy: 0 });
+        snapped = turning;
         place();
+        hands.update();
+        const steer = menuOpen() && steerMenu(state.look, dt);
+        if (open && !steer && Math.abs(state.look.y) > 0.2) page.pointer.scroll(0, state.look.y * SCROLL_SPEED * dt);
+        const usable = page.update(dt, { open, ray: hands.ray(), steer });
+        const down = (name) => state.buttons[name] && !pressed[name];
+        let used = null;
+        if (down('rightTrigger') && (usable || menuOpen())) {
+          // メニューは、レーザーで指していなくても、選んでいる向きの項目を決定する
+          if (usable && !steer) page.pointer.down();
+          else context.menu.confirm();
+          used = 'rightTrigger';
+        } else if (!state.buttons.rightTrigger && page.pointer.pressing()) page.pointer.up();
+        for (const [name, id] of Object.entries(bindings))
+          if (down(name) && name !== used && (!modalOpen() || id === 'back')) runCommand(context.registry('command'), id);
+        pressed = state.buttons;
       }, { active: () => api.isPresenting() });
       context.hooks.filter('input:move', (value) =>
         api.isPresenting() ? { forward: value.forward - move.y, right: value.right + move.x } : value
@@ -126,9 +206,11 @@ export default function vr({
       context.onDispose(() => {
         disposed = true;
         void api.exit();
+        page.dispose();
+        frames.stop();
         scene.remove(rig);
       });
-      return { ...api, rig };
+      return { ...api, rig, page };
     }
   };
 }

@@ -3,6 +3,7 @@
 export const KNOWN_HOOKS = new Set([
   'action:accept',
   'action:approach-failed',
+  'action:direction',
   'action:enabled',
   'action:find',
   'action:select',
