@@ -25,6 +25,7 @@
   "multiplayer.status.needCode": "招待コードを入力",
   "multiplayer.status.loadFailed": "PeerJSの読み込みに失敗",
   "multiplayer.status.protocol": "バージョンが異なります。ページを更新してください。",
+  "multiplayer.status.full": "ルームが満員です",
   "multiplayer.status.idle": "未接続",
   "multiplayer.status.connected": "接続中: {links} 接続",
   "multiplayer.status.error": "接続エラー: {type}",

@@ -627,7 +627,7 @@ host.use(codeLab({ x, z, group, examples, challenges, evaluateChallenge }));
 
 ## multiplayer プラグイン
 
-`multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有を扱い、`context.entities` に置いた物を参加者間で共有する。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・部屋・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していない部屋にいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。`hostCharacter(id, read)` は、ホストが動かす、参加者ではない人物（AIの仲間など）を登録する。`read()` はホストで今の `{ position, heading, pose, action }` を返し、いない間は `null` を返す。状態は参加者と同じ形式と検査で送り、ほかの参加者は戻り値の `received()` で最後に届いた状態を得る。人数・一覧・アバターの共有には含めない。全員が同じ `id` で登録する。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
+`multiplayer` は、ルームの作成と参加、参加者の表示、アバターの共有を扱い、`context.entities` に置いた物を参加者間で共有する。`createPlayer` の後に登録する。アバター・送信する姿勢と動作・座席・部屋・毎フレームの更新は `context.player` と、チャットの表示は `chat` プラグイン（登録済みの場合）と接続する。表示していない部屋にいる参加者は隠す。パネルの参加者の一覧では、参加者ごとに非表示（アバター・名前・吹き出し・足音）とミュート（チャット・効果音・足音）を切り替えられる。部屋にいる間だけ保持する。参加者に近づくと、登録先 `interactable` の操作でパネルのその参加者の行を開く。`hostCharacter(id, read)` は、ホストが動かす、参加者ではない人物（AIの仲間など）を登録する。`read()` はホストで今の `{ position, heading, pose, action }` を返し、いない間は `null` を返す。状態は参加者と同じ形式と検査で送り、ほかの参加者は戻り値の `received()` で最後に届いた状態を得る。人数・一覧・アバターの共有には含めない。全員が同じ `id` で登録する。1つのルームの上限は自分を含めて8人とし、オプション `maxRemotes`（自分を除く人数、既定は7）で変更する。Hostの指定が有効になるため、全員に同じ値を指定する。満員のルームには参加できず、その旨を表示する。オプションは `createMultiplayer`（`src/plugins/multiplayer/multiplayer.js` の先頭に一覧がある）と同じとし、指定した項目は既定の動作を置き換える。
 
 ```js
 host.use(multiplayer({ idPrefix: 'my-room-' }));

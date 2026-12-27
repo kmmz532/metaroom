@@ -25,6 +25,7 @@
   "multiplayer.status.needCode": "Enter an invite code",
   "multiplayer.status.loadFailed": "Failed to load PeerJS",
   "multiplayer.status.protocol": "The version differs. Please reload the page.",
+  "multiplayer.status.full": "The room is full",
   "multiplayer.status.idle": "Not connected",
   "multiplayer.status.connected": "Connected: {links} link(s)",
   "multiplayer.status.error": "Connection error: {type}",

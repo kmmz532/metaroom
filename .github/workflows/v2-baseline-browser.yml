@@ -10,6 +10,7 @@ on:
       - 'scripts/verify-world-snapshot-browser.mjs'
       - 'scripts/verify-baseline-play-browser.mjs'
       - 'scripts/verify-script-tag-browser.mjs'
+      - 'scripts/check-group-share.mjs'
       - 'examples/script-tag/**'
       - 'src/bundle*.js'
       - 'src/plugin-url.js'
@@ -37,6 +38,7 @@ on:
       - 'scripts/verify-world-snapshot-browser.mjs'
       - 'scripts/verify-baseline-play-browser.mjs'
       - 'scripts/verify-script-tag-browser.mjs'
+      - 'scripts/check-group-share.mjs'
       - 'examples/script-tag/**'
       - 'src/bundle*.js'
       - 'src/plugin-url.js'
@@ -89,3 +91,7 @@ jobs:
           export METAROOM_PLAYWRIGHT_MODULE="$RUNNER_TEMP/metaroom-browser/node_modules/playwright/index.mjs"
           npm run bundle:build
           node scripts/verify-script-tag-browser.mjs
+      - name: Verify sharing among eight people
+        env:
+          CHROME_FLAGS: --use-angle=swiftshader --enable-unsafe-swiftshader
+        run: npm run share:check -- 8

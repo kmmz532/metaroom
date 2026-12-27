@@ -40,13 +40,15 @@
 - [x] V2-10 制作者向けの配布
 - [ ] V2-11 MVPの総合判定（ほかの完了後）
 - [ ] V2-12 描画とXR（残り: 手元）
-- [ ] V2-13 共有する物の標準（残り: 手元）
+- [x] V2-13 共有する物の標準
 
 ### 次に進める作業
 
 手元で進められるものを、優先する順に示す。
 
-1. V2-13 5人以上の検証（同一PCの複数画面）
+1. 隕石ゲームとペグ落としの `context.entities` への移行（[範囲](state-migration.md)）
+2. V2-12 Occlusion Cullingと部分更新の評価
+3. V2-11 MVPの総合判定
 
 実機で確認する場合は [手順](../device-check.md) に従う。
 
@@ -145,7 +147,7 @@ A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)。
 - [x] VRの中でのメニュー・ダイアログ・持ち物・表示面の操作と、模擬の機器による検査（`npm run sample:vr`）
 - [ ] **手元** Occlusion Cullingと部分更新の評価
 
-### V2-13 共有する物の標準（優先）
+### V2-13 共有する物の標準（完了）
 
 契約は[状態同期](replication-and-presentation.md#11-原則-マルチを意識せずに作れる)。Hostを信頼できない用途は対象外とする（[適用範囲](../world-runtime.md#参加者との共有)）。
 
@@ -154,7 +156,8 @@ A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)。
 - [x] 同一PCのChrome 4画面の実P2Pによる、同時操作・途中参加・退出の確認
 - [x] 通信量の計測（動く物1個と持つ物1個で、Hostの送信が約27 KB/s）
 - [x] Hostの異常終了の検出（約10秒）と、Hostの画面が9秒停止しても切断しないことの確認
-- [ ] **手元** 5人以上の検証
+- [x] 同一PCのChrome 5・8・12画面の実P2Pによる検証（[baseline.md](baseline.md#5人以上での共有)、CIでは8画面）
+- [x] 満員のルームへの参加を、理由を表示して断る
 
 ### MVPの後の計画
 
