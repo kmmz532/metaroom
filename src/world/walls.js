@@ -40,14 +40,24 @@ export function wallGeometry(length, height, thickness, spans) {
   return geometry.translate(-length / 2, 0, -thickness / 2);
 }
 
-// 通れない範囲。窓の下も塞ぎ、床まで開いた出入口だけを空ける。[中央からの位置, 幅]
-export function solidSpans(length, spans) {
+// 床から離れた開口部のうち、人が通れる大きさ。これより小さいものは窓とみなす
+const PASSAGE = { width: 0.6, height: 1.8 };
+
+// 通れない範囲 { at: 中央からの位置, width, height, top }。窓は全高を塞ぐ。
+// 階段の上などにある出入口は、下の壁だけを残し、その上面（top）に乗れるようにする
+export function solidParts(length, height, spans) {
   const solid = [];
+  const add = (left, right, high, top) => {
+    if (right - left > 0.001) solid.push({ at: (left + right) / 2 - length / 2, width: right - left, height: high, top });
+  };
   let from = 0;
-  for (const { left, right } of [...spans.filter(({ bottom }) => bottom === 0), { left: length, right: length }]) {
-    if (left - from > 0.001) solid.push([(from + left) / 2 - length / 2, left - from]);
+  for (const { left, right, bottom, top } of spans) {
+    if (bottom > 0 && (right - left < PASSAGE.width || top - bottom < PASSAGE.height - 1e-6)) continue;
+    add(from, left, height, false);
+    if (bottom > 0) add(left, right, bottom, true);
     from = right;
   }
+  add(from, length, height, false);
   return solid;
 }
 

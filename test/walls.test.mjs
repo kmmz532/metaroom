@@ -31,6 +31,14 @@ test('壁の出入口は通れ、窓は見えるが通れない', () => {
   assert.deepEqual([open(-1.5, 1), open(-1.5, 2.3), open(1.5, 1.5), open(1.5, 0.5), open(0, 1)], [true, false, true, false, false]);
 });
 
+test('床から離れた開口部は、人が通れる大きさなら下の壁の上面に乗って通れる', () => {
+  const { objects, blocked, hooks } = setup();
+  objects.addWall({ from: [-3, 0], to: [3, 0], height: 6, openings: [{ width: 2, height: 2.2, bottom: 3.6 }] });
+  assert.deepEqual([blocked(0, 0), blocked(-2, 0), blocked(2, 0)], [false, true, true]);
+  const sill = hooks.applyFilters('player:colliders', []).find((c) => c.topY !== undefined);
+  assert.deepEqual([sill.minX, sill.maxX, sill.topY].map((v) => +v.toFixed(6)), [-1, 1, 3.6]);
+});
+
 test('壁は向きを問わず from から to へ立ち、消すと当たり判定も外れる', () => {
   const { objects, blocked, scene } = setup();
   const wall = objects.addWall({ from: [2, -3], to: [2, 3], openings: [{ at: 2, width: 1 }] });

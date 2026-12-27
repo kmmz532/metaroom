@@ -1238,7 +1238,7 @@ class FanView extends ObjectView {
 
 ### 扉と番号盤
 
-よく使用する物は、規則と見た目を用意している。script版では `Metaroom.Door`、npm版では `metaroom/plugins/objects/door.js`・`metaroom/plugins/objects/keypad.js` から使用する。
+よく使用する物は、規則と見た目を用意している。script版では `Metaroom.Door`・`Metaroom.DoorView`・`Metaroom.Keypad`・`Metaroom.KeypadView` を使用する。npm版では `metaroom/plugins/objects/door.js`・`metaroom/plugins/objects/keypad.js` から読み込む。
 
 ```js
 const pad = new Keypad({ code: '2348' });

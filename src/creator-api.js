@@ -66,11 +66,20 @@ import { findFloating } from './world/floating-check.js';
 import { findOverlaps } from './world/overlap-check.js';
 import { findBlockedDoors, findSunken } from './world/standing-check.js';
 import { drawPaper } from './world/paper.js';
-import { openingsOf, roomLayout, SIDES, solidSpans, wallGeometry } from './world/walls.js';
+import { openingsOf, roomLayout, SIDES, solidParts, wallGeometry } from './world/walls.js';
 import { attachToFloor, attachToWall, measureSeat } from './world/shape-probe.js';
 import { StaticObject, WorldObject } from './world/world-object.js';
 
 export { StaticObject };
+
+// 裏から見た文字が鏡文字にならないよう、裏面では絵の左右を入れ替える
+function readableFromBehind(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
+      THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, gl_FrontFacing ? vMapUv : vec2( 1.0 - vMapUv.x, vMapUv.y ) )'));
+  };
+  return material;
+}
 
 const SEAT_WIDTH = 0.55; // 並んで座るときの1人分の幅（m）
 
@@ -205,6 +214,7 @@ function buildText(text, options = {}) {
   const material = options.paper
     ? new THREE.MeshStandardMaterial({ map: texture, roughness: 0.95, side })
     : new THREE.MeshBasicMaterial({ map: texture, transparent: true, side });
+  if (side === THREE.DoubleSide) readableFromBehind(material);
   const geometry = new THREE.PlaneGeometry(width, height);
   if (options.flat) geometry.rotateX(-Math.PI / 2).translate(0, 0.004, 0); // 置いた面から少し離す
   const mesh = new THREE.Mesh(geometry, material);
@@ -683,11 +693,11 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
     wall.position.set((from[0] + to[0]) / 2, y, (from[1] + to[1]) / 2);
     wall.rotation.y = -Math.atan2(dz, dx);
     parent.add(wall);
-    const colliders = solidSpans(length, spans).map(([at, width]) => {
-      const solid = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness));
-      solid.position.set(at, height / 2, 0);
+    const colliders = solidParts(length, height, spans).map(({ at, width, height: high, top }) => {
+      const solid = new THREE.Mesh(new THREE.BoxGeometry(width, high, thickness));
+      solid.position.set(at, high / 2, 0);
       wall.add(solid);
-      const collider = env.registerCollider(solid, { top: false });
+      const collider = env.registerCollider(solid, { top });
       wall.remove(solid);
       solid.geometry.dispose();
       solid.material.dispose();
