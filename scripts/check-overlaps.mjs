@@ -1,7 +1,9 @@
 // サンプルの各部屋で、ちらつきの原因になる面の重なり、物に遮られた看板、宙に浮いた物を探す。
 //   npm run sample:build
 //   npm run sample:overlaps -- [ビルド先] [部屋...]
-//   npm run sample:overlaps -- --sources [部屋...]   ビルドせずに調べ、重なった物を作った行も出す
+//     看板と、宙に浮いた物
+//   npm run sample:overlaps -- --sources [部屋...]
+//     面の重なり。ビルドせずに調べ、重なった物を作った行も出す
 // 意図した重なりは sample/overlap-ignore.json に { room, at: [x, y, z], radius?, reason } を書いて除外する。
 // at は報告された位置（部屋を置いた後のワールド座標）、radius は既定で 0.3 m。
 // 同じ理由のものが並ぶ場所は、at の代わりに min・max で範囲を指定する。kind（'face'・'sign'）で種類を限定できる。該当のない行は「不要な除外」として報告する。
@@ -50,7 +52,9 @@ await withSample({ outDir, server: traced ? await openSources() : undefined, que
   for (const room of rooms) {
     await enter(room);
     await wait(1500);
-    const { issues, ignored, unused } = await evaluate(() => metaroomSample.host.plugins.get('debug').placement.overlaps());
+    const { issues: found, ignored, unused } = await evaluate(() => metaroomSample.host.plugins.get('debug').placement.overlaps());
+    // まとめた形では、密着して隠れた面を見分けられない。面の重なりは元の形で、看板と宙に浮いた物は公開する形で調べる
+    const issues = found.filter(({ kind }) => (kind === 'face') === traced);
     total += issues.length;
     console.log(`${room}: ${issues.length}件（除外 ${ignored}件）`);
     for (const { kind, at, size, what } of issues)

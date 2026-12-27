@@ -2,7 +2,7 @@
 
 約40分で、自分の部屋を1つ作る。椅子に座り、明かりを切り替え、壁の照明の色を選び、扉を開けて奥の部屋へ進める。明かり・照明・扉は、招待した人にも同じ状態で表示される。
 
-必要なものは、パソコン、Chrome、文字を編集するアプリ（メモ帳でもよい）だけである。インストールは不要である。完成した形は [examples/first-room](../examples/first-room/README.md) にある。
+必要なものは、パソコン、Chrome、文字を編集するアプリ（メモ帳でもよい）だけである。インストールは不要である。作りたい物が決まっている場合は、[作りたい物から探す](#作りたい物から探す)を先に見る。完成した形は [examples/first-room](../examples/first-room/README.md) にある。
 
 | 手順 | 内容 | 目安 |
 |---|---|---|
@@ -44,7 +44,7 @@
 
 ```js
 function pluginRoom() {
-  const { THREE, EntityObject, ObjectView, surfaceMesh } = Metaroom;
+  const { THREE, EntityObject, ObjectView, surfaceMesh, Door, DoorView } = Metaroom;
 
   // 物の種類
 
@@ -66,20 +66,15 @@ function pluginRoom() {
 
 ## 2. 壁・椅子・看板を置く
 
-位置は `[横, 高さ, 奥行き]` で、単位はmとする。最初に立つ場所が `[0, 0, 0]`、正面の奥が奥行きのマイナス側である。位置は物の中心を表すため、高さ2.6 mの壁は、高さ1.3の位置に置くと床に接する。
+位置は `[横, 高さ, 奥行き]` で、単位はmとする。最初に立つ場所が `[0, 0, 0]`、正面の奥が奥行きのマイナス側である。箱の位置は中心を表すため、高さ0.7 mのテーブルは、高さ0.35の位置に置くと床に接する。
 
 `room.js` の `// 置く物` の下に追加する。
 
 ```js
-      // 壁
-      const wall = { surface: 'wall' };
-      objects.addBox({ ...wall, size: [8, 2.6, 0.2], position: [0, 1.3, 6] });
-      objects.addBox({ ...wall, size: [8, 2.6, 0.2], position: [0, 1.3, -6] });
-      objects.addBox({ ...wall, size: [0.2, 2.6, 12], position: [-4, 1.3, 0] });
-      objects.addBox({ ...wall, size: [0.2, 2.6, 12], position: [4, 1.3, 0] });
-      // 奥の部屋との仕切り。中央の1.6 mを空ける
-      objects.addBox({ ...wall, size: [3.2, 2.6, 0.2], position: [-2.4, 1.3, -3] });
-      objects.addBox({ ...wall, size: [3.2, 2.6, 0.2], position: [2.4, 1.3, -3] });
+      // 壁と天井
+      objects.addRoom({ size: [8, 12], floor: false });
+      // 奥の部屋との仕切り。中央に幅1.6 mの出入口を空ける
+      objects.addWall({ from: [-4, -3], to: [4, -3], openings: [{ width: 1.6, height: 2.1 }] });
 
       // 椅子とテーブル
       objects.addBox({ size: [0.5, 0.45, 0.5], position: [-2, 0.225, -1], surface: 'wood', color: 0x6b4423, seat: true });
@@ -92,6 +87,8 @@ function pluginRoom() {
 保存してページを再読み込みする。壁は通り抜けられない。椅子に近づいて `X` キーを押すと座り、もう一度押すと立つ。
 
 `surface` は質感の名前である。`'tile'`・`'concrete'`・`'brick'`・`'metal'` などに変えて試す（[質感の一覧](plugin-api.md#質感)）。色も変える場合は `color` を併せて指定する。
+
+物が見えない場合や、面がちらつく場合は、「Console」に `app.objects.inspect()` と入力する。重なった面、遮られた看板、宙に浮いた物の位置が表示される。
 
 ## 3. 明かりを操作できるようにする
 
@@ -186,37 +183,19 @@ function pluginRoom() {
 
 ## 5. 扉を作る
 
-閉じている間だけ通れない扉を、仕切りの中央に置く。`collider` は当たり判定で、開閉の状態から決める。
-
-`WallLightView` の下に追加する。
-
-```js
-  class Door extends EntityObject {
-    static state = { open: false };
-    static actions = { toggle: { label: '開閉する' } };
-    static collider = (door) => (door.state.open ? 'none' : { mode: 'hard', size: [1.6, 0.2], height: 2.6, top: false });
-    toggle() { this.state.open = !this.state.open; }
-  }
-  class DoorView extends ObjectView {
-    constructor(door) {
-      super(door);
-      this.panel = surfaceMesh(new THREE.BoxGeometry(1.6, 2.6, 0.1), 'wood');
-      this.panel.position.y = 1.3;
-      this.add(this.panel);
-    }
-    update() { this.panel.position.x = this.object.state.open ? 1.6 : 0; }
-  }
-```
+よく使用する物は、規則と見た目が用意されている。扉は `Door` と `DoorView` で、仕切りの出入口に置く。
 
 `setup` の最後に追加する。
 
 ```js
       // 扉
-      const door = new Door();
-      entities.place('door', door, { position: [0, 0, -3], view: new DoorView(door), label: '扉' });
+      const door = new Door({ width: 1.6 });
+      entities.place('door', door, { position: [0, 0, -3], view: new DoorView(door, { style: 'double', window: true }), label: '扉' });
 ```
 
-再読み込みして、扉の前まで歩く。閉じている間は止まり、`E` キーで開けると奥へ進める。
+再読み込みして、扉の前まで歩く。閉じている間は止まり、`E` キーで開けると奥へ進める。`style` は `'swing'`（開き戸）・`'slide'`（引き戸）・`'double'`（両開き）から選ぶ。
+
+番号盤や鍵で開く扉も、同じ部品で作る（[扉と番号盤](plugin-api.md#扉と番号盤)）。
 
 ## 6. ほかの人を招待する
 
@@ -228,7 +207,7 @@ function pluginRoom() {
 
 離れた人と使用するには、2つのファイルをWebサイトとして公開する。[GitHub Pages](https://docs.github.com/ja/pages/quickstart) などの、ファイルを置くだけのサービスで動作する。
 
-## 次に試すこと
+## 作りたい物から探す
 
 操作と表示は、できるだけ部屋の中の物で作る。画面に重ねるダイアログは、設定や名前の入力など、部屋の中の物では表せない場合に使用する。
 
@@ -236,6 +215,9 @@ function pluginRoom() {
 |---|---|
 | ボタン・スイッチ・レバーの付いた物 | [見た目の部品を押す](plugin-api.md#見た目の部品を押す) |
 | 文字・動画・ボタンを並べた画面 | [スクリーン](script-tag.md#スクリーンホログラム) |
+| 部屋・壁・出入口・窓 | [部屋と壁](script-tag.md#部屋と壁) |
+| 扉・番号盤・鍵で開く仕掛け | [扉と番号盤](plugin-api.md#扉と番号盤) |
+| メモ・手紙、手に取って見る物 | [手に取って見る・文章を読ませる](script-tag.md#手に取って見る文章を読ませる) |
 | 看板・ポスター・説明文 | `objects.addText`（上の手順2） |
 | 壁に掛ける物・台に置く物、置き間違いの確認 | [位置を合わせる](script-tag.md#位置を合わせる置き間違いを調べる) |
 | 配布されているモデル・画像・音声 | [モデルと画像を置く](script-tag.md#モデルと画像を置く) |

@@ -82,6 +82,10 @@ export const API_STABILITY = Object.freeze({
   // スクリーン／ホログラム（script版の追加分。APIはまだ育てている）
   createScreen: 'experimental',
   portalPlugin: 'experimental',
+  Door: 'experimental',
+  DoorView: 'experimental',
+  Keypad: 'experimental',
+  KeypadView: 'experimental',
   Holdable: 'experimental',
   Rolling: 'experimental',
   createHologram: 'experimental',

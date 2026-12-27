@@ -479,6 +479,26 @@ app.objects.remove(npc);
   `type: 'directional'`（平行光）・`'ambient'`（全体光）も可。`dispose()` で消せる
 - 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
 
+### 部屋と壁
+
+```js
+app.objects.addRoom({
+  size: [6, 8], height: 2.8, floor: 'tile',      // 内側の [幅, 奥行き]
+  openings: {
+    north: [{ at: 1, width: 1.2 }],              // 出入口
+    east: [{ width: 2, height: 1, bottom: 1 }]   // 窓
+  }
+});
+app.objects.addRoom({ size: [6, 4], position: [0, 0, -6.2], open: ['south'], floor: 'concrete' }); // 隣の部屋
+app.objects.addWall({ from: [-3, 1], to: [3, 1], openings: [{ width: 1 }] });                      // 仕切り
+```
+
+- 向きは、`north` が -Z（最初の正面）、`south` が +Z、`east` が +X、`west` が -X とする
+- 開口部の `at` は壁の中央からの距離（m。東か南が正。`addWall` では `from` から `to` の向きが正）、`bottom` は床からの高さとする。`height` の既定は2.1 m。`bottom` が0の開口部は通れ、窓は通れない
+- 壁は内側の広さの外に厚み（`thickness`、既定0.2 m）を持つ。隣り合う部屋は、片方の壁を `open` で省き、その壁の厚みだけ離して置く
+- `wall`・`floor`・`ceiling` は質感の名前か `{ surface, color }` とする。`floor` と `ceiling` は `false` で省く。屋外に続く場所は `ceiling: false` とし、`daylight` プラグインで空を出す
+- 戻り値の `dispose()` で消せる
+
 ### 手に取って見る・文章を読ませる
 
 `interact` に `examine: true` を指定すると、操作した物が目の前へ持ち上がる。もう一度操作するか、離れると元の場所へ戻る。紙・鍵・写真・モデルなど、物の種類を問わない。

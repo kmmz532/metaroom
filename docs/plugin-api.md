@@ -149,7 +149,7 @@ const { id, api } = await app.loadPlugin('https://example.com/other.js', { /* op
 | `menu.add(group, item)`・`menu.toggle()`・`menu.open()`・`menu.close()`・`menu.state` | アクションメニューに項目を追加する。最上位は `root`。項目の `menu` に別のグループ名を指定すると、そのグループの項目を子の階層に並べる。`order`（既定 50）の順に並ぶ。関数を登録すると、開くたびに呼んで項目を得る。`range: { min, max, step?, value(), onChange(value), format?(value) }` を指定すると、選択後に円周のドラッグで数値を調整できる。`value()` は現在値を返し、`onChange` は範囲内に丸めて刻みに揃えた値を受け取る。矢印キー・Home・Endでも操作できる |
 | `entities` | 参加者全員で共有する物を置く。「[共有する物](#共有する物)」を参照 |
 | `settings.addSection(section)` | 設定画面に節を追加する。`order`（既定 50）の順に並ぶ。既存の節を消す・書き換えるのはフック `settings:sections`（節の配列の書き換え）で行う |
-| `objects` | 物を置くAPI群をまとめた名前空間（推奨の入口）。`objects.add`・`remove`・`addBox`・`addSphere`・`addCylinder`・`addFloor`・`addText`・`addLight`・`addCollider`・`addInteractable`・`addSeat` を持つ。既定で当たり判定付き、戻り値はメッシュ（明かりは光源）で `dispose()` で消せる。`interact: { verb, run }` で近くの操作、`seat: true` で座席も宣言できる。クラス形はコンストラクタに `app` / `context` を渡さず作り、`objects.add(...)` で部屋に入れる（例: `context.objects.add(new BoxObject({ position: [0, 0.5, -3] }))`。作っただけでは表示・当たり判定・座席・操作は無く、`objects.remove(...)` で外してまた追加でき、`dispose()` で破棄する。npm版は `import { BoxObject } from 'metaroom'`、script版は `Metaroom.BoxObject`）。継承して自分で設計した物も作れる（例: `class MyBench extends BoxObject { constructor() { super({ seat: true }); } }` を作って `context.objects.add(new MyBench())`。座席・操作・`dispose()` は継承したまま使える）。形は `BoxObject`・`SphereObject`・`CylinderObject`・`FloorObject`、看板は `TextObject`、明かりは `LightObject`、付属は `Collider`・`Interactable`・`Seat`。直下の関数形（下の行）もそのまま使え、移行の強制はない。書き方は [script-tag.md](script-tag.md) の「物を置く・音を鳴らす」 |
+| `objects` | 物を置くAPI群をまとめた名前空間（推奨の入口）。`objects.add`・`remove`・`addBox`・`addSphere`・`addCylinder`・`addFloor`・`addText`・`addLight`・`addWall`・`addRoom`・`addCollider`・`addInteractable`・`addSeat` を持つ。既定で当たり判定付き、戻り値はメッシュ（明かりは光源）で `dispose()` で消せる。`interact: { verb, run }` で近くの操作、`seat: true` で座席も宣言できる。クラス形はコンストラクタに `app` / `context` を渡さず作り、`objects.add(...)` で部屋に入れる（例: `context.objects.add(new BoxObject({ position: [0, 0.5, -3] }))`。作っただけでは表示・当たり判定・座席・操作は無く、`objects.remove(...)` で外してまた追加でき、`dispose()` で破棄する。npm版は `import { BoxObject } from 'metaroom'`、script版は `Metaroom.BoxObject`）。継承して自分で設計した物も作れる（例: `class MyBench extends BoxObject { constructor() { super({ seat: true }); } }` を作って `context.objects.add(new MyBench())`。座席・操作・`dispose()` は継承したまま使える）。形は `BoxObject`・`SphereObject`・`CylinderObject`・`FloorObject`、看板は `TextObject`、明かりは `LightObject`、付属は `Collider`・`Interactable`・`Seat`。直下の関数形（下の行）もそのまま使え、移行の強制はない。書き方は [script-tag.md](script-tag.md) の「物を置く・音を鳴らす」 |
 | `addBox`・`addSphere`・`addCylinder`・`addFloor`・`addText`・`addLight` | 物を置く直下の関数形。`objects.addBox` 等と同じ関数で、どちらで書いても同じ |
 | `addInteractable` | 自分で作った物に近くの操作を付ける直下の関数形（`objects.addInteractable` と同じ。戻り値の `remove()` で外せる）。クラス形は `new Interactable(mesh, { verb, run })` を作って `objects.add(...)` |
 | `addSeat(mesh, { yaw, height, offset })` | 自分で作った物に座席を付ける直下の関数形（`objects.addSeat` と同じ。上面・中心から座面を決める。戻り値の `remove()` で外せる）。クラス形は `new Seat(mesh)` を作って `objects.add(...)` |
@@ -1147,7 +1147,7 @@ context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(
 - 規則の中では `Math.random()` と現在時刻を使用せず、`this.world.random()` と `this.world.time`（秒）を使用する。Three.jsとDOMにも依存しない。規則の中で例外が発生すると、変更は取り消される。
 - `state`・`position`・`parent` など、本体が使う名前は、操作・メソッド・欄の名前に使用できない。置く時点でエラーになる。
 - 継承した `state` と `actions` は親の分と合わさる。複数の種類の物に付ける動作は[部品](#部品を付ける)にする。
-- 音などの一時的な表示は、状態に回数を持たせ、`update()` で変化を検出して出す。
+- 音などの一時的な表示は、状態に回数を持たせ、`update()` で変化を検出して出す。音は `this.playSound('audio/success')` で鳴らす。
 - ほかの物は `this.world` から取得する。使用できるのは `time`・`random()`・`secretRandom()`・`players`・`player(id)`・`object(id)`・`objects`・`components(部品)`・`spawn()`・`remove()`・`clone()` とする。`this.world.object(id)` は指定した物、`this.world.objects` は全部の物の配列、`this.world.components(Holdable)` は指定した[部品](#部品を付ける)の配列を返す。例：鉢の数は `this.world.objects.filter((object) => object instanceof Pot).length`。
 
 | 名前 | 内容 |
@@ -1205,6 +1205,34 @@ class KeypadView extends ObjectView {
 - 閉じた蓋など、同じ物の別の部分や、当たり判定のある壁が手前にある部品は押せない。
 - `accepts` のある操作は値が必要なため、近くの操作としては案内されない。`button` か `perform` で値を渡す。
 - 押し込む・倒れるなどの動きは、`update()` で状態から決める。
+
+### 扉と番号盤
+
+よく使用する物は、規則と見た目を用意している。script版では `Metaroom.Door`、npm版では `metaroom/plugins/objects/door.js`・`metaroom/plugins/objects/keypad.js` から使用する。
+
+```js
+const pad = new Keypad({ code: '2348' });
+entities.place('pad', pad, { position: [1.1, 1.35, -2.9], view: new KeypadView(pad), label: '番号盤' });
+
+const door = new Door({
+  width: 1.2,
+  locked: (world) => (world.object('pad').state.accepted ? null : '番号を入れてください')
+});
+entities.place('door', door, { position: [0, 0, -3], view: new DoorView(door, { style: 'slide', surface: 'metal' }), label: '扉' });
+```
+
+| 物 | 指定 | 状態 |
+|---|---|---|
+| `Door` | `width`・`height`（開口部の大きさ）、`thickness`、`locked` | `open` |
+| `DoorView` | `style`（`'swing'`・`'slide'`・`'double'`）、`surface`・`color`（板）、`frame`・`frameColor`（枠）、`window`（ガラス窓）、`wall`（壁の厚み。既定0.2 m）、`sound` | — |
+| `Keypad` | `code`（正しい順番）、`keys`（キーの並び。既定は0〜9と消す）、`locked` | `input`・`accepted`・`mistakes` |
+| `KeypadView` | `color`・`surface`（盤）、`keyColor`・`ink`（キー）、`hidden`（入力を隠す） | — |
+
+- `locked` は、操作できない間に理由の文か `true` を返す関数とする。鍵・電源・ほかの仕掛けなど、`world.object(id)` で読める状態を条件にできる。
+- `Door` の位置は開口部の床の中央、`KeypadView` の原点は盤の背面とする。番号盤は壁の表面の位置に置く。
+- `keys` には、`[['春', '夏'], ['秋', '冬'], ['clear']]` のように文字や記号も並べられる。`code` は `['夏', '春']` のように配列でも指定できる。
+- 動作を変える場合は継承する。見た目だけを変える場合は、`Door` に独自の `ObjectView` を組み合わせる。
+- 音は `ObjectView` の `playSound(名前)` で鳴らす。独自の見た目でも、`update()` で状態の変化を見つけたときに使用できる。
 
 ### 状態で変わる当たり判定
 

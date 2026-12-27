@@ -45,13 +45,13 @@ const WALL = { thickness: 0.6, height: 1.5, width: 0.5 };
 const CEILING_AREA = 2;
 const RESCAN_MS = 2000; // 後から置かれた壁を探し直す間隔
 
-// root の中の、箱と平面でできた薄い物。向きが軸に沿わない物は、外接する箱が厚くなるため含まれない
+// root の中の、箱と平面でできた薄い物と、大きさを userData.panel に書いた物（addWall の壁）。向きが軸に沿わない物は、外接する箱が厚くなるため含まれない
 function findPanels(root) {
   const found = [];
   (function walk(object) {
     if (!object.visible) return;
-    if (object.isMesh && !object.isInstancedMesh && ['BoxGeometry', 'PlaneGeometry'].includes(object.geometry?.type)) {
-      const { width, height, depth = 0 } = object.geometry.parameters;
+    if (object.isMesh && !object.isInstancedMesh && (object.userData.panel || ['BoxGeometry', 'PlaneGeometry'].includes(object.geometry?.type))) {
+      const { width, height, depth = 0 } = object.userData.panel ?? object.geometry.parameters;
       const sides = [width, height, depth].sort((a, b) => a - b);
       if (sides[0] <= WALL.thickness && sides[1] >= WALL.width && sides[2] >= WALL.height) found.push(object);
     }

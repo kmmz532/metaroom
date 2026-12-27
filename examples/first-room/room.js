@@ -1,5 +1,5 @@
 function pluginRoom() {
-  const { THREE, EntityObject, ObjectView, surfaceMesh } = Metaroom;
+  const { THREE, EntityObject, ObjectView, surfaceMesh, Door, DoorView } = Metaroom;
 
   // 物の種類
   class Lamp extends EntityObject {
@@ -48,21 +48,6 @@ function pluginRoom() {
       this.light.color.set(color);
     }
   }
-  class Door extends EntityObject {
-    static state = { open: false };
-    static actions = { toggle: { label: '開閉する' } };
-    static collider = (door) => (door.state.open ? 'none' : { mode: 'hard', size: [1.6, 0.2], height: 2.6, top: false });
-    toggle() { this.state.open = !this.state.open; }
-  }
-  class DoorView extends ObjectView {
-    constructor(door) {
-      super(door);
-      this.panel = surfaceMesh(new THREE.BoxGeometry(1.6, 2.6, 0.1), 'wood');
-      this.panel.position.y = 1.3;
-      this.add(this.panel);
-    }
-    update() { this.panel.position.x = this.object.state.open ? 1.6 : 0; }
-  }
 
   return {
     id: 'first-room',
@@ -71,15 +56,10 @@ function pluginRoom() {
       objects.addFloor({ size: [8, 12], surface: 'wood' });
 
       // 置く物
-      // 壁
-      const wall = { surface: 'wall' };
-      objects.addBox({ ...wall, size: [8, 2.6, 0.2], position: [0, 1.3, 6] });
-      objects.addBox({ ...wall, size: [8, 2.6, 0.2], position: [0, 1.3, -6] });
-      objects.addBox({ ...wall, size: [0.2, 2.6, 12], position: [-4, 1.3, 0] });
-      objects.addBox({ ...wall, size: [0.2, 2.6, 12], position: [4, 1.3, 0] });
-      // 奥の部屋との仕切り。中央の1.6 mを空ける
-      objects.addBox({ ...wall, size: [3.2, 2.6, 0.2], position: [-2.4, 1.3, -3] });
-      objects.addBox({ ...wall, size: [3.2, 2.6, 0.2], position: [2.4, 1.3, -3] });
+      // 壁と天井
+      objects.addRoom({ size: [8, 12], floor: false });
+      // 奥の部屋との仕切り。中央に幅1.6 mの出入口を空ける
+      objects.addWall({ from: [-4, -3], to: [4, -3], openings: [{ width: 1.6, height: 2.1 }] });
 
       // 椅子とテーブル
       objects.addBox({ size: [0.5, 0.45, 0.5], position: [-2, 0.225, -1], surface: 'wood', color: 0x6b4423, seat: true });
@@ -97,8 +77,8 @@ function pluginRoom() {
       entities.place('wall-light', wallLight, { position: [2.4, 1.4, -2.87], view: new WallLightView(wallLight), label: '照明の色' });
 
       // 扉
-      const door = new Door();
-      entities.place('door', door, { position: [0, 0, -3], view: new DoorView(door), label: '扉' });
+      const door = new Door({ width: 1.6 });
+      entities.place('door', door, { position: [0, 0, -3], view: new DoorView(door, { style: 'double', window: true }), label: '扉' });
     }
   };
 }

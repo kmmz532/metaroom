@@ -33,6 +33,8 @@
 //   app.objects.addSphere({ radius: 0.5, position: [2, 0.5, -3] });
 //   app.objects.addCylinder({ radius: 0.4, height: 1.2, position: [-2, 0.6, -3] });
 //   app.objects.addFloor({ size: [10, 10], color: 0x334155 });
+//   app.objects.addRoom({ size: [6, 8], openings: { north: [{ width: 1.2 }] } }); // 床・壁・天井。出入口付き
+//   app.objects.addWall({ from: [-3, -4], to: [3, -4], openings: [{ at: 1, width: 1, height: 1, bottom: 0.9 }] }); // 窓付きの壁
 //   app.objects.addText('ようこそ', { position: [0, 2, -3] }); // setText() で書き換え
 //   app.objects.addText('案内', { position: [0, 2, -5], wall: true }); // 近くの壁の表面に付ける
 //   app.objects.addText('始発は 5:12。', { title: '係員のメモ', paper: true, flat: true, position: [0, 0.75, -2], interact: { verb: '読む', examine: true } }); // 手に取って読む紙
@@ -61,6 +63,7 @@ import { fitModel, loadModel } from './world/model.js';
 import { findFloating } from './world/floating-check.js';
 import { findOverlaps } from './world/overlap-check.js';
 import { drawPaper } from './world/paper.js';
+import { openingsOf, roomLayout, SIDES, solidSpans, wallGeometry } from './world/walls.js';
 import { attachToFloor, attachToWall, measureSeat } from './world/shape-probe.js';
 import { StaticObject, WorldObject } from './world/world-object.js';
 
@@ -692,6 +695,82 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
     return group;
   }
 
+  // 壁。from から to（[x, z]）まで立てる。openings は出入口と窓で、at は壁の中央からの距離（from から to の向きが正）
+  const WALL_KEYS = new Set(['from', 'to', 'y', 'height', 'thickness', 'openings', 'surface', 'color', 'name', 'parent']);
+  function addWall(options = {}) {
+    checkKeys('addWall', options, WALL_KEYS);
+    const { from, to, y = 0, height = 2.6, thickness = 0.2, surface = 'wall', color, name, parent = scene } = options;
+    if (![from, to].every((point) => point?.length === 2 && point.every(Number.isFinite)) || !Number.isFinite(y))
+      throw new Error('addWall: from と to は [x, z]、y は床の高さの数で指定してください');
+    positive('addWall', 'height', height);
+    positive('addWall', 'thickness', thickness);
+    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+    const length = positive('addWall', 'from と to の距離', Math.hypot(dx, dz));
+    const spans = openingsOf(options.openings, length, height);
+    const material = surfaceMaterial(surface, color === undefined ? {} : { color });
+    const geometry = surfaceUV(wallGeometry(length, height, thickness, spans), material);
+    const wall = new THREE.Mesh(geometry, material);
+    wall.castShadow = wall.receiveShadow = true;
+    wall.userData.panel = { width: length, height, depth: thickness };
+    if (name !== undefined) wall.name = String(name);
+    wall.position.set((from[0] + to[0]) / 2, y, (from[1] + to[1]) / 2);
+    wall.rotation.y = -Math.atan2(dz, dx);
+    parent.add(wall);
+    const colliders = solidSpans(length, spans).map(([at, width]) => {
+      const solid = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness));
+      solid.position.set(at, height / 2, 0);
+      wall.add(solid);
+      const collider = env.registerCollider(solid, { top: false });
+      wall.remove(solid);
+      solid.geometry.dispose();
+      solid.material.dispose();
+      return collider;
+    });
+    wall.dispose = () => {
+      for (const collider of colliders) collider.remove();
+      wall.removeFromParent();
+      geometry.dispose();
+      material.dispose();
+      invalidate();
+    };
+    invalidate();
+    return wall;
+  }
+
+  // 床・壁・天井のそろった部屋。size は内側の [幅, 奥行き]、position は床の中央。
+  // 向きは north が -Z（最初の正面）、south が +Z、east が +X、west が -X
+  const ROOM_KEYS = new Set(['position', 'size', 'height', 'thickness', 'openings', 'open', 'wall', 'floor', 'ceiling', 'parent']);
+  function addRoom(options = {}) {
+    checkKeys('addRoom', options, ROOM_KEYS);
+    const { height = 2.6, thickness = 0.2, openings = {}, open = [], wall = 'wall', floor = 'wood', ceiling = 'ceiling', parent = scene } = options;
+    const size = options.size ?? [6, 6];
+    if (size.length !== 2) throw new Error('addRoom: size は内側の [幅, 奥行き] で指定してください');
+    for (const value of size) positive('addRoom', 'size', value);
+    positive('addRoom', 'height', height);
+    positive('addRoom', 'thickness', thickness);
+    const wrong = [...Object.keys(openings), ...open].filter((side) => !SIDES[side]);
+    if (wrong.length) throw new Error(`addRoom: 知らない向き ${wrong.join('・')}（使えるのは ${Object.keys(SIDES).join('・')}）`);
+    const [x, y, z] = positionOf('addRoom', options.position, [0, 0, 0]);
+    // 質感の名前か、{ surface, color }
+    const look = (value) => (typeof value === 'string' ? { surface: value } : value);
+    const { slab, walls } = roomLayout({ size, thickness, open });
+    const parts = { walls: {} };
+    const plate = (top, spec) => addBox({ size: [slab.width, 0.2, slab.depth], position: [x + slab.x, top - 0.1, z + slab.z], parent, ...spec });
+    if (floor) parts.floor = plate(y, look(floor));
+    if (ceiling) parts.ceiling = plate(y + height + 0.2, { collider: false, ...look(ceiling) });
+    for (const [side, at] of Object.entries(walls)) {
+      const [cx, cz] = [x + at.x, z + at.z];
+      const half = at.length / 2;
+      const across = at.yaw === 0;
+      parts.walls[side] = addWall({
+        from: across ? [cx - half, cz] : [cx, cz - half], to: across ? [cx + half, cz] : [cx, cz + half],
+        y, height, thickness, parent, openings: openings[side]?.map((opening) => ({ ...opening, at: (opening.at ?? 0) + at.shift })), ...look(wall)
+      });
+    }
+    parts.dispose = () => { for (const part of [parts.floor, parts.ceiling, ...Object.values(parts.walls)]) part?.dispose(); };
+    return parts;
+  }
+
   // 置き間違い（ちらつく面の重なり・遮られた看板・宙に浮いた物）を調べ、Console に示して一覧を返す
   const PROBLEMS = { face: '同じ面で重なり、ちらつきます', sign: '物に遮られています', float: '何にも触れず宙に浮いています' };
   function inspect() {
@@ -713,7 +792,7 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
   // addBox 等は直下の関数形（app.addBox 等）と同じ関数。
   const objects = Object.freeze({
     add, remove,
-    addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight, addModel,
+    addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight, addModel, addWall, addRoom,
     attachToWall: attached(attachToWall, '壁'), attachToFloor: attached(attachToFloor, '床'), inspect
   });
   return {

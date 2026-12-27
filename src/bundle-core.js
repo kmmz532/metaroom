@@ -18,6 +18,8 @@ export { createScreen } from './plugins/screen/surface.js';
 export { createHologram } from './plugins/hologram/index.js';
 // npm版では metaroom/plugins/… から読む標準のプラグインと部品
 export { default as portalPlugin } from './plugins/portal/index.js';
+export { Door, DoorView } from './plugins/objects/door.js';
+export { Keypad, KeypadView } from './plugins/objects/keypad.js';
 export { Holdable } from './plugins/objects/holdable.js';
 export { Rolling } from './plugins/objects/rolling.js';
 

@@ -129,7 +129,11 @@ jobs:
           - check: offline
             args: dist-sample
           - check: overlaps
+            name: overlaps placement
             args: dist-sample
+          - check: overlaps
+            name: overlaps faces
+            args: --sources
           - check: seats
             args: dist-sample garden room ai-test-room
           - check: recovery

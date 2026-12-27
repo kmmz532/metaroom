@@ -172,6 +172,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
         if (!viewParent?.add || typeof viewParent.worldToLocal !== 'function')
           throw new Error("entities.place('" + id + "'): view の parent は THREE の Group / Scene にしてください");
         viewParent.add(view);
+        view.soundOutput = (sound) => hooks.emit('object:sound', { object, sound, at: view.getWorldPosition(new THREE.Vector3()) });
         view.position.copy(object.position);
         viewParent.worldToLocal(view.position);
         view.rotation.y = object.yaw;

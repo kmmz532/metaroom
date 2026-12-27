@@ -92,6 +92,7 @@ export default function audio({
       );
       // 見た目の部品を押した音（ObjectView の button）
       hooks.on('object:press', ({ sound, at }) => playIfAvailable(sound, { at }));
+      hooks.on('object:sound', ({ sound, at }) => playIfAvailable(sound, { at }));
       hooks.on('multiplayer:footstep', (run, side, spatial, surface) => {
         base.playFootstep(run, side, { ...spatial, surface });
         caption('footstep', spatial);
