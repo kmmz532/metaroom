@@ -197,6 +197,18 @@ context.hooks.on('frame', update, {
 
 ### 部屋
 
+通常は、`context.register('room', ...)` で範囲を登録し、`context.objects` で物を置き、[portal](#部屋間の移動portal)でつなぐ。`defineRoom` と `loadRoom`（[物と部屋](#物と部屋)）は、物の配置をデータの一覧で管理する場合に使用する。
+
+部屋ごとに表示を分けるには、`group` を渡し、その部屋の物の `parent` に同じグループを指定する。指定しない物は、どの部屋からも見える。
+
+```js
+const storage = new THREE.Group();
+context.render.scene.add(storage);
+context.register('room', 'storage', { bounds: { minX: 4, maxX: 9, minZ: -3, maxZ: 3 }, group: storage });
+context.objects.addBox({ parent: storage, position: [7, 0.5, -2] });
+context.entities.place('crate', crate, { position: [6, 0, 1], view: new CrateView(crate), room: 'storage' });
+```
+
 部屋は、歩ける1つの空間を表す。`room` に次の値を登録する。空間としての概念はRoomだけとし、旧Areaは廃止した。
 
 | 項目 | 内容 |
@@ -1014,7 +1026,7 @@ WorldObject
 
 `StaticObject` は原則固定配置の物（`BoxObject` 等、部屋定義で置く物、スクリーン／ホログラムの表示面）。分類軸は原則固定かどうかであり、共有するかどうかではない。例外的に表示内容などを共有しても分類は変わらない。ホログラムは表示面であり、内容の共有では再分類しない。座標が動く・共有される部分は Entity 的で、家具移動プラグインなどでそうなった時点で `EntityObject` へ昇格しうる。`EntityObject` は個体として状態・位置を管理する物である。身体は `AvatarEntity`（プレイヤー・NPC・遠隔参加者は制御入力の違いだけ。NPCは `context.objects.add(new AvatarEntity({ name: '案内人', position: [2, 0, -3] }))` で置ける）。
 
-参加者全員で共有する物は、`context.entities` に置く。規則と見た目を分けて書く。通信を扱うコードは不要である。
+参加者全員で共有する物は、`context.entities` に置く（1人で動かす場合も同じ。ルームへの参加は不要）。規則と見た目を分けて書く。通信を扱うコードは不要である。
 
 ```js
 import { EntityObject, ObjectView } from 'metaroom';
@@ -1035,31 +1047,47 @@ const lamp = new Lamp();
 context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(lamp), label: 'ランプ' });
 ```
 
-- 当たり判定は物ごとに設計する。`static collider` で `'soft'`（柔らかい。押し合ってすり抜けられる）・`'hard'`（硬い。完全に塞ぐ）・`'none'`（なし、既定）か `{ mode, radius, height, softness, top, size }` を宣言する。`place` / `define` の `collider` や `setCollider()` で個体ごとに上書きできる。StaticObject は硬い判定が原則、AvatarEntity（身体）は柔らかい判定が既定で、個体の `collider: false` や部屋定義の `avatarCollision: 'none'` で切れる。詳細は [object-model.md](object-model.md) の「当たり判定の設計」
-- `static state` は最初の状態とする。JSONにできる値だけを入れる。共有・保存されるのは `state` と位置・向き・速度だけである。全員に届くため、秘密の値は[`static secret`](#参加者に見せない状態)に入れる。
+- 当たり判定は物ごとに設計する。`static collider` で `'soft'`（柔らかい。押し合ってすり抜けられる）・`'hard'`（硬い。完全に塞ぐ）・`'none'`（なし、既定）か `{ mode, radius, height, softness, top, size }` を宣言する。`size` は世界のx方向とz方向の長さとし、`yaw` では回転しない。開閉などで変わる物は、[状態から決める関数](#状態で変わる当たり判定)にする。`place` / `define` の `collider` で個体ごとに上書きできる。StaticObject は硬い判定が原則、AvatarEntity（身体）は柔らかい判定が既定で、個体の `collider: false` や部屋定義の `avatarCollision: 'none'` で切れる。詳細は [object-model.md](object-model.md) の「当たり判定の設計」
+- `static state` は最初の状態とする。JSONにできる値だけを入れる。共有・保存されるのは `state` と位置・向き・速度だけである。全員に届くため、秘密の値は[`static secret`](#参加者に見せない状態)に入れる。項目は後から追加してよい。保存した内容にない項目は、`static state` の値になる。
 - `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞。`place` の `label` と並べて「切り替える ランプ」と表示する。1つの物に案内できる操作が複数ある場合は一覧で表示し、操作 `interactNext`（既定はQキー）かタップで選択する）、`reach`（操作を実行できる距離、既定 1.6 m。`Infinity` は距離制限なし。操作案内の表示可否とは独立）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
 - 操作を断る場合は `return this.refuse('理由')` とする。理由は操作した参加者へ通知される。
 - 時間で変化する物は `tick(dt)` に書く。静止中に処理を止めるため、必要な間だけ `true` を返す `awake()` を併せて書く。
 - 状態と位置を変更できるのは、操作・`tick`・`playerLeft(player)` の中だけである。外から変更するとエラーになる。
 - 規則の中では `Math.random()` と現在時刻を使用せず、`this.world.random()` と `this.world.time`（秒）を使用する。Three.jsとDOMにも依存しない。規則の中で例外が発生すると、変更は取り消される。
+- `state`・`position`・`parent` など、本体が使う名前は、操作・メソッド・欄の名前に使用できない。置く時点でエラーになる。
 - 継承した `state` と `actions` は親の分と合わさる。複数の種類の物に付ける動作は[部品](#部品を付ける)にする。
 - 音などの一時的な表示は、状態に回数を持たせ、`update()` で変化を検出して出す。
-- ほかの物は `this.world` から取得する。`this.world.object(id)` は指定した物、`this.world.objects` は全部の物の配列、`this.world.components(Holdable)` は指定した[部品](#部品を付ける)の配列を返す。例：鉢の数は `this.world.objects.filter((object) => object instanceof Pot).length`。
+- ほかの物は `this.world` から取得する。使用できるのは `time`・`random()`・`secretRandom()`・`players`・`player(id)`・`object(id)`・`objects`・`components(部品)`・`spawn()`・`remove()`・`clone()` とする。`this.world.object(id)` は指定した物、`this.world.objects` は全部の物の配列、`this.world.components(Holdable)` は指定した[部品](#部品を付ける)の配列を返す。例：鉢の数は `this.world.objects.filter((object) => object instanceof Pot).length`。
 
 | 名前 | 内容 |
 |---|---|
-| `place(id, 物, { position, yaw, state, view, parent, label, prompts, onChange, collider })` | 物を置く。`position` は世界座標とし、`[x, y, z]`・`{ x, y, z }`・`THREE.Vector3` のいずれかで指定する（省略すると原点）。`state` は最初の状態の上書き（保存した内容の復元等）とする。参加中の部屋では、届いた状態を優先する。`onChange(物)` は状態か位置が変わった場合に呼ぶ。見た目のない物（共有するURL等）で、画面を状態に合わせるために使用する。`id` は全員で同じ値とする。`prompts: false` で操作の案内を出さない。取り除く関数を返し、プラグインを外すと自動で取り除く |
-| `perform(物または id, 操作名, 値)` | 操作を実行する。自分の画面での結果 `{ ok, reason }` を返す。ほかの参加者と競合した場合は、後から確定した状態へ戻る |
+| `place(id, 物, { position, yaw, state, view, parent, room, label, prompts, onChange, collider })` | 物を置く。`room` に部屋の `id` を指定すると、その部屋にいる間だけ表示・操作できる。`position` は世界座標とし、`[x, y, z]`・`{ x, y, z }`・`THREE.Vector3` のいずれかで指定する（省略すると原点）。`state` は最初の状態の上書き（保存した内容の復元等）とする。参加中の部屋では、届いた状態を優先する。`onChange(物)` は状態か位置が変わった場合に呼ぶ。見た目のない物（共有するURL等）で、画面を状態に合わせるために使用する。`id` は全員で同じ値とする。`prompts: false` で操作の案内を出さない。取り除く関数を返し、プラグインを外すと自動で取り除く |
+| `perform(物または id, 操作名, 値)` | 操作を実行する。次の刻みで実行するため、結果はPromiseで返す（`const { ok, reason } = await context.entities.perform('lamp', 'toggle')`）。値は自分の画面での結果とする。ほかの参加者と競合した場合は、後から確定した状態へ戻る |
 | `point(名前, read)` | 自分の体の点を追加する。`read()` は世界座標か、使用しない間は `null` を返す。規則では `follow(player.point(名前))` で物を追従させ、`player.at(名前)` で位置を読む。`rightHand` は標準で使用できる。操作している本人の画面とHost以外では、`player.at()` は `null` になる |
 | `get(id)` / `selfId` | 置いた物 / 自分の参加者ID |
 | `define(種類, class, { view, label, prompts, onChange, onRemove, canSpawn, canRemove })` | 途中で増減する物の種類を登録する。`class` の代わりに物を作る関数も指定できる。`view(物)` は `ObjectView` を返す関数とする。`onChange(物)` は増えた場合にも呼ぶ。取り消す関数を返す |
-| `spawn(種類, { position, yaw, state })` | 物を全員の画面に増やす。`{ ok, reason, object }` を返す |
-| `remove(物または id)` | `spawn` で増やした物を全員の画面から取り除く。`{ ok, reason }` を返す |
+| `spawn(種類, { position, yaw, state })` | 物を全員の画面に増やす。`{ ok, reason, object }` をPromiseで返す |
+| `remove(物または id)` | `spawn` で増やした物を全員の画面から取り除く。`{ ok, reason }` をPromiseで返す |
 | `save()` / `load(data)` | 全部の物の状態の保存と復元。増やした物と付いている先を含む。復元できない内容の場合は、何も変更せずエラーとする。参加中の部屋ではHostだけが復元できる。保存時にいて復元時にいない参加者が持っていた物は、手を離れる |
 
 1回の操作で渡す値は、JSONにして約4000文字までとする。大きな内容は操作を分ける（例：`paint` の長い線）。変化の多い内容は、変わる部分だけを送れるよう物を分ける（例：`spatial-pen` は線ごとに1つの物とする）。
 
 ルームへの参加・退出の際、参加者が持っている物は手を離れる。物は、全員の画面で同じ `id` と同じ `class` で置く。
+
+### 状態で変わる当たり判定
+
+`static collider` に、状態から当たり判定を決める関数を書く。閉じている間だけ通れない扉は、次のとおりとする。操作の中で当たり判定を変更する必要はなく、途中から参加した画面でも状態と一致する。
+
+```js
+class Door extends EntityObject {
+  static state = { open: false };
+  static actions = { toggle: { label: '開閉する' } };
+  static collider = (door) => (door.state.open ? 'none' : { mode: 'hard', size: [0.2, 1.6], height: 2.2, top: false });
+  toggle() { this.state.open = !this.state.open; }
+}
+```
+
+部屋の出入口も扉に合わせる場合は、[出入口](#部屋間の移動portal)の `canUse` を `() => door.state.open` とする。閉じている間は、扉の操作だけが案内される。
 
 ### 保存と復元
 
@@ -1086,18 +1114,20 @@ context.onDispose(() => clearInterval(timer));
 
 ### 部品を付ける
 
-複数の種類の物に付ける動作は、`Component` を継承した部品にする。物の `components` に、作成した部品を並べる。`static` は付けない。
+複数の種類の物に付ける動作は、`Component` を継承した部品にする。物の `components` に、作成した部品を名前付きで並べる。`static` は付けない。
 
 ```js
 import { EntityObject } from 'metaroom';
 import { Holdable } from 'metaroom/plugins/objects/holdable.js';
 
 class WateringCan extends EntityObject {
-  components = [new Holdable()];
+  components = { holdable: new Holdable() };
 }
 ```
 
-部品の `state` と `actions` は、付けた物のものとして共有・案内される。物から部品を参照する場合は `this.component(Holdable)`、部品から物を参照する場合は `this.object` とする。部品の状態は `物.component(Holdable).state` で読む。`物.state` には含まれない。
+部品の `state` と `actions` は、付けた物のものとして共有・案内される。部品の状態は名前で保存するため、順番の変更や部品の追加では入れ替わらない。名前を変えた部品は、最初の状態に戻る。
+
+物から部品を参照する場合は `this.components.holdable` か、クラスを渡す `this.component(Holdable)`、部品から物を参照する場合は `this.object` とする。部品の状態は `物.component(Holdable).state` で読む。`物.state` には含まれない。
 
 | 付属の部品 | 内容 |
 |---|---|
@@ -1123,6 +1153,8 @@ const { id } = world.perform('p', { spawn: 'pot', position: { x: 1, y: 0, z: 0 }
 world.object(id); // 増やした物
 world.perform('p', { remove: id });
 ```
+
+`EntityWorld` の `perform` は、`context.entities.perform` と異なり、結果をその場で返す。`node:test` で書いたテストは `node --test` で実行する（`test/` の中の `*.test.js` を自動で検出する）。
 
 ### 物の追加・削除
 
@@ -1279,7 +1311,7 @@ host.use(portal({
 | `auto` | `true` で、`reach` に入ると操作なしで通る |
 | `teleport` / `facing(from)` | `true` で、歩かずに移動する / 移動した後の向き |
 | `prepare(dt, info)` / `finish(dt, info)` | 通る前と後の演出。終了時に `true` を返す |
-| `canUse()` / `waypoint(from, position, destination)` | 使用できる条件 / 途中で向かう位置 |
+| `canUse()` / `waypoint(from, position, destination)` | 使用できる条件。`false` の間は案内せず、通れない / 途中で向かう位置 |
 
 最初の部屋は `room` で指定する（省略すると最初に登録した部屋）。登録後の追加は `host.plugins.get('portal').add(出入口)`、現在地は `room()` / `setRoom(id)` とする。到着地点が決まらない場合や演出が例外を出した場合はその場に留まり、利用者へ通知して `portal:failed` で理由を渡す。
 

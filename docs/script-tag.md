@@ -79,6 +79,8 @@ function pluginCafe() {
 }
 ```
 
+[プラグインAPI](plugin-api.md) の例にある `import` は、script版では `Metaroom` からの取り出しに置き換える（`const { THREE, EntityObject, ObjectView, Holdable } = Metaroom;`）。`setup(context)` の中は同じである。`host` は `app.host` とする。
+
 参加者全員で共有する物を置いた例は [examples/script-tag](../examples/script-tag/README.md) にある。
 
 描画先は、既定で `id` が `canvas-container` の要素とする。なければ自動で作成する。別の要素に描く場合は、`id` か要素を指定する。`createMetaroom` は `<head>` の中の `<script>` からも呼び出せる。ただし、`<script>` より後に書いた要素は参照できないため、自分で書いた要素やボタンを使用する場合は `<body>` の末尾で呼び出す。

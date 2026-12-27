@@ -70,6 +70,8 @@ v2では公開入口を限定し、内部アクセスは明示的な非保証区
 | Data schema version | World定義、保存Snapshot、個別Pluginの永続データの形式 |
 | Protocol version | Client/Host間の通信形式と意味 |
 
+共有する物の保存データは、物の `id`・部品の名前・`state` の項目名で対応させる。順番には意味を持たせない。定義に増えた項目は最初の値で補い、なくなった部品の分は捨てる。このため、項目と部品の追加・並べ替えではVersionを上げない。既存の項目の意味を変える場合は、新しい項目名にする。1つの物の定義の変更で、ほかの物の復元を止めない。
+
 配布時の最小ManifestはPackage ID、Package version、必要なPlatform API versionの範囲、必要なPlugin IDを扱う。一般Plugin同士の依存宣言は現在の方式を基本とし、関数ごと/ProviderごとのVersion管理は必要な独立配布者が自ら選ぶ。Runtime/権限・必要機能等は [extensions.md](extensions.md) を参照。データには対応するschema versionを明記する。機能単位の互換はCapabilityを確認し、Core release番号で機能の有無を推測しない。
 
 例（名前・値は候補、実行APIではない）:

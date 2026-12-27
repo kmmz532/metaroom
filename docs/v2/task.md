@@ -115,7 +115,9 @@ A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)。
 - [x] PluginGroupと個別の無効化
 - [x] 停止後の資源検査（`npm run plugins:verify`）
 - [ ] **判断** 配布時の署名・Version選択・更新UI
-- [ ] **判断** `experimental` の入口を `stable` にする範囲
+- [x] 共有する物（`EntityObject`・`Component`）の、将来の変更に対する欠陥の修正（保存の対応を名前にする、状態から決める当たり判定、本体の名前の衝突の検出、規則から内部を参照できない `this.world`）
+- [ ] **手元** 共有する物の入口を `stable` にする（A9の再試験の後）
+- [ ] **判断** そのほかの `experimental` の入口を `stable` にする範囲
 
 ### V2-10 制作者向けの配布
 
@@ -153,6 +155,16 @@ A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)。
 - [x] 通信量の計測（動く物1個と持つ物1個で、Hostの送信が約27 KB/s）
 - [x] Hostの異常終了の検出（約10秒）と、Hostの画面が9秒停止しても切断しないことの確認
 - [ ] **手元** 5人以上の検証
+
+### MVPの後の計画
+
+順序は候補とする。CとEを重視する。
+
+1. **C** AIがWorldを作りやすくする：公開文書だけでの制作、誤りの理由の表示、画面の確認手段。アバターの設定（モデル・着せ替え・表情・作者・License）を1つのJSONにまとめる形式を候補に含める
+2. **E** 標準の画面（メニュー・ダイアログ・HUD）を差し替えられるようにする
+3. **A** 自分のサーバーで動くWorld
+4. **D** ほかのWorldとの接続
+5. **B** 見ながら作る編集機能
 
 ### 補足
 

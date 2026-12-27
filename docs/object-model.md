@@ -51,7 +51,7 @@ avatar.update(dt);
 | 枝 | 当たり判定 |
 |---|---|
 | `StaticObject` | 硬い（`hard`）が原則。完全に塞ぎ、上面には乗れる。`collider: false` で無しにもできる |
-| `EntityObject` | 物ごとに設計する。`static collider` で `'soft'`（柔らかい）・`'hard'`（硬い）・`'none'`（なし、既定）を宣言し、`{ mode, radius, height, softness, top, size }` で形も決める。置く側の `entities.place` / `define` の `collider` や `setCollider()` で個体ごとに上書きできる |
+| `EntityObject` | 物ごとに設計する。`static collider` で `'soft'`（柔らかい）・`'hard'`（硬い）・`'none'`（なし、既定）を宣言し、`{ mode, radius, height, softness, top, size }` で形も決める。置く側の `entities.place` / `define` の `collider` で個体ごとに上書きできる。状態で変わる物は、状態から決める関数（`static collider = (door) => (door.state.open ? 'none' : 'hard')`）にする |
 | `AvatarEntity` | 柔らかい（`soft`）が既定。押し合ってすり抜けられ、動ける身体（NPC・仲間）は押されて動く。遠隔参加者は相手の権威なので押されない。個体で `collider: 'none'` / `false` / `'hard'` / `{ mode, radius, height, softness }` と切る・変えることができ、部屋ごとの既定は部屋定義の `avatarCollision: 'soft' \| 'hard' \| 'none' \| false`（個体の指定が勝つ）。自分の身体（プレイヤー）は登録しない |
 
 柔らかい判定は、めり込みの押し戻しの一部だけを受け持つ（`softness` 0〜1、既定 0.5。大きいほど柔らかい）。残りは重なったままになるので、押し続ければすり抜けられる。相手が動ける身体なら残りの分だけ反対へ押される。柔らかい判定の上には乗れず、操作も遮らない。硬い判定はめり込みを全部押し戻す。
