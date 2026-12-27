@@ -321,7 +321,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   const dropInk = (cx, cy, announce = true) => {
     // Identical stamps preserve bilateral symmetry and reduce peer divergence.
     seed(cx, cy, 4, 0.375);
-    if (paused) paint();
+    paint();
     spawnRipple(cx, cy);
     sound.ink();
     if (announce && connected()) hooks.emit('multiplayer:send', 'reaction-table:ink', { cx, cy });
@@ -345,6 +345,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     if (announce && connected()) hooks.emit('multiplayer:send', 'reaction-table:regime', { regime: next });
   };
   const setPaused = (value, announce = true) => {
+    if (paused === value) return;
     paused = value;
     stepBudget = 0;
     aiClock = 0;
