@@ -332,10 +332,16 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       const p = echo.lamp.position;
       const nearby = position && Math.abs(position.y) < 1.8 &&
         Math.abs(position.x - p.x) < 2.3 && Math.abs(position.z - p.z) < 0.8;
-      if (nearby && Math.abs(deltaZ) > 0.001) echo.northbound = deltaZ < 0;
+      // Capture crossing speed in world units per second; ignore discontinuities.
+      const speed = dt > 0 && dt < 0.25 ? Math.abs(deltaZ) / dt : 0;
+      if (nearby && speed > 0.15 && speed < 15) {
+        echo.northbound = deltaZ < 0;
+        echo.pace = Math.min(1, speed / 5);
+      }
+      const pace = echo.pace ?? 0.4;
       const hue = echo.northbound ? northEchoColor : echoColor;
       const target = nearby ? 1 : 0;
-      const rate = nearby ? 8 : 0.8;
+      const rate = nearby ? 5 + pace * 10 : 0.45 + pace * 1.1;
       echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * Math.max(0, dt)));
       echo.lamp.material.color.copy(restingColor).lerp(hue, echo.energy);
       echo.floor.material.color.copy(echo.lamp.material.color);
