@@ -329,6 +329,14 @@ export function buildLayout({ x, z, box, material }) {
     const y = lowY + (highY - lowY) * (dx + halfSpan) / (2 * halfSpan);
     box(shed.x + dx, y + 0.13, shed.z, 0.12, 0.12, 8.58, steel);
   }
+  // Diagonal wind bracing in the high-side steel bays makes the open
+  // shed roof read as a connected structure, without closing the sky.
+  for (const centerZ of [-2.1, 2.1]) {
+    const rise = highY - lowY;
+    const brace = box(shed.x + halfSpan, (lowY + highY) / 2,
+      shed.z + centerZ, 0.09, 0.09, Math.hypot(4.2, rise), steel);
+    brace.rotation.x = -Math.atan2(rise, 4.2) * (centerZ < 0 ? 1 : -1);
+  }
   // Room L becomes a sheltered loggia: open the view above the solid
   // perimeter with a timber trellis, while leaving the walking area clear.
   const timber = material(0x79583e);
