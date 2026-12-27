@@ -17,6 +17,7 @@ import { interactionDistance } from '../../src/interaction/interaction-reach.js'
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
+import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -61,6 +62,36 @@ test('aquarium meals pay for matching the craving and punish a whirlpool mismatc
   assert.equal(applyAquariumMeal(state, { theme: state.craving, current: 0 }, 30), true);
   assert.deepEqual([state.growth, state.clears], [0, 1]);
   assert.ok(state.celebrateUntil > 30);
+});
+
+test('weather dome quest stamps the four seasons in order and then laps', () => {
+  const state = { step: 0, clears: 0, lastStampAt: 0, celebrateUntil: 0 };
+  // Out of order, held precipitation, and a calm autumn press nothing.
+  assert.equal(applyWeatherQuest(state, { weather: 1, wind: 0, precipitating: true }, 1), false);
+  assert.equal(applyWeatherQuest(state, { weather: 0, wind: 0, precipitating: false }, 1), false);
+  assert.equal(applyWeatherQuest(state, { weather: 0, wind: 0, precipitating: true }, 2), true);
+  // A duplicate report of the same weather does not stamp twice.
+  assert.equal(applyWeatherQuest(state, { weather: 0, wind: 0, precipitating: true }, 2), false);
+  assert.equal(applyWeatherQuest(state, { weather: 1, wind: 0, precipitating: true }, 3), true);
+  assert.equal(applyWeatherQuest(state, { weather: 2, wind: 1, precipitating: true }, 4), false);
+  assert.equal(applyWeatherQuest(state, { weather: 2, wind: 2, precipitating: true }, 4), true);
+  assert.equal(state.step, WEATHER_QUEST.length - 1);
+  assert.equal(applyWeatherQuest(state, { weather: 3, wind: 2, precipitating: true }, 5), true);
+  assert.deepEqual([state.step, state.clears], [0, 1]);
+  assert.ok(state.celebrateUntil > 5);
+});
+
+test('weather particles spawn and drift inside the glass dome', () => {
+  // At the rim the ceiling is far below the old flat spawn height (1.02),
+  // which put most particles outside the glass.
+  assert.ok(domeParticleCeiling(0.92) < 0.45);
+  assert.ok(domeParticleCeiling(0) > 0.95);
+  for (const radius of [0, 0.3, 0.6, 0.92]) {
+    const ceiling = domeParticleCeiling(radius);
+    assert.ok(domeParticleMaxRadius(ceiling) >= radius - 1e-9);
+    // Every spawn point is inside the particle sphere.
+    assert.ok(radius ** 2 + (ceiling + 0.02) ** 2 <= 1.02 ** 2 + 1e-9);
+  }
 });
 
 test('AI room NPC visibility is limited by distance and floor height', () => {

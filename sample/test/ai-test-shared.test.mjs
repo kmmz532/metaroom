@@ -4,6 +4,7 @@ import { createRoom } from '../../test/support/entity-room.mjs';
 import { isValidFortune, TreeVisits } from '../rooms/ai-test-room/new-year-tree.js';
 import { NpcChoice } from '../rooms/ai-test-room/npc.js';
 import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
+import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
 
 test('おみくじは参加者の画面でもHostの結果だけを示し、開いている間は引き直せない', () => {
   const shown = { host: [], a: [] };
@@ -63,4 +64,18 @@ test('水槽の餌やりは全員で同じ魚を育て、食べている間は�
     assert.deepEqual([growth, meals], [24, 1]);
     assert.notEqual(craving, 0);
   }
+});
+
+test('天気ドームのスタンプは全員で同じ一年を歩み、重複報告では進まない', () => {
+  const { screens, run, join } = createRoom((place) => place('weather', new WeatherQuest(), { prompts: false }));
+  screens.a.service.perform('weather', 'observe', { weather: 0, wind: 0, precipitating: true });
+  screens.host.service.perform('weather', 'observe', { weather: 0, wind: 0, precipitating: true });
+  run(20);
+  assert.equal(screens.host.state('weather').step, 1);
+  screens.a.service.perform('weather', 'observe', { weather: 1, wind: 0, precipitating: true });
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late])
+    assert.equal(one.state('weather').step, 2);
 });

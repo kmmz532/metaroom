@@ -1,7 +1,70 @@
 import * as THREE from 'three';
+import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 import { roomPoint } from './layout.js';
 
-export function installWeatherDome({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, trim, colliders, nameplate, shared, isNearby = () => true }) {
+// Four-seasons quest on top of the dome: make each season's weather happen
+// in order (spring petals, summer rain with its rainbow, autumn leaves in
+// a gust, winter snow) and a stamp is pressed for each. All four stamps
+// clear the quest once — golden particles and an aurora for a few seconds —
+// then a new round starts, keeping the clear count. Season/wind/pause stay
+// in the simple shared exhibits; the stamps are this entity, so every
+// visitor walks the same year.
+export const WEATHER_QUEST = [
+  { weather: 0, precipitating: true },
+  { weather: 1, precipitating: true },
+  { weather: 2, wind: 2, precipitating: true },
+  { weather: 3, precipitating: true }
+];
+export const WEATHER_CELEBRATE_SECONDS = 8;
+
+export function weatherQuestMet(step, state) {
+  const goal = WEATHER_QUEST[step];
+  return !!goal && Object.entries(goal).every(([field, value]) => state?.[field] === value);
+}
+
+// One observation of the shared weather against a quest state at time
+// `now`. Returns true only when it presses the next stamp, so duplicate
+// reports of the same weather from several visitors change nothing.
+export function applyWeatherQuest(state, weatherState, now) {
+  if (!weatherQuestMet(state.step, weatherState)) return false;
+  state.step++;
+  state.lastStampAt = now;
+  if (state.step >= WEATHER_QUEST.length) {
+    state.step = 0;
+    state.clears++;
+    state.celebrateUntil = now + WEATHER_CELEBRATE_SECONDS;
+  }
+  return true;
+}
+
+export class WeatherQuest extends EntityObject {
+  static state = { step: 0, clears: 0, lastStampAt: 0, celebrateUntil: 0 };
+  static actions = {
+    observe: {
+      accepts: value => Number.isInteger(value?.weather) && value.weather >= 0 && value.weather < 4 &&
+        Number.isInteger(value?.wind) && value.wind >= 0 && value.wind < 3 &&
+        typeof value?.precipitating === 'boolean',
+      reach: Infinity
+    }
+  };
+  observe(_player, weatherState) {
+    applyWeatherQuest(this.state, weatherState, this.world.time);
+  }
+}
+
+// Particles live in a sphere of this radius around the glass centre
+// (glass r=1.08 at y=0.8, particle origin y=0.82, so the centre sits at
+// y=-0.02 in particle space). Spawning at a flat height put most of them
+// outside the glass near the rim; the ceiling follows the dome instead.
+export const DOME_PARTICLE_RADIUS = 1.02;
+export function domeParticleCeiling(radius) {
+  return -0.02 + Math.sqrt(Math.max(0, DOME_PARTICLE_RADIUS ** 2 - radius ** 2));
+}
+export function domeParticleMaxRadius(y) {
+  return Math.sqrt(Math.max(0, DOME_PARTICLE_RADIUS ** 2 - (y + 0.02) ** 2));
+}
+
+export function installWeatherDome({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, trim, colliders, nameplate, shared, entities, isNearby = () => true }) {
   // C: a weather dome in the north-east corner, opposite the rest alcove.
   // Four seasons share one terrarium: falling petals, rain, leaves or snow
   // change the tree and ground with them, and the wind can be raised or the
@@ -177,6 +240,18 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
       group.add(arc);
       return rainbowMaterial;
     });
+  // An aurora over the tree while a completed year is celebrated.
+  const auroraMaterials = [0x5eead4, 0xa78bfa, 0x76c98b].map((color, i) => {
+    const auroraMaterial = new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
+    });
+    const band = new THREE.Mesh(
+      new THREE.TorusGeometry(0.72 - i * 0.09, 0.035, 8, 48, Math.PI * 0.9), auroraMaterial);
+    band.position.set(x + dome.x, 0.95 + i * 0.07, z + dome.z - 0.3);
+    band.rotation.z = Math.PI * 0.05;
+    group.add(band);
+    return auroraMaterial;
+  });
   const weathers = [
     { particle: 0xf6b8d0, size: 0.055, fall: 0.18, sway: 0.3 },
     { particle: 0x8fd3ff, size: 0.04, fall: 0.95, sway: 0.05 },
@@ -192,7 +267,8 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
     const seed = Math.abs(Math.sin(i * 127.1 + weatherTime * 311.7)) % 1;
     const angle = seed * Math.PI * 2, radius = Math.sqrt((i * 37 % 100) / 100) * 0.92;
     particlePositions[i * 3] = Math.cos(angle) * radius;
-    particlePositions[i * 3 + 1] = top ? 1.02 : (i * 53 % 100) / 100;
+    const ceiling = domeParticleCeiling(radius) - 0.03;
+    particlePositions[i * 3 + 1] = top ? ceiling : (i * 53 % 100) / 100 * ceiling;
     particlePositions[i * 3 + 2] = Math.sin(angle) * radius;
     particleSeeds[i] = 0.55 + (i * 29 % 100) / 100;
   };
@@ -217,33 +293,100 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
   particles.frustumCulled = false;
   group.add(particles);
   const weatherButton = new THREE.MeshBasicMaterial({ color: weathers[0].particle });
+  const quest = new WeatherQuest();
+  const localQuest = { step: 0, clears: 0, lastStampAt: 0, celebrateUntil: 0 };
+  let placed = false;
+  const questState = () => placed ? quest.state : localQuest;
+  const worldNow = () => placed ? quest.world.time : performance.now() / 1000;
+  const celebrating = () => worldNow() < questState().celebrateUntil;
+  let shownCelebrating = false;
   const updateWeather = () => {
     const current = weathers[weather];
-    particleMaterial.color.setHex(current.particle);
+    particleMaterial.color.setHex(celebrating() ? 0xffd95e : current.particle);
     particleMaterial.size = current.size;
     foliageMaterial.map = seasonArt[weather].foliage;
     groundMaterial.map = seasonArt[weather].ground;
     skyMaterial.map = seasonArt[weather].sky;
     weatherButton.color.setHex(current.particle);
   };
+  // Stamp board on the front of the pedestal, right of the nameplate:
+  // the four stamps, the clear count, and what weather to make next.
+  const plateCanvas = document.createElement('canvas');
+  plateCanvas.width = 640;
+  plateCanvas.height = 240;
+  const pctx = plateCanvas.getContext('2d', { willReadFrequently: true });
+  const plateTexture = new THREE.CanvasTexture(plateCanvas);
+  plateTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawBoard = () => {
+    const state = questState();
+    pctx.fillStyle = 'rgba(24, 34, 64, 0.94)';
+    pctx.fillRect(0, 0, 640, 240);
+    pctx.strokeStyle = celebrating() ? '#ffd95e' : '#a78bfa';
+    pctx.lineWidth = 6;
+    pctx.strokeRect(8, 8, 624, 224);
+    pctx.textAlign = 'center';
+    pctx.fillStyle = '#ffffff';
+    pctx.font = 'bold 38px sans-serif';
+    pctx.fillText(text('weatherBoard.title'), 320, 50);
+    const stamps = WEATHER_QUEST.map((_, i) =>
+      (i < state.step ? '●' : '○') + text('weather.season.' + (i + 1))).join('　');
+    pctx.font = 'bold 34px sans-serif';
+    pctx.fillText(stamps, 320, 104);
+    pctx.font = '27px sans-serif';
+    pctx.fillStyle = '#cdd8f5';
+    pctx.fillText(text('weatherBoard.clears', { clears: state.clears }), 320, 150);
+    pctx.font = 'bold 29px sans-serif';
+    pctx.fillStyle = celebrating() ? '#ffd95e' : '#ffe0b2';
+    pctx.fillText(celebrating() ? text('weatherBoard.cleared')
+      : text('weatherBoard.next', { goal: text('weatherBoard.step.' + (state.step + 1)) }), 320, 202, 600);
+    plateTexture.needsUpdate = true;
+  };
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.525),
+    new THREE.MeshBasicMaterial({ map: plateTexture }));
+  plate.position.set(x + dome.x + 0.55, 0.38, z + dome.z + 1.31);
+  group.add(plate);
+  const applyQuest = () => {
+    shownCelebrating = celebrating();
+    updateWeather();
+    drawBoard();
+  };
+  if (entities) {
+    entities.place('ai-test-room.weather-quest', quest, {
+      position: { x: x + dome.x, y: 0, z: z + dome.z }, prompts: false, onChange: applyQuest
+    });
+    placed = true;
+  }
   updateWeather();
+  drawBoard();
+  // Every weather change is reported to the quest; the host presses a
+  // stamp only when it is the next season's weather, so reports of the
+  // same change from several visitors are harmless. The first bind is
+  // just joining, not making weather, so it does not report.
+  let bound = false;
+  const observe = () => {
+    const state = { weather, wind, precipitating };
+    if (placed) entities.perform(quest, 'observe', state);
+    else if (applyWeatherQuest(localQuest, state, worldNow())) applyQuest();
+  };
   shared?.bind('weather-dome', state => {
     weather = state.weather; wind = state.wind; precipitating = state.precipitating;
     updateWeather();
+    if (bound) observe();
+    bound = true;
   });
   const controls = [
     ['ai-test-weather-dome', -0.8, weatherButton,
       () => text('weather', { season: text('weather.season.' + (weather + 1)) }),
       () => text('weather.verb'),
-      () => shared ? shared.cycle('weather-dome', 'weather') : (weather = (weather + 1) % weathers.length, updateWeather())],
+      () => shared ? shared.cycle('weather-dome', 'weather') : (weather = (weather + 1) % weathers.length, updateWeather(), observe())],
     ['ai-test-weather-wind', 0, new THREE.MeshBasicMaterial({ color: 0x75d9e8 }),
       () => text('weatherWind', { wind: text('weatherWind.' + (wind + 1)) }),
       () => text('weatherWind.verb'),
-      () => shared ? shared.cycle('weather-dome', 'wind') : (wind = (wind + 1) % winds.length)],
+      () => shared ? shared.cycle('weather-dome', 'wind') : (wind = (wind + 1) % winds.length, observe())],
     ['ai-test-weather-pause', 0.8, new THREE.MeshBasicMaterial({ color: 0x76c98b }),
       () => text(precipitating ? 'weatherPause.running' : 'weatherPause.held'),
       () => text(precipitating ? 'weatherPause.hold' : 'weatherPause.resume'),
-      () => shared ? shared.toggle('weather-dome', 'precipitating') : (precipitating = !precipitating)]
+      () => shared ? shared.toggle('weather-dome', 'precipitating') : (precipitating = !precipitating, observe())]
   ];
   for (const [id, offset, buttonMaterial, name, verb, run] of controls) {
     box(dome.x + offset, 0.79, dome.z + 1.05, 0.26, 0.14, 0.26, buttonMaterial);
@@ -264,16 +407,29 @@ export function installWeatherDome({ x, z, group, box, material, canvasTexture, 
     for (const rainbowMaterial of rainbowMaterials) {
       rainbowMaterial.opacity += (rainbowTarget - rainbowMaterial.opacity) * Math.min(1, step * 1.5);
     }
+    // Celebration ends by the clock, not by a state change.
+    if (celebrating() !== shownCelebrating) applyQuest();
+    const auroraTarget = celebrating() ? 0.55 : 0;
+    for (const auroraMaterial of auroraMaterials) {
+      auroraMaterial.opacity += (auroraTarget - auroraMaterial.opacity) * Math.min(1, step * 1.5);
+    }
     if (!precipitating) return;
     const current = weathers[weather];
     for (let i = 0; i < particleCount; i++) {
       particlePositions[i * 3 + 1] -= current.fall * particleSeeds[i] * step;
       particlePositions[i * 3] +=
         (Math.sin(weatherTime * 2 + i) * current.sway + winds[wind]) * step;
-      if (particlePositions[i * 3] > 0.98) particlePositions[i * 3] -= 1.96;
+      // Wind pushes particles against the glass, not through it: keep
+      // each one inside the dome's radius at its current height.
+      const maxRadius = domeParticleMaxRadius(particlePositions[i * 3 + 1]) - 0.02;
+      const radiusNow = Math.hypot(particlePositions[i * 3], particlePositions[i * 3 + 2]);
+      if (radiusNow > maxRadius && radiusNow > 0) {
+        particlePositions[i * 3] *= maxRadius / radiusNow;
+        particlePositions[i * 3 + 2] *= maxRadius / radiusNow;
+      }
       if (particlePositions[i * 3 + 1] < 0.02) scatter(i, true);
     }
     particleGeometry.attributes.position.needsUpdate = true;
   }, { active: weatherActive });
-  nameplate(dome.x, 0.4, dome.z + 1.32);
+  nameplate(dome.x - 0.85, 0.4, dome.z + 1.32); // left of the stamp board
 }
