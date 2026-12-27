@@ -31,7 +31,7 @@ const HELP = [
   '/discord join on / off — 参加通知（ホスト側）',
   '/discord leave on / off — 退出通知（ホスト側）',
   'テスト通知が届いたか、Discordチャンネル側でも確認してください。'
-].join('\\n');
+].join('\n');
 
 function formatDuration(milliseconds) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
