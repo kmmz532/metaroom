@@ -74,6 +74,7 @@ export { StaticObject };
 
 // 裏から見た文字が鏡文字にならないよう、裏面では絵の左右を入れ替える
 function readableFromBehind(material) {
+  material.forceSinglePass = true; // 表と裏を分けて描くと、裏面も表と判定される
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
       THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, gl_FrontFacing ? vMapUv : vec2( 1.0 - vMapUv.x, vMapUv.y ) )'));
