@@ -21,6 +21,7 @@ function install() {
   const app = globalThis.metaroomSample;
   document.querySelector('.debug-panel')?.remove();
   app.quality.set('standard'); // 自動では、負荷によって解像度が変わる
+  app.host.plugins.get('water')?.setQuality('low'); // マウスのないVR機器の、自動の画質と同じ
   const vr = app.host.plugins.get('vr');
   const { rig, page } = vr;
   const test = (globalThis.vrTest = { vr });

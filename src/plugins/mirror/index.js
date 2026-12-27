@@ -78,7 +78,7 @@ export default function mirror({ quality: initial, distance = 12, prefPrefix = '
         const entry = { group, surface, width, height, reflection: surface.material, reflect: surface.onBeforeRender };
         // VR では目ごとにカメラが変わるため、Reflector の通常の手順（本体の描画の途中）で描く
         surface.onBeforeRender = (...args) => {
-          if (renderer.xr.isPresenting && MIRROR_QUALITY[quality()]) entry.reflect(...args);
+          if (renderer.xr.isPresenting && MIRROR_QUALITY[quality()] && isNear(surface, args[2])) entry.reflect(...args);
         };
         group.add(surface);
         if (frame !== null) {
@@ -94,14 +94,15 @@ export default function mirror({ quality: initial, distance = 12, prefPrefix = '
         return group;
       }
 
+      const isNear = (surface, camera) =>
+        at.setFromMatrixPosition(surface.matrixWorld).distanceTo(eye.setFromMatrixPosition(camera.matrixWorld)) <= distance;
       function visibleMirrors(camera) {
         camera.updateWorldMatrix(true, false);
-        eye.setFromMatrixPosition(camera.matrixWorld);
         frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
         return [...mirrors].filter(({ surface }) => {
           if (!isShown(surface)) return false;
           surface.updateWorldMatrix(true, false);
-          if (at.setFromMatrixPosition(surface.matrixWorld).distanceTo(eye) > distance) return false;
+          if (!isNear(surface, camera)) return false;
           return surface.worldToLocal(at.copy(eye)).z > 0 && frustum.intersectsObject(surface);
         });
       }

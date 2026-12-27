@@ -30,7 +30,7 @@ function setup() {
   const camera = new THREE.PerspectiveCamera(60, 1, 0.02, 30);
   camera.position.set(0, 1, 2);
   const frame = () => host.hooks.applyFilters('render:frame', () => {}, camera)();
-  return { host, api, group, camera, root, drawn, frame };
+  return { host, api, group, camera, root, drawn, frame, renderer, scene };
 }
 
 test('1人称でも、鏡の中だけに自分のアバターを映す', () => {
@@ -53,6 +53,19 @@ test('見えない鏡は描かない', () => {
   camera.rotation.y = Math.PI; // 画面の外
   frame();
   assert.equal(drawn.length, 0);
+});
+
+test('VRでも、離れた鏡は描かない', () => {
+  const { group, camera, drawn, renderer, scene } = setup();
+  renderer.xr.isPresenting = true;
+  const [surface] = group.children;
+  for (const z of [2, 13]) {
+    camera.position.z = z;
+    camera.updateMatrixWorld();
+    scene.updateMatrixWorld();
+    surface.onBeforeRender(renderer, scene, camera);
+  }
+  assert.equal(drawn.length, 1);
 });
 
 test('画質で像の大きさを変え、off では描かない', () => {
