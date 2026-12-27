@@ -188,7 +188,7 @@ export default function discordLink({ fetchImpl, FormDataImpl } = {}) {
       // 自分が入力した発言。commandフィルターを通過した通常メッセージだけが届く。
       addHookOff(hooks.on('chat:send', (text) => {
         if (!enabled('chat') || typeof text !== 'string' || !text.trim()) return;
-        void send(`🗨️ ${multiplayer.selfName?.() || 'プレイヤー'}:\n${text}`);
+        void send(`${multiplayer.selfName?.() || 'プレイヤー'}: ${text}`);
       }));
 
       // ホストは、参加者から届いたチャットを一度だけ転送する。
@@ -196,7 +196,7 @@ export default function discordLink({ fetchImpl, FormDataImpl } = {}) {
       addHookOff(hooks.filter('chat:receive', (message, senderId) => {
         if (enabled('chat') && multiplayer.isHost() && message?.text) {
           const name = message.name || multiplayer.memberLabel(senderId);
-          void send(`🗨️ ${name || 'プレイヤー'}:\n${message.text}`);
+          void send(`${name || 'プレイヤー'}: ${message.text}`);
         }
         return message;
       }));
@@ -223,12 +223,12 @@ export default function discordLink({ fetchImpl, FormDataImpl } = {}) {
 
       addHookOff(hooks.on('multiplayer:member-join', (member) => {
         if (!enabled('join') || !multiplayer.isHost()) return;
-        void send(`👋 ${member?.name || 'プレイヤー'} が参加しました。`);
+        void send(`${member?.name || 'プレイヤー'} が参加しました。`);
       }));
 
       addHookOff(hooks.on('multiplayer:member-leave', (member) => {
         if (!enabled('leave') || !multiplayer.isHost()) return;
-        void send(`👋 ${member?.name || 'プレイヤー'} が退出しました。`);
+        void send(`${member?.name || 'プレイヤー'} が退出しました。`);
       }));
 
       context.register('slash-command', 'discord', {
