@@ -301,8 +301,10 @@ export function createResonanceNodes(THREE, options = {}) {
 
   function undoNote() {
     if (!phrase.length) return;
-    phrase.pop();
+    const removed = phrase.pop();
     restartEcho();
+    // Allow immediate correction, even when undo follows a recent note.
+    nodes[removed.index].cooldown = 0;
     // Rebuild pitch memory from the remaining score, including repeated notes.
     for (const node of nodes) node.memory = 0;
     for (const note of phrase) nodes[note.index].memory = 1;
