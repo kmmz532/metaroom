@@ -53,7 +53,9 @@ import * as THREE from 'three';
 import { frontOf } from './interaction/interaction-reach.js';
 import { colliderFromObject } from './world/collider.js';
 import { surfaceColor, surfaceMaterial, surfaceUV } from './surfaces.js';
-import { attachToWall, measureSeat } from './world/shape-probe.js';
+import { findFloating } from './world/floating-check.js';
+import { findOverlaps } from './world/overlap-check.js';
+import { attachToFloor, attachToWall, measureSeat } from './world/shape-probe.js';
 import { StaticObject, WorldObject } from './world/world-object.js';
 
 export { StaticObject };
@@ -478,7 +480,7 @@ export class Seat extends CreatorAttachment {
 }
 
 // ---- 部屋への登録（app / context 側） ----
-export function createCreatorApi({ scene, hooks, registries, invalidate = () => {} } = {}) {
+export function createCreatorApi({ scene, hooks, registries, invalidate = () => {}, avatar = () => null } = {}) {
   if (!scene?.add) throw new Error('createCreatorApi: scene が必要です');
   if (!hooks?.filter || !hooks?.on || !hooks?.emit) throw new Error('createCreatorApi: hooks が必要です');
 
@@ -620,11 +622,29 @@ export function createCreatorApi({ scene, hooks, registries, invalidate = () => 
   const addInteractable = (target, interact) => attach(new Interactable(target, interact));
   const addSeat = (target, options) => attach(new Seat(target, options));
 
+  // 置き間違い（ちらつく面の重なり・遮られた看板・宙に浮いた物）を調べ、Console に示して一覧を返す
+  const PROBLEMS = { face: '同じ面で重なり、ちらつきます', sign: '物に遮られています', float: '何にも触れず宙に浮いています' };
+  function inspect() {
+    const options = { skip: avatar() };
+    const issues = [...findOverlaps(scene, options), ...findFloating(scene, options)];
+    for (const { kind, at, what } of issues) console.warn(`[metaroom] 配置: ${what.join(' と ')} が [${at.join(', ')}] で${PROBLEMS[kind]}`);
+    return issues;
+  }
+  // 自分で作ったメッシュや Group を、近くの壁の表面・真下の面に合わせる
+  const attached = (attach, surface) => (target, options) => {
+    const list = (Array.isArray(target) ? target : [target]).map(unwrapTarget);
+    const missed = attach(list, options);
+    for (const object of missed) console.warn(`[metaroom] ${object.name || object.type} の近くに${surface}が見つからないため、位置を変えていません`);
+    invalidate();
+    return missed.length === 0;
+  };
+
   // API群をまとめた名前空間。app.objects / context.objects として出る。
   // addBox 等は直下の関数形（app.addBox 等）と同じ関数。
   const objects = Object.freeze({
     add, remove,
-    addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight
+    addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight,
+    attachToWall: attached(attachToWall, '壁'), attachToFloor: attached(attachToFloor, '床'), inspect
   });
   return {
     addBox, addSphere, addCylinder, addFloor, addCollider, addInteractable, addSeat, addText, addLight,

@@ -18,5 +18,6 @@
   "metaroom.debug.placement.destroyed": "破棄済みの物",
   "metaroom.debug.placement.invalid": "操作の位置を求められない",
   "metaroom.debug.placement.face": "面の重なり",
-  "metaroom.debug.placement.sign": "遮られた看板"
+  "metaroom.debug.placement.sign": "遮られた看板",
+  "metaroom.debug.placement.float": "宙に浮いた物"
 }

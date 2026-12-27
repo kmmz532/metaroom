@@ -174,3 +174,29 @@ export function attachToWall(objects, { root, keepYaw = false, reach = WALL_REAC
   }
   return missed;
 }
+
+// 物を、真下にある床や台の上面に置く。配列も渡せる。面が見つからなかった物の配列を返す（動かさない）
+//   root: 面を探す範囲（既定はシーン全体）
+export function attachToFloor(objects, { root } = {}) {
+  const missed = [];
+  const ray = new THREE.Raycaster();
+  for (const object of Array.isArray(objects) ? objects : [objects]) {
+    let top = root ?? object;
+    if (!root) while (top.parent) top = top.parent;
+    top.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(object, true);
+    const meshes = listMeshes(top, new Set([top])).map(({ mesh }) => mesh).filter((mesh) => !isInside(mesh, object));
+    box.getCenter(ray.ray.origin);
+    ray.ray.direction.copy(DOWN);
+    const hit = box.isEmpty() ? null : ray.intersectObjects(meshes, false).find((each) => normalOf(each).y > 0.7);
+    if (!hit) {
+      missed.push(object);
+      continue;
+    }
+    const target = new THREE.Vector3().setFromMatrixPosition(object.matrixWorld);
+    target.y += hit.point.y - box.min.y;
+    object.position.copy(object.parent ? object.parent.worldToLocal(target) : target);
+    object.updateMatrixWorld(true);
+  }
+  return missed;
+}

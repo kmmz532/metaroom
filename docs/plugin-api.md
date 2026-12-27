@@ -262,6 +262,7 @@ context.entities.place('crate', crate, { position: [6, 0, 1], view: new CrateVie
 | `colliders()` | 省略可。この部屋にいる間の当たり判定の箱の配列 |
 | `avatarCollision` | 省略可。身体（AvatarEntity）の当たり判定の部屋ごとの既定。`'soft'`（柔らかい、既定）・`'hard'`・`'none'`・`false`。個体の `collider` 指定が勝つ |
 | `supports()` | 省略可。この部屋にいる間の乗れる箱の配列 |
+| `cameraCutaway` | 省略可。三人称のカメラとアバターの間にある壁と天井は、指定がなくても隠す（箱と平面で作った、厚さ0.6 m以下の物）。`false` で隠さない。壁と飾りをまとめて隠す場合や低い壁を残す場合は `{ parts: [{ object, lower?, bounds: { min, max } }], roof?: { object, cameraHeight } }` を指定する |
 | `viewDistance` | 省略可。描画距離の設定が `standard` のときに描く距離（m）。既定は30。遠くの建物まで見せる屋外などで指定する |
 | `group` | 省略可。この部屋の three.js のグループ。今いる部屋と、出入口を通って移る先の部屋だけを表示する。ほかの部屋も見せるときは、フック `room:visible`（書き換え。表示するかと部屋の ID）で `true` を返す |
 | `build()` | 省略可。中身を組み立てるジェネレーターを返す。createPlayer が起動後のフレームに分けて進め、終わる前にその部屋へ入った場合は残りを一度に済ませる。当たり判定などの配列は、組み立てに合わせて要素を追加する |
@@ -324,6 +325,9 @@ app.start();
 |---|---|
 | `measureSeat(object, { x?, z? })` | 座面を調べ、座席 `{ x, wz, seatY, faceYaw }` を返す。座面がなければ `undefined` |
 | `attachToWall(objects, { root?, keepYaw?, reach?, gap? })` | 物（配列も可）を壁の表面に付け、壁が見つからなかった物の配列を返す。壁を置いた後に呼び出す。`root` は壁を探す範囲で、物が多い部屋では指定すると速い |
+| `attachToFloor(objects, { root? })` | 物（配列も可）を真下の床や台の上面に置き、面が見つからなかった物の配列を返す |
+
+`context.objects` からは、`objects.attachToWall(物, options)`・`objects.attachToFloor(物, options)` として呼び出せる。
 
 手に持つ物は `metaroom/avatar/hand-item.js` の `createHandItem` で作る。物の形を渡すと、手のひらと口の位置をアバターごとに調べ、持つ・拾う・戻す・食べる動作を返す。
 
@@ -848,7 +852,7 @@ Garden Display のブラウザーへ YouTube・ニコニコのURLを入力して
 | 水色・灰色の枠 | 当たり判定（灰色は身体などの柔らかい判定） |
 | 緑の円と線 | 座席と座る向き |
 | 十字 | 操作の位置。緑は届く、黄は近づいて使用する、赤は遮蔽などにより使用できない、灰色は範囲外または利用条件を満たさない |
-| 赤い縦線 | 一覧に表示した問題（立つ位置がない座席、塞がった到着地点、操作できない物、面の重なり、遮られた看板）。一覧で選ぶと白くなる |
+| 赤い縦線 | 一覧に表示した問題（立つ位置がない座席、塞がった到着地点、操作できない物、面の重なり、遮られた看板、宙に浮いた物）。一覧で選ぶと白くなる |
 
 `debug({ placement: { spawns, ignoreOverlaps } })` で、到着地点（部屋のIDごとの配列を返す関数）と、意図した面の重なり（`{ room, at, radius?, reason }` の配列）を指定できる。
 
@@ -1231,7 +1235,7 @@ class WateringCan extends EntityObject {
 
 | 付属の部品 | 内容 |
 |---|---|
-| `metaroom/plugins/objects/holdable.js` の `Holdable({ throwSpeed, throwLift, offset, surface })` | 持つ・置く・投げる。操作名は `pickUp`・`putDown`・`throw`。持っている参加者は `state.heldBy`。置いた物は足元の高さになる。棚などに置く場合は `surface: (position) => 高さ` を指定する。`null` で手を離した高さのままとする |
+| `metaroom/plugins/objects/holdable.js` の `Holdable({ throwSpeed, throwLift, offset, surface, arm })` | 持つ・置く・投げる。操作名は `pickUp`・`putDown`・`throw`。持っている参加者は `state.heldBy`。片手に持てる物は1つで、持つ間は腕を前へ出して握る姿勢になる。物の中心が手のひらに合うため、大きい物は `offset: { right?, up?, forward? }`（m）でずらす。`arm: false` で姿勢を変えない。置いた物は足元の高さになる。棚などに置く場合は `surface: (position) => 高さ` を指定する。`null` で手を離した高さのままとする |
 | `metaroom/plugins/objects/rolling.js` の `Rolling({ radius, bounce, friction, colliders, bounds })` | 落下し、弾んで転がる |
 
 ### 規則のテスト

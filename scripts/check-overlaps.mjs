@@ -1,4 +1,4 @@
-// サンプルの各部屋で、ちらつきの原因になる面の重なりと、物に遮られた看板を探す。
+// サンプルの各部屋で、ちらつきの原因になる面の重なり、物に遮られた看板、宙に浮いた物を探す。
 //   npm run sample:build
 //   npm run sample:overlaps -- [ビルド先] [部屋...]
 // 意図した重なりは sample/overlap-ignore.json に { room, at: [x, y, z], radius?, reason } を書いて除外する。
@@ -21,6 +21,7 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, size: [320, 
     for (const { kind, at, size, what } of issues)
       console.log(kind === 'face'
         ? `  面の重なり [${at}] ${size} m² ${what.join(' と ')}`
+        : kind === 'float' ? `  宙に浮いた物 [${at}] ${size} m ${what.join('・')}`
         : `  遮られた看板 [${at}] ${Math.round(size * 100)}% ${what[0]} の前に ${what.slice(1).join('・')}`);
     for (const { at, min, max, reason } of unused) console.log(`  不要な除外 [${at ?? `${min} 〜 ${max}`}] ${reason}`);
   }

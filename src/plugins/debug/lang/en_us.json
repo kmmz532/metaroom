@@ -18,5 +18,6 @@
   "metaroom.debug.placement.destroyed": "Object was destroyed",
   "metaroom.debug.placement.invalid": "Position cannot be resolved",
   "metaroom.debug.placement.face": "Overlapping surfaces",
-  "metaroom.debug.placement.sign": "Sign is covered"
+  "metaroom.debug.placement.sign": "Sign is covered",
+  "metaroom.debug.placement.float": "Floating object"
 }

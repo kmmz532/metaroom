@@ -312,7 +312,7 @@ export function createMetaroom({
   const { invalidate, keepRendering, scheduleAt, scheduleIn, rendering } = loop;
   // 制作者向けの小さなAPI（objects.addBox 等。creator-api.js。音は audio プラグインの playSfx）。
   // app にもプラグインの context にも同じものを出す（objects 名前空間と直下の関数形の両方）
-  const creator = createCreatorApi({ scene, hooks, registries: host.registries, invalidate });
+  const creator = createCreatorApi({ scene, hooks, registries: host.registries, invalidate, avatar: () => services.player?.group });
   // 参加者全員で共有する物（world/entity/）
   const entities = createEntityService({
     hooks, registries: host.registries, scene, camera: () => camera, t, invalidate, notify: showToast, player: () => services.player

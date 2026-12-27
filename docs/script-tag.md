@@ -478,6 +478,37 @@ app.objects.remove(npc);
   `type: 'directional'`（平行光）・`'ambient'`（全体光）も可。`dispose()` で消せる
 - 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
 
+### 位置を合わせる・置き間違いを調べる
+
+壁に付ける物や台に置く物は、おおよその位置に置いてから、面に合わせる。壁・床・台を先に置く。
+
+```js
+scene.add(poster, vase);                 // 自分で作った THREE.Mesh や Group
+app.objects.attachToWall(poster);        // 近くの壁を探し、向きを合わせて表面に付ける
+app.objects.attachToFloor(vase);         // 真下の床や台の上面に置く
+app.objects.inspect();                   // 部屋を作り終えた後に呼ぶ
+```
+
+- 面が見つからない場合は位置を変えず、理由をConsoleに表示して `false` を返す
+- `attachToWall` の2つ目の引数に `{ keepYaw: true }` を渡すと、向きを変えない
+- `inspect()` は、同じ面で重なってちらつく物・遮られた看板・宙に浮いた物をConsoleに示し、
+  `[{ kind, at, size, what }]` を返す。意図して浮かせる物は `userData.floating = true` とする
+
+### 高さの違う床
+
+アバターは、上面のある当たり判定に立つ。`addBox` の箱は上に立てるため、高さの違う床は箱で作る。
+`addFloor` は見た目だけの板である。何もない場所の床の高さは0とする。
+
+1段で上れる高さは0.12 mまでとする。それより高い段差には、`stairs` プラグインの階段などを置く。
+ホームと線路のように、床の一部を低くする場合は、低い床と、縁になる高い床の両方を箱で作る。
+
+```js
+app.objects.addBox({ size: [8, 1.3, 20], position: [0, -0.65, 0], surface: 'tile' });      // ホーム。上面の高さ0
+app.objects.addBox({ size: [4, 0.2, 20], position: [6, -1.2, 0], surface: 'gravel' });     // 線路。上面の高さ -1.1
+```
+
+落ちてほしくない縁には、見えない柵（`opacity: 0` の箱）を置く。
+
 音は `audio` プラグインの `playSfx` で鳴らす（全部入り版では既定で入る。
 軽い版 `metaroom-core.min.js` には入らない）。素材の名前か音声ファイルのURLを渡す。
 ブラウザの決まりで、最初の操作（タップ・クリック・キー）の後から鳴る。

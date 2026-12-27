@@ -6,6 +6,7 @@
 //   ignoreOverlaps: 省略可。意図した面の重なり（world/overlap-check.js の applyIgnores）
 import * as THREE from 'three';
 import { colliderBottom, colliderTop } from '../../physics/collision.js';
+import { findFloating } from '../../world/floating-check.js';
 import { auditPlacements } from '../../world/placement-audit.js';
 import { applyIgnores, findOverlaps } from '../../world/overlap-check.js';
 
@@ -99,8 +100,11 @@ export function createPlacementView(context, { spawns = () => ({}), ignoreOverla
     });
   }
 
-  // 今いる部屋の、ちらつく面と遮られた看板。{ issues, ignored, unused }
-  const overlaps = () => applyIgnores(roomId(), findOverlaps(scene, { skip: context.player?.group }), ignoreOverlaps);
+  // 今いる部屋の、ちらつく面・遮られた看板・宙に浮いた物。{ issues, ignored, unused }
+  const overlaps = () => {
+    const options = { skip: context.player?.group };
+    return applyIgnores(roomId(), [...findOverlaps(scene, options), ...findFloating(scene, options)], ignoreOverlaps);
+  };
 
   const operations = () => context.player?.interaction?.inspect() ?? [];
 
