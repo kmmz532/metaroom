@@ -1,12 +1,12 @@
-// Code Lab の軽量な簡易物理。描画・Worker の制御から分離する。
-export function createCodeLabPhysics({ clampNumber, invalidate }) {
+// Code Lab の軽量な簡易物理。描画・実行制御から分離する。
+export function createCodeLabPhysics({ finiteNumber, invalidate }) {
   // 簡易物理: 重力・床・物の上に乗る・中心が外れたら滑って崩れる。
   const bodies = new Map(); // mesh -> {kind, half, vx, vy, vz, spin, sleeping}
   const halfOf = (mesh) => 0.325 * mesh.scale.x * (bodies.get(mesh)?.kind === 'sphere' ? 1.08 : 1);
   const vectorValue = (value = {}, label = 'vector') => ({
-    x: clampNumber(value.x ?? 0, -1000, 1000, label + '.x'),
-    y: clampNumber(value.y ?? 0, -1000, 1000, label + '.y'),
-    z: clampNumber(value.z ?? 0, -1000, 1000, label + '.z')
+    x: finiteNumber(value.x ?? 0, label + '.x'),
+    y: finiteNumber(value.y ?? 0, label + '.y'),
+    z: finiteNumber(value.z ?? 0, label + '.z')
   });
   const hasActiveBodies = () => {
     for (const body of bodies.values()) {
@@ -35,7 +35,7 @@ export function createCodeLabPhysics({ clampNumber, invalidate }) {
       mesh.position.z += body.vz * step;
       mesh.rotation.z += body.spin * step;
       // 支え: 真下で重なる一番高い面（床 or 他の物の上面）
-      let supportTop = 0, support = null, supportHalf = 0;
+      let supportTop = body.floor === false ? -Infinity : 0, support = null, supportHalf = 0;
       for (const entry of entries) {
         const other = entry.mesh;
         if (other === mesh) continue;
@@ -71,8 +71,6 @@ export function createCodeLabPhysics({ clampNumber, invalidate }) {
           mesh.rotation.z = Math.round(mesh.rotation.z / (Math.PI / 2)) * (Math.PI / 2);
         }
       }
-      mesh.position.x = Math.max(-5.5, Math.min(5.5, mesh.position.x));
-      mesh.position.z = Math.max(-8.5, Math.min(2.5, mesh.position.z));
     }
     if (moved) invalidate();
   };

@@ -67,7 +67,7 @@ export function installCodeLabRoom(app, aiTestGroup, auto = true, localPlayer = 
     ceilingAt: () => 6
   });
   install({
-    x, z, group, hooks, host, localPlayer, camera, invalidate,
+    x, z, group, hooks, host, context: host, app, scene, localPlayer, camera, invalidate,
     storageKey: 'metaroom.code-lab-room'
   });
 

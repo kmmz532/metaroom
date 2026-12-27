@@ -101,7 +101,10 @@ export function createLookInput({
     last = { x: e.clientX, y: e.clientY };
     down = { ...last };
     primary = !e.altKey && onPrimaryStart(e) === true;
-    if (!locked()) canvas.setPointerCapture(e.pointerId);
+    if (!locked()) {
+      try { canvas.setPointerCapture(e.pointerId); }
+      catch { /* Capture is optional; global pointer listeners still track the gesture. */ }
+    }
   });
   const onPointerUp = (e) => {
     if (e.pointerId !== pointer) return;

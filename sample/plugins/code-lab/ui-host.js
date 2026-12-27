@@ -1,26 +1,25 @@
 import * as THREE from 'three';
 import { createHologram } from 'metaroom/plugins/hologram';
-import { clampNumber } from './runtime.js';
+import { finiteNumber } from './runtime.js';
 
 export function createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz, createHologram: createHologramFactory = createHologram }) {
     const uiPanels = new Map();
     const uiHost = {
       createPanel(id, options = {}, onEvent = () => {}) {
-        if (uiPanels.size >= 8) throw new Error('Code Lab UI panel limit reached (8)');
         if (uiPanels.has(id)) throw new Error('Code Lab UI panel already exists: ' + id);
-        const px = clampNumber(options.x ?? 2.4, -5, 5, 'ui panel x');
-        const py = clampNumber(options.y ?? 2.0, 0.5, 4, 'ui panel y');
-        const pz = clampNumber(options.z ?? -3.5, -8, 2, 'ui panel z');
-        const width = clampNumber(options.width ?? 2.2, 1, 3.5, 'ui panel width');
-        const height = clampNumber(options.height ?? 2.0, 0.8, 3, 'ui panel height');
-        const title = String(options.title ?? 'Code Lab').slice(0, 50);
+        const px = finiteNumber(options.x ?? 2.4, 'ui panel x');
+        const py = finiteNumber(options.y ?? 2.0, 'ui panel y');
+        const pz = finiteNumber(options.z ?? -3.5, 'ui panel z');
+        const width = finiteNumber(options.width ?? 2.2, 'ui panel width');
+        const height = finiteNumber(options.height ?? 2.0, 'ui panel height');
+        const title = String(options.title ?? 'Code Lab');
         const hologramPanel = createHologramFactory({
-          group, hooks, camera, width, height, reach: 5,
+          group, hooks, camera, width, height, reach: options.reach ?? 5,
           includeTransparentOccluders: true,
           occlusionRoots: [group.parent ?? localPlayer.group],
           position: new THREE.Vector3(bx + px, py, bz + pz),
-          rotationY: 0, accent: '#5de3c1',
-          canClick: () => (localPlayer.group.position.x - (bx + px)) ** 2 + (localPlayer.group.position.z - (bz + pz)) ** 2 < 25
+          rotationY: options.rotationY ?? 0, accent: options.accent ?? '#5de3c1',
+          canClick: options.canClick || (() => (localPlayer.group.position.x - (bx + px)) ** 2 + (localPlayer.group.position.z - (bz + pz)) ** 2 < 25)
         });
         const state = { hologram: hologramPanel, title, elements: [], onEvent };
         const refresh = () => hologramPanel.setContent({ padding: 0.07, gap: 0.025, elements: [
@@ -46,13 +45,15 @@ export function createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz,
       addElement(id, element) {
         const state = uiPanels.get(id);
         if (!state) throw new Error('Code Lab UI panel not found: ' + id);
-        if (state.elements.length >= 8) throw new Error('Code Lab UI element limit reached (8)');
         if (element?.type === 'text') {
-          state.elements.push({ type: 'text', text: String(element.text ?? '').slice(0, 200), size: 'body', height: 0.10 });
+          state.elements.push({ size: 'body', height: 0.10, ...element, text: String(element.text ?? '') });
         } else if (element?.type === 'button') {
           const callbackId = String(element.callbackId ?? '');
-          if (!callbackId) throw new Error('UI button callback is required');
-          state.elements.push({ type: 'button', label: String(element.label ?? 'Button').slice(0, 40), tone: 'success', height: 0.11, onClick: () => state.onEvent(callbackId) });
+          const onClick = typeof element.onClick === 'function' ? element.onClick : () => state.onEvent(callbackId);
+          state.elements.push({ tone: 'success', height: 0.11, ...element, label: String(element.label ?? 'Button'), onClick });
+        } else if (element && typeof element === 'object' && element.type) {
+          // html などホログラム要素をそのまま渡せる。
+          state.elements.push(element);
         } else throw new Error('Unsupported Code Lab UI element');
         try {
           state.refresh();
@@ -84,6 +85,8 @@ export function createCodeLabUIHost({ group, hooks, camera, localPlayer, bx, bz,
         return true;
       },
       hasPanels() { return uiPanels.size > 0; },
+      getPanel(id) { return uiPanels.get(id); },
+      listPanels() { return [...uiPanels.values()]; },
       dispose() {
         const errors = [];
         for (const id of [...uiPanels.keys()]) {

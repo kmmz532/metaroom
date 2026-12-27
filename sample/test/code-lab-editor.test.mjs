@@ -25,7 +25,9 @@ function createArea(value, start = value.length, end = start) {
 
 test('補完候補はAPIグループと入力中の接頭辞に一致する', () => {
   assert.deepEqual(getCodeLabCompletions('objects.b').map(item => item.label), ['box']);
-  assert.deepEqual(getCodeLabCompletions('avatar.t').map(item => item.label), ['turn']);
+  assert.deepEqual(getCodeLabCompletions('avatar.t').map(item => item.label), ['turn', 'teleport']);
+  assert.deepEqual(getCodeLabCompletions('metaroom.p').map(item => item.label), ['plugins', 'player']);
+  assert.ok(getCodeLabCompletions('cont').map(item => item.label).includes('context'));
   assert.deepEqual(getCodeLabCompletions('objects.unknown'), []);
 });
 

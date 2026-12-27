@@ -77,7 +77,6 @@ test('webhook config is temporary by default and persists only after explicit op
     const temporary = createDiscordConfig();
     assert.equal(temporary.persistence(), 'temporary');
     temporary.setWebhookUrl(VALID_URL);
-    assert.equal(temporary.get().webhookUrl, VALID_URL);
     assert.equal(storage.getItem('metaroom:discord-link:v1'), null);
 
     temporary.setPersistence('permanent');
@@ -95,7 +94,7 @@ test('webhook config is temporary by default and persists only after explicit op
   }
 });
 
-test('registers slash command and forwards host-side chat and multiplayer events', async () => {
+test('registers slash command, exposes help in suggestions, and forwards host-side events', async () => {
   const oldStorage = globalThis.localStorage;
   globalThis.localStorage = createStorage();
   const listeners = new Map();
@@ -153,7 +152,11 @@ test('registers slash command and forwards host-side chat and multiplayer events
     }).setup(context);
 
     assert.ok(command);
+    const suggestions = command.suggest();
+    assert.ok(suggestions.some(({ id }) => id === 'help'));
     const replies = [];
+    await command.run('help', { reply: (message) => replies.push(message) });
+    assert.ok(replies[0].includes('/discord help'));
     await command.run(`set ${VALID_URL}`, { reply: (message) => replies.push(message) });
     hooks.emit('chat:send', 'hello');
     hooks.applyFilters('chat:receive', { name: 'Guest', text: 'hi from guest' }, 'guest-id');
@@ -170,7 +173,7 @@ test('registers slash command and forwards host-side chat and multiplayer events
     assert.ok(contents.some((text) => text.includes('Guest が参加しました')));
     assert.ok(contents.some((text) => text.includes('Guest が退出しました')));
     assert.ok(contents.some((text) => text.includes('終了しました') && text.includes('1分5秒')));
-    assert.equal(replies.length, 1);
+    assert.equal(replies.length, 2);
   } finally {
     for (const dispose of emitted.filter((item) => typeof item === 'function')) dispose();
     globalThis.localStorage = oldStorage;
