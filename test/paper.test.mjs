@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { wrapLines } from '../src/world/note.js';
+import { wrapLines } from '../src/world/paper.js';
 
 const measure = (part) => part.length * 10;
 

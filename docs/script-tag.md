@@ -479,19 +479,24 @@ app.objects.remove(npc);
   `type: 'directional'`（平行光）・`'ambient'`（全体光）も可。`dispose()` で消せる
 - 細かい見た目が要る場合は今までどおり `Metaroom.THREE` を直接使ってよい
 
-### 文章を読ませる
+### 手に取って見る・文章を読ませる
 
-メモ・手紙・張り紙は、`addNote` で紙として置く。操作すると紙が目の前へ持ち上がり、もう一度操作するか、離れると元の場所へ戻る。
+`interact` に `examine: true` を指定すると、操作した物が目の前へ持ち上がる。もう一度操作するか、離れると元の場所へ戻る。紙・鍵・写真・モデルなど、物の種類を問わない。
 
 ```js
-app.objects.addNote('照明 → 改札 → 放送 の順に入れること。', {
-  title: '係員のメモ', position: [0, 0.75, -1.5], rotationY: 0.2 // 机の上面。紙は水平に置かれる
+app.objects.addBox({ size: [0.12, 0.02, 0.05], position: [1, 0.76, -1.5], interact: { name: '鍵', examine: true } });
+app.objects.addInteractable(model, { verb: '調べる', name: '古い時計', examine: true }); // 自分で作った物・モデル
+
+// 紙。題名と本文を書き、机の上面に水平に置く
+app.objects.addText('照明 → 改札 → 放送 の順に入れること。', {
+  title: '係員のメモ', paper: true, flat: true, position: [0, 0.75, -1.5],
+  interact: { verb: '読む', name: '係員のメモ', examine: true }
 });
-app.objects.addNote('本日の営業は終了しました。', { title: 'お知らせ', position: [1.3, 1.5, -2.8], wall: true }); // 壁に貼る
 ```
 
-- `width`・`height`（m。既定はA4）、`paper`・`ink`（紙と文字の色）、`reach`（届く距離）、`available`（読める条件の関数）、`onRead`（読んだときの関数）を指定できる
-- 改行は自動で行い、長い文章は紙に収まるまで文字を小さくする。`setText()` で書き換え、`dispose()` で消せる
+- 平たい物は広い面を、それ以外は正面（+Z）を斜めに向けて見せる。持ち上がった物は、操作した本人の画面にだけ表示する
+- `run` は省略できる。指定した場合は、手に取ったときに呼ぶ
+- `addText` の `paper` は紙の見た目とする。`true` か紙の色を指定する。既定の大きさはA4。改行は自動で行い、長い文章は紙に収まるまで文字を小さくする。壁に貼る場合は `flat` の代わりに `wall: true` を指定する
 - ダイアログは、名前の入力や設定など、空間の中の物で表しにくいものに使用する
 
 ### モデルと画像を置く

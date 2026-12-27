@@ -546,7 +546,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   }
 
   // Server, with a visible front fascia, drive bays, cooling slots and ETH0.
-  rackBox(-47.35, 1.18, -18.8, 1.12, 0.68, 1.9, serverMat);
+  rackBox(-47.35, 1.17, -18.8, 1.12, 0.66, 1.9, serverMat);
   rackBox(-46.77, 1.18, -18.8, 0.045, 0.48, 1.72, blackSteel);
   rackBox(-46.72, 1.18, -18.8, 0.06, 0.18, 0.25, socket);
   const serverLed = new THREE.MeshStandardMaterial({
