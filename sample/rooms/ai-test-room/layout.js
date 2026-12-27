@@ -362,6 +362,15 @@ export function buildLayout({ x, z, box, material }) {
       leaf.rotation.z = side * (i % 2 === 0 ? 0.45 : -0.35);
     }
   }
+  // Copper suspension rods connect the troughs to the timber below.
+  // Short exposed ends make the raised planters read as fixed installations.
+  const copper = material(0x987653);
+  for (const side of [-1, 1]) {
+    for (const offset of [-0.85, 0.85]) {
+      box(loggia.x + side * 3.6, 3.34, loggia.z - 4.15 + offset,
+        0.065, 0.18, 0.065, copper);
+    }
+  }
   // Hanging vines bring the roof planting into view from inside the loggia.
   // Keep the lowest leaf above 2.5 m and the central sky aperture open.
   for (const side of [-1, 1]) {
