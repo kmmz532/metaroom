@@ -143,7 +143,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), new THREE.MeshBasicMaterial({ map: texture }));
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.25), new THREE.MeshBasicMaterial({ map: texture }));
   board.position.set(origin.x + 0.1, 2.15, origin.z + 2.2);
   group.add(board);
   const summarizeBuffer = buffer => {
