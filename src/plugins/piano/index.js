@@ -8,6 +8,8 @@
 // 自分が始めた演奏は、ピアノから離れる（部屋が変わる）と止まる:
 // 旋律の音・鍵・両手・残した音とペダルを片付け、相手の画面でも止める。
 // 相手が始めた旋律は自分の移動では止めない。
+// 弾く両手の動きは、椅子に座って実際に弾いている間だけ出す。
+// 立ったまま旋律やMIDIを鳴らしても手は弾く形にならず、立ったら手も止まる。
 //
 //   import pianoPlugin, { createGrandPiano } from 'metaroom/plugins/piano';
 //   host.use(pianoPlugin({
@@ -145,7 +147,8 @@ export default function pianoPlugin(options = {}) {
       context.register('avatar-action', handsActionId, handsDef);
       const startHands = (live) => {
         const me = player();
-        if (!me?.playEmote) return;
+        // 座る前から弾く手にならないよう、座位中だけ始める。
+        if (!me?.playEmote || !seatedAtPiano()) return;
         // 直接演奏中は途中で始め直さない（blend が切れて手が落ちるため）。
         if (live && me.emote?.id === handsActionId && me.emote.t < 10.5) return;
         me.playEmote(handsActionId, handsDef({ live }), { live });
@@ -353,6 +356,13 @@ export default function pianoPlugin(options = {}) {
             if (localPedal) setPedal(false);
           }
           stopHands();
+        } else if (!seatedAtPiano()) {
+          // 立ったら弾く手を止める（音と鍵は離れるまで従来どおり）。
+          stopHands();
+        } else if (!handsActive() &&
+            (localHeld.size > 0 || (melodyOwner === 'local' && piano.isPlayingMelody()))) {
+          // 立ったまま始めた演奏でも、座ればその時点から手が出る。
+          startHands(localHeld.size > 0);
         }
       }, {
         active: () => piano.isAnimating() || localPedal || localHeld.size > 0 ||

@@ -271,6 +271,29 @@ test('相手の旋律は自分の移動では止まらず、相手の停止で�
   host.unload('piano');
 });
 
+test('弾く両手は座って弾いている間だけ出て、立ったら止まる', () => {
+  const player = fakePlayer(seatPosition, { seated: false });
+  const host = createPluginHost({ player });
+  host.use(pianoPlugin({ position: [10, 0, -5], yaw: Math.PI / 2 }));
+  const api = host.plugins.get('piano');
+  // 立ったまま旋律を始めても、座る前から弾く手にはならない
+  assert.equal(api.playMelody(), true);
+  assert.equal(player.emote, null);
+  assert.equal(api.noteOn(60, 100), true);
+  assert.equal(player.emote, null);
+  // 座れば演奏中の手が出る
+  player.sitState.active = true;
+  host.hooks.emit('frame', 0.016);
+  assert.equal(player.emote.id, 'piano-hands');
+  // 立ったら手だけ止まる（旋律は離れるまで止まらない）
+  player.sitState.active = false;
+  host.hooks.emit('frame', 0.016);
+  assert.equal(player.emote.id, null);
+  assert.equal(api.piano.isPlayingMelody(), true);
+  api.noteOff(60);
+  host.unload('piano');
+});
+
 test('activeWhen が false の部屋では操作も直接演奏もできない', () => {
   const player = fakePlayer(seatPosition, { seated: true });
   const host = createPluginHost({ player });
