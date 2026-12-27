@@ -964,6 +964,8 @@ export function createMultiplayer({
     isConnected,
     isHost: () => session.isHost,
     selfId: () => session.selfId,
+    selfName: myName,
+    inviteUrl,
     hostId: () => session.isHost ? session.selfId : session.openIds()[0] ?? null,
     isSeatOccupied,
     // ホストが動かす、参加者ではない人物を登録する（src/multiplayer/hosted-characters.js）
