@@ -65,6 +65,12 @@ function createHooks() {
       listeners.set(name, set);
       return () => set.delete(fn);
     },
+    filter(name, fn) {
+      const set = listeners.get(name) ?? new Set();
+      set.add(fn);
+      listeners.set(name, set);
+      return () => set.delete(fn);
+    },
     emit(name, ...args) {
       emitted.push([name, ...args]);
       for (const fn of listeners.get(name) ?? []) fn(...args);
