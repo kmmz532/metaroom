@@ -2,7 +2,7 @@
 
 **候補（レビュー対象）**。MVPの目的・範囲・受入条件は [mvp.md](mvp.md)、実装済み・未完成の区別は [current-state.md](current-state.md) を正本とする。旧チェックリストはGit履歴に残す。ここでは次に着手する仕事、依存、証拠を管理する。
 
-ステータス: **待機 / 着手可 / 実施中 / 検証待ち / 完了 / 保留**。調査と採用、試作と本実装を区別する。検証待ちを完了にしない。実行可能な項目から着手してよいが、依存・判断点を無視しない。
+進捗は優先キューのチェックリストで管理する。調査と採用、試作と本実装を区別し、実機などでの検証を終えるまで `[x]` にしない。実行可能な項目から着手してよいが、依存・判断点を無視しない。
 
 ## 1. 初期の意思決定
 
@@ -24,23 +24,146 @@
 
 開発は `main` で進め、着手前の現行実装は `v1` ブランチに保存した。実装を直接更新・置換し、不要になった旧経路は除去する。v2のリリースを意味するものではない。
 
-| ID / 状態 | できていること | 残り・完了条件 |
-| --- | --- | --- |
-| V2-01 / 検証待ち | 基準Worldと評価シナリオ。NodeテストとHeadless ChromeでA1・A2・A3・A7が合格（[baseline.md](baseline.md)）。Pagesの `/test/` で配信。 | 実機での操作確認。 |
-| V2-02 / 実施中 | 規模・Hook・取得量（`npm run v2:catalog`、[catalog.md](catalog.md)）、PCの実行負荷と起動時間（`npm run sample:measure`）、配信前の全場所の描画確認（`npm run sample:verify`）。 | スマートフォン実機の計測。 |
-| V2-03 / 実施中 | 操作候補・Shape・Reach・自動接近・基本遮蔽の統一、配置チェック（`checkPlacement`）、理由付きの接近失敗、操作と座席の宣言API。 | 診断表示の画面化、裏面制約、実機での操作感。A1/A2。必要な場合は物理方式を比較する。 |
-| V2-04 / 実施中 | Destination契約（登録・解決・重複拒否・取消・失敗時の現状維持）を、場所メニュー、再スポーン、Portalに適用。 | A3の実機確認。[World Navigation](world-navigation.md)。 |
-| V2-05 / 完了 | 論理State、安定ID、WorldAction、検証、Event、表示とColliderの投影、動的な生成・破棄・複製、ObjectGroup、Snapshotからの復元。Three.jsとDOMのないNodeテスト、別Worldでの再利用に合格。既存Stateの置換範囲と移行費用を実例で評価（[state-migration.md](state-migration.md)）。 | 隕石ゲームとペグ落としの移行は、改修する機会に行う。 |
-| V2-06 / 完了 | Version付きSnapshot、IndexedDB保存、競合拒否、Export/Import。実IndexedDBは[専用Chrome CI](https://github.com/kmmz532/metaroom/actions/runs/50749078945)で確認。 | 範囲は基準World。形式移行と実機は別途扱う。 |
-| V2-07 / 実施中 | Client / Player / Plugin / Scheduler / UI / Avatarの破棄経路、Canvasテクスチャの復帰。 | PWAの文字黒化とTask取消の実機確認、強制Context Loss・反復時の残留メモリの記録。A7/A11、[Presentation Lifecycle](presentation-lifecycle.md)。 |
-| V2-08 / 実施中 | 単一Hostの共有を `context.entities`（V2-13）へ統一。基準Worldは `?share=p2p` で扉を共有する。 | 現行の実装での実機2台の再確認。A6/A10。 |
-| V2-09 / 実施中 | Manifest・Platform API Versionの検査、公開名の安定性区分、公開するファイルの明示（`package.json` の `exports`）、依存の向きの自動検査、担当APIへ整理した `context`、PluginGroupと個別の無効化、停止後の資源検査（`npm run plugins:verify`）。 | 配布時の署名・Version選択・更新UI。`experimental` の入口を `stable` にする判断。A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)。 |
-| V2-10 / 実施中 | 公開入口だけを使用する雛形 `examples/minimal-world`、script版で動作する独立アプリ [nighthotel](https://github.com/kmmz532/nighthotel)、公式PluginGroup [metaroom-extrapack](https://github.com/kmmz532/metaroom-extrapack)、版番号で固定できるscript版の配信。 | 公開文書だけを用いた新規制作の再試験（A9）。読込量・成功・手戻りを比較する。 |
-| V2-11 / 待機 | — | A1–A11の証拠、実機・実通信・制作者試験、基準値の確定。未確認を明示し、重大な問題を解決するまで完了にしない。 |
-| V2-12 / 実施中 | 時刻指定の描画予約、活動中だけ描画を続けるLease、毎フレームのHookの `active` 宣言とCIでの宣言漏れ検出、描画Loopの停止・再開、XR・撮影・Context復帰の回帰試験。 | XR実機の確認。Occlusion Cullingと部分更新は別途評価する。[Rendering](rendering.md)。 |
-| V2-13 / 実施中・優先 | 共有する物の標準 `context.entities` へ全機能を移行し、旧方式を削除。動的な追加・削除・複製、まとまり、保存、`secret` / `reveal`。同一PCのChrome 4画面の実P2Pで、同時操作・途中参加・退出を確認。通信量は、動く物1個と持つ物1個でHostの送信が約27 KB/s。Hostの異常終了は約10秒で検出し（従来は約17秒）、Hostの画面が9秒停止しても切断しないことを実P2Pの2画面で確認。契約は[状態同期](replication-and-presentation.md#11-原則-マルチを意識せずに作れる)。 | スマートフォン実機と5人以上の検証。Hostを信頼できない用途は対象外とする（[適用範囲](../world-runtime.md#参加者との共有)）。 |
+凡例: `[x]` は完了、`[ ]` は未完了。未完了の項目には、**手元**（すぐに着手できる）、**実機**（スマートフォンやヘッドセットが必要）、**判断**（方針の決定が先）、**機会**（該当箇所を改修するときに行う）を付ける。
 
-**次の具体作業**: V2-13の残り、V2-01とV2-07の実機確認（[手順](../device-check.md)）、V2-03の診断画面。機能追加より検証を優先する。
+### 全体
+
+- [ ] V2-01 基準Worldと評価シナリオ（残り: 実機）
+- [ ] V2-02 規模と負荷の計測（残り: 実機）
+- [ ] V2-03 操作と配置の診断（残り: 手元・実機）
+- [ ] V2-04 場所の移動（残り: 実機）
+- [x] V2-05 論理StateとWorldAction
+- [x] V2-06 保存とExport/Import
+- [ ] V2-07 破棄と復帰（残り: 手元・実機）
+- [ ] V2-08 単一Hostの共有（残り: 実機）
+- [ ] V2-09 PluginとAPIの公開契約（残り: 判断）
+- [ ] V2-10 制作者向けの配布（残り: 手元）
+- [ ] V2-11 MVPの総合判定（ほかの完了後）
+- [ ] V2-12 描画とXR（残り: 手元・実機）
+- [ ] V2-13 共有する物の標準（残り: 手元・実機）
+
+### 次に進める作業
+
+手元で進められるものを、優先する順に示す。
+
+1. V2-03 診断表示の画面化
+2. V2-07 強制Context Lossの反復と残留メモリの記録
+3. V2-13 5人以上の検証（同一PCの複数画面）
+4. V2-10 公開文書だけを用いた新規制作の再試験
+
+実機の確認は [手順](../device-check.md) に従い、V2-01・V2-07・V2-13を先に行う。機能追加より検証を優先する。
+
+### V2-01 基準Worldと評価シナリオ
+
+- [x] 基準Worldと評価シナリオの作成
+- [x] NodeテストとHeadless ChromeによるA1・A2・A3・A7の合格（[baseline.md](baseline.md)）
+- [x] Pagesの `/test/` での配信
+- [ ] **実機** 操作確認
+
+### V2-02 規模と負荷の計測
+
+- [x] 規模・Hook・取得量の計測（`npm run v2:catalog`、[catalog.md](catalog.md)）
+- [x] PCの実行負荷と起動時間の計測（`npm run sample:measure`）
+- [x] 配信前の全場所の描画確認（`npm run sample:verify`）
+- [ ] **実機** スマートフォンの計測
+
+### V2-03 操作と配置の診断
+
+- [x] 操作候補・Shape・Reach・自動接近・基本遮蔽の統一
+- [x] 配置チェック（`checkPlacement`）と理由付きの接近失敗
+- [x] 操作と座席の宣言API
+- [ ] **手元** 診断表示の画面化
+- [ ] **手元** 裏面制約
+- [ ] **実機** 操作感の確認（A1/A2）。必要な場合は物理方式を比較する
+
+### V2-04 場所の移動
+
+- [x] Destination契約（登録・解決・重複拒否・取消・失敗時の現状維持）
+- [x] 場所メニュー、再スポーン、Portalへの適用（[World Navigation](world-navigation.md)）
+- [ ] **実機** A3の確認
+
+### V2-05 論理StateとWorldAction（完了）
+
+- [x] 論理State、安定ID、WorldAction、検証、Event
+- [x] 表示とColliderの投影、動的な生成・破棄・複製、ObjectGroup、Snapshotからの復元
+- [x] Three.jsとDOMのないNodeテスト、別Worldでの再利用
+- [x] 既存Stateの置換範囲と移行費用の評価（[state-migration.md](state-migration.md)）
+- [ ] **機会** 隕石ゲームとペグ落としの移行（完了条件には含めない）
+
+### V2-06 保存とExport/Import（完了）
+
+範囲は基準Worldとする。形式移行と実機は別途扱う。
+
+- [x] Version付きSnapshot、IndexedDB保存、競合拒否、Export/Import
+- [x] 実IndexedDBでの確認（[専用Chrome CI](https://github.com/kmmz532/metaroom/actions/runs/50749078945)）
+
+### V2-07 破棄と復帰
+
+A7/A11、[Presentation Lifecycle](presentation-lifecycle.md)。
+
+- [x] Client / Player / Plugin / Scheduler / UI / Avatarの破棄経路
+- [x] Canvasテクスチャの復帰
+- [ ] **手元** 強制Context Lossの反復と残留メモリの記録
+- [ ] **実機** PWAの文字黒化とTask取消の確認
+
+### V2-08 単一Hostの共有
+
+- [x] `context.entities`（V2-13）への統一
+- [x] 基準Worldの扉の共有（`?share=p2p`）
+- [ ] **実機** 現行の実装での2台の再確認（A6/A10）
+
+### V2-09 PluginとAPIの公開契約
+
+A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)。
+
+- [x] Manifest・Platform API Versionの検査、公開名の安定性区分
+- [x] 公開するファイルの明示（`package.json` の `exports`）、依存の向きの自動検査
+- [x] 担当APIへ整理した `context`
+- [x] PluginGroupと個別の無効化
+- [x] 停止後の資源検査（`npm run plugins:verify`）
+- [ ] **判断** 配布時の署名・Version選択・更新UI
+- [ ] **判断** `experimental` の入口を `stable` にする範囲
+
+### V2-10 制作者向けの配布
+
+- [x] 公開入口だけを使用する雛形 `examples/minimal-world`
+- [x] script版で動作する独立アプリ [nighthotel](https://github.com/kmmz532/nighthotel)
+- [x] 公式PluginGroup [metaroom-extrapack](https://github.com/kmmz532/metaroom-extrapack)
+- [x] 版番号で固定できるscript版の配信
+- [ ] **手元** 公開文書だけを用いた新規制作の再試験（A9）。読込量・成功・手戻りを比較する
+
+### V2-11 MVPの総合判定
+
+未確認を明示し、重大な問題を解決するまで完了にしない。
+
+- [ ] A1–A11の証拠
+- [ ] 実機・実通信・制作者試験
+- [ ] 基準値の確定
+
+### V2-12 描画とXR
+
+[Rendering](rendering.md)。
+
+- [x] 時刻指定の描画予約、活動中だけ描画を続けるLease、描画Loopの停止・再開
+- [x] 毎フレームのHookの `active` 宣言とCIでの宣言漏れ検出
+- [x] XR・撮影・Context復帰の回帰試験（`npm run sample:recovery`）
+- [x] VRの中でのメニュー・ダイアログ・持ち物・表示面の操作と、模擬の機器による検査（`npm run sample:vr`）
+- [ ] **手元** Occlusion Cullingと部分更新の評価
+- [ ] **実機** ヘッドセットでの見え方と操作
+
+### V2-13 共有する物の標準（優先）
+
+契約は[状態同期](replication-and-presentation.md#11-原則-マルチを意識せずに作れる)。Hostを信頼できない用途は対象外とする（[適用範囲](../world-runtime.md#参加者との共有)）。
+
+- [x] `context.entities` への全機能の移行と旧方式の削除
+- [x] 動的な追加・削除・複製、まとまり、保存、`secret` / `reveal`
+- [x] 同一PCのChrome 4画面の実P2Pによる、同時操作・途中参加・退出の確認
+- [x] 通信量の計測（動く物1個と持つ物1個で、Hostの送信が約27 KB/s）
+- [x] Hostの異常終了の検出（約10秒）と、Hostの画面が9秒停止しても切断しないことの確認
+- [ ] **手元** 5人以上の検証
+- [ ] **実機** スマートフォンでの検証
+
+### 補足
 
 描画設定は「映像」→「オンデマンドレンダリング」で切り替える。既定はオン（アイドル時に描画Loopを停止）。オフにするとアイドル時も連続描画する。ユーザーが指定した最大フレームレート、ブラウザーのバックグラウンド制限、端末スリープは上書きしない。シミュレーション時計・ネットワーク処理の継続可否とは独立させる。
 
