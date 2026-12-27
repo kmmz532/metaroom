@@ -17,19 +17,21 @@ const COMMANDS = [
 ];
 
 const HELP = [
-  'Discord Link',
-  '/discord help — このヘルプ',
-  '/discord status',
-  '/discord set <Webhook URL>',
-  '/discord remove',
-  '/discord enable | disable',
-  '/discord test',
-  '/discord persistence temporary | permanent',
-  '/discord chat on | off',
-  '/discord lifecycle on | off',
-  '/discord join on | off',
-  '/discord leave on | off'
-].join('\n');
+  'Discord Link — Metaroom → Discord (Webhook)',
+  'チャット欄で入力します。',
+  '/discord または /discord help — このヘルプ',
+  '/discord status — 連携状態と通知設定',
+  '/discord set <Webhook URL> — Webhook設定・連携ON',
+  '/discord remove — Webhook設定を削除',
+  '/discord enable / disable — 連携ON・OFF',
+  '/discord test — テスト通知',
+  '/discord persistence temporary / permanent — 保存方式（既定: temporary）',
+  '/discord chat on / off — チャット通知',
+  '/discord lifecycle on / off — セッション開始・終了通知（ホスト側）',
+  '/discord join on / off — 参加通知（ホスト側）',
+  '/discord leave on / off — 退出通知（ホスト側）',
+  'テスト通知が届いたか、Discordチャンネル側でも確認してください。'
+].join('\\n');
 
 function formatDuration(milliseconds) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
