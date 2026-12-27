@@ -172,7 +172,7 @@ export function findOverlaps(scene, { skip } = {}) {
   (function walk(object) {
     if (!object.visible || object.type.includes('Helper') || object === skip) return;
     const { material, geometry } = object;
-    if (object.isMesh && !object.isSkinnedMesh && !object.isInstancedMesh && !object.isBatchedMesh && geometry?.attributes.position &&
+    if (object.isMesh && object.layers.mask !== 0 && !object.isSkinnedMesh && !object.isInstancedMesh && !object.isBatchedMesh && geometry?.attributes.position &&
       !Array.isArray(material) && material.visible !== false && !(material.transparent && material.opacity < 0.05)) {
       const e = object.matrixWorld.elements;
       const aligned = [0, 4, 8].every((i) => [e[i], e[i + 1], e[i + 2]].filter((v) => Math.abs(v) > 1e-4).length === 1);

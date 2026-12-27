@@ -111,7 +111,8 @@ export function createRoomCameraCutaway() {
       if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
       panelBounds.copy(object.geometry.boundingBox).applyMatrix4(object.matrixWorld);
       const cut = isWallOrCeiling(panelBounds, headY) && isBetween(panelBounds, points);
-      if (cut === cutLayers.has(object)) continue;
+      // ほかの仕組み（live-batch.js）が隠している物は変えない
+      if (cut === cutLayers.has(object) || (cut && object.layers.mask === 0)) continue;
       if (!cut) { reveal(object); continue; }
       cutLayers.set(object, object.layers.mask);
       object.layers.mask = 0;

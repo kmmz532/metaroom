@@ -5,7 +5,7 @@ import { createLStairs, createStairs } from '../src/plugins/stairs/index.js';
 import { findOverlaps } from '../src/world/overlap-check.js';
 
 const materials = () => Object.fromEntries(['body', 'tread', 'railTop', 'rail', 'trim', 'runner']
-  .map((name, i) => [name, new THREE.MeshStandardMaterial({ color: 0x222222 * (i + 1) })]));
+  .map((name, i) => [name, new THREE.MeshStandardMaterial({ color: 0x222222 * (i + 1), map: new THREE.Texture() })]));
 const overlaps = (stairs) => findOverlaps(new THREE.Group().add(stairs.group));
 
 test('階段の部品は、同じ面で重ならない', () => {

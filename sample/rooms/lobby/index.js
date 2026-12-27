@@ -297,11 +297,14 @@ export function createLobby(room, half, ceiling) {
   // A short, dark vestibule makes the entrance look like a real passage.
   const corridorDepth = 1.8;
   const corridorZ = -half - corridorDepth / 2;
+  // 左右の壁は、部屋の壁の裏から突き当たりの壁の手前までとする
+  const sideDepth = corridorDepth - 0.13;
+  const sideZ = -half - 0.08 - sideDepth / 2;
   box(entryX, -0.035, corridorZ, width, 0.07, corridorDepth, dark);
   box(entryX, ceiling + 0.05, corridorZ, width, 0.10, corridorDepth, dark);
   for (const side of [-1, 1]) {
     const x = entryX + side * (width / 2 + 0.05);
-    box(x, ceiling / 2, corridorZ, 0.10, ceiling, corridorDepth, cream);
+    box(x, ceiling / 2, sideZ, 0.10, ceiling, sideDepth, cream);
     box(x - side * 0.07, 0.44, corridorZ, 0.06, 0.88, corridorDepth, walnut);
   }
   box(entryX, ceiling / 2, -half - corridorDepth, width + 0.2, ceiling, 0.10, material(0x100c0b));
@@ -361,9 +364,10 @@ export function createLobby(room, half, ceiling) {
     soft(-3.2, 0.42, z, 0.86, 0.13, 1.22, fabric, 0.045);
     soft(-3.6, 0.73, z, 0.17, 0.58, 1.22, fabric, 0.06).rotation.z = 0.1;
   }
-  box(-3.73, 0.66, 0.80, 0.06, 0.62, 2.65, walnut);
+  box(-3.735, 0.68, 0.80, 0.06, 0.58, 2.65, walnut);
   for (const z of [-0.485, 2.085]) {
-    box(-3.26, 0.5, z, 1.0, 0.26, 0.08, walnut);
+    // 台と背板の面からわずかに出し、同じ面で重ならないようにする
+    box(-3.258, 0.52, z + Math.sign(z - 0.8) * 0.003, 1.004, 0.26, 0.08, walnut);
     soft(-3.26, 0.66, z, 1.02, 0.07, 0.13, walnut, 0.025);
   }
   for (const z of [0.18, 1.36]) {

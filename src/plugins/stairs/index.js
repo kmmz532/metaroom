@@ -720,7 +720,8 @@ export function createLStairs({
       // 横框の端は縦框に納める（パネルの途中で切れて浮かないように）
       const d0 = stiles.find((d) => topAt(d) > y + 0.08) ?? length;
       if (length - d0 < 0.2) continue;
-      trimParts.push(boxBetween(at(d0, 0.015, y), at(length, 0.015, y), 0.03, 0.05, true));
+      // 縦框より少し薄くし、交わる所で面が揃わないようにする
+      trimParts.push(boxBetween(at(d0, 0.012, y), at(length, 0.012, y), 0.024, 0.05, true));
     }
   };
   const slope = plan.slope;
