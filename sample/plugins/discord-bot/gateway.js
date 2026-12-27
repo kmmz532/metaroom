@@ -178,8 +178,9 @@ export function createDiscordGateway(token, {
   const connectSocket = () => {
     if (closed) return;
     clearHeartbeat();
-    const base = resumeGatewayUrl || 'wss://gateway.discord.gg/';
-    const url = base + (base.includes('?') ? '&' : '?') + 'v=10&encoding=json';
+    const url = resumeGatewayUrl
+      ? resumeGatewayUrl + (resumeGatewayUrl.includes('?') ? '&' : '?') + 'v=10&encoding=json'
+      : GATEWAY_URL;
     onStatus(sessionId ? 'resuming' : 'connecting');
     let next;
     try {
