@@ -1207,6 +1207,35 @@ class KeypadView extends ObjectView {
 - `accepts` のある操作は値が必要なため、近くの操作としては案内されない。`button` か `perform` で値を渡す。
 - 押し込む・倒れるなどの動きは、`update()` で状態から決める。
 
+### 動き続ける物
+
+`update()` は、状態か位置が変わったときに1度だけ呼ばれる。動き続ける物は、次のどちらかで作る。
+
+通過する列車など、場所が変わる物は、`tick(dt)` で `position` を動かす。見た目は自動で滑らかに追従し、全員の画面で同じ位置になる。
+
+```js
+class Train extends EntityObject {
+  static state = { running: false };
+  static actions = { depart: { label: '出発させる' } };
+  depart() { this.state.running = true; }
+  awake() { return this.state.running; }
+  tick(dt) {
+    if (!this.state.running) return;
+    this.position.z -= 8 * dt;
+    if (this.position.z < -40) this.state.running = false;
+  }
+}
+```
+
+回る羽根や点滅など、見た目だけの動きは、動いている間 `true` を返す `animating()` を見た目に書く。`true` の間は `update(dt)` が毎フレーム呼ばれる。
+
+```js
+class FanView extends ObjectView {
+  animating() { return this.object.state.on; }
+  update(dt) { if (this.object.state.on) this.blades.rotation.z += dt * 6; }
+}
+```
+
 ### 扉と番号盤
 
 よく使用する物は、規則と見た目を用意している。script版では `Metaroom.Door`、npm版では `metaroom/plugins/objects/door.js`・`metaroom/plugins/objects/keypad.js` から使用する。
@@ -1230,7 +1259,7 @@ entities.place('door', door, { position: [0, 0, -3], view: new DoorView(door, { 
 | `KeypadView` | `color`・`surface`（盤）、`keyColor`・`ink`（キー）、`hidden`（入力を隠す） | — |
 
 - `locked` は、操作できない間に理由の文か `true` を返す関数とする。鍵・電源・ほかの仕掛けなど、`world.object(id)` で読める状態を条件にできる。
-- `Door` の位置は開口部の床の中央、`KeypadView` の原点は盤の背面とする。番号盤は壁の表面の位置に置く。
+- `Door` の位置は開口部の床の中央、`KeypadView` の原点は盤の背面とする。番号盤は壁の表面の位置に置く。`perform` で番号盤のキーを押す場合、値は文字列とする（`perform('pad', 'press', '5')`）。
 - `keys` には、`[['春', '夏'], ['秋', '冬'], ['clear']]` のように文字や記号も並べられる。`code` は `['夏', '春']` のように配列でも指定できる。
 - 動作を変える場合は継承する。見た目だけを変える場合は、`Door` に独自の `ObjectView` を組み合わせる。
 - 音は `ObjectView` の `playSound(名前)` で鳴らす。独自の見た目でも、`update()` で状態の変化を見つけたときに使用できる。

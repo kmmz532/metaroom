@@ -35,7 +35,9 @@ export class ObjectView extends THREE.Group {
   }
   // sound: 音の名前か URL。置く前と、audio プラグインがない場合は鳴らない
   playSound(sound) { this.soundOutput?.(sound); }
+  /** 状態か位置が変わったとき、または animating() が true の間は毎フレーム呼ばれる */
   update() {}
+  /** 動き続ける見た目では、動いている間 true を返す */
   animating() { return false; }
   // 取り除くとき。この View だけが使う形状と素材を解放する
   dispose() {
