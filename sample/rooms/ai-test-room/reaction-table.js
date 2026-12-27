@@ -585,7 +585,8 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
       const output = document.createElement('canvas');
       output.width = output.height = SIZE * 8;
       const outputCtx = output.getContext('2d');
-      outputCtx.imageSmoothingEnabled = true;
+      // Preserve the actual simulation cells when enlarging the artwork.
+      outputCtx.imageSmoothingEnabled = false;
       outputCtx.drawImage(canvas, 0, 0, output.width, output.height);
       const link = document.createElement('a');
       link.download = 'reaction-table.png';
