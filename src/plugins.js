@@ -3,7 +3,7 @@
 
 import { orderPlugins } from './plugin-order.js';
 import { checkManifest } from './plugin-manifest.js';
-import { isKnownHook } from './hook-names.js';
+import { hookNamespace, isCoreHookNamespace, isKnownHook } from './hook-names.js';
 
 // Node制作者向け入口（metaroom/plugin-host）から、コード実行前の検査も使えるようにする
 export { PLATFORM_API_VERSION, checkManifest, satisfiesApiRange } from './plugin-manifest.js';
@@ -71,11 +71,34 @@ function createOrderedList() {
 export function createHooks() {
   const kinds = { on: new Map(), filter: new Map(), guard: new Map() };
   const warned = new Set();
+  // プラグインが宣言したフック名（宣言1回につき1つの Set）
+  const declarations = new Set();
+  // 名前空間の持ち主がまだ宣言していない名前。宣言されたときに照合する
+  const unverified = new Set();
+  const isDeclared = (name) => [...declarations].some((names) => names.has(name));
+  const isDeclaredNamespace = (name) => {
+    const namespace = hookNamespace(name);
+    return [...declarations].some((names) => [...names].some((other) => hookNamespace(other) === namespace));
+  };
+  // 打ち間違いの検出。コアか宣言済みの名前空間にある、一覧にない名前だけを警告する
   const warnUnknown = (name) => {
-    if (!isKnownHook(name) && !warned.has(name)) {
-      warned.add(name);
-      console.warn(`Unknown hook "${name}" (add it to src/hook-names.js if intended)`);
+    if (warned.has(name) || isKnownHook(name) || isDeclared(name)) return;
+    if (!isCoreHookNamespace(name) && !isDeclaredNamespace(name)) {
+      unverified.add(name);
+      return;
     }
+    unverified.delete(name);
+    warned.add(name);
+    console.warn(`Unknown hook "${name}" (check the spelling, or declare it in the plugin's "hooks")`);
+  };
+  // プラグインのフック名を宣言する。取り消す関数を返す
+  const declare = (names) => {
+    if (!Array.isArray(names) || names.some((name) => typeof name !== 'string' || !name))
+      throw new TypeError('hooks にはフック名（文字列）の配列が必要です');
+    const declaration = new Set(names);
+    declarations.add(declaration);
+    for (const name of [...unverified]) warnUnknown(name);
+    return () => declarations.delete(declaration);
   };
   const listOf = (kind, name) => {
     if (!kinds[kind].has(name)) kinds[kind].set(name, createOrderedList());
@@ -220,6 +243,7 @@ export function createHooks() {
     return dispose;
   };
   return {
+    declare,
     wrap,
     on(name, fn, { priority = 0, once = false, active, owner = null } = {}) {
       warnUnknown(name);
@@ -403,7 +427,7 @@ export function runDisposers(disposers) {
 }
 
 // プラグインを管理する。services には、コアが用意した機能（scene・dialog など）を渡す。
-// プラグインは { id, requires?, setup(context, options) } の形。setup の戻り値（API）は host.plugins に保持し、
+// プラグインは { id, requires?, hooks?, setup(context, options) } の形。setup の戻り値（API）は host.plugins に保持し、
 // ほかのプラグインからは context.plugin(id) で使う
 export function createPluginHost(services = {}, { exclude = [] } = {}) {
   if (!Array.isArray(exclude) || exclude.some((id) => typeof id !== 'string' || !id.trim()))
@@ -539,7 +563,8 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
       if (!ok || problems.length)
         throw new Error(`プラグイン ${id} の Manifest が適合しません: ${problems.join('・')}`);
     }
-    const record = { requires, disposers: [], manifest: plugin.manifest ?? null, unloading: false };
+    const undeclare = plugin.hooks === undefined ? null : hooks.declare(plugin.hooks);
+    const record = { requires, disposers: undeclare ? [undeclare] : [], manifest: plugin.manifest ?? null, unloading: false };
     records.set(id, record);
     // プラグインの言語ファイル（lang）は、登録するときに追加する
     if (plugin.lang) services.addLang?.(plugin.lang);

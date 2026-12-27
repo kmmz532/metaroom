@@ -56,6 +56,7 @@ export default function gamepad({
   return {
     id: 'gamepad',
     lang,
+    hooks: ['gamepad:connect'],
     setup(context) {
       const t = context.t ?? ((key) => key);
       // 画面を開いている間は、戻る・設定のボタンだけを受け付け、スティックで動かない

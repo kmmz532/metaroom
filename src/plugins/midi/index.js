@@ -81,6 +81,7 @@ export async function connectMidiInput({ navigatorLike, onEvent, onState } = {})
 export default function midiPlugin({ navigatorLike } = {}) {
   return {
     id: 'midi',
+    hooks: ['midi:event', 'midi:state'],
     setup(context) {
       const handlers = new Set();
       let current = { state: 'idle', inputs: [] };

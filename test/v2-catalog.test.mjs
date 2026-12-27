@@ -7,6 +7,7 @@ test('V2-02 catalog counts current code, hooks, shared objects and exports', () 
   assert.ok(catalog.areas.find((area) => area.area === 'src').files > 0);
   assert.ok(catalog.hooks.find((hook) => hook.name === 'frame').uses > 0);
   // registry:<kind> names are generated dynamically; isKnownHook covers them.
+  // Plugin hooks are covered by each plugin's own declaration.
   assert.deepEqual(
     catalog.hooks.filter((hook) => !hook.known).map((hook) => hook.name),
     [],

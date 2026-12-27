@@ -32,6 +32,7 @@ const SKY_FRAGMENT = `varying vec3 direction; uniform float night; uniform float
 export default function daylight({ now = () => new Date(), ...range } = {}) {
   return {
     id: 'daylight',
+    hooks: ['daylight:change'],
     setup(context) {
       let state = { night: -1, dusk: 0, hour: 0 };
       const skies = new Set();

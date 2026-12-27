@@ -17,6 +17,21 @@ export default function multiplayer(options = {}) {
     id: 'multiplayer',
     lang,
     optional: ['chat'],
+    hooks: [
+      'multiplayer:action',
+      'multiplayer:event',
+      'multiplayer:footstep',
+      'multiplayer:leave',
+      'multiplayer:names',
+      'multiplayer:receive-action',
+      'multiplayer:remote-visible',
+      'multiplayer:remotes',
+      'multiplayer:screen',
+      'multiplayer:send',
+      'multiplayer:send-action',
+      'multiplayer:send-to',
+      'multiplayer:state-received'
+    ],
     setup(context) {
       const { player } = context;
       if (!player) throw new Error('multiplayer プラグインは createPlayer の後に登録してください');

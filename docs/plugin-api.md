@@ -12,6 +12,7 @@ export default function myPlugin(options = {}) {
     id: 'my-plugin',
     requires: ['chat'], // 先に登録されている必要があるプラグイン（省略可）
     optional: ['multiplayer'], // あれば使うプラグイン（省略可）。loadPlugins はこれらを先に読み込む
+    hooks: ['my-plugin:change'], // このプラグインが定義するフック名（省略可）
     lang: { ja_jp, en_us }, // 言語ファイル（省略可）。host.use で登録するときに追加する
     setup(context, options) {
       // 登録とフックはここで行う。戻り値はほかのプラグインに公開する API とする
@@ -329,6 +330,17 @@ setup(context) {
 | 通知 | `on(name, fn, { once })` | `emit(name, ...args)` | 起きたことを知らせる。戻り値は使用しない |
 | 書き換え | `filter(name, fn)` | `applyFilters(name, value, ...args)` | 値を順に渡して書き換える |
 | 判定 | `guard(name, fn)` | `check(name, ...args)` | 1つでも `false` を返せば、処理を取りやめる |
+
+### フック名の宣言
+
+プラグインが新しいフックを定義する場合は、`<プラグインのid>:<名前>` の形とし、プラグインの `hooks` に記載する。コアの変更は不要である。
+
+宣言はタイプミスの検出に使用する。次の名前を `on`・`filter`・`guard` で登録すると、コンソールに警告を出す。警告が出ても登録は有効である。
+
+- コアの名前空間（`player:` など）の名前と `:` を含まない名前のうち、[`src/hook-names.js`](../src/hook-names.js) にも宣言にもないもの
+- 宣言済みの名前空間の名前のうち、宣言にないもの。宣言より先に登録した名前は、宣言した時点で照合する
+
+宣言のない名前空間の名前には警告を出さない。
 
 ### 関数フック `hooks.wrap`（最後の手段）
 

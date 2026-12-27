@@ -21,6 +21,16 @@ function codeFiles(root, area) {
   return out.sort();
 }
 
+// プラグインの定義の hooks: [...] で宣言されたフック名
+export function collectDeclaredHooks(root = '.') {
+  const names = new Set();
+  for (const area of ['src', 'sample', 'extrapack/src'])
+    for (const file of codeFiles(root, area))
+      for (const [, list] of readFileSync(file, 'utf8').matchAll(/^\s*hooks: \[([^\]]*)\]/gm))
+        for (const [, name] of list.matchAll(/'([^']+)'/g)) names.add(name);
+  return names;
+}
+
 export function collectCatalog(root = '.') {
   const areas = AREAS.map((area) => {
     const files = codeFiles(root, area);
@@ -44,8 +54,9 @@ export function collectCatalog(root = '.') {
       hookUse.set(match[1], (hookUse.get(match[1]) ?? 0) + 1);
     }
   }
+  const declaredHooks = collectDeclaredHooks(root);
   const hooks = [...hookUse.entries()]
-    .map(([name, uses]) => ({ name, uses, known: isKnownHook(name) }))
+    .map(([name, uses]) => ({ name, uses, known: isKnownHook(name) || declaredHooks.has(name) }))
     .sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name));
 
   const places = sources.reduce((sum, { text }) => sum + [...text.matchAll(/\bentities\.place\(/g)].length, 0);
@@ -60,6 +71,7 @@ export function collectCatalog(root = '.') {
     areas,
     hooks,
     knownHooks: KNOWN_HOOKS.size,
+    declaredHooks: declaredHooks.size,
     places,
     largest,
     exports: Object.keys(pkg.exports ?? {}),
@@ -73,7 +85,7 @@ export function catalogMarkdown(catalog) {
   }
   lines.push(
     '',
-    `## Hook一覧（使用${catalog.hooks.length}種、登録済み${catalog.knownHooks}種）`,
+    `## Hook一覧（使用${catalog.hooks.length}種、コア${catalog.knownHooks}種、プラグインの宣言${catalog.declaredHooks}種）`,
     '',
     '使用数は src+sample の hooks.on/emit/filter/guard/check/applyFilters 出現数。',
     '',

@@ -320,6 +320,7 @@ class SharedPage extends EntityObject {
 export default function screen(options = {}) {
   return {
     id: 'screen',
+    hooks: ['screen:show-url', 'screen:url'],
     setup(context) {
       const screens = createScreens({ camera: context.render.camera, hooks: context.hooks, ...options });
       const pages = new Map(); // 画面の id → SharedPage

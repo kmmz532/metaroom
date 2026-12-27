@@ -1,5 +1,5 @@
-// 既知のhook名一覧（V2-09）。新しいhookを足すときはここにも足す。
-// 一覧にない名前で登録すると警告する（タイプミス検出）。
+// コアのフック名の一覧（V2-09）。コアの名前空間（player: など）に新しいフックを足すときは、ここにも足す。
+// プラグインのフック名はここに書かず、プラグインの定義の hooks で宣言する。
 export const KNOWN_HOOKS = new Set([
   'action:accept',
   'action:approach-failed',
@@ -7,7 +7,6 @@ export const KNOWN_HOOKS = new Set([
   'action:enabled',
   'action:find',
   'action:select',
-  'ai-companion:expression',
   'room:enter',
   'room:leave',
   'room:visible',
@@ -15,22 +14,13 @@ export const KNOWN_HOOKS = new Set([
   'avatar:change',
   'avatar:custom',
   'avatar:customize',
-  'ball:bounce',
   'camera:update',
-  'chat:input',
-  'chat:receive',
-  'chat:render',
-  'chat:send',
-  'chat:suggestions',
-  'daylight:change',
   'dialog:close',
   'dialog:open',
   'escape',
   'floor:surface',
   'frame',
   'frame:hitch',
-  'gamepad:connect',
-  'hotel:light-command',
   'input:alt-click',
   'input:cancel',
   'input:command',
@@ -42,33 +32,17 @@ export const KNOWN_HOOKS = new Set([
   'input:primary-start',
   'input:sprint',
   'keys:change',
-  'label:place',
   'look:enabled',
   'look:rotate',
   'menu:items',
   'menu:movement-key',
   'menu:open',
   'menu:relock',
-  'midi:event',
-  'midi:state',
   'modal:change',
-  'multiplayer:action',
-  'multiplayer:event',
-  'multiplayer:footstep',
-  'multiplayer:leave',
   'multiplayer:member-join',
   'multiplayer:member-leave',
   'multiplayer:session-close',
   'multiplayer:session-open',
-  'multiplayer:names',
-  'multiplayer:receive-action',
-  'multiplayer:remote-visible',
-  'multiplayer:remotes',
-  'multiplayer:screen',
-  'multiplayer:send',
-  'multiplayer:send-action',
-  'multiplayer:send-to',
-  'multiplayer:state-received',
   'object:material',
   'object:move',
   'object:place',
@@ -106,16 +80,11 @@ export const KNOWN_HOOKS = new Set([
   'player:walking',
   'plugin:ready',
   'plugin:unload',
-  'portal:enter',
-  'portal:failed',
-  'portal:use',
   'registry:object',
   'render:camera',
   'render:frame',
   'render:key',
   'render:rate',
-  'screen:show-url',
-  'screen:url',
   'settings:debug',
   'settings:sections',
   'top-bar:buttons',
@@ -125,11 +94,20 @@ export const KNOWN_HOOKS = new Set([
   'view:arms',
   'view:avatar',
   'view:override',
-  'vr:change',
-  'world-link:arrive',
-  'world-link:leave',
-  'world-link:url',
 ]);
+
+// フック名の「:」より前。「:」がなければ null
+export const hookNamespace = (name) => {
+  const at = name.indexOf(':');
+  return at > 0 ? name.slice(0, at) : null;
+};
+const CORE_NAMESPACES = new Set(['registry', ...[...KNOWN_HOOKS].map(hookNamespace).filter(Boolean)]);
+
+// 名前空間がない名前も、コアのものとして扱う
+export function isCoreHookNamespace(name) {
+  const namespace = hookNamespace(name);
+  return namespace === null || CORE_NAMESPACES.has(namespace);
+}
 
 // registry:<種類> は登録先の種類ごとに動的に作られる通知なので、種類名までは一覧に載せない
 export function isKnownHook(name) {

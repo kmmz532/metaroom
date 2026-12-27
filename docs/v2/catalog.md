@@ -191,7 +191,7 @@ Sample初期JSは全部入りscript版よりgzipで約182kB大きい（部屋・
 
 ## 所見
 
-- Hookの正本は `src/hook-names.js`（登録118種）。使用119種（動的生成の `registry:<種類>` を含む）で、未登録の使用は無いことを
+- Hookの正本は、コアが `src/hook-names.js`（93種）、プラグインが各定義の `hooks`（35種）。使用127種（動的生成の `registry:<種類>` を含む）で、未登録の使用は無いことを
   `test/v2-catalog.test.mjs` で固定する。
 - 結合の中心は引き続き描画（frame 39）と同期（multiplayer:send 24）。
   simulation:tick（18）とinput:move（14）が前回より増えた。

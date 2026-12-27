@@ -41,6 +41,7 @@ export default function worldLink({
   return {
     id: 'world-link',
     lang,
+    hooks: ['world-link:arrive', 'world-link:leave', 'world-link:url'],
     setup(context) {
       const { t, hooks } = context;
       links = [...links];

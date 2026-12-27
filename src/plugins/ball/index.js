@@ -18,6 +18,7 @@ export default function ballPlugin({ group, room, storage, bounds, colliders = (
     id,
     requires: ['portal'],
     optional: ['multiplayer', 'audio'],
+    hooks: ['ball:bounce'],
     setup(context) {
       const { entities } = context;
       const portal = context.plugin('portal');

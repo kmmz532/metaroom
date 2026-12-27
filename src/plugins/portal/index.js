@@ -266,6 +266,7 @@ const playerDefaults = (player) => player && {
 export default function portal({ actions = true, ...options } = {}) {
   return {
     id: 'portal',
+    hooks: ['portal:enter', 'portal:failed', 'portal:use'],
     setup(context) {
       const { player } = context;
       if (!player && !options.player?.group) throw new Error('portal プラグインは createPlayer の後に登録してください');

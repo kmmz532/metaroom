@@ -18,6 +18,14 @@ export default function chat({ config = {}, t, onSend, parent, toolbar, key = 'K
   return {
     id: 'chat',
     lang,
+    hooks: [
+      'chat:input',
+      'chat:receive',
+      'chat:render',
+      'chat:send',
+      'chat:suggestions',
+      'label:place'
+    ],
     setup(context = {}) {
       const translate = t || context.t || ((key) => key);
       // 送信はフック chat:send でも受け取れる。onSend を渡せばそちらも呼ぶ

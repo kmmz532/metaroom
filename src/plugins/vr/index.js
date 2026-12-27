@@ -54,6 +54,7 @@ export default function vr({
   return {
     id: 'vr',
     lang,
+    hooks: ['vr:change'],
     setup(context) {
       const t = context.t ?? ((key) => key);
       registerStandardCommands(context);

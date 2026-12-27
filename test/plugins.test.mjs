@@ -474,21 +474,60 @@ test('context exposes late-provided player and diagnostics report readiness', as
   assert.equal(host.diagnostics().find((row) => row.id === 'slow').ready, true);
 });
 
-test('every hook name used in src/sample is registered in hook-names', async () => {
+test('every hook name used in src/sample is a core hook or declared by a plugin', async () => {
   const { readdir, readFile } = await import('node:fs/promises');
   const { isKnownHook } = await import('../src/hook-names.js');
+  const { collectDeclaredHooks } = await import('../scripts/v2-catalog.mjs');
+  const declared = collectDeclaredHooks();
   const unknown = new Set();
   for (const root of ['src', 'sample', 'extrapack/src']) {
     for (const entry of await readdir(root, { recursive: true })) {
       if (!/\.js$/.test(entry)) continue;
       const text = await readFile(`${root}/${entry}`, 'utf8');
       for (const match of text.matchAll(/hooks\??\.(?:on|emit|filter|guard|check|applyFilters)\('([a-z][a-z0-9:_-]*)'/g)) {
-        if (!isKnownHook(match[1])) unknown.add(`${match[1]} (${root}/${entry})`);
+        if (!isKnownHook(match[1]) && !declared.has(match[1])) unknown.add(`${match[1]} (${root}/${entry})`);
       }
     }
   }
   assert.deepEqual([...unknown], []);
   assert.equal(isKnownHook('registry:keybind'), true);
   assert.equal(isKnownHook('registry:'), false);
-  assert.equal(isKnownHook('screen:show-url'), true);
+  assert.equal(isKnownHook('screen:show-url'), false, 'plugin hooks are not listed in core');
+  assert.equal(declared.has('screen:show-url'), true);
+});
+
+test('unknown hook warnings cover core and declared namespaces only', (t) => {
+  const warnings = [];
+  t.mock.method(console, 'warn', (message) => warnings.push(/"([^"]+)"/.exec(message)[1]));
+  const take = () => warnings.splice(0);
+  const host = createPluginHost();
+  const { hooks } = host;
+  const noop = () => {};
+
+  hooks.on('player:updat', noop);
+  hooks.filter('fram', noop);
+  assert.deepEqual(take(), ['player:updat', 'fram']);
+
+  // 持ち主が未導入の名前空間は警告せず、宣言されたときに照合する
+  hooks.on('toy:start', noop);
+  hooks.guard('toy:strat', noop);
+  hooks.on('absent:event', noop);
+  assert.deepEqual(take(), []);
+  host.use({ id: 'toy', hooks: ['toy:start'], setup(context) { context.hooks.on('toy:start', noop); } });
+  assert.deepEqual(take(), ['toy:strat']);
+  hooks.on('toy:stop', noop);
+  hooks.on('toy:stop', noop);
+  assert.deepEqual(take(), ['toy:stop'], 'warned once');
+
+  // 外すと宣言も取り消す
+  host.unload('toy');
+  hooks.on('toy:other', noop);
+  assert.deepEqual(take(), []);
+  // setup に失敗したときも宣言を残さない
+  assert.throws(() => host.use({ id: 'bad', hooks: ['bad:a'], setup() { throw new Error('x'); } }), /x/);
+  hooks.on('bad:b', noop);
+  assert.deepEqual(take(), []);
+
+  assert.throws(() => host.use({ id: 'wrong', hooks: 'wrong:a', setup() {} }), /配列/);
+  assert.equal(host.plugins.has('wrong'), false);
 });
