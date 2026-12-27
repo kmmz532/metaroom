@@ -407,5 +407,15 @@ export function buildLayout({ x, z, box, material }) {
     box(vault.x + side * vaultRadius, 3.40, vault.z,
       0.22, 0.20, 8.58, vaultWood);
   }
+  // Room I: a radial stone inlay echoes the open oculus above.
+  // Flush segments remain decorative and leave the walking surface unchanged.
+  const courtInlay = material(0x9da89b);
+  for (let i = 0; i < 16; i++) {
+    const angle = 2 * Math.PI * i / 16;
+    const radius = 4.65;
+    const segment = box(stoneCourt.x + radius * Math.cos(angle), 0.003,
+      stoneCourt.z + radius * Math.sin(angle), 0.055, 0.006, 0.65, courtInlay);
+    segment.rotation.y = -angle;
+  }
   return { partitions, cameraCutaways };
 }
