@@ -2,6 +2,7 @@
 //   listen: 破棄時に解除されるイベント登録 / debugging・isDisposed: 現在の状態を返す関数
 import { Timer } from 'three/addons/misc/Timer.js';
 import { createCanvasTextureRecovery } from './canvas-texture.js';
+import { releaseStaleContexts } from './context-release.js';
 import { createRenderLoop } from './render-loop.js';
 import { createRenderPacer, RATES } from './render-pacing.js';
 import { createRenderScheduler } from './render-scheduler.js';
@@ -52,6 +53,7 @@ export function createFrameLoop({
     event.preventDefault();
     contextLost = true;
     renderLoop?.sleep();
+    releaseStaleContexts(scene);
   });
   listen(renderer.domElement, 'webglcontextrestored', () => {
     contextLost = false;

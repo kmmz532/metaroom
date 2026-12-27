@@ -34,7 +34,7 @@
 - [x] V2-04 場所の移動
 - [x] V2-05 論理StateとWorldAction
 - [x] V2-06 保存とExport/Import
-- [ ] V2-07 破棄と復帰（残り: 手元）
+- [x] V2-07 破棄と復帰
 - [x] V2-08 単一Hostの共有
 - [ ] V2-09 PluginとAPIの公開契約（残り: 判断）
 - [x] V2-10 制作者向けの配布
@@ -46,8 +46,7 @@
 
 手元で進められるものを、優先する順に示す。
 
-1. V2-07 強制Context Lossの反復と残留メモリの記録
-2. V2-13 5人以上の検証（同一PCの複数画面）
+1. V2-13 5人以上の検証（同一PCの複数画面）
 
 実機で確認する場合は [手順](../device-check.md) に従う。
 
@@ -92,13 +91,13 @@
 - [x] Version付きSnapshot、IndexedDB保存、競合拒否、Export/Import
 - [x] 実IndexedDBでの確認（[専用Chrome CI](https://github.com/kmmz532/metaroom/actions/runs/50749078945)）
 
-### V2-07 破棄と復帰
+### V2-07 破棄と復帰（完了）
 
 A7/A11、[Presentation Lifecycle](presentation-lifecycle.md)。
 
 - [x] Client / Player / Plugin / Scheduler / UI / Avatarの破棄経路
 - [x] Canvasテクスチャの復帰
-- [ ] **手元** 強制Context Lossの反復と残留メモリの記録
+- [x] 強制Context Lossの反復と残留メモリの記録（`npm run sample:recovery`、[結果](baseline.md#contextの喪失のくり返し)）
 
 ### V2-08 単一Hostの共有（完了）
 

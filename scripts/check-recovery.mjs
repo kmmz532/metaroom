@@ -53,6 +53,8 @@ function install() {
 
 const difference = (a, b) => a.reduce((sum, value, index) => sum + Math.abs(value - b[index]), 0) / a.length / 255;
 const LIMIT = 0.03; // 元の画面との差の上限（0〜1）
+const LOSSES = 5;
+const GROWTH_LIMIT = 0.6; // MB。修正前は約1〜2 MB
 const spread = (pixels) => Math.max(...pixels) - Math.min(...pixels);
 
 await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: true, size: [480, 270] }, async ({ send, evaluate, until, enter, errors }) => {
@@ -184,6 +186,27 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: tr
     const last = await same('VRの後');
     console.log(`${room}: 合格（画面の差 通常 ${noise.toFixed(3)}、復帰後 ${amounts.map((v) => v.toFixed(3)).join('・')}、VRの後 ${last.toFixed(3)}）`);
   }
+  // ---- 喪失と復帰をくり返しても、メモリが増え続けない ----
+  const heap = async () => {
+    await send('HeapProfiler.collectGarbage');
+    return (await send('Runtime.getHeapUsage')).usedSize / 1e6;
+  };
+  const lose = async (count) => {
+    for (let i = 0; i < count; i++) {
+      await evaluate(() => globalThis.recovery.context.loseContext());
+      await until('Contextの喪失', () => globalThis.metaroomSample.renderer.getContext().isContextLost());
+      await wait(100);
+      await evaluate(() => globalThis.recovery.context.restoreContext());
+      await until('Contextの復帰', () => !globalThis.metaroomSample.renderer.getContext().isContextLost());
+      await drawn(3);
+      await ready();
+    }
+    return heap();
+  };
+  const [settled, repeated] = [await lose(2), await lose(LOSSES)];
+  const growth = (repeated - settled) / LOSSES;
+  assert.ok(growth < GROWTH_LIMIT, `Contextを失うたびに、メモリが ${growth.toFixed(2)} MB 増えます`);
+  console.log(`Contextの喪失1回あたりのメモリの増加: ${growth.toFixed(2)} MB`);
   if (errors.length) throw new Error(`ページのエラー ${errors.length}件\n${[...new Set(errors)].join('\n')}`);
 });
 console.log('描画の復帰・撮影・VRの検査に合格しました');

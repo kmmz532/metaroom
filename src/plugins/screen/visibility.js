@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { keepOffscreen } from '../../context-release.js';
 
 // Captures the current framebuffer before it is cleared. Only one capture may
 // be in flight; callers must discard results from obsolete projections.
 export function createVisibilityCapture(renderer, width = 160, height = 90) {
-  const target = new THREE.WebGLRenderTarget(width, height, { depthBuffer: false });
+  const target = keepOffscreen(new THREE.WebGLRenderTarget(width, height, { depthBuffer: false }));
   const pixels = new Uint8Array(width * height * 4);
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);

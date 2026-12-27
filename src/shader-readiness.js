@@ -3,6 +3,7 @@
 // 待つ間は前の画面が残る。包んだ関数は、描かなかったときに false を返す（レンダーターゲットに描いて画面へ写す効果は、false なら写さない）。
 // createMetaroom が組み込み、起動時と、表示する部屋（登録先 room の group）が変わったときに働く。
 import * as THREE from 'three';
+import { keepOffscreen } from './context-release.js';
 import { compileShadows, isCompiling, resetLights } from './shader-warmup.js';
 
 const WAIT_SECONDS = 6; // 待つ時間の上限。過ぎたら、揃っていなくても描く
@@ -56,7 +57,7 @@ export function shaderSamples(root, skip = isLeftOut) {
 let offscreen = null;
 export function compileSample(renderer, scene, camera, object, { toTexture = false } = {}) {
   if (!toTexture) return renderer.compile(object, camera, scene);
-  offscreen ??= new THREE.WebGLRenderTarget(1, 1);
+  offscreen ??= keepOffscreen(new THREE.WebGLRenderTarget(1, 1));
   const target = renderer.getRenderTarget();
   renderer.setRenderTarget(offscreen);
   try {

@@ -1,6 +1,7 @@
 // 表示する前に、影の画像を描くシェーダーも作っておく。
 // renderer.compile は影の分を作らないため、そのままでは、影を落とす物が現れた瞬間に描画が止まる
 import * as THREE from 'three';
+import { keepOffscreen } from './context-release.js';
 
 // 完成を待つシェーダーが残っているか。待つ間に破棄されたものは完成にならないため、数えない
 export const isCompiling = (renderer, programs) =>
@@ -11,7 +12,7 @@ const SHADOW_SIDE = {
   [THREE.BackSide]: THREE.FrontSide,
   [THREE.DoubleSide]: THREE.DoubleSide
 };
-const offscreen = new THREE.WebGLRenderTarget(1, 1);
+const offscreen = keepOffscreen(new THREE.WebGLRenderTarget(1, 1));
 
 // シーンの物の影に使うシェーダーを作り始める。three.js が影に使う素材（WebGLShadowMap の getDepthMaterial）と同じ設定にすると、
 // 同じシェーダーが使い回される。root を渡すと、その中の物だけを対象にする。戻り値の dispose() は、影を1度描いた後に呼ぶ
