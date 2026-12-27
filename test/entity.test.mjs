@@ -590,18 +590,13 @@ test('Core は特定の物の処理を持たず、物のコードに通信の話
 });
 
 test('置く前は最初の状態を読め、変更はできない。取り除いた後はエラーになる', () => {
-  class Dial extends EntityObject {
-    static state = { at: { n: 3 } };
-    static actions = { leave: { label: '外す' } };
-    leave() { this.world.remove(this); }
-  }
+  class Dial extends EntityObject { static state = { at: { n: 3 } }; }
   const dial = new Dial();
   assert.equal(dial.state.at.n, 3);
   assert.throws(() => { dial.state.at.n = 4; }, TypeError);
   const world = new EntityWorld();
   world.add('dial', dial, { state: { at: { n: 5 } } });
   assert.equal(dial.state.at.n, 5);
-  player(world);
-  world.perform('p', { id: 'dial', name: 'leave' });
+  world.unplace('dial');
   assert.throws(() => dial.state, /取り除かれています/);
 });
