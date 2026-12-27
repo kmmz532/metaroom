@@ -941,6 +941,8 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
   // only cycles the selected item, so an invisible second target beside it
   // read as "where do I actually buy this?".
   addMesh(new THREE.BoxGeometry(0.45, 0.95, 0.45), blackSteel, -32.55, 0.48, -19.55);
+  // The board that carries the button and its label stands on the pedestal.
+  addMesh(new THREE.BoxGeometry(0.06, 0.8, 0.8), blackSteel, -32.807, 1.2, -19.55);
   const buyButton = addMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.1, 24),
     new THREE.MeshStandardMaterial({
       color: 0x16a34a, emissive: 0x22c55e, emissiveIntensity: 0.9

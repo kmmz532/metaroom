@@ -203,9 +203,11 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
   // A small satellite cursor circles in the plane of the browser window.
   const satellite = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8),
     new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  satellite.position.set(x - 4.92, 1.42, z + panelZ + 0.88);
   group.add(satellite);
   const moon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12),
     new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9 }));
+  moon.position.set(x - 4.88, 1.42, z + panelZ - 0.98);
   group.add(moon);
   colliders.push({ minX: x - 5.9, maxX: x - 4.4,
     minZ: z + panelZ - 1.4, maxZ: z + panelZ + 1.4, topY: 2.74 });
