@@ -1,6 +1,6 @@
 # はじめての部屋
 
-約30分で、自分の部屋を1つ作る。椅子に座り、明かりを切り替え、扉を開けて奥の部屋へ進める。明かりと扉は、招待した人にも同じ状態で表示される。
+約40分で、自分の部屋を1つ作る。椅子に座り、明かりを切り替え、壁の照明の色を選び、扉を開けて奥の部屋へ進める。明かり・照明・扉は、招待した人にも同じ状態で表示される。
 
 必要なものは、パソコン、Chrome、文字を編集するアプリ（メモ帳でもよい）だけである。インストールは不要である。完成した形は [examples/first-room](../examples/first-room/README.md) にある。
 
@@ -9,8 +9,9 @@
 | 1 | 歩ける部屋を表示する | 5分 |
 | 2 | 壁・椅子・看板を置く | 7分 |
 | 3 | 明かりを操作できるようにする | 8分 |
-| 4 | 扉を作る | 5分 |
-| 5 | ほかの人を招待する | 5分 |
+| 4 | ボタンで色を選べる照明を作る | 10分 |
+| 5 | 扉を作る | 5分 |
+| 6 | ほかの人を招待する | 5分 |
 
 ## 1. 歩ける部屋を表示する
 
@@ -43,7 +44,7 @@
 
 ```js
 function pluginRoom() {
-  const { THREE, EntityObject, ObjectView } = Metaroom;
+  const { THREE, EntityObject, ObjectView, surfaceMesh } = Metaroom;
 
   // 物の種類
 
@@ -51,7 +52,7 @@ function pluginRoom() {
     id: 'first-room',
     setup(context) {
       const { objects, entities } = context;
-      objects.addFloor({ size: [8, 12], color: 0x9a7350 });
+      objects.addFloor({ size: [8, 12], surface: 'wood' });
 
       // 置く物
     }
@@ -71,7 +72,7 @@ function pluginRoom() {
 
 ```js
       // 壁
-      const wall = { color: 0xf2e8d5 };
+      const wall = { surface: 'wall' };
       objects.addBox({ ...wall, size: [8, 2.6, 0.2], position: [0, 1.3, 6] });
       objects.addBox({ ...wall, size: [8, 2.6, 0.2], position: [0, 1.3, -6] });
       objects.addBox({ ...wall, size: [0.2, 2.6, 12], position: [-4, 1.3, 0] });
@@ -81,8 +82,8 @@ function pluginRoom() {
       objects.addBox({ ...wall, size: [3.2, 2.6, 0.2], position: [2.4, 1.3, -3] });
 
       // 椅子とテーブル
-      objects.addBox({ size: [0.5, 0.45, 0.5], position: [-2, 0.225, -1], color: 0x6b4423, seat: true });
-      objects.addBox({ size: [0.9, 0.7, 0.9], position: [2, 0.35, -1], color: 0x6b4423 });
+      objects.addBox({ size: [0.5, 0.45, 0.5], position: [-2, 0.225, -1], surface: 'wood', color: 0x6b4423, seat: true });
+      objects.addBox({ size: [0.9, 0.7, 0.9], position: [2, 0.35, -1], surface: 'wood', color: 0x6b4423 });
 
       // 看板
       objects.addText('ようこそ', { position: [-2.4, 1.8, -2.88], width: 1.6, height: 0.5, background: '#33475b' });
@@ -90,7 +91,7 @@ function pluginRoom() {
 
 保存してページを再読み込みする。壁は通り抜けられない。椅子に近づいて `X` キーを押すと座り、もう一度押すと立つ。
 
-色や位置の数字を変えて、置き方を試す。
+`surface` は質感の名前である。`'tile'`・`'concrete'`・`'brick'`・`'metal'` などに変えて試す（[質感の一覧](plugin-api.md#質感)）。色も変える場合は `color` を併せて指定する。
 
 ## 3. 明かりを操作できるようにする
 
@@ -134,11 +135,60 @@ function pluginRoom() {
 
 操作を増やす場合は、`actions` に名前を追加し、同じ名前のメソッドを書く。状態を変更できるのは、このメソッドの中だけである。
 
-## 4. 扉を作る
+## 4. ボタンで色を選べる照明を作る
+
+1つの物の決まった場所を押せるようにするには、`button(部品, 操作名, 値)` で、見た目の部品と操作を結び付ける。壁に取り付ける照明に、色を選ぶボタンを3つ付ける。
+
+`LampView` の下に追加する。
+
+```js
+  const COLORS = [0xffb46b, 0x7fd4ff, 0xff8fb8];
+  class WallLight extends EntityObject {
+    static state = { color: 0 };
+    static actions = { choose: { label: '選ぶ', accepts: (n) => Number.isInteger(n) && n >= 0 && n < COLORS.length } };
+    choose(player, n) { this.state.color = n; }
+  }
+  class WallLightView extends ObjectView {
+    constructor(wallLight) {
+      super(wallLight);
+      const frame = surfaceMesh(new THREE.BoxGeometry(0.8, 0.7, 0.05), 'wood');
+      this.panel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 0.03), new THREE.MeshBasicMaterial());
+      this.panel.position.set(0, 0.1, 0.03);
+      this.light = new THREE.PointLight(0xffffff, 3, 5);
+      this.light.position.z = 0.6;
+      this.add(frame, this.panel, this.light);
+      COLORS.forEach((color, n) => {
+        const key = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.04), new THREE.MeshStandardMaterial({ color }));
+        key.position.set((n - 1) * 0.22, -0.22, 0.04);
+        this.add(key);
+        this.button(key, 'choose', n);
+      });
+    }
+    update() {
+      const color = COLORS[this.object.state.color];
+      this.panel.material.color.set(color);
+      this.light.color.set(color);
+    }
+  }
+```
+
+`setup` の最後に追加する。
+
+```js
+      // 壁の照明
+      const wallLight = new WallLight();
+      entities.place('wall-light', wallLight, { position: [2.4, 1.4, -2.87], view: new WallLightView(wallLight), label: '照明の色' });
+```
+
+再読み込みして、仕切りの右側の照明に近づく。マウスで狙ったボタンが明るくなり、クリックすると色が変わる。
+
+値を受け取る操作では、1つ目に操作した参加者、2つ目に値を受け取る。`accepts` は、受け取ってよい値かを検査する。
+
+## 5. 扉を作る
 
 閉じている間だけ通れない扉を、仕切りの中央に置く。`collider` は当たり判定で、開閉の状態から決める。
 
-`LampView` の下に追加する。
+`WallLightView` の下に追加する。
 
 ```js
   class Door extends EntityObject {
@@ -150,7 +200,7 @@ function pluginRoom() {
   class DoorView extends ObjectView {
     constructor(door) {
       super(door);
-      this.panel = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, 0.1), new THREE.MeshLambertMaterial({ color: 0x8a5a2b }));
+      this.panel = surfaceMesh(new THREE.BoxGeometry(1.6, 2.6, 0.1), 'wood');
       this.panel.position.y = 1.3;
       this.add(this.panel);
     }
@@ -168,7 +218,7 @@ function pluginRoom() {
 
 再読み込みして、扉の前まで歩く。閉じている間は止まり、`E` キーで開けると奥へ進める。
 
-## 5. ほかの人を招待する
+## 6. ほかの人を招待する
 
 1. 画面上部の「マルチ」を開き、部屋を作成する。
 2. 表示された招待コードを相手に伝える。
@@ -180,9 +230,18 @@ function pluginRoom() {
 
 ## 次に試すこと
 
-| したいこと | 文書 |
+操作と表示は、できるだけ部屋の中の物で作る。画面に重ねるダイアログは、設定や名前の入力など、部屋の中の物では表せない場合に使用する。
+
+| 作りたい物 | 使用するもの |
 |---|---|
-| 持てる物を置く | [部品を付ける](plugin-api.md#部品を付ける) |
+| ボタン・スイッチ・レバーの付いた物 | [見た目の部品を押す](plugin-api.md#見た目の部品を押す) |
+| 文字・動画・ボタンを並べた画面 | [スクリーン](script-tag.md#スクリーンホログラム) |
+| 看板・ポスター・説明文 | `objects.addText`（上の手順2） |
+| 持ち運べる物 | [部品を付ける](plugin-api.md#部品を付ける) |
+| 条件がそろうまで断る操作、ほかの物と連動する物 | [共有する物](plugin-api.md#共有する物)の `refuse` と `this.world` |
+| 木・タイル・布・金属などの質感 | [質感](plugin-api.md#質感) |
+| 短い知らせ・画面の端のボタン・入力画面 | [画面の部品](plugin-api.md#画面の部品) |
+| 音 | [物を置く・音を鳴らす](script-tag.md#物を置く音を鳴らすthreejs-を直接触らない入口) |
 | 離れた部屋をつなぐ | [部屋間の移動](plugin-api.md#部屋間の移動portal) |
 | アバターを変える、画面の部品を減らす | [scriptタグ版](script-tag.md) |
 | ファイルを分けて大きく作る（npm版） | [examples/minimal-world](../examples/minimal-world/README.md) |

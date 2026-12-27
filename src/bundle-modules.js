@@ -36,6 +36,7 @@ import * as prefs from './prefs.js';
 import * as proceduralTexture from './procedural-texture.js';
 import * as reducedMotion from './reduced-motion.js';
 import * as shapes from './shapes.js';
+import * as surfaces from './surfaces.js';
 import * as staticBatch from './static-batch.js';
 import * as sideDialog from './ui/side-dialog.js';
 import * as surfaceView from './ui/surface-view.js';
@@ -78,6 +79,7 @@ export const coreModules = Object.freeze({
   'metaroom/procedural-texture.js': proceduralTexture,
   'metaroom/reduced-motion.js': reducedMotion,
   'metaroom/shapes.js': shapes,
+  'metaroom/surfaces.js': surfaces,
   'metaroom/static-batch.js': staticBatch,
   'metaroom/ui/side-dialog.js': sideDialog,
   'metaroom/ui/surface-view.js': surfaceView,

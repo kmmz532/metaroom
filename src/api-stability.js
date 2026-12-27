@@ -68,6 +68,11 @@ export const API_STABILITY = Object.freeze({
   Collider: 'experimental',
   Interactable: 'experimental',
   Seat: 'experimental',
+  // 質感
+  SURFACE_KINDS: 'experimental',
+  surfaceColor: 'experimental',
+  surfaceMaterial: 'experimental',
+  surfaceMesh: 'experimental',
   // アバター読み込み
   createAvatarLoader: 'stable',
   AVATAR_FILE_ACCEPT: 'experimental',

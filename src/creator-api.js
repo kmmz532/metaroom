@@ -27,6 +27,7 @@
 //
 //   const box = app.objects.addBox({ position: [0, 0.5, -3], color: 0x39d5ff });
 //   box.dispose();
+//   app.objects.addBox({ size: [4, 3, 0.2], surface: 'tile' }); // 質感（surfaces.js）
 //   app.objects.addBox({ interact: { verb: '開ける', run: (box) => {} } });
 //   app.objects.addBox({ size: [1.8, 0.45, 0.6], seat: true });
 //   app.objects.addSphere({ radius: 0.5, position: [2, 0.5, -3] });
@@ -51,6 +52,7 @@
 import * as THREE from 'three';
 import { frontOf } from './interaction/interaction-reach.js';
 import { colliderFromObject } from './world/collider.js';
+import { surfaceColor, surfaceMaterial, surfaceUV } from './surfaces.js';
 import { attachToWall, measureSeat } from './world/shape-probe.js';
 import { StaticObject, WorldObject } from './world/world-object.js';
 
@@ -59,7 +61,7 @@ export { StaticObject };
 const SHAPE_KEYS = new Set([
   'size', 'width', 'height', 'depth', 'radius', 'radiusTop', 'radiusBottom',
   'position', 'rotationY', 'color', 'opacity', 'name', 'parent', 'collider',
-  'castShadow', 'receiveShadow', 'interact', 'seat'
+  'castShadow', 'receiveShadow', 'interact', 'seat', 'surface'
 ]);
 
 function checkKeys(api, options, allowed) {
@@ -156,7 +158,7 @@ function buildShape(api, geometry, options, defaultPosition, defaultCollider = t
   try {
     checkKeys(api, options, SHAPE_KEYS);
     const {
-      rotationY = 0, color = 0x9ca3af, opacity = 1, name, parent,
+      rotationY = 0, color, opacity = 1, name, parent, surface,
       collider = defaultCollider, castShadow = true, receiveShadow = true
     } = options;
     if (parent !== undefined && !parent?.add)
@@ -167,10 +169,11 @@ function buildShape(api, geometry, options, defaultPosition, defaultCollider = t
     const colliderSpec = collider ? normalizeCollider(collider) : null;
     const interactSpecs = options.interact ? normalizeInteract(options.interact) : null;
     const seatSpec = options.seat ? normalizeSeat(options.seat) : null;
-    const material = new THREE.MeshStandardMaterial({
-      color, roughness: 0.8, metalness: 0,
-      ...(opacity < 1 ? { transparent: true, opacity } : {})
-    });
+    const look = opacity < 1 ? { transparent: true, opacity } : {};
+    const material = surface === undefined
+      ? new THREE.MeshStandardMaterial({ color: color ?? 0x9ca3af, roughness: 0.8, metalness: 0, ...look })
+      : surfaceMaterial(surface, { ...(color !== undefined && { color }), ...look });
+    if (surface !== undefined) surfaceUV(geometry, material);
     const mesh = new THREE.Mesh(geometry, material);
     if (name !== undefined) mesh.name = String(name);
     mesh.position.set(...position);
@@ -329,7 +332,7 @@ export class ShapeObject extends StaticObject {
   setColor(color) {
     if (!this.object.material?.color?.set)
       throw new Error(`${this.constructor.name}: 色を変えられる素材がありません`);
-    this.object.material.color.set(color);
+    surfaceColor(this.object.material, color);
     return this;
   }
 }

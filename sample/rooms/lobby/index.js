@@ -9,7 +9,7 @@ import {
   STAIR, TOP_LANDING, secondFloorColliders
 } from './second-floor.js';
 import { createLStairs, createRailing } from 'metaroom/plugins/stairs';
-import { surface } from '../../../extrapack/src/rooms/shared/surfaces.js';
+import { surface } from 'metaroom/surfaces.js';
 
 function canvasTexture(paint, repeat = 1) {
   const canvas = document.createElement('canvas');

@@ -3,6 +3,7 @@
 //
 //   proceduralTexture({ key, size, fill, paint(ctx, size), color = true, deferred = true })
 //   normalMapFrom(source, { key, strength }): source の明るさを高さとみなした法線マップ（source の描画後に作る）
+//   roughnessMapFrom(source, { key, range }): source の明るさから作る粗さの画像。range は [暗い所, 明るい所] の粗さ
 //   seededRandom(seed): 再現できる乱数
 import * as THREE from 'three';
 
@@ -63,6 +64,21 @@ export function proceduralTexture({ key, size = 256, fill = '#808080', paint, co
   } else draw();
   if (key) cache.set(key, texture);
   return texture;
+}
+
+export function roughnessMapFrom(source, { key, range: [dark, light] }) {
+  if (key && cache.has(key)) return cache.get(key);
+  const size = source.image.width;
+  const middle = Math.round(((dark + light) / 2) * 255);
+  const target = proceduralTexture({ key, size, fill: `rgb(0,${middle},0)`, color: false, paint: (ctx) => {
+    const image = source.image.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, size, size);
+    for (let i = 0; i < image.data.length; i += 4) {
+      image.data[i + 1] = 255 * (dark + (light - dark) * (image.data[i] / 255));
+      image.data[i] = image.data[i + 2] = 0;
+    }
+    ctx.putImageData(image, 0, 0);
+  } });
+  return target;
 }
 
 export function normalMapFrom(source, { key, strength = 2 } = {}) {

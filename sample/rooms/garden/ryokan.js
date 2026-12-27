@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { proceduralTexture } from 'metaroom/procedural-texture.js';
-import { surface } from '../../../extrapack/src/rooms/shared/surfaces.js';
+import { surface } from 'metaroom/surfaces.js';
 import { createEntrance, ENTRANCE_THRESHOLD_DEPTH } from '../../../extrapack/src/rooms/which-shoji/entrance.js';
 import { makeSign } from '../../../extrapack/src/rooms/which-shoji/materials.js';
 import { foliage } from './kit.js';

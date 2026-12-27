@@ -155,10 +155,53 @@ const { id, api } = await app.loadPlugin('https://example.com/other.js', { /* op
 | `addSeat(mesh, { yaw, height, offset })` | 自分で作った物に座席を付ける直下の関数形（`objects.addSeat` と同じ。上面・中心から座面を決める。戻り値の `remove()` で外せる）。クラス形は `new Seat(mesh)` を作って `objects.add(...)` |
 | `addCollider(mesh, { top, margin, follow })` | 自分で作った物に当たり判定を付ける直下の関数形（`objects.addCollider` と同じ）。戻り値の `remove()` で外せる。クラス形は `new Collider(mesh)` を作って `objects.add(...)` |
 | `player` | playerプラグイン（または createPlayer）が提供する担当API。提供前は `undefined` のため、setup の中ではなく、毎フレームの処理などで参照する。視点・移動はアバター由来なのでPlugin側に置き、Coreはプラグイン0個でもカメラだけで動く |
-| `ui` | UI担当API（`ui.dialog`・`ui.modal`・`ui.showToast`・`ui.frame`） |
+| `ui` | UI担当API（`ui.dialog`・`ui.modal`・`ui.showToast`・`ui.frame`）。使用方法は「[画面の部品](#画面の部品)」を参照 |
 | `render` | 描画担当API（`render.scene`・`render.camera`・`render.renderer`・`render.lights`・`render.performance`・`render.rendering`）。`rendering` はLoop稼働状態、描画要求、Lease / 予約描画の理由を読む診断用API |
 | `input` | 入力担当API（`input.controls`） |
 | そのほか | `t`・`addLang`・`assets`・`shaders`・`version`・`debug.setActive`。アプリは createMetaroom の戻り値の `provide(name, value)` で項目を追加できる。既存項目の上書きは例外とし、`null` で取り下げる |
+
+### 画面の部品
+
+部屋の中の操作や手がかりは、画面に重ねず、部屋の中の物で作る（[見た目の部品を押す](#見た目の部品を押す)）。次の部品は、知らせ・設定・文字の入力など、部屋の中の物では表せない場合に使用する。見た目は本体と揃うため、独自のCSSは不要である。
+
+```js
+context.ui.showToast('鍵が掛かっています', 3500); // 短い知らせ。2つ目は表示時間（ミリ秒、省略可）
+
+context.ui.frame.addButton({ area: 'view', id: 'btn-map', label: '地図', onClick: openMap }); // 右下のボタン
+
+const name = document.createElement('input');
+const decide = Object.assign(document.createElement('button'), { className: 'btn', textContent: '決定' });
+decide.onclick = () => { save(name.value); context.ui.dialog.closeDialog(); };
+context.ui.dialog.openDialog('my-name', '名前の入力', name, decide); // 種類の名前、見出し、中身、確定ボタン（省略可）
+```
+
+ダイアログを開いている間は、移動と部屋の操作が止まる。`ui.modal.open(id)`・`ui.modal.close(id)` は、独自の画面を表示する間だけ同じ状態にする。
+
+### 質感
+
+`objects.addBox` などの `surface` に名前を指定すると、模様・凹凸・粗さの付いた表面になる。模様は実寸のため、大きさの違う物を並べても縮尺がそろう。`color` を併せて指定すると、その色になる。
+
+```js
+context.objects.addBox({ size: [4, 3, 0.2], position: [0, 1.5, -4], surface: 'tile' });
+
+// 自分で形を作る場合。geometry の UV は書き換えられる
+const { THREE, surfaceMesh, surfaceMaterial } = Metaroom; // npm版は 'metaroom' から読み込む
+const pillar = surfaceMesh(new THREE.CylinderGeometry(0.3, 0.3, 3, 24), 'concrete', { color: 0xb0aea6 });
+
+// 多くの物で共有する場合
+const steel = surfaceMaterial('metal');
+const rails = [-0.5, 0.5].map((x) => surfaceMesh(new THREE.BoxGeometry(0.07, 0.15, 10), steel));
+```
+
+| 用途 | 名前 |
+|---|---|
+| 壁・天井 | `wall`（塗装した壁）・`tile`（15 cm角のタイル）・`brick`・`plaster`・`earth`（土壁）・`panel`（ねじ止めの板）・`ceiling`（飾り天井） |
+| 床・地面 | `floorTile`（30 cm角）・`concrete`・`asphalt`・`gravel`（砕石）・`soil`・`tactileDots`・`tactileBars`（点字ブロック） |
+| 金属 | `metal`（ステンレス）・`steel`（塗装した鋼）・`rust`・`brass` |
+| 家具・布・紙 | `wood`・`velvet`・`cloth`・`braid`・`washi`・`paper` |
+| そのほか | `water` |
+
+作った後に色を変える場合は `surfaceColor(material, color)` を使用する。一覧は `SURFACE_KINDS` で取得できる。独自の模様は `proceduralTexture` で作る。
 
 ### フレーム更新Hookとオンデマンド描画
 
@@ -1066,8 +1109,8 @@ context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(
 
 - 当たり判定は物ごとに設計する。`static collider` で `'soft'`（柔らかい。押し合ってすり抜けられる）・`'hard'`（硬い。完全に塞ぐ）・`'none'`（なし、既定）か `{ mode, radius, height, softness, top, size }` を宣言する。`size` は世界のx方向とz方向の長さとし、`yaw` では回転しない。開閉などで変わる物は、[状態から決める関数](#状態で変わる当たり判定)にする。`place` / `define` の `collider` で個体ごとに上書きできる。StaticObject は硬い判定が原則、AvatarEntity（身体）は柔らかい判定が既定で、個体の `collider: false` や部屋定義の `avatarCollision: 'none'` で切れる。詳細は [object-model.md](object-model.md) の「当たり判定の設計」
 - `static state` は最初の状態とする。JSONにできる値だけを入れる。共有・保存されるのは `state` と位置・向き・速度だけである。全員に届くため、秘密の値は[`static secret`](#参加者に見せない状態)に入れる。項目は後から追加してよい。保存した内容にない項目は、`static state` の値になる。
-- `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞。`place` の `label` と並べて「切り替える ランプ」と表示する。1つの物に案内できる操作が複数ある場合は一覧で表示し、操作 `interactNext`（既定はQキー）かタップで選択する）、`reach`（操作を実行できる距離、既定 1.6 m。`Infinity` は距離制限なし。操作案内の表示可否とは独立）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
-- 操作を断る場合は `return this.refuse('理由')` とする。理由は操作した参加者へ通知される。
+- `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞。`place` の `label` と並べて「切り替える ランプ」と表示する。1つの物に案内できる操作が複数ある場合は一覧で表示し、操作 `interactNext`（既定はQキー）かタップで選択する）、値を受け取る操作のメソッドは `press(player, value)` のように、1つ目に操作した参加者、2つ目に値を受け取る。`reach`（操作を実行できる距離、既定 1.6 m。`Infinity` は距離制限なし。操作案内の表示可否とは独立）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
+- 操作を断る場合は `return this.refuse('理由')` とする。理由は操作した参加者へ通知される。断る前に状態を変更していた場合、その変更は残る。
 - 時間で変化する物は `tick(dt)` に書く。静止中に処理を止めるため、必要な間だけ `true` を返す `awake()` を併せて書く。
 - 状態と位置を変更できるのは、操作・`tick`・`playerLeft(player)` の中だけである。外から変更するとエラーになる。
 - 規則の中では `Math.random()` と現在時刻を使用せず、`this.world.random()` と `this.world.time`（秒）を使用する。Three.jsとDOMにも依存しない。規則の中で例外が発生すると、変更は取り消される。
@@ -1188,7 +1231,7 @@ class WateringCan extends EntityObject {
 
 | 付属の部品 | 内容 |
 |---|---|
-| `metaroom/plugins/objects/holdable.js` の `Holdable({ throwSpeed, throwLift, offset, surface })` | 持つ・置く・投げる。持っている参加者は `state.heldBy`。置いた物は足元の高さになる。棚などに置く場合は `surface: (position) => 高さ` を指定する。`null` で手を離した高さのままとする |
+| `metaroom/plugins/objects/holdable.js` の `Holdable({ throwSpeed, throwLift, offset, surface })` | 持つ・置く・投げる。操作名は `pickUp`・`putDown`・`throw`。持っている参加者は `state.heldBy`。置いた物は足元の高さになる。棚などに置く場合は `surface: (position) => 高さ` を指定する。`null` で手を離した高さのままとする |
 | `metaroom/plugins/objects/rolling.js` の `Rolling({ radius, bounce, friction, colliders, bounds })` | 落下し、弾んで転がる |
 
 ### 規則のテスト

@@ -28,6 +28,7 @@ export {
   TextObject,
   createCreatorApi
 } from './creator-api.js';
+export { SURFACE_KINDS, surfaceColor, surfaceMaterial, surfaceMesh } from './surfaces.js';
 export { AvatarEntity } from './player/avatar-entity.js';
 export { fetchJson, loadPluginConfig, mergeConfig } from './config.js';
 export { createTranslator, DEFAULT_LOCALE, localeFromLanguage } from './i18n.js';

@@ -54,6 +54,7 @@
     "./reduced-motion.js": "./src/reduced-motion.js",
     "./shapes.js": "./src/shapes.js",
     "./static-batch.js": "./src/static-batch.js",
+    "./surfaces.js": "./src/surfaces.js",
     "./ui/file-drop.js": "./src/ui/file-drop.js",
     "./ui/side-dialog.js": "./src/ui/side-dialog.js",
     "./ui/style.css": "./src/ui/style.css",
