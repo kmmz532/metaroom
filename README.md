@@ -10,6 +10,7 @@ Metaroomが目指す方向や将来の設計案は [v2設計資料](docs/v2/READ
 
 ## 制作者の入口
 
+- はじめて作る場合: [はじめての部屋](docs/getting-started.md) — 約30分で部屋を1つ作る入門
 - ビルドなしで始める場合: [examples/script-tag](examples/script-tag/README.md) — HTMLをダブルクリックで開ける例
 - npm版で始める場合: [examples/minimal-world](examples/minimal-world/README.md) — コピーして `npm install` で起動できる雛形
 

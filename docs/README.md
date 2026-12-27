@@ -1,5 +1,6 @@
 # 開発資料
 
+- [はじめての部屋](getting-started.md) — 制作者向けの入門。
 - [Metaroom v2 設計資料](v2/README.md) — 次世代アーキテクチャ、Object / World Model、Runtime、コンテンツ配布、移行計画。
 - [描画・軽量化技術の現状調査](v2/rendering-optimizations.md) — 現行実装、Three.js標準機能、未実装候補。
 

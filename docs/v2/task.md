@@ -124,6 +124,7 @@ A8/A9/A11、[Extensions](extensions.md)・[Compatibility](compatibility.md)。
 - [x] 公開入口だけを使用する雛形 `examples/minimal-world`
 - [x] script版で動作する独立アプリ [nighthotel](https://github.com/kmmz532/nighthotel)
 - [x] 公式PluginGroup [metaroom-extrapack](https://github.com/kmmz532/metaroom-extrapack)
+- [x] 人が約30分で部屋を作る[入門文書](../getting-started.md)と、文書の手順と完成例が一致することの検査
 - [x] 版番号で固定できるscript版の配信
 - [x] 公開文書だけを用いた、小さいモデルによる新規制作の試験と再試験（A9、[結果](baseline.md#小さいモデルによる試験)）
 

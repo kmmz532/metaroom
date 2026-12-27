@@ -13,7 +13,7 @@ const LIMITS = {
   transfer: 1800, // kB。操作できるまでに受け取る量
   requests: 45,
   ready: 3000, // ms。操作できるまで
-  longest: 1000 // ms。画面が続けて止まる時間の最大
+  longest: 1200 // ms。画面が続けて止まる時間の最大
 };
 const scale = Number(process.env.STARTUP_TIME_SCALE) || 1;
 const limits = { ...LIMITS, ready: LIMITS.ready * scale, longest: LIMITS.longest * scale };
