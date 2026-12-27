@@ -133,6 +133,8 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   for (const side of [-1, 1]) box(pressGroup, steel, side * 0.68, 1.25, 0, 0.2, 2.15, 1.15);
   box(pressGroup, trim, 0, 2.22, 0, 1.65, 0.22, 1.35);
   const ram = box(pressGroup, hazard, 0, 1.48, 0, 0.82, 0.75, 0.9);
+  // The rod runs through the crosshead and carries the ram.
+  box(ram, trim, 0, 0.8, 0, 0.2, 0.85, 0.2);
   box(pressGroup, steel, 0, 0.48, 0, 1.15, 0.12, 1.05);
   addCollider(16, 4, 2.1, 1.85, 0.36);
 
@@ -146,6 +148,14 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   const board = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.25), new THREE.MeshBasicMaterial({ map: texture }));
   board.position.set(origin.x + 0.1, 2.15, origin.z + 2.2);
   group.add(board);
+  const boardStand = new THREE.Group();
+  boardStand.position.set(board.position.x, 0, board.position.z);
+  group.add(boardStand);
+  box(boardStand, dark, 0, 2.15, -0.035, 3.72, 2.37, 0.06);
+  for (const side of [-1, 1]) {
+    box(boardStand, steel, side * 1.5, 1.6, -0.115, 0.1, 3.2, 0.1);
+    addCollider(0.1 + side * 1.5, 2.2 - 0.115, 0.1, 0.1, 3.2);
+  }
   const summarizeBuffer = buffer => {
     const entries = Object.entries(buffer).filter(([, amount]) => amount > 0);
     return entries.length
