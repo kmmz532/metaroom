@@ -21,7 +21,7 @@ function makeMachineState(definition, recipes) {
     },
     set(amount) {
       const item = primary()?.[side]?.[0]?.item;
-      if (item && Number.isInteger(amount) && amount >= 0) values[item] = amount;
+      if (item && Number.isSafeInteger(amount) && amount >= 0) values[item] = amount;
     }
   });
   Object.defineProperties(machine, { buffer: counter('inputs', machine.inputs), output: counter('outputs', machine.outputs) });
