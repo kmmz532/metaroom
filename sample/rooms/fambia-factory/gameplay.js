@@ -109,6 +109,14 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   const beltCargoMaterial = material(0x9b805d, { metalness: 0.12, roughness: 0.88 });
   const beltCargoVein = material(0xd49a50, { metalness: 0.28, roughness: 0.5 });
 
+  // Show each automatic furnace-to-press transfer as a moving ingot.
+  const machineTransfers = [];
+  const transferMaterial = material(0xc78b4b, { metalness: 0.72, roughness: 0.3 });
+  const transferGeometry = new THREE.BoxGeometry(0.42, 0.16, 0.28);
+  const transferStart = new THREE.Vector3(origin.x + 11.1, 0.82, origin.z + 4);
+  const transferEnd = new THREE.Vector3(origin.x + 14.9, 0.82, origin.z + 4);
+
+
   // Furnace: the glowing chamber is the actual production state indicator.
   const furnaceGroup = new THREE.Group();
   furnaceGroup.position.set(origin.x + 10, 0, origin.z + 4);
@@ -309,6 +317,20 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
         changed = true;
       }
     }
+    for (let i = machineTransfers.length - 1; i >= 0; i--) {
+      const transfer = machineTransfers[i];
+      transfer.progress = Math.min(1, transfer.progress + dt / 1.6);
+      transfer.mesh.position.lerpVectors(transferStart, transferEnd, transfer.progress);
+      transfer.mesh.position.y += Math.sin(transfer.progress * Math.PI) * 0.32;
+      transfer.mesh.rotation.y += dt * 2.5;
+      if (transfer.progress >= 1) {
+        group.remove(transfer.mesh);
+        machineTransfers.splice(i, 1);
+        changed = true;
+      }
+      changed = true;
+    }
+
     const completed = tickFactoryMachines(state, dt);
     if (completed.ingotReady) notify('ingotReady');
     if (completed.plateReady) notify('plateReady');
@@ -319,7 +341,14 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     const missingIngot = pressStatus?.missingInputs.find(input => input.item === 'metal-ingot');
     if (missingIngot && (furnace.outputs['metal-ingot'] ?? 0) > 0) {
       const amount = Math.min(missingIngot.amount, furnace.outputs['metal-ingot']);
-      if (transferMachineOutput(state, 'furnace', 'press', 'metal-ingot', amount)) changed = true;
+      if (transferMachineOutput(state, 'furnace', 'press', 'metal-ingot', amount)) {
+        const ingot = new THREE.Mesh(transferGeometry, transferMaterial);
+        ingot.castShadow = true;
+        ingot.position.copy(transferStart);
+        group.add(ingot);
+        machineTransfers.push({ mesh: ingot, progress: 0 });
+        changed = true;
+      }
     }
     if (getMachineRecipeStatus(state, 'press', 'press-plate')?.canStart && startPressing(state)) {
       notify('pressing');
@@ -335,7 +364,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     } else ram.position.y = 1.48;
     if (completed.ingotReady || completed.plateReady) changed = true;
     if (changed) renderBoard();
-  }, { active: () => active() && (beltCargo.length > 0 || furnace.remaining > 0 || press.remaining > 0) });
+  }, { active: () => active() && (beltCargo.length > 0 || machineTransfers.length > 0 || furnace.remaining > 0 || press.remaining > 0) });
 
   return colliders;
 }
