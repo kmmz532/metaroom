@@ -350,7 +350,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
         changed = true;
       }
     }
-    if (getMachineRecipeStatus(state, 'press', 'press-plate')?.canStart && startPressing(state)) {
+    if (machineTransfers.length === 0 && getMachineRecipeStatus(state, 'press', 'press-plate')?.canStart && startPressing(state)) {
       notify('pressing');
       changed = true;
     }
