@@ -151,7 +151,103 @@ export class StoneGardenQuest extends EntityObject {
   ripple(_player, stone) { applyGardenAction(this.state, stone, this.world.time); }
 }
 
-export function installWorkshopExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, frame, colliders, seats, credit, shared, entities }) {
+// Show quest on top of the miniature theatre: the marquee shows the
+// production to stage (scenery, tempo and lighting) and every visitor
+// directs the same stage together. Matching the whole production
+// finishes the act; later shows ask for more acts in a row, and the
+// final act clears with a golden curtain. Scenery, tempo, lighting,
+// act progress and the choreography phase are this entity, shared by
+// everyone, so the props dance in step on every screen.
+export const THEATRE_CELEBRATE_SECONDS = 8;
+export const THEATRE_TEMPOS = [1, 0, 0.35, 2];
+
+// Acts per show: one at first, then two, then three for good.
+export function theatreActs(round) {
+  return 1 + Math.min(2, Math.floor(round / 2));
+}
+
+// Deterministic production for a show's act, so every screen (and the
+// tests) agree without syncing the target itself. It is never the
+// stage the act starts from: the reset stage for the first act, the
+// previous act's production for the rest.
+export function theatreTarget(round, act = 0) {
+  let seed = ((round + 1) * 3266489917 + act * 2246822519) % 4294967296;
+  const next = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  const target = {
+    scene: Math.floor(next() * 3),
+    tempo: Math.floor(next() * THEATRE_TEMPOS.length),
+    lighting: Math.floor(next() * 3)
+  };
+  const start = act === 0 ? { scene: 0, tempo: 0, lighting: 0 }
+    : theatreTarget(round, act - 1);
+  if (target.scene === start.scene && target.tempo === start.tempo &&
+    target.lighting === start.lighting) {
+    target.scene = (target.scene + 1) % 3;
+  }
+  return target;
+}
+
+export function theatreMatches(state) {
+  const target = theatreTarget(state.round, state.act);
+  return state.scene === target.scene && state.tempo === target.tempo &&
+    state.lighting === target.lighting;
+}
+
+// Choreography phase at a moment, derived from the shared phase
+// anchor instead of accumulated locally, so every screen (including a
+// late joiner, and one returning from the background) sees the props
+// in the same pose.
+export function theatrePhase(state, now) {
+  return state.phaseBase + (now - state.phaseAt) * THEATRE_TEMPOS[state.tempo];
+}
+
+// One shared directing operation: 'scene', 'tempo' or 'lighting'
+// cycles that part of the production. Returns true only when the
+// final act clears the show, so callers can celebrate exactly once.
+export function applyTheatreAction(state, action, now) {
+  const ranges = { scene: 3, tempo: THEATRE_TEMPOS.length, lighting: 3 };
+  if (!Object.hasOwn(ranges, action)) return false;
+  // Freeze the current phase before the change, so a tempo change
+  // speeds the dance up or slows it down without a pose jump. A new
+  // scenery restarts its choreography from the top, as before.
+  state.phaseBase = theatrePhase(state, now) % (Math.PI * 20);
+  state.phaseAt = now;
+  state[action] = (state[action] + 1) % ranges[action];
+  if (action === 'scene') state.phaseBase = 0;
+  if (!theatreMatches(state)) return false;
+  if (state.act + 1 < theatreActs(state.round)) {
+    state.act++;
+    return false;
+  }
+  state.clears++;
+  state.round++;
+  state.act = 0;
+  state.scene = 0;
+  state.tempo = 0;
+  state.lighting = 0;
+  state.phaseBase = 0;
+  state.phaseAt = now;
+  state.celebrateUntil = now + THEATRE_CELEBRATE_SECONDS;
+  return true;
+}
+
+export class TheatreQuest extends EntityObject {
+  static state = { scene: 0, tempo: 0, lighting: 0, act: 0, round: 0,
+    clears: 0, phaseBase: 0, phaseAt: 0, celebrateUntil: 0 };
+  static actions = {
+    scene: { reach: Infinity },
+    tempo: { reach: Infinity },
+    lighting: { reach: Infinity }
+  };
+  scene() { applyTheatreAction(this.state, 'scene', this.world.time); }
+  tempo() { applyTheatreAction(this.state, 'tempo', this.world.time); }
+  lighting() { applyTheatreAction(this.state, 'lighting', this.world.time); }
+}
+
+export function installWorkshopExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, frame, colliders, seats, credit, entities }) {
   // H: a visitor-composed mosaic, tucked into the north-east corner.
   // Keep both central doorways and their approach paths clear.
   const mosaic = roomPoint('H', 3.4, -3.4);
@@ -606,7 +702,7 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       }));
     }
   }
-  // E: a miniature theatre with three interchangeable stage scenes.
+  // E: a miniature theatre staged to the marquee's production quest.
   // West-east doorway is on the south side; keep the stage in the north-east corner.
   {
     const stage = roomPoint('E', 3.4, -3.4);
@@ -615,10 +711,18 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       { sky: 0xd68c65, ground: 0xc8a36c, prop: 0xffd79a },
       { sky: 0x164e63, ground: 0x287c83, prop: 0x85ded2 }
     ];
+    // Lighting is a separate artistic choice and never changes the room lighting.
+    const lighting = [
+      { label: '☀', tint: 0xffffff, glow: 0 },
+      { label: '◐', tint: 0xffc080, glow: 0.16 },
+      { label: '☾', tint: 0x789de8, glow: 0.12 }
+    ];
+    const tempoLabels = ['1×', 'Ⅱ', '0.35×', '2×'];
     box(stage.x, 0.28, stage.z, 2.8, 0.56, 2.2, wood);
     const ground = box(stage.x, 0.59, stage.z, 2.5, 0.06, 1.9, material(scenes[0].ground));
     const backdrop = box(stage.x, 1.36, stage.z - 0.96, 2.6, 1.6, 0.12, material(scenes[0].sky));
     // A proscenium frames the miniature performance and hides the raw backdrop edges.
+    // The curtain turns gold while a cleared show is celebrated.
     const curtain = material(0x793c49);
     box(stage.x - 1.32, 1.38, stage.z - 0.91, 0.16, 1.6, 0.24, curtain);
     box(stage.x + 1.32, 1.38, stage.z - 0.91, 0.16, 1.6, 0.24, curtain);
@@ -637,16 +741,8 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       }
       return set;
     });
-    let sceneIndex = 0;
-    // Each scene has a different choreography, so changing scenery also
-    // changes the miniature performance rather than just its palette.
-    let stageTime = 0;
-    // A second control lets visitors direct the performance without changing scenery.
-    const tempos = [1, 0, 0.35, 2];
-    let tempoIndex = 0;
     const tempoLamp = new THREE.MeshBasicMaterial({ color: 0x76c98b });
     box(stage.x + 0.95, 0.42, stage.z + 1.12, 0.32, 0.2, 0.04, tempoLamp);
-    const tempoLabels = ['1×', 'Ⅱ', '0.35×', '2×'];
     const tempoFaces = tempoLabels.map(label => new THREE.MeshBasicMaterial({
       map: canvasTexture(256, 128, (ctx, w, h) => {
         ctx.fillStyle = '#20313b'; ctx.fillRect(0, 0, w, h);
@@ -658,77 +754,126 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
     const tempoSign = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), tempoFaces[0]);
     tempoSign.position.set(x + stage.x + 0.95, 0.42, z + stage.z + 1.145);
     group.add(tempoSign);
-    const applyTempo = next => {
-      tempoIndex = next;
-      tempoSign.material = tempoFaces[tempoIndex];
-      tempoLamp.color.setHex([0x76c98b, 0xe57373, 0x75d9e8, 0xf5bd68][tempoIndex]);
-    };
-    exhibit('ai-test-theatre-tempo', () => ({
-      target: { x: x + stage.x + 1.15, z: z + stage.z + 1.55 }, reach: 0.45,
-      name: `${text('theatre', { scene: text('theatre.' + (sceneIndex + 1)) })} · ${tempoLabels[tempoIndex]}`,
-      verb: `→ ${tempoLabels[(tempoIndex + 1) % tempos.length]}`,
-      run: () => shared ? shared.cycle('workshop', 'tempo') : applyTempo((tempoIndex + 1) % tempos.length)
-    }));
-    hooks.on('frame', rawDt => {
-      const dt = Math.min(rawDt, 0.05);
-      if (!group.visible || tempos[tempoIndex] === 0) return;
-      stageTime = (stageTime + dt * tempos[tempoIndex]) % (Math.PI * 20);
-      props[sceneIndex].children.forEach((prop, i) => {
-        const phase = stageTime + i * Math.PI * 2 / 3;
-        prop.position.z = -0.15 + Math.sin(phase) * [0.22, 0.12, 0.30][sceneIndex];
-        prop.rotation.y = Math.sin(phase * 0.5) * [0.45, 0.8, 0.25][sceneIndex];
-        prop.rotation.z = sceneIndex === 0 ? Math.sin(phase) * 0.12 : 0;
-      });
-    }, { active: () => group.visible && tempos[tempoIndex] !== 0 });
-    // Lighting is a separate artistic choice and never changes the room lighting.
-    const lighting = [
-      { label: '☀', tint: 0xffffff, glow: 0 },
-      { label: '◐', tint: 0xffc080, glow: 0.16 },
-      { label: '☾', tint: 0x789de8, glow: 0.12 }
-    ];
-    let lightingIndex = 0;
     const lightingLamp = new THREE.MeshBasicMaterial({ color: lighting[0].tint });
     box(stage.x - 0.95, 0.42, stage.z + 1.12, 0.32, 0.2, 0.04, lightingLamp);
-    const applyLighting = () => {
-      const { tint, glow } = lighting[lightingIndex];
+    // The marquee above the proscenium: the production to stage, with a
+    // check on each part that already matches, the act and the clears.
+    const boardCanvas = document.createElement('canvas');
+    boardCanvas.width = 1024;
+    boardCanvas.height = 240;
+    const bctx = boardCanvas.getContext('2d', { willReadFrequently: true });
+    const boardTexture = new THREE.CanvasTexture(boardCanvas);
+    boardTexture.colorSpace = THREE.SRGBColorSpace;
+    const quest = new TheatreQuest();
+    const localQuest = { scene: 0, tempo: 0, lighting: 0, act: 0, round: 0,
+      clears: 0, phaseBase: 0, phaseAt: 0, celebrateUntil: 0 };
+    let placed = false;
+    const questState = () => placed ? quest.state : localQuest;
+    const worldNow = () => placed ? quest.world.time : performance.now() / 1000;
+    const celebrating = () => worldNow() < questState().celebrateUntil;
+    const drawBoard = () => {
+      const state = questState();
+      const target = theatreTarget(state.round, state.act);
+      const check = matched => matched ? ' ✓' : '';
+      bctx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+      bctx.fillRect(0, 0, 1024, 240);
+      bctx.strokeStyle = celebrating() ? '#ffd95e' : '#e8a6b8';
+      bctx.lineWidth = 6;
+      bctx.strokeRect(8, 8, 1008, 224);
+      bctx.textAlign = 'center';
+      bctx.fillStyle = celebrating() ? '#ffd95e' : '#ffffff';
+      bctx.font = 'bold 46px sans-serif';
+      bctx.fillText(celebrating() ? text('theatreBoard.cleared')
+        : text('theatreBoard.title'), 512, 62, 980);
+      bctx.font = 'bold 44px sans-serif';
+      bctx.fillStyle = '#ffe0b2';
+      bctx.fillText(
+        text('theatre.' + (target.scene + 1)) + check(state.scene === target.scene) +
+        ' · ' + tempoLabels[target.tempo] + check(state.tempo === target.tempo) +
+        ' · ' + lighting[target.lighting].label + ' ' +
+        text('theatreBoard.lighting.' + (target.lighting + 1)) +
+        check(state.lighting === target.lighting), 512, 140, 980);
+      bctx.font = '36px sans-serif';
+      bctx.fillStyle = '#cdd8f5';
+      bctx.fillText(text('theatreBoard.progress', {
+        round: state.round + 1, act: state.act + 1,
+        acts: theatreActs(state.round), clears: state.clears
+      }) + '　' + text('theatreBoard.next'), 512, 204, 980);
+      boardTexture.needsUpdate = true;
+    };
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.61),
+      new THREE.MeshBasicMaterial({ map: boardTexture }));
+    board.position.set(x + stage.x, 2.52, z + stage.z - 0.91);
+    group.add(board);
+    let shownCelebrating = false;
+    const applyQuest = () => {
+      const state = questState();
+      tempoSign.material = tempoFaces[state.tempo];
+      tempoLamp.color.setHex([0x76c98b, 0xe57373, 0x75d9e8, 0xf5bd68][state.tempo]);
+      const { tint, glow } = lighting[state.lighting];
       const apply = (mesh, color) => {
         mesh.material.color.setHex(color).multiply(new THREE.Color(tint));
         mesh.material.emissive.setHex(tint);
         mesh.material.emissiveIntensity = glow;
       };
-      apply(ground, scenes[sceneIndex].ground);
-      apply(backdrop, scenes[sceneIndex].sky);
-      props[sceneIndex].children.forEach(prop => apply(prop, scenes[sceneIndex].prop));
+      apply(ground, scenes[state.scene].ground);
+      apply(backdrop, scenes[state.scene].sky);
+      props.forEach((set, i) => {
+        set.visible = i === state.scene;
+        if (i === state.scene) set.children.forEach(prop => apply(prop, scenes[i].prop));
+      });
       lightingLamp.color.setHex(tint);
+      curtain.color.setHex(celebrating() ? 0xd9a441 : 0x793c49);
+      shownCelebrating = celebrating();
+      drawBoard();
     };
+    if (entities) {
+      entities.place('ai-test-room.theatre-quest', quest, {
+        position: { x: x + stage.x, y: 0, z: z + stage.z }, prompts: false, onChange: applyQuest
+      });
+      placed = true;
+    }
+    applyQuest();
+    const operate = action => () => {
+      if (placed) entities.perform(quest, action);
+      else { applyTheatreAction(localQuest, action, worldNow()); applyQuest(); }
+    };
+    // Each scene has a different choreography, so changing scenery also
+    // changes the miniature performance rather than just its palette.
+    // The phase comes from the shared anchor, never from local frame
+    // accumulation, so every screen poses the props identically.
+    hooks.on('frame', () => {
+      if (!group.visible) return;
+      if (shownCelebrating !== celebrating()) applyQuest();
+      const state = questState();
+      const stageTime = theatrePhase(state, worldNow()) % (Math.PI * 20);
+      props[state.scene].children.forEach((prop, i) => {
+        const phase = stageTime + i * Math.PI * 2 / 3;
+        prop.position.z = -0.15 + Math.sin(phase) * [0.22, 0.12, 0.30][state.scene];
+        prop.rotation.y = Math.sin(phase * 0.5) * [0.45, 0.8, 0.25][state.scene];
+        prop.rotation.z = state.scene === 0 ? Math.sin(phase) * 0.12 : 0;
+      });
+    }, { active: () => group.visible });
+    exhibit('ai-test-theatre-tempo', () => ({
+      target: { x: x + stage.x + 1.15, z: z + stage.z + 1.55 }, reach: 0.45,
+      name: `${text('theatre', { scene: text('theatre.' + (questState().scene + 1)) })} · ${tempoLabels[questState().tempo]}`,
+      verb: `→ ${tempoLabels[(questState().tempo + 1) % tempoLabels.length]}`,
+      run: operate('tempo')
+    }));
     exhibit('ai-test-theatre-lighting', () => ({
       target: { x: x + stage.x - 1.15, z: z + stage.z + 1.55 }, reach: 0.4,
-      name: text('theatre', { scene: text('theatre.' + (sceneIndex + 1)) }) + ' · ' + lighting[lightingIndex].label,
-      verb: '→ ' + lighting[(lightingIndex + 1) % lighting.length].label,
-      run: () => shared ? shared.cycle('workshop', 'lighting')
-        : (lightingIndex = (lightingIndex + 1) % lighting.length, applyLighting())
+      name: text('theatre', { scene: text('theatre.' + (questState().scene + 1)) }) +
+        ' · ' + lighting[questState().lighting].label,
+      verb: '→ ' + lighting[(questState().lighting + 1) % lighting.length].label,
+      run: operate('lighting')
     }));
-    const updateStage = () => {
-      applyLighting();
-      stageTime = 0;
-      props.forEach((set, i) => {
-        set.visible = i === sceneIndex;
-        set.children.forEach(prop => { prop.position.z = -0.15; prop.rotation.set(0, 0, 0); });
-      });
-    };
-    updateStage();
-    shared?.bind('workshop', state => {
-      applyTempo(state.tempo);
-      if (state.scene !== sceneIndex) { sceneIndex = state.scene; updateStage(); }
-      if (state.lighting !== lightingIndex) { lightingIndex = state.lighting; applyLighting(); }
-    });
     colliders.push({ minX: x + stage.x - 1.4, maxX: x + stage.x + 1.4,
       minZ: z + stage.z - 1.1, maxZ: z + stage.z + 1.1, topY: 2.18 });
     exhibit('ai-test-mini-theatre', () => ({
       target: { x: x + stage.x, z: z + stage.z + 1.55 }, reach: 0.7,
-      name: text('theatre', { scene: text('theatre.' + (sceneIndex + 1)) }), verb: text('theatre.verb'),
-      run: () => shared ? shared.cycle('workshop', 'scene')
-        : (sceneIndex = (sceneIndex + 1) % scenes.length, updateStage())
+      name: text('theatre', { scene: text('theatre.' + (questState().scene + 1)) }),
+      verb: text('theatre.verb'),
+      run: operate('scene')
     }));
   }
   // C: a sheltered rest alcove, with a bench and a timber canopy.

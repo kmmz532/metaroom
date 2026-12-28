@@ -16,17 +16,17 @@ test('exhibits converge for the host, a guest and a late guest', () => {
   assert.equal(guest.state('weather-dome').weather, 1);
   assert.equal(guest.state('aquarium').theme, 1);
 
-  guest.cycle('workshop', 'scene');
-  guest.cycle('workshop', 'tempo');
+  guest.cycle('globe-browser', 'season');
+  guest.cycle('globe-browser', 'city');
   guest.toggle('science', 'pendulumPhase');
   room.run(20);
   const late = room.join('late').exhibits;
   room.run(40);
-  for (const id of ['weather-dome', 'aquarium', 'workshop', 'science']) {
+  for (const id of ['weather-dome', 'aquarium', 'globe-browser', 'science']) {
     assert.deepEqual({ ...guest.state(id) }, { ...room.host.exhibits.state(id) });
     assert.deepEqual({ ...late.state(id) }, { ...room.host.exhibits.state(id) });
   }
-  assert.equal(late.state('workshop').tempo, 1);
+  assert.equal(late.state('globe-browser').city, 1);
   assert.equal(late.state('science').pendulumPhase, true);
 });
 

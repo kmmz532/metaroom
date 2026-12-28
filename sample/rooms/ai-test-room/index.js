@@ -178,8 +178,11 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   // Memory controls occupy a second row, outside the pitch ring.
   const memoryButtons = [];
   const refreshMemoryIndicators = () => {
-    for (const { slot, button } of memoryButtons) {
-      button.material.emissiveIntensity = resonance.hasMemory(slot) ? 0.8 : 0.25;
+    for (const { slot, button, save } of memoryButtons) {
+      const filled = resonance.hasMemory(slot);
+      button.material.emissiveIntensity = filled ? 0.8 : 0.25;
+      // Lower empty load buttons so availability is visible without relying on color.
+      if (!save) button.position.y = filled ? 0.85 : 0.75;
     }
     invalidate();
   };
@@ -194,9 +197,10 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       button.position.set((slot - 1) * 1.35 + (save ? -0.31 : 0.31), 0.85, -2.65);
       resonance.group.add(button);
       addControlLabel(button, verb + ' ' + (slot + 1), 42);
-      memoryButtons.push({ slot, button });
+      memoryButtons.push({ slot, button, save });
       exhibit('ai-test-resonance-memory-' + slot + '-' + (save ? 'save' : 'load'), () => {
         const filled = resonance.hasMemory(slot);
+        if (!save && !filled) return null;
         return {
           target: { x: resonance.group.position.x + button.position.x, z: resonance.group.position.z + button.position.z },
           reach: 0.8,
