@@ -315,12 +315,13 @@ export function createResonanceNodes(THREE, options = {}) {
     if (!node || (!fromMemory && node.cooldown > 0)) return;
 
     // A full manual score stays intact; audition uses the same visual feedback.
+    const accompaniment = !fromMemory && explicitReplay;
     const auditionOnly = !fromMemory && !autoEcho && phrase.length >= phraseLimit;
     // An explicit audition of a full score should stop playback without editing it.
-    if (auditionOnly && (wasEchoing || replayRequested)) restartEcho();
+    if (auditionOnly && !accompaniment && (wasEchoing || replayRequested)) restartEcho();
     node.energy = 1.0;
     if (!fromMemory) node.cooldown = 0.45;
-    if (!fromMemory && !auditionOnly) {
+    if (!fromMemory && !auditionOnly && !accompaniment) {
       // Allow a short editing window after the echo; longer pauses start anew.
       if (autoEcho && echoRemaining === 0 && !wasEchoing && quietTime >= 8) {
         phrase.length = 0;
@@ -354,7 +355,7 @@ export function createResonanceNodes(THREE, options = {}) {
     ripple.life = 0;
     ripple.mesh.position.copy(node.mesh.position);
     ripple.mesh.scale.setScalar(1);
-    ripple.mesh.material.color.setHex(node.color);
+    ripple.mesh.material.color.setHex(accompaniment ? 0xffffff : node.color);
     ripple.mesh.material.opacity = 0.7;
     ripple.mesh.visible = true;
   }
@@ -401,7 +402,7 @@ export function createResonanceNodes(THREE, options = {}) {
       });
       if (!autoEcho || explicitReplay) {
         // Walking around to listen must not overwrite a playing phrase.
-        // Explicit node interactions can still interrupt playback.
+        // Explicit node interactions add live accompaniment without editing the score.
         node.occupied = occupied;
       } else if (!occupied) {
         node.occupied = false;
