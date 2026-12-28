@@ -75,6 +75,67 @@ export function connectFactoryConveyor(layout, id, from, to) {
   layout.conveyors.push(route);
   return route;
 }
+
+export function moveFactoryMachine(layout, id, cell) {
+  const machine = layout?.machines?.[id];
+  if (!machine || !validCell(cell)) return false;
+  const dx = cell.x - machine.cell.x;
+  const dz = cell.z - machine.cell.z;
+  if (dx === 0 && dz === 0) return true;
+
+  const cells = [];
+  const left = cell.x - Math.floor(machine.footprint.width / 2);
+  const top = cell.z - Math.floor(machine.footprint.depth / 2);
+  for (let x = left; x < left + machine.footprint.width; x++) {
+    for (let z = top; z < top + machine.footprint.depth; z++) {
+      const next = { x, z };
+      const owner = layout.occupied[keyOf(next)];
+      if (!validCell(next) || (owner && owner !== id)) return false;
+      cells.push(next);
+    }
+  }
+
+  const affected = layout.conveyors.filter(route =>
+    route.from.machine === id || route.to.machine === id);
+  const working = {
+    machines: { ...layout.machines, [id]: { ...machine, cell: { ...cell }, cells } },
+    occupied: { ...layout.occupied },
+    conveyors: layout.conveyors.filter(route => !affected.includes(route))
+  };
+  for (const oldCell of machine.cells) delete working.occupied[keyOf(oldCell)];
+  for (const nextCell of cells) working.occupied[keyOf(nextCell)] = id;
+
+  const rerouted = [];
+  for (const route of affected) {
+    const from = {
+      ...route.from,
+      port: route.from.machine === id
+        ? { x: route.from.port.x + dx, z: route.from.port.z + dz }
+        : { ...route.from.port }
+    };
+    const to = {
+      ...route.to,
+      port: route.to.machine === id
+        ? { x: route.to.port.x + dx, z: route.to.port.z + dz }
+        : { ...route.to.port }
+    };
+    if (!isMachinePort(working.machines[from.machine], from.port) ||
+        !isMachinePort(working.machines[to.machine], to.port)) return false;
+    const path = findConveyorPath(working, from.port, to.port);
+    if (!path) return false;
+    const nextRoute = { ...route, from, to, path };
+    rerouted.push(nextRoute);
+    working.conveyors.push(nextRoute);
+  }
+
+  machine.cell = { ...cell };
+  machine.cells = cells;
+  layout.occupied = working.occupied;
+  layout.conveyors = layout.conveyors.map(route =>
+    rerouted.find(next => next.id === route.id) ?? route);
+  return true;
+}
+
 export function getFactoryMachineAt(layout, cell) {
   if (!layout?.machines || !layout?.occupied || !validCell(cell)) return null;
   const machineId = layout.occupied[keyOf(cell)];
