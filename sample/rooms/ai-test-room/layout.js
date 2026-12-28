@@ -455,5 +455,18 @@ export function buildLayout({ x, z, box, material }) {
     box(loggia.x + side * 3.6, 3.02, pz, 0.07, 0.66, 0.07, copper);
     box(loggia.x + side * 3.6, 3.35, pz + 0.15, 0.07, 0.07, 0.30, copper);
   }
+  // Room L: angled copper rain catchers feed the chains from the trellis.
+  // Keep the catchers above the rear wall, leaving the sky aperture open.
+  for (const side of [-1, 1]) {
+    const px = loggia.x + side * 4.55;
+    const pz = loggia.z - 5.55;
+    for (const edge of [-1, 1]) {
+      const catcher = box(px + edge * 0.23, 3.83, pz,
+        0.48, 0.055, 0.42, copper);
+      catcher.rotation.z = edge * 0.24;
+      box(px + edge * 0.46, 3.89, pz, 0.045, 0.09, 0.42, copper);
+    }
+    box(px, 3.73, pz, 0.16, 0.12, 0.16, copper);
+  }
   return { partitions, cameraCutaways };
 }
