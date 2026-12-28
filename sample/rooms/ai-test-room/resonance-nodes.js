@@ -91,14 +91,14 @@ export function createResonanceNodes(THREE, options = {}) {
     for (const voice of activeVoices) voice.stop();
     activeVoices.clear();
   }
-  function playTone(frequency, gain = 0.06) {
+  function playTone(frequency, gain = 0.06, duration = 1.15) {
     for (const voice of activeVoices) if (voice.ended) activeVoices.delete(voice);
     if (activeVoices.size >= 8) {
       const oldest = activeVoices.values().next().value;
       oldest.stop();
       activeVoices.delete(oldest);
     }
-    const voice = playAudioTone({ frequency, gain, type: 'sine', duration: 1.15 });
+    const voice = playAudioTone({ frequency, gain, type: 'sine', duration });
     if (voice) activeVoices.add(voice);
   }
 
@@ -339,7 +339,9 @@ export function createResonanceNodes(THREE, options = {}) {
       restartEcho(phrase.length - 1);
     }
 
-    playTone(node.freq, fromMemory ? 0.035 : 0.065);
+    // Scale replay envelopes with tempo; live notes retain their natural decay.
+    playTone(node.freq, fromMemory ? 0.035 : 0.065,
+      fromMemory ? 1.15 / playbackRates[playbackRateIndex] : 1.15);
 
     // Reuse expired wave meshes; recycle the oldest if all slots are active.
     let ripple = ripples.find(entry => !entry.mesh.visible);
