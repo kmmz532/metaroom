@@ -1,7 +1,66 @@
 import * as THREE from 'three';
+import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 import { roomPoint } from './layout.js';
 
-export function installGlobeBrowser({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, frame, trim, display, colliders, nameplate, shared, isNearby = () => true }) {
+// World-tour quest on top of the globe browser: bring the marker to each
+// target city in its target season and hold the spin to press a stamp.
+// Tokyo at the summer solstice, London at an equinox, New York at the
+// winter solstice, then Sydney at that same solstice — southern summer.
+// All four stamps clear the tour once (aurora flare), then a new round
+// starts keeping the clear count. City/season/spin stay in the simple
+// shared exhibits; the stamps are this entity, shared by every visitor.
+export const GLOBE_QUEST = [
+  { city: 0, season: 0 },
+  { city: 1, season: 1 },
+  { city: 2, season: 2 },
+  { city: 3, season: 2 }
+];
+export const GLOBE_CELEBRATE_SECONDS = 8;
+
+export function globeQuestMet(step, state) {
+  const goal = GLOBE_QUEST[step];
+  return !!goal && state?.city === goal.city && state?.season === goal.season &&
+    state?.spinning === false;
+}
+
+// One observation of the shared globe against a quest state at time
+// `now`. Returns true only when it presses the next stamp, so duplicate
+// reports of the same held globe from several visitors change nothing.
+export function applyGlobeQuest(state, globeState, now) {
+  if (!globeQuestMet(state.step, globeState)) return false;
+  state.step++;
+  state.lastStampAt = now;
+  if (state.step >= GLOBE_QUEST.length) {
+    state.step = 0;
+    state.clears++;
+    state.celebrateUntil = now + GLOBE_CELEBRATE_SECONDS;
+  }
+  return true;
+}
+
+export class GlobeQuest extends EntityObject {
+  static state = { step: 0, clears: 0, lastStampAt: 0, celebrateUntil: 0 };
+  static actions = {
+    observe: {
+      accepts: value => Number.isInteger(value?.city) && value.city >= 0 && value.city < 4 &&
+        Number.isInteger(value?.season) && value.season >= 0 && value.season < 3 &&
+        typeof value?.spinning === 'boolean',
+      reach: Infinity
+    }
+  };
+  observe(_player, globeState) {
+    applyGlobeQuest(this.state, globeState, this.world.time);
+  }
+}
+
+// Spin angle that turns a longitude to face the room (+x from the
+// globe): the marker's local direction is (sin lon, ·, cos lon), and
+// rotating by this much around y puts it on +x.
+export function globeFacingRotation(longitude) {
+  return (90 - longitude) * Math.PI / 180;
+}
+
+export function installGlobeBrowser({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, frame, trim, display, colliders, nameplate, shared, entities, isNearby = () => true }) {
   // D: a globe inside a browser window, mounted on the solid west wall.
   // The doorway to H and the spectrum wall stay clear. Visitors can change
   // the season, move a city marker around the graticule, or hold the spin.
@@ -172,13 +231,21 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
   const markerRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 8, 32),
     new THREE.MeshBasicMaterial({ color: 0xf5bd68, transparent: true, opacity: 0.85 }));
   spin.add(markerRing);
+  // Ease target for turning the selected city to face the room, so the
+  // marker never sits unseen on the far side after a city change or a
+  // hold. While easing, the free spin waits, then resumes if it was on.
+  let faceTarget = null;
+  const faceCity = () => { faceTarget = globeFacingRotation(cities[city][1]); };
   const updateCity = () => {
     marker.position.set(...pointOnGlobe(...cities[city], 1.04));
     markerRing.position.set(...pointOnGlobe(...cities[city], 1.03));
     markerRing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1),
       markerRing.position.clone().normalize());
+    faceCity();
   };
   updateCity();
+  spin.rotation.y = faceTarget;
+  faceTarget = null;
   // The sun is an icon on the browser panel; only its direction, shown by
   // the terminator ring, reaches into the room, so no prop blocks the path.
   const seasons = [
@@ -211,6 +278,76 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
   group.add(moon);
   colliders.push({ minX: x - 5.9, maxX: x - 4.4,
     minZ: z + panelZ - 1.4, maxZ: z + panelZ + 1.4, topY: 2.74 });
+  let spinning = true;
+  const quest = new GlobeQuest();
+  const localQuest = { step: 0, clears: 0, lastStampAt: 0, celebrateUntil: 0 };
+  let placed = false;
+  const questState = () => placed ? quest.state : localQuest;
+  const worldNow = () => placed ? quest.world.time : performance.now() / 1000;
+  const celebrating = () => worldNow() < questState().celebrateUntil;
+  let shownCelebrating = false;
+  // Stamp board under the globe, right of the nameplate: the four city
+  // stamps, the clear count, and the next target to hold the spin on.
+  const plateCanvas = document.createElement('canvas');
+  plateCanvas.width = 680;
+  plateCanvas.height = 240;
+  const pctx = plateCanvas.getContext('2d', { willReadFrequently: true });
+  const plateTexture = new THREE.CanvasTexture(plateCanvas);
+  plateTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawBoard = () => {
+    const state = questState();
+    pctx.fillStyle = 'rgba(16, 26, 58, 0.94)';
+    pctx.fillRect(0, 0, 680, 240);
+    pctx.strokeStyle = celebrating() ? '#ffd95e' : '#75d9e8';
+    pctx.lineWidth = 6;
+    pctx.strokeRect(8, 8, 664, 224);
+    pctx.textAlign = 'center';
+    pctx.fillStyle = '#ffffff';
+    pctx.font = 'bold 38px sans-serif';
+    pctx.fillText(text('globeBoard.title'), 340, 50);
+    const stamps = GLOBE_QUEST.map((goal, i) =>
+      (i < state.step ? '●' : '○') + text('globe.city.' + (goal.city + 1))).join('　');
+    pctx.font = 'bold 32px sans-serif';
+    pctx.fillText(stamps, 340, 104, 640);
+    pctx.font = '27px sans-serif';
+    pctx.fillStyle = '#cdd8f5';
+    pctx.fillText(text('globeBoard.clears', { clears: state.clears }), 340, 150);
+    pctx.font = 'bold 29px sans-serif';
+    pctx.fillStyle = celebrating() ? '#ffd95e' : '#ffe0b2';
+    const goal = GLOBE_QUEST[state.step];
+    pctx.fillText(celebrating() ? text('globeBoard.cleared')
+      : text('globeBoard.next', {
+        city: text('globe.city.' + (goal.city + 1)),
+        season: text('globe.season.' + (goal.season + 1))
+      }), 340, 202, 640);
+    plateTexture.needsUpdate = true;
+  };
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.6),
+    new THREE.MeshBasicMaterial({ map: plateTexture }));
+  plate.position.set(x - 5.7, 0.46, z + panelZ + 0.42);
+  plate.rotation.y = Math.PI / 2;
+  group.add(plate);
+  const applyQuest = () => {
+    shownCelebrating = celebrating();
+    drawBoard();
+  };
+  if (entities) {
+    entities.place('ai-test-room.globe-quest', quest, {
+      position: { x: x - 5.08, y: 0, z: z + panelZ }, prompts: false, onChange: applyQuest
+    });
+    placed = true;
+  }
+  drawBoard();
+  // Every globe change is reported to the quest; the host presses a
+  // stamp only when the held globe matches the next target, so reports
+  // of the same change from several visitors are harmless. The first
+  // bind is just joining, not operating the globe, so it does not report.
+  let bound = false;
+  const observe = () => {
+    const state = { city, season, spinning };
+    if (placed) entities.perform(quest, 'observe', state);
+    else if (applyGlobeQuest(localQuest, state, worldNow())) applyQuest();
+  };
   exhibit('ai-test-globe-browser', () => ({
     target: { x: x - 3.8, z: z + panelZ }, reach: 1.05,
     name: text('globe', {
@@ -218,7 +355,7 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
       city: text('globe.city.' + (city + 1))
     }),
     verb: text('globe.verb'),
-    run: () => shared ? shared.cycle('globe-browser', 'season') : (season = (season + 1) % seasons.length, updateSeason())
+    run: () => shared ? shared.cycle('globe-browser', 'season') : (season = (season + 1) % seasons.length, updateSeason(), observe())
   }));
   box(-5.84, 1.25, panelZ - 1.62, 0.12, 0.38, 0.48, frame);
   box(-5.75, 1.25, panelZ - 1.62, 0.06, 0.22, 0.32,
@@ -227,9 +364,9 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
     target: { x: x - 4.65, z: z + panelZ - 1.62 }, reach: 0.65,
     name: text('globeCity', { city: text('globe.city.' + (city + 1)) }),
     verb: text('globeCity.verb'),
-    run: () => shared ? shared.cycle('globe-browser', 'city') : (city = (city + 1) % cities.length, updateCity())
+    run: () => shared ? shared.cycle('globe-browser', 'city') : (city = (city + 1) % cities.length, updateCity(), observe())
   }));
-  let spinning = true, orbitTime = 0;
+  let orbitTime = 0;
   const spinLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
   box(-5.84, 1.25, panelZ + 1.62, 0.12, 0.38, 0.48, frame);
   box(-5.75, 1.25, panelZ + 1.62, 0.06, 0.22, 0.32, spinLamp);
@@ -237,31 +374,51 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
     season = state.season; city = state.city; spinning = state.spinning;
     updateSeason(); updateCity();
     spinLamp.color.setHex(spinning ? 0x75d9e8 : 0xf5bd68);
+    if (bound) observe();
+    bound = true;
   });
   exhibit('ai-test-globe-spin', () => ({
     target: { x: x - 4.65, z: z + panelZ + 1.62 }, reach: 0.65,
     name: text(spinning ? 'globeSpin.spinning' : 'globeSpin.held'),
     verb: text(spinning ? 'globeSpin.hold' : 'globeSpin.resume'),
     run: () => shared ? shared.toggle('globe-browser', 'spinning') : (spinning = !spinning,
-      spinLamp.color.setHex(spinning ? 0x75d9e8 : 0xf5bd68))
+      spinLamp.color.setHex(spinning ? 0x75d9e8 : 0xf5bd68), faceCity(), observe())
   }));
   const globePosition = { x: x - 4.92, z: z + panelZ };
   const globeActive = () => group.visible && isNearby(globePosition);
   hooks.on('frame', dt => {
     if (!globeActive()) return;
-    orbitTime += dt;
+    // Clamp resumed/background-tab frames so the spin and orbits do not jump.
+    const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.05);
+    orbitTime += step;
     satellite.position.set(x - 4.92, 1.42 + Math.sin(orbitTime * 0.7) * 0.88,
       z + panelZ + Math.cos(orbitTime * 0.7) * 0.88);
     marker.scale.setScalar(1 + Math.sin(orbitTime * 3) * 0.18);
     markerRing.scale.setScalar(1 + Math.sin(orbitTime * 3) * 0.22);
     moon.position.set(x - 4.88, 1.42 + Math.sin(-orbitTime * 0.32 + Math.PI) * 0.98,
       z + panelZ + Math.cos(-orbitTime * 0.32 + Math.PI) * 0.98);
-    auroraMaterial.opacity = [0.16, 0.34, 0.55][season] + Math.sin(orbitTime * 1.7) * 0.12;
+    // Celebration ends by the clock, not by a state change.
+    if (celebrating() !== shownCelebrating) applyQuest();
+    auroraMaterial.opacity = celebrating()
+      ? 0.85 + Math.sin(orbitTime * 2.4) * 0.15
+      : [0.16, 0.34, 0.55][season] + Math.sin(orbitTime * 1.7) * 0.12;
     aurora.scale.setScalar(1 + Math.sin(orbitTime * 1.1) * 0.07);
-    if (spinning) {
-      spin.rotation.y += dt * 0.45;
-      clouds.rotation.y += dt * 0.58;
+    if (faceTarget !== null) {
+      // Turn the shortest way until the selected city faces the room.
+      const delta = Math.atan2(Math.sin(faceTarget - spin.rotation.y),
+        Math.cos(faceTarget - spin.rotation.y));
+      const move = delta * Math.min(1, step * 3.5);
+      spin.rotation.y += move;
+      clouds.rotation.y += move;
+      if (Math.abs(delta) < 0.01) {
+        clouds.rotation.y += delta - move;
+        spin.rotation.y += delta - move;
+        faceTarget = null;
+      }
+    } else if (spinning) {
+      spin.rotation.y += step * 0.45;
+      clouds.rotation.y += step * 0.58;
     }
   }, { active: globeActive });
-  nameplate(-5.76, 0.52, roomPoint('D').z, Math.PI / 2);
+  nameplate(-5.76, 0.52, panelZ - 1.05, Math.PI / 2); // left of the stamp board
 }

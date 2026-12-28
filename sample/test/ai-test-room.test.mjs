@@ -18,6 +18,7 @@ import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAI
 import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
+import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -79,6 +80,34 @@ test('weather dome quest stamps the four seasons in order and then laps', () => 
   assert.equal(applyWeatherQuest(state, { weather: 3, wind: 2, precipitating: true }, 5), true);
   assert.deepEqual([state.step, state.clears], [0, 1]);
   assert.ok(state.celebrateUntil > 5);
+});
+
+test('globe world tour stamps each held target city and then laps', () => {
+  const state = { step: 0, clears: 0, lastStampAt: 0, celebrateUntil: 0 };
+  // Spinning past Tokyo, or holding the wrong season, presses nothing.
+  assert.equal(applyGlobeQuest(state, { city: 0, season: 0, spinning: true }, 1), false);
+  assert.equal(applyGlobeQuest(state, { city: 0, season: 1, spinning: false }, 1), false);
+  assert.equal(applyGlobeQuest(state, { city: 0, season: 0, spinning: false }, 2), true);
+  // A duplicate report of the same held globe does not stamp twice.
+  assert.equal(applyGlobeQuest(state, { city: 0, season: 0, spinning: false }, 2), false);
+  assert.equal(applyGlobeQuest(state, { city: 1, season: 1, spinning: false }, 3), true);
+  assert.equal(applyGlobeQuest(state, { city: 2, season: 2, spinning: false }, 4), true);
+  assert.equal(state.step, GLOBE_QUEST.length - 1);
+  // Sydney stamps at the winter solstice: southern summer.
+  assert.equal(applyGlobeQuest(state, { city: 3, season: 2, spinning: false }, 5), true);
+  assert.deepEqual([state.step, state.clears], [0, 1]);
+  assert.ok(state.celebrateUntil > 5);
+});
+
+test('globe facing rotation turns each city toward the room', () => {
+  for (const longitude of [139.69, -0.12, -74.01, 151.21]) {
+    const rotation = globeFacingRotation(longitude);
+    const theta = longitude * Math.PI / 180;
+    // Marker local direction (sin lon, cos lon) rotated around y lands on +x.
+    const x = Math.sin(theta) * Math.cos(rotation) + Math.cos(theta) * Math.sin(rotation);
+    const z = -Math.sin(theta) * Math.sin(rotation) + Math.cos(theta) * Math.cos(rotation);
+    assert.ok(Math.abs(x - 1) < 1e-9 && Math.abs(z) < 1e-9, `longitude ${longitude}`);
+  }
 });
 
 test('weather particles spawn and drift inside the glass dome', () => {
