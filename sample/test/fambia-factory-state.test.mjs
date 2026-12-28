@@ -413,3 +413,34 @@ test('machine output transfer rejects incompatible or overflowing transfers atom
   assert.equal(transferMachineOutput(state, 'press', 'press', 'metal-ingot'), false);
   assert.equal(transferMachineOutput(state, 'missing', 'press', 'metal-ingot'), false);
 });
+
+test('moving a machine updates its footprint and reroutes attached conveyors atomically', () => {
+  const layout = createFactoryLayout();
+  placeFactoryMachine(layout, 'loader', 'loader', { x: 0, z: 0 });
+  placeFactoryMachine(layout, 'furnace', 'furnace', { x: 6, z: 0 });
+  const route = connectFactoryConveyor(layout, 'ore-line',
+    { machine: 'loader', port: { x: 1, z: 0 } },
+    { machine: 'furnace', port: { x: 5, z: 0 } });
+  assert.ok(route);
+
+  assert.equal(moveFactoryMachine(layout, 'loader', { x: 0, z: 2 }), true);
+  assert.deepEqual(layout.machines.loader.cell, { x: 0, z: 2 });
+  assert.equal(layout.occupied['0,0'], undefined);
+  assert.equal(layout.occupied['0,2'], 'loader');
+  assert.deepEqual(layout.conveyors[0].from.port, { x: 1, z: 2 });
+  assert.deepEqual(layout.conveyors[0].path[0], { x: 1, z: 2 });
+  assert.deepEqual(layout.conveyors[0].path.at(-1), { x: 5, z: 0 });
+});
+
+test('blocked machine movement leaves its footprint and conveyor routes unchanged', () => {
+  const layout = createFactoryLayout();
+  placeFactoryMachine(layout, 'loader', 'loader', { x: 0, z: 0 });
+  placeFactoryMachine(layout, 'furnace', 'furnace', { x: 6, z: 0 });
+  assert.ok(connectFactoryConveyor(layout, 'ore-line',
+    { machine: 'loader', port: { x: 1, z: 0 } },
+    { machine: 'furnace', port: { x: 5, z: 0 } }));
+  const before = JSON.stringify({ machine: layout.machines.loader, occupied: layout.occupied, conveyors: layout.conveyors });
+
+  assert.equal(moveFactoryMachine(layout, 'loader', { x: 6, z: 0 }), false);
+  assert.equal(JSON.stringify({ machine: layout.machines.loader, occupied: layout.occupied, conveyors: layout.conveyors }), before);
+});
