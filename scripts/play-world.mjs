@@ -13,6 +13,7 @@
 //   look:north:-20  1人称にして向く（north=-Z・south・east=+X・west、または角度）。2つ目は上下の角度（下がマイナス）
 //   third           3人称に戻す
 //   wait:1000       待つ（ミリ秒）
+//   save:a.json     物の状態と今の位置を保存する。load:a.json で、そこから始める（作る途中の確認用。通しの確認では使わない）
 //   at:0,0,-3       位置を直接変える。通しの確認では使わない（使った回数を最後に示す）
 // ページでは、const app = …（createMetaroom）と const player = …（createPlayer）を、script の直下に書いておく。
 import { createReadStream, existsSync } from 'node:fs';
@@ -101,7 +102,8 @@ function install() {
     if (failure) throw new Error(`「${label(found.action)}」へ近づけませんでした（${failure}）`);
     return label(found.action);
   };
-  const saved = () => JSON.stringify(app.entities.save());
+  // 時刻の番号（tick）と、手に持った物の位置は、何も押さなくても変わるため、物の状態だけを比べる
+  const saved = () => JSON.stringify(Object.entries(app.entities.save().objects).map(([id, object]) => [id, object.states]));
   const find = (id, name) => {
     let view = null;
     app.scene.traverse((node) => { if (node.buttons instanceof Map && node.object?.id === id) view = node; });
@@ -109,16 +111,18 @@ function install() {
     const buttons = [...view.buttons.values()];
     const button = buttons.find((each) => each.label === name || String(each.value) === name) ?? buttons.find((each) => each.action === name);
     if (!button) throw new Error(`「${id}」に部品「${name}」がありません（あるのは ${buttons.map((each) => each.label || each.value || each.action).join('・')}）`);
-    const box = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
     button.part.updateWorldMatrix(true, true);
+    // 部品全体の中心には何もないことがあるため、いちばん大きいメッシュの中心を狙う
+    let spot = null, largest = -1;
     button.part.traverse((mesh) => {
       if (!mesh.geometry) return;
       mesh.geometry.computeBoundingBox();
-      const b = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
-      for (const [i, axis] of ['x', 'y', 'z'].entries()) { box.min[i] = Math.min(box.min[i], b.min[axis]); box.max[i] = Math.max(box.max[i], b.max[axis]); }
+      const { min, max } = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
+      const size = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z);
+      if (size > largest) [spot, largest] = [min.clone().add(max).multiplyScalar(0.5), size];
     });
-    const point = player.group.position.clone();
-    return point.set(...box.min.map((v, i) => (v + box.max[i]) / 2));
+    if (!spot) throw new Error(`「${id}」の部品「${name}」に形がありません`);
+    return spot;
   };
   // 部品を画面の中央に捉える。返すのは画面上の位置
   play.aim = async (id, name) => {
@@ -140,6 +144,8 @@ function install() {
     for (let i = 0; i < 25; i++) { if (saved() !== play.before) return true; app.invalidate(); await sleep(60); }
     return false;
   };
+  play.save = () => JSON.stringify({ at: player.group.position.toArray(), entities: app.entities.save() });
+  play.load = ({ at, entities }) => { app.entities.load(entities); play.at(...at); };
   play.at = (...to) => { play.moved++; player.group.position.set(...to); app.invalidate(); };
   play.look = (yaw, pitch) => { player.view.setMode(1); player.view.setYaw(yaw); player.view.setPitch(pitch); app.invalidate(); };
 }
@@ -253,6 +259,8 @@ try {
       },
       who: (text) => { const next = Number(text) - 1; if (!(next >= 0 && next < people)) throw new Error(`1〜${people} で指定してください`); who = next; },
       eval: async (code) => JSON.stringify(await run(`(async () => (${code}))()`)),
+      save: async (file) => { await writeFile(file, await run('__play.save()')); return file; },
+      load: async (file) => run(`__play.load(${JSON.stringify(JSON.parse(await readFile(file, 'utf8')))})`),
       shot: async (file) => save(file, await shoot()),
       around: async (file) => {
         const views = [];
