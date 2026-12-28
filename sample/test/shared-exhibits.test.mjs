@@ -17,7 +17,7 @@ test('exhibits converge for the host, a guest and a late guest', () => {
   assert.equal(guest.state('aquarium').theme, 1);
 
   guest.cycle('workshop', 'scene');
-  guest.cycle('workshop', 'ripple1');
+  guest.cycle('workshop', 'tempo');
   guest.toggle('science', 'pendulumPhase');
   room.run(20);
   const late = room.join('late').exhibits;
@@ -26,7 +26,7 @@ test('exhibits converge for the host, a guest and a late guest', () => {
     assert.deepEqual({ ...guest.state(id) }, { ...room.host.exhibits.state(id) });
     assert.deepEqual({ ...late.state(id) }, { ...room.host.exhibits.state(id) });
   }
-  assert.equal(late.state('workshop').ripple1, 1);
+  assert.equal(late.state('workshop').tempo, 1);
   assert.equal(late.state('science').pendulumPhase, true);
 });
 

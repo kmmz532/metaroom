@@ -417,8 +417,8 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       new THREE.MeshBasicMaterial({ map: boardTexture }));
     board.position.set(x + garden.x, 1.45, z + garden.z - 1.78);
     group.add(board);
-    box(garden.x - 0.8, 0.55, garden.z - 1.82, 0.08, 1.1, 0.08, wood);
-    box(garden.x + 0.8, 0.55, garden.z - 1.82, 0.08, 1.1, 0.08, wood);
+    box(garden.x - 0.8, 0.55, garden.z - 1.83, 0.08, 1.1, 0.08, wood);
+    box(garden.x + 0.8, 0.55, garden.z - 1.83, 0.08, 1.1, 0.08, wood);
     let shownCelebrating = false;
     const applyQuest = () => {
       const state = questState();
