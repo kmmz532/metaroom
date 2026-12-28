@@ -2,7 +2,7 @@ import { Component } from '../../world/entity/entity-object.js';
 import { Rolling } from './rolling.js';
 
 // 手に持つ・置く・投げる
-// 持っている間は、腕を前へ出して握る姿勢になり、物は手のひらに合う。片手に持てる物は1つ
+// 持っている間は、腕を前へ出して握る姿勢になり、物は手のひらに合う。持てる物は1つで、別の物を持つと前の物は置く
 //   offset : 手のひらからのずれ { right?, up?, forward? }（m）
 //   arm    : false で、腕の姿勢を変えない（専用の動きを付ける物に使う）
 //   surface: (position) => 置いたときの物の高さ（m）。全員の画面で同じ値を返すこと。
@@ -23,7 +23,7 @@ export class Holdable extends Component {
 
   pickUp(player) {
     if (this.state.heldBy) return this.refuse('object.held');
-    if (this.world.components(Holdable).some((part) => part.state.heldBy === player.id)) return this.refuse('object.handFull');
+    this.world.components(Holdable).find((part) => part.state.heldBy === player.id)?.putDown(player);
     this.state.heldBy = player.id;
     this.object.velocity = { x: 0, y: 0, z: 0 };
     this.object.follow(player.point('rightHand'), { ...this.offset, arm: this.arm });

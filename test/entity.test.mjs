@@ -632,3 +632,17 @@ test('見た目は、update で読んだほかの物が変わったときも更�
   assert.equal(seen.at(-1), true);
   assert.ok(seen.length > settled);
 });
+
+test('別の物を持つと前の物は置き、手の中の物の操作は周りの物より後に選ぶ', () => {
+  const room = connect((place) => { place('mug', new Mug()); place('pan', new Mug(), { position: [1, 0, 0] }); });
+  const { a, host } = room.screens;
+  void a.service.perform('mug', 'pickUp');
+  room.run(20);
+  const names = (id) => a.registries.of('interactable').get(id).action().filter(({ group }) => ['mug', 'pan'].includes(group)).map(({ group, key }) => `${group}:${key}`);
+  assert.deepEqual([names('entities'), names('entities-held')], [['pan:pickUp'], ['mug:putDown']]);
+  assert.equal(a.registries.of('interactable').get('entities-held').stage, 'fallback');
+  void a.service.perform('pan', 'pickUp');
+  room.run(20);
+  for (const one of [host, a])
+    assert.deepEqual(['mug', 'pan'].map((id) => one.service.get(id).component(Holdable).state.heldBy), [null, 'a']);
+});

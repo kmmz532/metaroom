@@ -724,7 +724,7 @@ host.use(multiplayer({ idPrefix: 'my-room-' }));
 | `members()` / `memberLabel(id)` | 参加者IDの一覧 / 参加者の表示名 |
 | `openPanel()` / `leave()` | パネルを開く / ルームから退出する |
 
-通信プロトコル12は ±32 m の短いフレームと ±2048 m の拡張フレーム（1 mm 精度、6 byte増）を使い分ける。受信範囲の既定は ±32 m のまま。広いワールドは `bounds: {x:2048,yMin:-32,yMax:32,z:2048}` のように明示する。旧プロトコル11の参加者とは互換性がないため、同一セッション内では全員を更新する。
+通信プロトコル12は ±32 m の短いフレームと ±2048 m の拡張フレーム（1 mm 精度、6 byte増）を使い分ける。形式は位置に応じて自動で選ぶ。受け付ける範囲の既定は ±2048 m とし、狭める場合は `bounds: { x: 32, yMin: -32, yMax: 32, z: 32 }` のように指定する。旧プロトコル11の参加者とは互換性がないため、同一セッション内では全員を更新する。
 
 ## world-link プラグイン
 
@@ -1323,7 +1323,7 @@ class WateringCan extends EntityObject {
 
 | 付属の部品 | 内容 |
 |---|---|
-| `metaroom/plugins/objects/holdable.js` の `Holdable({ throwSpeed, throwLift, offset, surface, arm })` | 持つ・置く・投げる。操作名は `pickUp`・`putDown`・`throw`。持っている参加者は `state.heldBy`。片手に持てる物は1つで、持つ間は腕を前へ出して握る姿勢になる。物の中心が手のひらに合うため、大きい物は `offset: { right?, up?, forward? }`（m）でずらす。`arm: false` で姿勢を変えない。置いた物は足元の高さになる。棚などに置く場合は `surface: (position) => 高さ` を指定する。`null` で手を離した高さのままとする |
+| `metaroom/plugins/objects/holdable.js` の `Holdable({ throwSpeed, throwLift, offset, surface, arm })` | 持つ・置く・投げる。操作名は `pickUp`・`putDown`・`throw`。持っている参加者は `state.heldBy`。持てる物は1つで、別の物を持つと前の物はその場に置く。持っている物の操作は、近くに操作できる物がないときに案内する。持つ間は腕を前へ出して握る姿勢になる。物の中心が手のひらに合うため、大きい物は `offset: { right?, up?, forward? }`（m）でずらす。`arm: false` で姿勢を変えない。置いた物は足元の高さになる。棚などに置く場合は `surface: (position) => 高さ` を指定する。`null` で手を離した高さのままとする |
 | `metaroom/plugins/objects/rolling.js` の `Rolling({ radius, bounce, friction, colliders, bounds })` | 落下し、弾んで転がる |
 
 ### 規則のテスト

@@ -4,7 +4,7 @@ import { cleanAction, cleanEmoteParams, cleanPose, isValidPosition } from '../sr
 
 test('通信形式で送れる範囲の位置は受け付ける', () => {
   assert.equal(isValidPosition([0, 6, -25, 1]), true);
-  assert.equal(isValidPosition([33, 0, 0, 0]), false);
+  assert.equal(isValidPosition([2049, 0, 0, 0]), false);
   assert.equal(isValidPosition([0, 0, 0, Number.NaN]), false);
   assert.equal(isValidPosition([0, 0, 0]), false);
   assert.equal(isValidPosition([5, 0, 0, 0], { x: 4, yMin: 0, yMax: 3, z: 4 }), false);
@@ -52,9 +52,9 @@ test('動作に渡す値は、桁を丸めて範囲に収める', () => {
   assert.deepEqual(params.facing, [3.142, 0]);
 });
 
-test('large-world bounds and emote targets are opt-in',()=>{
- const p=[140.123,0,-612.345,0],bounds={x:2048,yMin:-32,yMax:32,z:2048};
- assert.equal(isValidPosition(p),false);assert.equal(isValidPosition(p,bounds),true);
+test('positions far from the origin are accepted, and bounds can narrow them',()=>{
+ const p=[140.123,0,-612.345,0],bounds={x:32,yMin:-32,yMax:32,z:32};
+ assert.equal(isValidPosition(p),true);assert.equal(isValidPosition(p,bounds),false);assert.equal(isValidPosition([2049,0,0,0]),false);
  assert.deepEqual(cleanAction({params:{position:p.slice(0,3)}},{positionLimit:2048}).params.position,p.slice(0,3));
  assert.deepEqual(cleanEmoteParams({position:p.slice(0,3)}).position,[32,0,-32]);
 });

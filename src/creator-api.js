@@ -66,7 +66,7 @@ import { findFloating } from './world/floating-check.js';
 import { findOverlaps } from './world/overlap-check.js';
 import { findBlockedDoors, findSunken } from './world/standing-check.js';
 import { drawPaper } from './world/paper.js';
-import { openingsOf, roomLayout, SIDES, solidParts, wallGeometry } from './world/walls.js';
+import { besideRoom, openingsOf, roomLayout, SIDES, solidParts, wallGeometry } from './world/walls.js';
 import { attachToFloor, attachToWall, measureSeat } from './world/shape-probe.js';
 import { StaticObject, WorldObject } from './world/world-object.js';
 
@@ -716,23 +716,28 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
   }
 
   // 床・壁・天井のそろった部屋。size は内側の [幅, 奥行き]、position は床の中央。
-  // 向きは north が -Z（最初の正面）、south が +Z、east が +X、west が -X
-  const ROOM_KEYS = new Set(['position', 'size', 'height', 'thickness', 'openings', 'open', 'wall', 'floor', 'ceiling', 'parent']);
+  // 向きは north が -Z（最初の正面）、south が +Z、east が +X、west が -X。
+  // beside: { room, side, at } は、別の部屋の side 側に、壁を共有して並べる（position は不要）
+  const ROOM_KEYS = new Set(['position', 'size', 'height', 'thickness', 'openings', 'open', 'wall', 'floor', 'ceiling', 'parent', 'beside']);
   function addRoom(options = {}) {
     checkKeys('addRoom', options, ROOM_KEYS);
-    const { height = 2.6, thickness = 0.2, openings = {}, open = [], wall = 'wall', floor = 'wood', ceiling = 'ceiling', parent = scene } = options;
+    const { height = 2.6, thickness = 0.2, openings = {}, beside, wall = 'wall', floor = 'wood', ceiling = 'ceiling', parent = scene } = options;
     const size = options.size ?? [6, 6];
     if (size.length !== 2) throw new Error('addRoom: size は内側の [幅, 奥行き] で指定してください');
     for (const value of size) positive('addRoom', 'size', value);
     positive('addRoom', 'height', height);
     positive('addRoom', 'thickness', thickness);
+    if (beside && options.position) throw new Error('addRoom: position と beside は、どちらか一方を指定してください');
+    const next = beside && besideRoom(beside, { size, height, thickness });
+    const open = [...options.open ?? [], ...next ? [next.open] : []];
+    if (next && openings[next.open]) throw new Error(`addRoom: 共有する壁の出入口は、beside の部屋の openings.${beside.side} に指定してください`);
     const wrong = [...Object.keys(openings), ...open].filter((side) => !SIDES[side]);
     if (wrong.length) throw new Error(`addRoom: 知らない向き ${wrong.join('・')}（使えるのは ${Object.keys(SIDES).join('・')}）`);
-    const [x, y, z] = positionOf('addRoom', options.position, [0, 0, 0]);
+    const [x, y, z] = positionOf('addRoom', next?.position ?? options.position, [0, 0, 0]);
     // 質感の名前か、{ surface, color }
     const look = (value) => (typeof value === 'string' ? { surface: value } : value);
     const { slab, walls } = roomLayout({ size, thickness, open });
-    const parts = { walls: {} };
+    const parts = { walls: {}, position: [x, y, z], size: [...size], height, thickness };
     const plate = (top, spec) => addBox({ size: [slab.width, 0.2, slab.depth], position: [x + slab.x, top - 0.1, z + slab.z], parent, ...spec });
     if (floor) parts.floor = plate(y, look(floor));
     if (ceiling) parts.ceiling = plate(y + height + 0.2, { collider: false, ...look(ceiling) });

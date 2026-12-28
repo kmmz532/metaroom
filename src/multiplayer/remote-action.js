@@ -5,7 +5,7 @@ import { clampAvatarHeightScale } from '../avatar/avatar-height.js';
 import { POSITION_LIMIT, COMPACT_POSITION_LIMIT } from './state-codec.js';
 
 // 受け付ける位置の範囲の既定。通信形式で送れる範囲と同じにする
-export const DEFAULT_BOUNDS = { x: COMPACT_POSITION_LIMIT, yMin: -COMPACT_POSITION_LIMIT, yMax: COMPACT_POSITION_LIMIT, z: COMPACT_POSITION_LIMIT };
+export const DEFAULT_BOUNDS = { x: POSITION_LIMIT, yMin: -POSITION_LIMIT, yMax: POSITION_LIMIT, z: POSITION_LIMIT };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const numberIn = (value, min, max) => (Number.isFinite(value) ? clamp(value, min, max) : 0);

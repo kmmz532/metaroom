@@ -276,7 +276,6 @@
   "object.clear": "Clear",
   "object.locked": "It is locked",
   "object.held": "Someone else is holding it",
-  "object.handFull": "You are already holding something",
   "object.notHeld": "You are not holding it",
   "object.unavailable": "The action could not be performed",
   "portal.failed": "Could not travel to the destination",

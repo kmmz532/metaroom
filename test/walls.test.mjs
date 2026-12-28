@@ -71,3 +71,29 @@ test('片側を開いた部屋でも、開口部の位置は部屋の中央か�
   objects.addRoom({ size: [6, 4], open: ['west'], openings: { north: [{ at: 2, width: 1 }] } });
   assert.deepEqual([blocked(1.55, -2.1), blocked(1.45, -2.1), blocked(2.45, -2.1), blocked(2.55, -2.1)], [false, true, false, true]);
 });
+
+test('beside の部屋は、壁を1枚だけ共有して並び、出入口でつながる', () => {
+  for (const [side, at] of [['north', 1], ['south', -1], ['east', 0.5], ['west', -0.5]]) {
+    const { objects, blocked, scene } = setup();
+    const across = side === 'north' || side === 'south', sign = side === 'north' || side === 'west' ? -1 : 1;
+    const hall = objects.addRoom({ size: [6, 6], position: [10, 1, 4], height: 3, openings: { [side]: [{ at, width: 1 }] } });
+    const next = objects.addRoom({ size: [2, 2], height: 2.6, beside: { room: hall, side, at } });
+    assert.deepEqual(next.position.map((v) => +v.toFixed(6)), (across ? [10 + at, 1, 4 + sign * 4.2] : [10 + sign * 4.2, 1, 4 + at]).map((v) => +v.toFixed(6)));
+    assert.equal(Object.keys(next.walls).length, 3);
+    const spot = (along, away) => (across ? blocked(10 + along, 4 + sign * away) : blocked(10 + sign * away, 4 + along));
+    assert.deepEqual([spot(at, 3.1), spot(at + 0.6, 3.1), spot(at, 5.3)], [false, true, true]);
+    assert.deepEqual(findOverlaps(scene).filter(({ kind }) => kind === 'face'), []);
+  }
+});
+
+test('beside の書き間違いは理由を示す', () => {
+  const { objects } = setup();
+  const hall = objects.addRoom({ size: [4, 4], open: ['south'] });
+  const next = (options, beside = {}) => () => objects.addRoom({ size: [2, 2], beside: { room: hall, side: 'north', ...beside }, ...options });
+  assert.throws(next({ size: [6, 2] }), /はみ出しています/);
+  assert.throws(next({ height: 4 }), /はみ出しています/);
+  assert.throws(next({ position: [0, 0, 0] }), /どちらか一方/);
+  assert.throws(next({ openings: { south: [{}] } }), /openings.north/);
+  assert.throws(next({}, { side: 'south' }), /省かれています/);
+  assert.throws(next({}, { room: {} }), /addRoom の戻り値/);
+});

@@ -65,6 +65,26 @@ export const SIDES = {
   north: { x: 0, z: -1 }, south: { x: 0, z: 1 }, east: { x: 1, z: 0 }, west: { x: -1, z: 0 }
 };
 
+// 隣の部屋の床の中央と、省く壁。room は addRoom の戻り値、side は room のどちら側か、
+// at は room の中央から見た横のずれ（開口部の at と同じ向き）
+export function besideRoom({ room, side, at = 0 }, { size, height, thickness }) {
+  if (!room?.walls || !room.size) fail('beside.room には addRoom の戻り値を指定してください');
+  if (!SIDES[side]) fail(`beside.side: 知らない向き ${side}（使えるのは ${Object.keys(SIDES).join('・')}）`);
+  if (!Number.isFinite(at)) fail('beside.at は数で指定してください');
+  if (!room.walls[side]) fail(`beside: 隣の部屋の ${side} の壁は open で省かれています。壁を残し、openings で出入口を作ってください`);
+  const { x, z } = SIDES[side];
+  const across = z !== 0, along = across ? 0 : 1;
+  // 共有する壁より広い・高いと、壁のない隙間ができる
+  const reach = Math.abs(at) + size[along] / 2 + thickness, limit = room.size[along] / 2 + room.thickness;
+  if (reach > limit + 1e-6 || height > room.height + 1e-6)
+    fail(`beside: 隣の部屋の ${side} の壁（幅 ${+(limit * 2).toFixed(3)} m、高さ ${room.height} m）からはみ出しています。広い・高いほうの部屋を先に作り、狭いほうに beside を指定してください`);
+  const away = (across ? (room.size[1] + size[1]) : (room.size[0] + size[0])) / 2 + room.thickness;
+  return {
+    position: [room.position[0] + x * away + (across ? at : 0), room.position[1], room.position[2] + z * away + (across ? 0 : at)],
+    open: Object.keys(SIDES).find((key) => SIDES[key].x === -x && SIDES[key].z === -z)
+  };
+}
+
 // 部屋の床・天井・壁の置き方。size は内側の [幅, 奥行き]。壁は内側の外へ厚みを持たせ、角は南北の壁が受け持つ
 export function roomLayout({ size: [width, depth], thickness, open = [] }) {
   const over = (side) => (open.includes(side) ? 0 : thickness);

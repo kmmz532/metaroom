@@ -18,7 +18,7 @@
 //   ui: { isOpen(), open(), close() } パネルを開いている間の扱い / toolbar: パネルを開くボタンの置き先（frame か要素）
 //   idPrefix: PeerJS の ID の接頭辞 / protocol: 通信形式の版（既定は state-codec の PROTOCOL_VERSION）
 //   nameStorageKey・sharePreferenceKey: 表示名・アバターの共有設定の保存先
-//   maxRemotes: 自分を除く参加者の上限 / bounds: 受け付ける位置の範囲 { x, yMin, yMax, z }（既定 ±32 m、通信形式の上限 ±2048 m）
+//   maxRemotes: 自分を除く参加者の上限 / bounds: 受け付ける位置の範囲 { x, yMin, yMax, z }（既定と上限は ±2048 m）
 //
 // フック
 //   multiplayer:action（書き換え）: 送る自分の動作。プラグインが項目を足す（持ち運んでいる物など）

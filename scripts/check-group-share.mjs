@@ -9,25 +9,10 @@ import { join } from 'node:path';
 import { wait, withChrome } from './sample-browser.mjs';
 
 const PEOPLE = Number(process.argv[2]) || 8, outDir = process.argv[3] ?? 'dist-bundle';
+const broker = await readFile(new URL('./local-broker.js', import.meta.url), 'utf8');
 const world = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/lib/metaroom.min.css"><body>
 <script>
-  // PeerJSの仲介サーバーの代わり。同じChromeの画面どうしで、宛先付きの伝言を渡す
-  const Native = WebSocket;
-  WebSocket = class extends EventTarget {
-    readyState = 0;
-    constructor(url, ...rest) {
-      if (!/peerjs/.test(url)) return new Native(url, ...rest);
-      super();
-      this.id = new URL(url).searchParams.get('id');
-      this.channel = new BroadcastChannel('broker');
-      this.channel.onmessage = ({ data }) => { if (data.dst === this.id) this.deliver(data); };
-      setTimeout(() => { this.readyState = 1; this.onopen?.({}); this.deliver({ type: 'OPEN' }); });
-    }
-    deliver(message) { this.onmessage?.({ data: JSON.stringify(message) }); }
-    send(text) { const message = JSON.parse(text); if (message.dst) this.channel.postMessage({ ...message, src: this.id }); }
-    close() { this.readyState = 3; this.channel.close(); this.onclose?.({}); }
-  };
-  WebSocket.OPEN = 1;
+  ${broker}
 </script>
 <script src="/lib/metaroom.min.js"></script><script>
   const app = Metaroom.createMetaroom({ title: 'share', plugins: { options: { multiplayer: { maxRemotes: ${PEOPLE - 1} } }, load: [{ id: 'share', setup(context) {

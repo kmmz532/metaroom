@@ -276,7 +276,6 @@
   "object.clear": "消す",
   "object.locked": "鍵がかかっています",
   "object.held": "ほかの人が持っています",
-  "object.handFull": "すでに物を持っています",
   "object.notHeld": "持っていません",
   "object.unavailable": "操作できませんでした",
   "portal.failed": "移動できませんでした",

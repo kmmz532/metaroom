@@ -395,26 +395,28 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     }
   });
 
-  registries.register('interactable', 'entities', {
-    action() {
-      const list = [];
-      for (const { id, part, name, spec } of world.actionsFor(selfId)) {
-        const { label, prompts, view, object } = placed.get(id);
-        if (prompts === false || (typeof prompts === 'function' && !prompts())) continue;
-        const { x, y, z } = object.position;
-        // 値を渡さない部品のボタンがあれば、それを押したのと同じ扱いにする
-        const button = [...view?.buttons?.values() ?? []].find((each) => each.action === name && each.value === null);
-        list.push({
-          group: id, key: name, worldObject: object, target: { x, y, z }, name: label ? t(label) : '',
-          verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? name),
-          reach: spec.reach ?? DEFAULT_REACH,
-          available: () => roomMatches(object) && (!view || visibleInTree(view)),
-          run: () => button ? pressButton(view, button) : perform(id, name)
-        });
-      }
-      return list;
+  // held が true なら、自分が手に持っている物の操作。手の中の物は常に最も近いため、周りの物の操作を優先する
+  const objectActions = (held) => {
+    const list = [];
+    for (const { id, part, name, spec } of world.actionsFor(selfId)) {
+      const { label, prompts, view, object } = placed.get(id);
+      if ((rootFollowing(object)?.player === selfId) !== held) continue;
+      if (prompts === false || (typeof prompts === 'function' && !prompts())) continue;
+      const { x, y, z } = object.position;
+      // 値を渡さない部品のボタンがあれば、それを押したのと同じ扱いにする
+      const button = [...view?.buttons?.values() ?? []].find((each) => each.action === name && each.value === null);
+      list.push({
+        group: id, key: name, worldObject: object, target: { x, y, z }, name: label ? t(label) : '',
+        verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? name),
+        reach: spec.reach ?? DEFAULT_REACH,
+        available: () => roomMatches(object) && (!view || visibleInTree(view)),
+        run: () => button ? pressButton(view, button) : perform(id, name)
+      });
     }
-  });
+    return list;
+  };
+  registries.register('interactable', 'entities', { action: () => objectActions(false) });
+  registries.register('interactable', 'entities-held', { stage: 'fallback', action: () => objectActions(true) });
 
   // 操作を実行する。自分の画面での結果 { ok, reason? } を返す。
   // ほかの参加者と競合した場合は、後から届く確定した状態に合わせて戻る

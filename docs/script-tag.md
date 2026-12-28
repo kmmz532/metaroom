@@ -480,22 +480,22 @@ app.objects.remove(npc);
 ### 部屋と壁
 
 ```js
-app.objects.addRoom({
+const hall = app.objects.addRoom({
   size: [6, 8], height: 2.8, floor: 'tile',      // 内側の [幅, 奥行き]
   openings: {
     north: [{ at: 1, width: 1.2 }],              // 出入口
     east: [{ width: 2, height: 1, bottom: 1 }]   // 窓
   }
 });
-app.objects.addRoom({ size: [6, 4], position: [0, 0, -6.2], open: ['south'], floor: 'concrete' }); // 隣の部屋
+app.objects.addRoom({ size: [3, 4], beside: { room: hall, side: 'north', at: 1 }, floor: 'concrete' }); // hall の北隣
 app.objects.addWall({ from: [-3, 1], to: [3, 1], openings: [{ width: 1 }] });                      // 仕切り
 ```
 
 - 向きは、`north` が -Z（最初の正面）、`south` が +Z、`east` が +X、`west` が -X とする
 - 開口部の `at` は壁の中央からの距離（m。東か南が正。`addWall` では `from` から `to` の向きが正）、`bottom` は床からの高さとする。`height` の既定は2.1 m。`bottom` が0の開口部は通れる。`bottom` を指定した開口部のうち、幅0.6 m・高さ1.8 m以上のものは階段の上などの出入口として通れ、それより小さいものは窓として通れない
-- 壁は内側の広さの外に厚み（`thickness`、既定0.2 m）を持つ。隣り合う部屋は、片方の壁を `open` で省き、その壁の厚みだけ離して置く
+- 壁は内側の広さの外に厚み（`thickness`、既定0.2 m）を持つ。`beside` を指定すると、`room` の `side` 側に、壁を1枚共有して並べる。`position` は指定しない。`at` は横のずれで、出入口の `at` と同じ値にすると出入口が中央になる。共有する壁の出入口は、先に作る広いほうの部屋の `openings` に指定する
 - `wall`・`floor`・`ceiling` は質感の名前か `{ surface, color }` とする。`floor` と `ceiling` は `false` で省く。屋外に続く場所は `ceiling: false` とし、`daylight` プラグインで空を出す
-- 戻り値は `{ floor, ceiling, walls: { north, south, east, west }, dispose() }` とする。`floor` などは個々のメッシュである。`addWall` は壁のメッシュを返す。どちらも `dispose()` で消せる
+- 戻り値は `{ floor, ceiling, walls: { north, south, east, west }, position, size, height, dispose() }` とする。`position` を基準にすると、部屋の中の物の位置を計算しやすい。`floor` などは個々のメッシュである。`addWall` は壁のメッシュを返す。どちらも `dispose()` で消せる
 
 ### 手に取って見る・文章を読ませる
 
@@ -592,6 +592,28 @@ app.objects.inspect();                   // 部屋を作り終えた後に呼ぶ
 
 - 意図して浮かせる物は `userData.floating = true` とする。報告を消すためには使用しない。中の部品も検査の対象から外れる
 - 自作の扉は、見た目の `userData.passage = { width }` で検査の対象になる。原点は開口部の床の中央とする
+
+### 最後まで進めるかを確かめる
+
+[scripts/play-world.mjs](../scripts/play-world.mjs) は、インストール済みのChromeで部屋を開き、参加者と同じ入力で歩いて操作する。Node.js 22以降で動く。リポジトリの外で使用する場合は、`play-world.mjs`・`chrome.mjs`・`local-broker.js` を同じフォルダーに置く。
+
+```text
+# play.txt: 1行に1つの手順を書く
+go:3.5,-6.6
+press:ticket-pad/1 7 4 8
+use:切符
+expect:app.entities.get('ticket').state.taken
+shot:shots/gate.png
+```
+
+```sh
+node play-world.mjs index.html @play.txt
+node play-world.mjs index.html --people 2 @play-two.txt   # 2人をつないで確かめる。who:2 で操作する人を替える
+```
+
+- 壁や段差で進めない、操作が案内に出ない、部品が見えないなどの理由で進めなければ、その手順で止まり、理由と画像を示す
+- 手順の一覧は、ファイルの先頭に記載している
+- 確かめられるのは、書いた手順で進めることである。手掛かりから答えが分かるか、面白いかは確かめられない
 
 ### 高さの違う床
 
