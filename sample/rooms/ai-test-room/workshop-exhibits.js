@@ -80,6 +80,77 @@ export class MosaicQuest extends EntityObject {
   mirror() { applyMosaicAction(this.state, 'mirror', this.world.time); }
 }
 
+// Pattern quest on top of the stone garden: the board shows a target
+// composition (rake direction plus the ripple count around each of the
+// three stones) and every visitor rakes the same sand together.
+// Matching the whole composition clears the round (gold sand), the
+// clear count is kept, and later rounds ask for more ripples in total.
+// Direction, ripples and progress are this entity, shared by everyone.
+export const GARDEN_CELEBRATE_SECONDS = 8;
+// Stone positions inside the garden, shared by the 3D garden and the
+// top-down target board so the board reads as a map of the real sand.
+export const GARDEN_STONES = [[-0.65, -0.5, 0.35], [0.5, 0.45, 0.24], [0.7, -0.65, 0.18]];
+
+// Deterministic target for a round, so every screen (and the tests)
+// agree without syncing the target itself. The total ripple count
+// grows with the round; the target is never the fresh raked sand
+// (direction 0 with no ripples) a round starts from.
+export function gardenTarget(round) {
+  const total = Math.min(9, 2 + round);
+  let seed = (round + 1) * 2246822519 % 4294967296;
+  const next = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  const direction = Math.floor(next() * 3);
+  const ripples = [0, 0, 0];
+  for (let placed = 0; placed < total;) {
+    const stone = Math.floor(next() * 3);
+    if (ripples[stone] < 3) { ripples[stone]++; placed++; }
+  }
+  return { direction, ripples };
+}
+
+export function gardenMatches(state) {
+  const target = gardenTarget(state.round);
+  return state.direction === target.direction &&
+    state.ripples.every((count, i) => count === target.ripples[i]);
+}
+
+// One shared garden operation: 'rake' cycles the sand pattern, a stone
+// index 0-2 cycles that stone's ripples. Returns true only when it
+// clears the round, so callers can celebrate exactly once.
+export function applyGardenAction(state, action, now) {
+  if (action === 'rake') {
+    state.direction = (state.direction + 1) % 3;
+  } else if (Number.isInteger(action) && action >= 0 && action < 3) {
+    // Replace the ripple array instead of mutating it, so the shared
+    // state diff actually carries the new counts to other screens.
+    state.ripples = state.ripples.slice();
+    state.ripples[action] = (state.ripples[action] + 1) % 4;
+  } else return false;
+  if (!gardenMatches(state)) return false;
+  state.clears++;
+  state.round++;
+  state.direction = 0;
+  state.ripples = [0, 0, 0];
+  state.celebrateUntil = now + GARDEN_CELEBRATE_SECONDS;
+  return true;
+}
+
+export class StoneGardenQuest extends EntityObject {
+  static state = { direction: 0, ripples: [0, 0, 0], round: 0, clears: 0, celebrateUntil: 0 };
+  static actions = {
+    rake: { reach: Infinity },
+    ripple: {
+      accepts: stone => Number.isInteger(stone) && stone >= 0 && stone < 3,
+      reach: Infinity
+    }
+  };
+  rake() { applyGardenAction(this.state, 'rake', this.world.time); }
+  ripple(_player, stone) { applyGardenAction(this.state, stone, this.world.time); }
+}
+
 export function installWorkshopExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, frame, colliders, seats, credit, shared, entities }) {
   // H: a visitor-composed mosaic, tucked into the north-east corner.
   // Keep both central doorways and their approach paths clear.
@@ -220,7 +291,9 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
     reach: 0.35, name: text('mosaic', { tile: questState().cursor + 1 }), verb: '↔',
     run: operate('mirror')
   }));
-  // G: a small indoor stone garden. The rake cycles parallel, crosswise and fan patterns.
+  // G: a small indoor stone garden, raked to a target composition.
+  // The rake cycles parallel, crosswise and fan patterns; each stone
+  // control cycles its ripples. Matching the board clears the round.
   {
     const garden = roomPoint('G', 3.5, -3.5);
     const sand = material(0xcbb99a);
@@ -238,14 +311,14 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       line.position.z = i * 0.23;
       patterns.add(line);
     }
-    for (const [dx, dz, scale] of [[-0.65, -0.5, 0.35], [0.5, 0.45, 0.24], [0.7, -0.65, 0.18]]) {
+    for (const [dx, dz, scale] of GARDEN_STONES) {
       const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(scale, 0), stone);
       rock.scale.y = 0.65;
       rock.position.set(x + garden.x + dx, 0.34 + scale * 0.35, z + garden.z + dz);
       group.add(rock);
     }
     // Visitors compose a second layer of sand ripples, one stone at a time.
-    const ripples = [[-0.65, -0.5, 0.35], [0.5, 0.45, 0.24], [0.7, -0.65, 0.18]].map(([dx, dz, scale]) => {
+    const ripples = GARDEN_STONES.map(([dx, dz, scale]) => {
       const rings = new THREE.Group();
       rings.position.set(x + garden.x + dx, 0.365, z + garden.z + dz);
       group.add(rings);
@@ -258,44 +331,142 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       }
       return rings;
     });
-    const rippleCounts = [0, 0, 0];
     const rippleMarkers = [];
-    const applyRipple = (i, count) => {
-      rippleCounts[i] = count;
-      ripples[i].children.forEach((ring, j) => { ring.visible = j < count; });
-      rippleMarkers[i]?.material.color.setHex(count ? 0xcbb99a : 0x666b70);
-    };
-    ripples.forEach((rings, i) => {
+    for (let i = 0; i < 3; i++) {
       const offset = (i - 1) * 0.95;
       rippleMarkers[i] = box(garden.x + offset, 0.36, garden.z + 1.43, 0.24, 0.08, 0.1, material(0x666b70));
+    }
+    // Target board on the north edge, facing the players on the south
+    // side: a top-down map of the target sand, with a check on each
+    // part that already matches, the round and the clear count.
+    const boardCanvas = document.createElement('canvas');
+    boardCanvas.width = 512;
+    boardCanvas.height = 384;
+    const bctx = boardCanvas.getContext('2d', { willReadFrequently: true });
+    const boardTexture = new THREE.CanvasTexture(boardCanvas);
+    boardTexture.colorSpace = THREE.SRGBColorSpace;
+    const quest = new StoneGardenQuest();
+    const localQuest = { direction: 0, ripples: [0, 0, 0], round: 0, clears: 0, celebrateUntil: 0 };
+    let placed = false;
+    const questState = () => placed ? quest.state : localQuest;
+    const worldNow = () => placed ? quest.world.time : performance.now() / 1000;
+    const celebrating = () => worldNow() < questState().celebrateUntil;
+    const drawBoard = () => {
+      const state = questState();
+      const target = gardenTarget(state.round);
+      bctx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+      bctx.fillRect(0, 0, 512, 384);
+      bctx.strokeStyle = celebrating() ? '#ffd95e' : '#cbb99a';
+      bctx.lineWidth = 6;
+      bctx.strokeRect(8, 8, 496, 368);
+      bctx.textAlign = 'center';
+      bctx.fillStyle = '#ffffff';
+      bctx.font = 'bold 34px sans-serif';
+      bctx.fillText(text('gardenBoard.title'), 256, 50, 480);
+      // The map: sand square centred at (256, 176), 200px for the 2.8m
+      // bed, north up so it lines up with the garden behind the board.
+      const mapX = dx => 256 + dx * 71;
+      const mapY = dz => 176 + dz * 71;
+      bctx.fillStyle = celebrating() ? '#ffd95e' : '#cbb99a';
+      bctx.fillRect(156, 76, 200, 200);
+      bctx.strokeStyle = '#9c896d';
+      bctx.lineWidth = 3;
+      for (let i = -5; i <= 5; i++) {
+        bctx.beginPath();
+        if (target.direction === 0) {
+          bctx.moveTo(164, mapY(i * 0.23)); bctx.lineTo(348, mapY(i * 0.23));
+        } else if (target.direction === 1) {
+          bctx.moveTo(mapX(i * 0.23), 84); bctx.lineTo(mapX(i * 0.23), 268);
+        } else {
+          bctx.moveTo(256, 276);
+          bctx.lineTo(256 + i * 18, 84);
+        }
+        bctx.stroke();
+      }
+      GARDEN_STONES.forEach(([dx, dz, scale], i) => {
+        const matched = state.ripples[i] === target.ripples[i];
+        bctx.strokeStyle = matched ? '#3f7d4e' : '#9c896d';
+        bctx.lineWidth = 3;
+        for (let ring = 0; ring < target.ripples[i]; ring++) {
+          bctx.beginPath();
+          bctx.arc(mapX(dx), mapY(dz), (scale + 0.08 + ring * 0.075) * 71, 0, Math.PI * 2);
+          bctx.stroke();
+        }
+        bctx.fillStyle = matched ? '#3f7d4e' : '#666b70';
+        bctx.beginPath();
+        bctx.arc(mapX(dx), mapY(dz), scale * 71, 0, Math.PI * 2);
+        bctx.fill();
+        bctx.fillStyle = '#ffffff';
+        bctx.font = 'bold 26px sans-serif';
+        bctx.fillText(matched ? '✓' : String(i + 1), mapX(dx), mapY(dz) + 9);
+      });
+      bctx.font = '26px sans-serif';
+      bctx.fillStyle = state.direction === target.direction ? '#9fe8b1' : '#cdd8f5';
+      bctx.fillText(text('gardenBoard.direction.' + (target.direction + 1)) +
+        (state.direction === target.direction ? ' ✓' : ''), 256, 300, 480);
+      bctx.fillStyle = '#cdd8f5';
+      bctx.fillText(text('gardenBoard.progress',
+        { round: state.round + 1, clears: state.clears }), 256, 330, 480);
+      bctx.font = 'bold 26px sans-serif';
+      bctx.fillStyle = celebrating() ? '#ffd95e' : '#ffe0b2';
+      bctx.fillText(celebrating() ? text('gardenBoard.cleared')
+        : text('gardenBoard.next'), 256, 360, 480);
+      boardTexture.needsUpdate = true;
+    };
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.35),
+      new THREE.MeshBasicMaterial({ map: boardTexture }));
+    board.position.set(x + garden.x, 1.45, z + garden.z - 1.78);
+    group.add(board);
+    box(garden.x - 0.8, 0.55, garden.z - 1.82, 0.08, 1.1, 0.08, wood);
+    box(garden.x + 0.8, 0.55, garden.z - 1.82, 0.08, 1.1, 0.08, wood);
+    let shownCelebrating = false;
+    const applyQuest = () => {
+      const state = questState();
+      patterns.rotation.y = state.direction === 1 ? Math.PI / 2 : 0;
+      patterns.children.forEach((line, i) => {
+        line.rotation.y = state.direction === 2 ? (i - 5) * 0.045 : 0;
+        line.scale.x = state.direction === 2 ? 0.86 : 1;
+      });
+      ripples.forEach((rings, i) => {
+        rings.children.forEach((ring, j) => { ring.visible = j < state.ripples[i]; });
+        rippleMarkers[i].material.color.setHex(state.ripples[i] ? 0xcbb99a : 0x666b70);
+      });
+      // Gold sand while the clear is celebrated, then fresh sand.
+      sand.color.setHex(celebrating() ? 0xffd95e : 0xcbb99a);
+      groove.color.setHex(celebrating() ? 0xc79a2e : 0x9c896d);
+      shownCelebrating = celebrating();
+      drawBoard();
+    };
+    if (entities) {
+      entities.place('ai-test-room.stone-garden-quest', quest, {
+        position: { x: x + garden.x, y: 0, z: z + garden.z }, prompts: false, onChange: applyQuest
+      });
+      placed = true;
+    }
+    applyQuest();
+    // Gold sand fades back to the fresh bed when the celebration ends.
+    hooks.on('frame', () => {
+      if (group.visible && shownCelebrating !== celebrating()) applyQuest();
+    }, { active: () => group.visible });
+    ripples.forEach((rings, i) => {
+      const offset = (i - 1) * 0.95;
       exhibit('ai-test-stone-ripple-' + i, () => ({
         target: { x: x + garden.x + offset, z: z + garden.z + 2.45 },
         reach: 0.4, name: text('stoneGarden') + ' · ' + (i + 1),
-        verb: '◎ ' + rippleCounts[i] + '/3',
-        run: () => shared ? shared.cycle('workshop', 'ripple' + i)
-          : applyRipple(i, (rippleCounts[i] + 1) % 4)
+        verb: '◎ ' + questState().ripples[i] + '/3',
+        run: () => {
+          if (placed) entities.perform(quest, 'ripple', i);
+          else { applyGardenAction(localQuest, i, worldNow()); applyQuest(); }
+        }
       }));
-    });
-    let direction = 0;
-    const applyGarden = next => {
-      direction = next;
-      patterns.rotation.y = direction === 1 ? Math.PI / 2 : 0;
-      patterns.children.forEach((line, i) => {
-        line.rotation.y = direction === 2 ? (i - 5) * 0.045 : 0;
-        line.scale.x = direction === 2 ? 0.86 : 1;
-      });
-    };
-    // Theatre state lives in a later block; its bind is registered there.
-    // This bind covers only the stone garden fields.
-    shared?.bind('workshop', state => {
-      applyGarden(state.garden);
-      for (let i = 0; i < 3; i++) applyRipple(i, state['ripple' + i]);
     });
     exhibit('ai-test-stone-garden', () => ({
       target: { x: x + garden.x, z: z + garden.z + 1.9 }, reach: 0.75,
       name: text('stoneGarden'), verb: text('stoneGarden.verb'),
-      run: () => shared ? shared.cycle('workshop', 'garden')
-        : applyGarden((direction + 1) % 3)
+      run: () => {
+        if (placed) entities.perform(quest, 'rake');
+        else { applyGardenAction(localQuest, 'rake', worldNow()); applyQuest(); }
+      }
     }));
   }
   // F: a small memory game on a tabletop, away from both door axes.

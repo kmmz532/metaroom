@@ -19,7 +19,7 @@ import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-ro
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
-import { mosaicPattern, applyMosaicAction } from '../rooms/ai-test-room/workshop-exhibits.js';
+import { mosaicPattern, applyMosaicAction, gardenTarget, applyGardenAction } from '../rooms/ai-test-room/workshop-exhibits.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -121,6 +121,32 @@ test('mosaic pattern quest clears, laps and gets more colours', () => {
   assert.equal(state.tiles[2], 1);
   applyMosaicAction(state, 'mirror', 3);
   assert.equal(state.tiles[0], 1);
+});
+
+test('stone garden quest clears, laps and asks for more ripples', () => {
+  const state = { direction: 0, ripples: [0, 0, 0], round: 0, clears: 0, celebrateUntil: 0 };
+  const target = gardenTarget(0);
+  // The target is never the fresh sand a round starts from, and later
+  // rounds ask for more ripples in total, capped at three per stone.
+  assert.equal(target.ripples.reduce((sum, count) => sum + count, 0), 2);
+  assert.equal(gardenTarget(3).ripples.reduce((sum, count) => sum + count, 0), 5);
+  assert.equal(gardenTarget(20).ripples.reduce((sum, count) => sum + count, 0), 9);
+  assert.ok(gardenTarget(20).ripples.every(count => count <= 3));
+  // One ripple short of the target; cycling that stone to the target
+  // count (with the direction already right) clears exactly once.
+  state.direction = target.direction;
+  state.ripples = target.ripples.slice();
+  const stone = target.ripples.findIndex(count => count > 0);
+  state.ripples[stone] = (target.ripples[stone] + 3) % 4;
+  assert.equal(applyGardenAction(state, stone, 2), true);
+  assert.deepEqual([state.round, state.clears], [1, 1]);
+  assert.deepEqual([state.direction, state.ripples], [0, [0, 0, 0]]);
+  assert.ok(state.celebrateUntil > 2);
+  // Raking cycles the direction and an unknown action changes nothing.
+  applyGardenAction(state, 'rake', 3);
+  assert.equal(state.direction, 1);
+  assert.equal(applyGardenAction(state, 'bogus', 3), false);
+  assert.equal(state.direction, 1);
 });
 
 test('globe facing rotation turns each city toward the room', () => {

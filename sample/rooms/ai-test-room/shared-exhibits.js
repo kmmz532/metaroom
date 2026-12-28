@@ -14,7 +14,7 @@ export const SHARED_EXHIBITS = {
     moire: 0, alias: 0, tapestry: 0 },
   diary: { page: 0 },
   'new-year-tree': { lightMode: 0, snowfall: true },
-  workshop: { garden: 0, ripple0: 0, ripple1: 0, ripple2: 0, scene: 0, tempo: 0, lighting: 0 }
+  workshop: { scene: 0, tempo: 0, lighting: 0 }
 };
 const RANGES = {
   'weather-dome': { weather: 4, wind: 3 },
@@ -25,7 +25,7 @@ const RANGES = {
   science: { optics: 3, relief: 3, harmonic: 3, harmonograph: 4, moire: 5, alias: 3, tapestry: 3 },
   diary: { page: 3 },
   'new-year-tree': { lightMode: 4 },
-  workshop: { garden: 3, ripple0: 4, ripple1: 4, ripple2: 4, scene: 3, tempo: 4, lighting: 3 }
+  workshop: { scene: 3, tempo: 4, lighting: 3 }
 };
 
 class Exhibit extends EntityObject {
