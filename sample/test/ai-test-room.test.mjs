@@ -19,7 +19,8 @@ import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-ro
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
-import { mosaicPattern, applyMosaicAction, gardenTarget, applyGardenAction } from '../rooms/ai-test-room/workshop-exhibits.js';
+import { mosaicPattern, applyMosaicAction, gardenTarget, applyGardenAction,
+  theatreActs, theatreTarget, theatrePhase, applyTheatreAction } from '../rooms/ai-test-room/workshop-exhibits.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -147,6 +148,44 @@ test('stone garden quest clears, laps and asks for more ripples', () => {
   assert.equal(state.direction, 1);
   assert.equal(applyGardenAction(state, 'bogus', 3), false);
   assert.equal(state.direction, 1);
+});
+
+test('theatre show quest clears, laps and asks for more acts', () => {
+  const fresh = () => ({ scene: 0, tempo: 0, lighting: 0, act: 0, round: 0,
+    clears: 0, phaseBase: 0, phaseAt: 0, celebrateUntil: 0 });
+  const state = fresh();
+  // The target is never the reset stage an act starts from, and later
+  // shows ask for more acts in a row, capped at three.
+  assert.notDeepEqual(theatreTarget(0), { scene: 0, tempo: 0, lighting: 0 });
+  assert.deepEqual([0, 2, 4, 9].map(theatreActs), [1, 2, 3, 3]);
+  for (let round = 0; round < 8; round++) {
+    for (let act = 1; act < theatreActs(round); act++) {
+      assert.notDeepEqual(theatreTarget(round, act), theatreTarget(round, act - 1));
+    }
+  }
+  // One lighting step short of the target; cycling it into place
+  // clears the one-act first show exactly once and resets the stage.
+  const target = theatreTarget(0);
+  Object.assign(state, target, { lighting: (target.lighting + 2) % 3 });
+  assert.equal(applyTheatreAction(state, 'lighting', 2), true);
+  assert.deepEqual([state.round, state.clears, state.act], [1, 1, 0]);
+  assert.deepEqual([state.scene, state.tempo, state.lighting], [0, 0, 0]);
+  assert.ok(state.celebrateUntil > 2);
+  // A two-act show advances to the next act instead of clearing, and
+  // the next target differs from the production just staged.
+  const twoAct = Object.assign(fresh(), { round: 2 });
+  const first = theatreTarget(2, 0);
+  Object.assign(twoAct, first, { tempo: (first.tempo + 3) % 4 });
+  assert.equal(applyTheatreAction(twoAct, 'tempo', 3), false);
+  assert.deepEqual([twoAct.act, twoAct.clears], [1, 0]);
+  // Tempo changes keep the choreography phase continuous, a paused
+  // tempo holds the pose, and an unknown action changes nothing.
+  const dancing = Object.assign(fresh(), { tempo: 0, phaseBase: 0, phaseAt: 0 });
+  applyTheatreAction(dancing, 'tempo', 5);
+  assert.equal(theatrePhase(dancing, 5), 5);
+  assert.equal(theatrePhase(dancing, 9), 5);
+  assert.equal(applyTheatreAction(dancing, 'bogus', 9), false);
+  assert.equal(dancing.tempo, 1);
 });
 
 test('globe facing rotation turns each city toward the room', () => {
