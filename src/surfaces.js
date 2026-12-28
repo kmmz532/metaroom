@@ -129,9 +129,9 @@ const KINDS = {
     }
     speckle(ctx, random, 500, 14, 1, 0.3, 150);
   } },
-  plaster: { tile: [1.6, 1.6], color: 0xd8d2c4, gain: 1.6, strength: 1.4, paint(ctx, random) {
-    mottle(ctx, random, 46, 60, 0.12);
-    speckle(ctx, random, 5000, 5, 3, 0.16);
+  plaster: { tile: [1.6, 1.6], color: 0xd8d2c4, gain: 1.6, strength: 0.9, paint(ctx, random) {
+    mottle(ctx, random, 46, 70, 0.03);
+    speckle(ctx, random, 5000, 5, 3, 0.1);
     for (let i = 0; i < 70; i++) {
       ctx.strokeStyle = grey(random() > 0.5 ? 245 : 130, 0.16);
       ctx.lineWidth = 1 + random() * 2;
@@ -184,7 +184,7 @@ const KINDS = {
     speckle(ctx, random, 1800, 3, 3, 0.1);
   } },
   concrete: { tile: [1.4, 1.4], color: 0x9a9a95, gain: 1.65, strength: 1.6, paint(ctx, random) {
-    mottle(ctx, random, 60, 50, 0.13);
+    mottle(ctx, random, 60, 60, 0.045);
     speckle(ctx, random, 7000, 3, 3, 0.3);
     for (let i = 0; i < 90; i++) {
       ctx.fillStyle = grey(80, 0.5);

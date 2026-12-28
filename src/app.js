@@ -156,7 +156,7 @@ export function createMetaroom({
   const brightness = Number(lighting);
   const lights = lighting
     ? {
-        hemisphere: new THREE.HemisphereLight(0xffffff, 0x64748b, 1.9 * brightness),
+        hemisphere: new THREE.HemisphereLight(0xffffff, 0x8f8a80, 1.9 * brightness),
         directional: new THREE.DirectionalLight(0xffffff, 1.6 * brightness)
       }
     : null;
