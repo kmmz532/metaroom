@@ -5,6 +5,7 @@ import { isValidFortune, TreeVisits } from '../rooms/ai-test-room/new-year-tree.
 import { NpcChoice } from '../rooms/ai-test-room/npc.js';
 import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
+import { MosaicQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
 
 test('おみくじは参加者の画面でもHostの結果だけを示し、開いている間は引き直せない', () => {
   const shown = { host: [], a: [] };
@@ -78,4 +79,18 @@ test('天気ドームのスタンプは全員で同じ一年を歩み、重複�
   run(40);
   for (const one of [screens.host, screens.a, late])
     assert.equal(one.state('weather').step, 2);
+});
+
+test('モザイクは全員で同じ盤面を塗り、途中参加にも届く', () => {
+  const { screens, run, join } = createRoom((place) => place('mosaic', new MosaicQuest(), { prompts: false }));
+  screens.a.service.perform('mosaic', 'paint');
+  screens.host.service.perform('mosaic', 'next');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    // The guest's paint lands after the host moved the cursor.
+    assert.equal(one.state('mosaic').tiles.reduce((a, b) => a + b, 0), 1);
+    assert.equal(one.state('mosaic').cursor, 1);
+  }
 });

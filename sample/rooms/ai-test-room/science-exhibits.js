@@ -87,7 +87,8 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     reach: 1.2, name: text('pendulums'), verb: text('pendulums.verb'),
     run: releasePendulums
   }));
-  hooks.on('frame', dt => {
+  hooks.on('frame', rawDt => {
+    const dt = Math.min(rawDt, 0.05);
     if (!group.visible || !pendulumRunning) return;
     pendulumTime += dt;
     const amplitude = 0.28 * Math.exp(-pendulumTime / 18);
@@ -168,7 +169,8 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   }));
   const wavePosition = { x: x + waveX, z: z + waveZ };
   const waveActive = () => group.visible && !wavePaused && isNearby(wavePosition);
-  hooks.on('frame', dt => {
+  hooks.on('frame', rawDt => {
+    const dt = Math.min(rawDt, 0.05);
     if (!waveActive()) return;
     waveTime = (waveTime + dt) % Math.PI;
     updateWave();
@@ -213,7 +215,8 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   }));
   const drawingPosition = { x: x - 5.75, z: z + drawingZ };
   const drawingActive = () => group.visible && !drawingHeld && isNearby(drawingPosition);
-  hooks.on('frame', dt => {
+  hooks.on('frame', rawDt => {
+    const dt = Math.min(rawDt, 0.05);
     if (!drawingActive()) return;
     drawingPhase = (drawingPhase + dt * 0.35) % (Math.PI * 2);
     updateDrawing();
@@ -394,7 +397,8 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   }));
   const aliasPosition = { x: x + aliasX, z: z + aliasZ };
   const aliasActive = () => group.visible && isNearby(aliasPosition);
-  hooks.on('frame', dt => {
+  hooks.on('frame', rawDt => {
+    const dt = Math.min(rawDt, 0.05);
     if (!aliasActive()) return;
     aliasReference.rotation.x = (aliasReference.rotation.x + dt * aliasSteps[aliasMode] / 0.18) % (Math.PI * 2);
     aliasTime += dt;
@@ -489,7 +493,8 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   applyResonance();
   const orbitPosition = { x: sculpture.position.x, z: sculpture.position.z };
   const orbitActive = () => group.visible && isNearby(orbitPosition);
-  hooks.on('frame', dt => {
+  hooks.on('frame', rawDt => {
+    const dt = Math.min(rawDt, 0.05);
     if (!orbitActive()) return;
     orbit.rotation.y += dt * (0.25 + mode * 0.35);
     orbit.rotation.x += dt * 0.12;

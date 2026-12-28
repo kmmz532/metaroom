@@ -1,59 +1,192 @@
 import * as THREE from 'three';
+import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 import { roomPoint } from './layout.js';
 
-export function installWorkshopExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, frame, colliders, seats, credit, shared }) {
+// Pattern quest on top of the mosaic table: the board shows a target
+// pattern and every visitor paints the same nine tiles together.
+// Matching all nine clears the round (gold celebration), the clear
+// count is kept, and the next pattern uses more colours. Tiles,
+// cursor and progress are this entity, shared by every visitor.
+export const MOSAIC_CELEBRATE_SECONDS = 8;
+export const MOSAIC_COLORS = [0x34465b, 0xf4bd68, 0x70d6c5, 0xc3a6ed];
+
+// Deterministic target for a round, so every screen (and the tests)
+// agree without syncing the pattern itself. Later rounds draw from
+// more colours; the pattern is never the blank starting board.
+export function mosaicPattern(round) {
+  const colors = Math.min(MOSAIC_COLORS.length, 2 + Math.floor(round / 2));
+  let seed = (round + 1) * 2654435761 % 4294967296;
+  const next = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  let pattern;
+  do {
+    pattern = Array.from({ length: 9 }, () => Math.floor(next() * colors));
+  } while (pattern.filter(value => value !== 0).length < 3);
+  return pattern;
+}
+
+export function mosaicMatches(state) {
+  const pattern = mosaicPattern(state.round);
+  return state.tiles.every((tile, i) => tile === pattern[i]);
+}
+
+// One shared mosaic operation. Returns true only when it clears the
+// round, so callers can celebrate exactly once.
+export function applyMosaicAction(state, action, now) {
+  // Replace the tile array instead of mutating it, so the shared
+  // state diff actually carries the new board to other screens.
+  if (action !== 'next') state.tiles = state.tiles.slice();
+  if (action === 'paint') {
+    state.tiles[state.cursor] = (state.tiles[state.cursor] + 1) % MOSAIC_COLORS.length;
+  } else if (action === 'next') {
+    state.cursor = (state.cursor + 1) % 9;
+    return false;
+  } else if (action === 'rotate') {
+    const previous = state.tiles.slice();
+    for (let i = 0; i < 9; i++) {
+      const row = Math.floor(i / 3), col = i % 3;
+      state.tiles[col * 3 + 2 - row] = previous[i];
+    }
+    state.cursor = (state.cursor % 3) * 3 + 2 - Math.floor(state.cursor / 3);
+  } else if (action === 'mirror') {
+    for (let row = 0; row < 3; row++) {
+      const left = row * 3, right = left + 2;
+      [state.tiles[left], state.tiles[right]] = [state.tiles[right], state.tiles[left]];
+    }
+    state.cursor = Math.floor(state.cursor / 3) * 3 + 2 - state.cursor % 3;
+  } else return false;
+  if (!mosaicMatches(state)) return false;
+  state.clears++;
+  state.round++;
+  state.tiles = Array(9).fill(0);
+  state.cursor = 0;
+  state.celebrateUntil = now + MOSAIC_CELEBRATE_SECONDS;
+  return true;
+}
+
+export class MosaicQuest extends EntityObject {
+  static state = { tiles: Array(9).fill(0), cursor: 0, round: 0, clears: 0, celebrateUntil: 0 };
+  static actions = {
+    paint: { reach: Infinity },
+    next: { reach: Infinity },
+    rotate: { reach: Infinity },
+    mirror: { reach: Infinity }
+  };
+  paint() { applyMosaicAction(this.state, 'paint', this.world.time); }
+  next() { applyMosaicAction(this.state, 'next', this.world.time); }
+  rotate() { applyMosaicAction(this.state, 'rotate', this.world.time); }
+  mirror() { applyMosaicAction(this.state, 'mirror', this.world.time); }
+}
+
+export function installWorkshopExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, frame, colliders, seats, credit, shared, entities }) {
   // H: a visitor-composed mosaic, tucked into the north-east corner.
   // Keep both central doorways and their approach paths clear.
   const mosaic = roomPoint('H', 3.4, -3.4);
-  const mosaicColors = [0x34465b, 0xf4bd68, 0x70d6c5, 0xc3a6ed];
   const mosaicTiles = [];
-  const mosaicStates = Array(9).fill(0);
   box(mosaic.x, 0.36, mosaic.z, 2.4, 0.72, 2.4, wood);
   colliders.push({ minX: x + mosaic.x - 1.2, maxX: x + mosaic.x + 1.2,
     minZ: z + mosaic.z - 1.2, maxZ: z + mosaic.z + 1.2, topY: 0.8 });
   for (let i = 0; i < 9; i++) {
     const dx = (i % 3 - 1) * 0.7, dz = (Math.floor(i / 3) - 1) * 0.7;
     mosaicTiles.push(box(mosaic.x + dx, 0.76, mosaic.z + dz, 0.64, 0.08, 0.64,
-      material(mosaicColors[0])));
+      material(MOSAIC_COLORS[0])));
   }
-  let mosaicCursor = 0;
   const cursor = new THREE.Mesh(new THREE.BoxGeometry(0.67, 0.025, 0.67),
     new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true }));
   group.add(cursor);
-  const moveMosaicCursor = () => {
-    cursor.position.copy(mosaicTiles[mosaicCursor].position);
-    cursor.position.y = 0.82;
+  // Target board on the north edge, facing the players on the south
+  // side: the pattern to copy, the round and the clear count.
+  const boardCanvas = document.createElement('canvas');
+  boardCanvas.width = 512;
+  boardCanvas.height = 320;
+  const bctx = boardCanvas.getContext('2d', { willReadFrequently: true });
+  const boardTexture = new THREE.CanvasTexture(boardCanvas);
+  boardTexture.colorSpace = THREE.SRGBColorSpace;
+  const quest = new MosaicQuest();
+  const localQuest = { tiles: Array(9).fill(0), cursor: 0, round: 0, clears: 0, celebrateUntil: 0 };
+  let placed = false;
+  const questState = () => placed ? quest.state : localQuest;
+  const worldNow = () => placed ? quest.world.time : performance.now() / 1000;
+  const celebrating = () => worldNow() < questState().celebrateUntil;
+  const drawBoard = () => {
+    const state = questState();
+    const pattern = mosaicPattern(state.round);
+    bctx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+    bctx.fillRect(0, 0, 512, 320);
+    bctx.strokeStyle = celebrating() ? '#ffd95e' : '#70d6c5';
+    bctx.lineWidth = 6;
+    bctx.strokeRect(8, 8, 496, 304);
+    bctx.textAlign = 'center';
+    bctx.fillStyle = '#ffffff';
+    bctx.font = 'bold 34px sans-serif';
+    bctx.fillText(text('mosaicBoard.title'), 256, 48, 480);
+    const css = ['#34465b', '#f4bd68', '#70d6c5', '#c3a6ed'];
+    for (let i = 0; i < 9; i++) {
+      const px = 176 + (i % 3) * 56, py = 68 + Math.floor(i / 3) * 56;
+      bctx.fillStyle = css[pattern[i]];
+      bctx.fillRect(px, py, 48, 48);
+      bctx.strokeStyle = '#ffffff';
+      bctx.lineWidth = 2;
+      bctx.strokeRect(px, py, 48, 48);
+    }
+    bctx.font = '26px sans-serif';
+    bctx.fillStyle = '#cdd8f5';
+    bctx.fillText(text('mosaicBoard.progress',
+      { round: state.round + 1, clears: state.clears }), 256, 268, 480);
+    bctx.font = 'bold 27px sans-serif';
+    bctx.fillStyle = celebrating() ? '#ffd95e' : '#ffe0b2';
+    bctx.fillText(celebrating() ? text('mosaicBoard.cleared')
+      : text('mosaicBoard.next'), 256, 304, 480);
+    boardTexture.needsUpdate = true;
   };
-  moveMosaicCursor();
-  for (const [id, offset, verb, run] of [
-    ['paint', -0.65, 'mosaic.paint', () => {
-      const i = mosaicCursor;
-      mosaicStates[i] = (mosaicStates[i] + 1) % mosaicColors.length;
-      mosaicTiles[i].material.color.setHex(mosaicColors[mosaicStates[i]]);
-    }],
-    ['next', 0.65, 'mosaic.next', () => {
-      mosaicCursor = (mosaicCursor + 1) % mosaicTiles.length;
-      moveMosaicCursor();
-    }]
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0),
+    new THREE.MeshBasicMaterial({ map: boardTexture }));
+  board.position.set(x + mosaic.x, 1.35, z + mosaic.z - 1.28);
+  group.add(board);
+  box(mosaic.x - 0.7, 0.45, mosaic.z - 1.32, 0.08, 0.9, 0.08, wood);
+  box(mosaic.x + 0.7, 0.45, mosaic.z - 1.32, 0.08, 0.9, 0.08, wood);
+  let shownCelebrating = false;
+  const applyQuest = () => {
+    const state = questState();
+    mosaicTiles.forEach((tile, i) => {
+      tile.material.color.setHex(celebrating() ? 0xffd95e : MOSAIC_COLORS[state.tiles[i]]);
+    });
+    cursor.position.copy(mosaicTiles[state.cursor].position);
+    cursor.position.y = 0.82;
+    shownCelebrating = celebrating();
+    drawBoard();
+  };
+  if (entities) {
+    entities.place('ai-test-room.mosaic-quest', quest, {
+      position: { x: x + mosaic.x, y: 0, z: z + mosaic.z }, prompts: false, onChange: applyQuest
+    });
+    placed = true;
+  }
+  applyQuest();
+  // Gold tiles fade back to the fresh board when the celebration ends.
+  hooks.on('frame', () => {
+    if (group.visible && shownCelebrating !== celebrating()) applyQuest();
+  }, { active: () => group.visible });
+  const operate = action => () => {
+    if (placed) entities.perform(quest, action);
+    else { applyMosaicAction(localQuest, action, worldNow()); applyQuest(); }
+  };
+  for (const [id, offset, verb] of [
+    ['paint', -0.65, 'mosaic.paint'],
+    ['next', 0.65, 'mosaic.next']
   ]) {
     box(mosaic.x + offset, 0.79, mosaic.z + 1.02, 0.24, 0.14, 0.24,
       material(id === 'paint' ? 0xf4bd68 : 0x70d6c5));
     exhibit('ai-test-mosaic-' + id, () => ({
       target: { x: x + mosaic.x + offset, z: z + mosaic.z + 1.65 },
-      reach: 0.32, name: text('mosaic', { tile: mosaicCursor + 1 }), verb: text(verb), run
+      reach: 0.32, name: text('mosaic', { tile: questState().cursor + 1 }),
+      verb: text(verb), run: operate(id)
     }));
   }
-  // Transform the visitor's own composition without losing its colours.
-  const rotateMosaic = () => {
-    const previous = mosaicStates.slice();
-    for (let i = 0; i < 9; i++) {
-      const row = Math.floor(i / 3), col = i % 3;
-      mosaicStates[col * 3 + 2 - row] = previous[i];
-    }
-    mosaicTiles.forEach((tile, i) => tile.material.color.setHex(mosaicColors[mosaicStates[i]]));
-    mosaicCursor = (mosaicCursor % 3) * 3 + 2 - Math.floor(mosaicCursor / 3);
-    moveMosaicCursor();
-  };
+  // Transform the shared composition without losing its colours;
+  // rotate and mirror can also complete the pattern.
   box(mosaic.x, 0.79, mosaic.z + 1.02, 0.24, 0.14, 0.24, material(0xc3a6ed));
   const rotateSign = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22),
     new THREE.MeshBasicMaterial({ map: canvasTexture(128, 128, (ctx, w, h) => {
@@ -67,8 +200,8 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
   group.add(rotateSign);
   exhibit('ai-test-mosaic-rotate', () => ({
     target: { x: x + mosaic.x, z: z + mosaic.z + 1.65 },
-    reach: 0.3, name: text('mosaic', { tile: mosaicCursor + 1 }), verb: '↻ 90°',
-    run: rotateMosaic
+    reach: 0.3, name: text('mosaic', { tile: questState().cursor + 1 }), verb: '↻ 90°',
+    run: operate('rotate')
   }));
   // A mirror operation lets visitors explore symmetry without repainting.
   box(mosaic.x - 1.02, 0.79, mosaic.z, 0.24, 0.14, 0.24, material(0x75d9e8));
@@ -84,16 +217,8 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
   group.add(mirrorSign);
   exhibit('ai-test-mosaic-mirror', () => ({
     target: { x: x + mosaic.x - 1.65, z: z + mosaic.z },
-    reach: 0.35, name: text('mosaic', { tile: mosaicCursor + 1 }), verb: '↔',
-    run: () => {
-      for (let row = 0; row < 3; row++) {
-        const left = row * 3, right = left + 2;
-        [mosaicStates[left], mosaicStates[right]] = [mosaicStates[right], mosaicStates[left]];
-      }
-      mosaicTiles.forEach((tile, i) => tile.material.color.setHex(mosaicColors[mosaicStates[i]]));
-      mosaicCursor = Math.floor(mosaicCursor / 3) * 3 + 2 - mosaicCursor % 3;
-      moveMosaicCursor();
-    }
+    reach: 0.35, name: text('mosaic', { tile: questState().cursor + 1 }), verb: '↔',
+    run: operate('mirror')
   }));
   // G: a small indoor stone garden. The rake cycles parallel, crosswise and fan patterns.
   {
@@ -262,7 +387,8 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       });
     };
     paint(-1);
-    hooks.on('frame', dt => {
+    hooks.on('frame', rawDt => {
+      const dt = Math.min(rawDt, 0.05);
       if (!group.visible) return;
       if (phase === 'input') {
         elapsed += dt;
@@ -372,7 +498,8 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       verb: `→ ${tempoLabels[(tempoIndex + 1) % tempos.length]}`,
       run: () => shared ? shared.cycle('workshop', 'tempo') : applyTempo((tempoIndex + 1) % tempos.length)
     }));
-    hooks.on('frame', dt => {
+    hooks.on('frame', rawDt => {
+      const dt = Math.min(rawDt, 0.05);
       if (!group.visible || tempos[tempoIndex] === 0) return;
       stageTime = (stageTime + dt * tempos[tempoIndex]) % (Math.PI * 20);
       props[sceneIndex].children.forEach((prop, i) => {

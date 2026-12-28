@@ -19,6 +19,7 @@ import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-ro
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
+import { mosaicPattern, applyMosaicAction } from '../rooms/ai-test-room/workshop-exhibits.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -97,6 +98,29 @@ test('globe world tour stamps each held target city and then laps', () => {
   assert.equal(applyGlobeQuest(state, { city: 3, season: 2, spinning: false }, 5), true);
   assert.deepEqual([state.step, state.clears], [0, 1]);
   assert.ok(state.celebrateUntil > 5);
+});
+
+test('mosaic pattern quest clears, laps and gets more colours', () => {
+  const state = { tiles: Array(9).fill(0), cursor: 0, round: 0, clears: 0, celebrateUntil: 0 };
+  const pattern = mosaicPattern(0);
+  assert.ok(pattern.filter(value => value !== 0).length >= 3);
+  assert.ok(Math.max(...pattern) < 2);
+  assert.ok(Math.max(...mosaicPattern(4)) >= 2);
+  // One tile short of the pattern; painting it around to the target
+  // colour clears the round exactly once.
+  state.tiles = pattern.slice();
+  state.tiles[8] = (pattern[8] + 3) % 4;
+  state.cursor = 8;
+  assert.equal(applyMosaicAction(state, 'paint', 2), true);
+  assert.deepEqual([state.round, state.clears], [1, 1]);
+  assert.deepEqual(state.tiles, Array(9).fill(0));
+  assert.ok(state.celebrateUntil > 2);
+  // Rotate and mirror keep the composition and move the cursor along.
+  state.tiles[0] = 1;
+  applyMosaicAction(state, 'rotate', 3);
+  assert.equal(state.tiles[2], 1);
+  applyMosaicAction(state, 'mirror', 3);
+  assert.equal(state.tiles[0], 1);
 });
 
 test('globe facing rotation turns each city toward the room', () => {
