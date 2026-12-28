@@ -121,7 +121,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   // Manual composition lets visitors take their time between notes.
   const modeButton = new THREE.Mesh(
     new THREE.BoxGeometry(0.42, 0.18, 0.42),
-    new THREE.MeshStandardMaterial({ color: 0x81c784, emissive: 0x81c784, emissiveIntensity: 0.35 })
+    new THREE.MeshStandardMaterial({ color: 0x4fc3f7, emissive: 0x4fc3f7, emissiveIntensity: 0.35 })
   );
   modeButton.position.set(1.95, 0.85, -3.3);
   resonance.group.add(modeButton);
@@ -132,8 +132,8 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     verb: resonance.isAutoEcho() ? resonanceText('switchManual') : resonanceText('switchAutomatic'),
     run: () => {
       const automatic = resonance.toggleAutoEcho();
-      modeButton.material.color.setHex(automatic ? 0x81c784 : 0x9575cd);
-      modeButton.material.emissive.setHex(automatic ? 0x81c784 : 0x9575cd);
+      modeButton.material.color.setHex(automatic ? 0x4fc3f7 : 0x9575cd);
+      modeButton.material.emissive.setHex(automatic ? 0x4fc3f7 : 0x9575cd);
       invalidate();
     },
   }));
