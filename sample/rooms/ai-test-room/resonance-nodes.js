@@ -315,7 +315,7 @@ export function createResonanceNodes(THREE, options = {}) {
     if (!node || (!fromMemory && node.cooldown > 0)) return;
 
     // A full manual score stays intact; audition uses the same visual feedback.
-    const accompaniment = !fromMemory && explicitReplay;
+    const accompaniment = !fromMemory && (explicitReplay || wasEchoing);
     const auditionOnly = !fromMemory && !autoEcho && phrase.length >= phraseLimit;
     // An explicit audition of a full score should stop playback without editing it.
     if (auditionOnly && !accompaniment && (wasEchoing || replayRequested)) restartEcho();
