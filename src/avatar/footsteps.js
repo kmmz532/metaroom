@@ -13,14 +13,17 @@ export function nextRemoteFootstep(state, count, now) {
   return count % 2 === 0 ? -1 : 1;
 }
 
-export function spatialFootstep(source, listener, right) {
+export const spatialFootstep = (source, listener, right) => spatialSound(source, listener, right, { near: 1, range: 9, level: 0.8 });
+
+// near（m）までは level の音量で聞こえ、range（m）で聞こえなくなる。range を Infinity にすると、離れても音量が変わらない
+export function spatialSound(source, listener, right, { near = 2, range = 20, level = 1 } = {}) {
   const dx = source.x - listener.x,
     dy = source.y - listener.y,
     dz = source.z - listener.z;
   const distance = Math.hypot(dx, dy, dz);
-  if (distance >= 9) return { gain: 0, pan: 0 };
+  if (distance >= range) return { gain: 0, pan: 0 };
   const horizontal = Math.hypot(dx, dz);
   const pan = horizontal > 1e-5 ? Math.max(-1, Math.min(1, (dx * right.x + dz * right.z) / horizontal)) : 0;
-  const attenuation = (1 - Math.max(0, distance - 1) / 8) ** 2;
-  return { gain: 0.8 * attenuation, pan };
+  const attenuation = range === Infinity ? 1 : (1 - Math.max(0, distance - near) / (range - near)) ** 2;
+  return { gain: level * attenuation, pan };
 }

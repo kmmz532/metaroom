@@ -170,3 +170,17 @@ test('playSfx の stop(fade) は音量を下げてから止める', async () => 
     assert.equal(handle.stop(), false);
   } finally { cleanup(); }
 });
+
+test('物の見た目が鳴らす音は、距離に応じた音量で鳴り、参加者には送らない', async () => {
+  const { hooks, sent, sources, levels, settle, cleanup } = await setupAudio();
+  try {
+    hooks.emit('object:sound', { sound: 'audio/click', at: { x: 0, y: 0, z: 0 }, spatial: { gain: 0.25, pan: 0 } });
+    await settle();
+    assert.equal(sent.length, 0);
+    assert.equal(sources.filter(({ started }) => started).length, 1);
+    const near = levels.at(-1).gain.value;
+    hooks.emit('object:sound', { sound: 'audio/click', at: { x: 0, y: 0, z: 0 }, spatial: { gain: 1, pan: 0 } });
+    await settle();
+    assert.ok(Math.abs(levels.at(-1).gain.value - near * 4) < 1e-6);
+  } finally { cleanup(); }
+});

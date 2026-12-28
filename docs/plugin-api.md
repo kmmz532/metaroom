@@ -633,6 +633,7 @@ context.hooks.filter('object:material', (material, { def }) =>
 | `audio/success`・`audio/error` | 正解・間違い |
 | `audio/unlock`・`audio/door` | 解錠・重い扉やシャッター |
 | `audio/chime` | 呼び鈴・放送の合図 |
+| `audio/notes:C4 E4 - G4` | 旋律。音名と高さ（`C2`〜`B7`。`C#4` も可）を空白で区切り、0.45秒ごとに鳴らす。`-` は1つ休む。32個まで |
 
 物の状態に合わせて鳴らす場合は、`ObjectView` の `update()` か `onChange` で、前の状態と比べて変わったときに `playSfx(名前, { at, shared: false })` を呼ぶ。全員の画面で動くため、送る必要はない。
 
@@ -1264,7 +1265,7 @@ entities.place('door', door, { position: [0, 0, -3], view: new DoorView(door, { 
 - `Door` の位置は開口部の床の中央、`KeypadView` の原点は盤の背面とする。番号盤は壁の表面の位置に置く。`perform` で番号盤のキーを押す場合、値は文字列とする（`perform('pad', 'press', '5')`）。
 - `keys` には、`[['春', '夏'], ['秋', '冬'], ['clear']]` のように文字や記号も並べられる。`code` は `['夏', '春']` のように配列でも指定できる。
 - 動作を変える場合は継承する。見た目だけを変える場合は、`Door` に独自の `ObjectView` を組み合わせる。
-- 音は `ObjectView` の `playSound(名前)` で鳴らす。独自の見た目でも、`update()` で状態の変化を見つけたときに使用できる。
+- 音は `ObjectView` の `playSound(名前, { range })` で鳴らす。独自の見た目でも、`update()` で状態の変化を見つけたときに使用できる。離れるほど小さくなり、`range`（m。既定20）で聞こえなくなる。構内放送など、どこでも聞こえる音は `range: Infinity` とする。
 
 ### 状態で変わる当たり判定
 

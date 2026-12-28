@@ -6,6 +6,7 @@ import { pointOf } from '../point.js';
 import { DEFAULT_REACH, EntityWorld, followPosition, isPlain, TICK, toLocal, toWorld } from './entity-world.js';
 import { EntityClient, EntityHost } from './entity-session.js';
 import { Motion } from './motion.js';
+import { spatialSound } from '../../avatar/footsteps.js';
 import { createViewButtons } from './view-buttons.js';
 
 const LOCAL = 'local';
@@ -174,7 +175,12 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
           throw new Error("entities.place('" + id + "'): view の parent は THREE の Group / Scene にしてください");
         view.name ||= id; // 配置の検査などで、どの物かを示す
         viewParent.add(view);
-        view.soundOutput = (sound) => hooks.emit('object:sound', { object, sound, at: view.getWorldPosition(new THREE.Vector3()) });
+        view.soundOutput = (sound, range) => {
+          const at = view.getWorldPosition(new THREE.Vector3()), eye = camera(), ear = getPlayer()?.group?.position;
+          eye?.updateWorldMatrix(true, false);
+          const spatial = eye && ear ? spatialSound(at, ear, new THREE.Vector3().setFromMatrixColumn(eye.matrixWorld, 0), { range }) : { gain: 1, pan: 0 };
+          hooks.emit('object:sound', { object, sound, at, spatial });
+        };
         view.position.copy(object.position);
         viewParent.worldToLocal(view.position);
         view.rotation.y = object.yaw;

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // 物の見た目。this.object の状態を読んで描くだけで、状態は変えられない。
 //   update(dt): 物の状態か位置が変わったフレームで呼ばれる。前回の update で状態を読んだ、ほかの物が変わったときも呼ばれる
 //   animating(): 状態が変わらなくても毎フレーム update が必要な間、true を返す
-//   playSound(sound): この物の位置で音を鳴らす。update で状態の変化を見つけたときに呼ぶ
+//   playSound(sound, { range }): この物の位置で音を鳴らす。update で状態の変化を見つけたときに呼ぶ
 //   button(part, action, value, { label, sound }): 部品（this の中のメッシュかグループ）を直接押せるようにする
 export class ObjectView extends THREE.Group {
   constructor(object) {
@@ -33,8 +33,15 @@ export class ObjectView extends THREE.Group {
     for (let at = node; at && at !== this; at = at.parent) if (this.buttons.has(at)) return this.buttons.get(at);
     return null;
   }
-  // sound: 音の名前か URL。置く前と、audio プラグインがない場合は鳴らない
-  playSound(sound) { this.soundOutput?.(sound); }
+  /**
+   * この物の位置で音を鳴らす。update は全員の画面で呼ばれるため、参加者には送らない。置く前と、audio プラグインがない場合は鳴らない。
+   * @param {string} sound 音の名前か URL。'audio/notes:C4 E4 G4' のように音の高さも指定できる
+   * @param {{ range?: number }} [options] range: 聞こえる距離（m。既定20）。構内放送のように、どこでも聞こえる音は Infinity
+   */
+  playSound(sound, { range = 20, ...unknown } = {}) {
+    if (Object.keys(unknown).length || !(range > 2)) throw new Error('ObjectView.playSound: 指定できるのは range（2より大きい距離）だけです');
+    this.soundOutput?.(sound, range);
+  }
   /** 状態か位置が変わったとき、前回の update で読んだほかの物が変わったとき、または animating() が true の間は毎フレーム呼ばれる */
   update() {}
   /** 動き続ける見た目では、動いている間 true を返す */
