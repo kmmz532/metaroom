@@ -417,5 +417,17 @@ export function buildLayout({ x, z, box, material }) {
       stoneCourt.z + radius * Math.sin(angle), 0.055, 0.006, 0.65, courtInlay);
     segment.rotation.y = -angle;
   }
+  // Rain chains connect the planted loggia to its imagined water cycle.
+  // Suspended copper links stay above the walking clearance.
+  for (const side of [-1, 1]) {
+    const px = loggia.x + side * 4.55;
+    const pz = loggia.z - 5.55;
+    box(px, 3.64, pz, 0.18, 0.12, 0.18, copper);
+    for (let i = 0; i < 7; i++) {
+      const link = box(px, 3.50 - i * 0.12, pz,
+        0.095, 0.085, 0.035, copper);
+      link.rotation.y = i % 2 * Math.PI / 2;
+    }
+  }
   return { partitions, cameraCutaways };
 }
