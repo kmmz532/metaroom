@@ -441,5 +441,19 @@ export function buildLayout({ x, z, box, material }) {
       0.29, 0.045, 0.025, i === 4 ? windBlue : windBrass);
     blade.rotation.z = (i - 4) * 0.13;
   }
+  // Loggia rainwater collector: a shallow copper gutter below the chains,
+  // with a blue enamel channel suggesting the return flow to the planters.
+  // The assembly remains above the rear wall and outside the central opening.
+  const gutterWater = material(0x527f8b);
+  for (const side of [-1, 1]) {
+    const px = loggia.x + side * 4.55;
+    const pz = loggia.z - 5.55;
+    box(px, 2.70, pz, 0.32, 0.08, 0.32, copper);
+    box(px, 2.75, pz, 0.24, 0.025, 0.24, gutterWater);
+    // A short return pipe follows the wall rather than crossing the room.
+    box(loggia.x + side * 4.075, 2.69, pz, 0.95, 0.07, 0.07, copper);
+    box(loggia.x + side * 3.6, 3.02, pz, 0.07, 0.66, 0.07, copper);
+    box(loggia.x + side * 3.6, 3.35, pz + 0.15, 0.07, 0.07, 0.30, copper);
+  }
   return { partitions, cameraCutaways };
 }
