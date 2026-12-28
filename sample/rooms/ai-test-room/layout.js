@@ -429,5 +429,17 @@ export function buildLayout({ x, z, box, material }) {
       link.rotation.y = i % 2 * Math.PI / 2;
     }
   }
+  // Wind rose relief: a brass compass above the rear wall of the steel hall.
+  // The radial blades suggest airflow without adding moving geometry or colliders.
+  const windBacking = material(0x263746);
+  const windBrass = material(0xc3a16a);
+  const windBlue = material(0x79aab8);
+  const windX = shed.x, windZ = shed.z - 5.55;
+  box(windX, 3.28, windZ, 2.2, 0.48, 0.12, windBacking);
+  for (let i = 0; i < 9; i++) {
+    const blade = box(windX + (i - 4) * 0.22, 3.28, windZ + 0.075,
+      0.29, 0.045, 0.025, i === 4 ? windBlue : windBrass);
+    blade.rotation.z = (i - 4) * 0.13;
+  }
   return { partitions, cameraCutaways };
 }
