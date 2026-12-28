@@ -16,9 +16,10 @@ Fambia Factory is an evolving factory/automation playground inside the Metaroom 
 2. Load ore onto the grid-routed conveyor (up to four pieces in transit).
 3. Conveyor movement delivers ore into the furnace input buffer.
 4. Start the furnace with two buffered ore; collect the ingot when complete.
-5. Start the press with one ingot; collect the plate when complete.
+5. The room automatically transfers furnace output into the press input. Each transferred ingot is shown moving between the machines; pressing starts after the transfer animation finishes.
+6. Collect the plate when the press completes.
 
-Recipe inputs, outputs and durations come from the item/recipe/machine registries. Machine buffers are item-specific; `getMachineRecipeStatus()` reports each missing ingredient and whether a recipe can start without changing state. A recipe starts only when every input is available, then all outputs are produced together. The starter machines are placed on a grid, and the visible conveyor follows a path routed around occupied machine cells. The layout module already supports placement/removal and route calculation, but there is not yet an in-world machine placement editor. Inventory and machine state are currently local in-memory state. They are not persistent and are not synchronized between participants.
+The starter furnace-to-press link is an automatic machine-buffer transfer, not a player inventory handoff. The current transfer animation is a straight visual link between the fixed starter machines; it is not yet a configurable conveyor route. Recipe inputs, outputs and durations come from the item/recipe/machine registries. Machine buffers are item-specific; `getMachineRecipeStatus()` reports each missing ingredient and whether a recipe can start without changing state. A recipe starts only when every input is available, then all outputs are produced together. The starter machines are placed on a grid, and the visible conveyor follows a path routed around occupied machine cells. The layout module already supports placement/removal and route calculation, but there is not yet an in-world machine placement editor. Inventory and machine state are currently local in-memory state. They are not persistent and are not synchronized between participants.
 
 ## Working on this feature
 
