@@ -400,9 +400,8 @@ export function createResonanceNodes(THREE, options = {}) {
         const dz = pos.z - worldPos.z;
         return dx * dx + dz * dz < proximityRadius * proximityRadius;
       });
-      if (!autoEcho || explicitReplay) {
-        // Walking around to listen must not overwrite a playing phrase.
-        // Explicit node interactions add live accompaniment without editing the score.
+      if (!autoEcho) {
+        // Manual composition remains interaction-only, even during replay.
         node.occupied = occupied;
       } else if (!occupied) {
         node.occupied = false;
