@@ -737,7 +737,7 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
     // 質感の名前か、{ surface, color }
     const look = (value) => (typeof value === 'string' ? { surface: value } : value);
     const { slab, walls } = roomLayout({ size, thickness, open });
-    const parts = { walls: {}, position: [x, y, z], size: [...size], height, thickness };
+    const parts = { walls: {}, doorways: {}, position: [x, y, z], size: [...size], height, thickness };
     const plate = (top, spec) => addBox({ size: [slab.width, 0.2, slab.depth], position: [x + slab.x, top - 0.1, z + slab.z], parent, ...spec });
     if (floor) parts.floor = plate(y, look(floor));
     if (ceiling) parts.ceiling = plate(y + height + 0.2, { collider: false, ...look(ceiling) });
@@ -745,6 +745,10 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
       const [cx, cz] = [x + at.x, z + at.z];
       const half = at.length / 2;
       const across = at.yaw === 0;
+      // 床に接する出入口の中央の位置・向き・大きさ。扉を同じ寸法で置ける
+      parts.doorways[side] = (openings[side] ?? []).filter(({ bottom = 0 }) => bottom === 0).map(({ at: along = 0, width = 1, height: high = 2.1 }) => ({
+        position: [cx + (across ? along + at.shift : 0), y, cz + (across ? 0 : along + at.shift)], yaw: across ? 0 : Math.PI / 2, width, height: high
+      }));
       parts.walls[side] = addWall({
         from: across ? [cx - half, cz] : [cx, cz - half], to: across ? [cx + half, cz] : [cx, cz + half],
         y, height, thickness, parent, openings: openings[side]?.map((opening) => ({ ...opening, at: (opening.at ?? 0) + at.shift })), ...look(wall)

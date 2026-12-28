@@ -1,4 +1,4 @@
-// 自分のアバターが行う動作（腕を振る・拾う・調べる）の定義。エモートと同じ形で、マルチプレイでも同期する。
+// 自分のアバターが行う動作（腕を振る・拾う・調べる・手を伸ばす）の定義。エモートと同じ形で、マルチプレイでも同期する。
 // エモートの一覧（emotes プラグイン）には出さない。
 //
 //   const actions = createAvatarActions({ camera, actor, rig, height, firstPerson, prone });
@@ -7,6 +7,8 @@
 // rig() は表示中のアバターのボーン、height() は身長（m）、firstPerson() は1人称かどうか、prone() は伏せている量（0〜1）
 import * as THREE from 'three';
 
+const REACH_DURATION = 0.62;
+const REACH_BLEND = 0.18;
 const SWING_DURATION = 0.58;
 // 構え、振り出し、一瞬の伸び、戻りに別々の間隔を割り当てる
 const SWING_KEYS = [
@@ -29,7 +31,7 @@ function swingExtension(t) {
   return 0;
 }
 
-export const AVATAR_ACTION_IDS = ['swing', 'inspect', 'pickup'];
+export const AVATAR_ACTION_IDS = ['swing', 'inspect', 'pickup', 'reach'];
 
 export function createAvatarActions({ camera, actor, rig, height, firstPerson, prone }) {
   const handViewDirection = new THREE.Vector3();
@@ -153,13 +155,30 @@ export function createAvatarActions({ camera, actor, rig, height, firstPerson, p
     };
   }
 
+  // ---- 手を伸ばして触れる（ボタン・扉など）。params は { position: [x, y, z], hand: 'right' | 'left', low: 0〜1 } ----
+  function reach({ position, hand = 'right', low = 0 } = {}) {
+    if (!Array.isArray(position)) return null;
+    const point = new THREE.Vector3(...position);
+    const side = hand === 'left' ? 'left' : 'right';
+    return {
+      duration: REACH_DURATION,
+      blendTime: REACH_BLEND,
+      allowProne: true,
+      showHands: true,
+      face: { x: point.x, z: point.z },
+      body: () => ({ lean: THREE.MathUtils.lerp(2, 38, low), crouch: 0.5 * low }),
+      aim: () => ({ [`${side}Target`]: point })
+    };
+  }
+
   // 動作の定義を返す。動作でなければ null
   function resolve(id, params) {
     if (id === 'pickup') return pickup(params ?? {});
+    if (id === 'reach') return reach(params ?? {});
     if (id === 'swing') return swing;
     if (id === 'inspect') return inspect;
     return null;
   }
 
-  return { swing, swingFacing, inspect, pickup, resolve, foregroundHandTarget };
+  return { swing, swingFacing, inspect, pickup, reach, resolve, foregroundHandTarget };
 }

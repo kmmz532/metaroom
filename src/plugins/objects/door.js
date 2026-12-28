@@ -43,13 +43,13 @@ const DEPTH = 0.045; // 扉の板の厚み
 const FRAME = 0.06;
 
 // 扉の見た目。枠・板・取っ手を作り、開閉を動かす
-//   style  : 'swing'（開き戸）・'slide'（引き戸）・'double'（両開きの引き戸）
+//   style  : 'swing'（開き戸）・'slide'（引き戸）・'double'（両開きの引き戸）・'shutter'（上へ開くシャッター）
 //   surface: 扉の板の質感 / color: 板の色 / frame: 枠の質感 / frameColor / window: true で上部にガラス窓を付ける
 //   wall   : 枠の奥行き。壁の厚みに合わせる（既定 0.2 m）
 export class DoorView extends ObjectView {
   constructor(door, { style = 'swing', surface = 'wood', color, frame = 'steel', frameColor = 0x7d8387, window: glazed = false, wall = 0.2, sound = 'audio/door' } = {}) {
     super(door);
-    if (!['swing', 'slide', 'double'].includes(style)) throw new Error(`DoorView: style は swing・slide・double のどれかです（${style}）`);
+    if (!['swing', 'slide', 'double', 'shutter'].includes(style)) throw new Error(`DoorView: style は swing・slide・double・shutter のどれかです（${style}）`);
     Object.assign(this, { style, sound, amount: null, wasOpen: null, leaves: [] });
     const { width, height } = door;
     this.userData.passage = { width }; // 前後がふさがれていないかの検査（standing-check.js）
@@ -83,8 +83,17 @@ export class DoorView extends ObjectView {
       leaf.add(body);
       this.add(leaf);
       this.leaves.push({ leaf, side, w });
-      this.#panel(box, body, material, steel, w, high, glazed, style, side);
+      if (style === 'shutter') this.#slats(box, body, material, steel, w, high);
+      else this.#panel(box, body, material, steel, w, high, glazed, style, side);
     }
+  }
+
+  // 横長の羽根と、下端の手掛け
+  #slats(box, body, material, steel, w, h) {
+    const count = Math.max(4, Math.round(h / 0.12)), each = h / count;
+    for (let i = 0; i < count; i++) box(body, material, w, each - 0.012, DEPTH * 0.6, 0, -h / 2 + each * (i + 0.5), 0);
+    box(body, material, w, h, DEPTH * 0.3, 0, 0, 0);
+    for (const face of [-1, 1]) box(body, steel, 0.3, 0.03, 0.03, 0, -h / 2 + each * 1.5, face * DEPTH * 0.6);
   }
 
   // 框（縁の部材）と、奥まった鏡板か窓、取っ手
@@ -131,6 +140,11 @@ export class DoorView extends ObjectView {
     }
     for (const { leaf, side, w } of this.leaves) {
       if (this.style === 'swing') leaf.rotation.y = -side * this.amount * 1.65;
+      else if (this.style === 'shutter') {
+        // 開口部の上端へ巻き取る。壁の外へは出ない
+        leaf.scale.y = 1 - this.amount * 0.93;
+        leaf.position.y = (this.object.height - FRAME) * (1 - leaf.scale.y);
+      }
       else {
         leaf.userData.closed ??= leaf.position.x;
         leaf.position.x = leaf.userData.closed + side * this.amount * (w - 0.05);

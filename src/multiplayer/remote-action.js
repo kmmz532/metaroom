@@ -39,6 +39,7 @@ export function cleanEmoteParams(p,positionLimit=COMPACT_POSITION_LIMIT) {
     target: vector(p.target, 3, 12),
     position: vector(p.position, 3, Math.min(POSITION_LIMIT,positionLimit)),
     facing: vector(p.facing, 2, Math.PI),
+    hand: p.hand === 'left' || p.hand === 'right' ? p.hand : undefined,
     // 自作のエモートの動き（emote-customize プラグイン）。内容は再生する側が確かめる
     motion: typeof p.motion === 'string' && /^[\w.-]{1,1200}$/.test(p.motion) ? p.motion : undefined
   };

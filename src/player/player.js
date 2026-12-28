@@ -298,8 +298,8 @@ export function createPlayer(
     firstPerson,
     prone: () => movement.state.proneBlend
   });
-  const { emotes, resolveEmote, isSharedEmote, playEmote, startSwing, isFirstPersonSwing } = createPlayerEmotes({
-    host, actions, avatar, headLook, heldAim, firstPerson, character: () => character
+  const { emotes, resolveEmote, isSharedEmote, playEmote, startSwing, reachFor, isFirstPersonSwing } = createPlayerEmotes({
+    host, actions, actor: group, avatar, headLook, heldAim, firstPerson, character: () => character
   });
   const { poseContext, remotePoseContext, applyPose } = createPlayerPose({
     hooks, actor: group, avatar, rig, hipY: () => hipY(), heldAim, trackedHands, shownHands, isFirstPersonSwing,
@@ -317,6 +317,10 @@ export function createPlayer(
     applyPose,
     local: { context: poseContext, lookTarget, look: headLook, vrm: () => avatar.vrm }
   });
+  // 物を操作したら、その場所へ手を伸ばす。フック player:reach（判定）で止められる
+  hookDisposers.push(hooks.on('object:use', ({ at, hand, object, action }) => {
+    if (!renderer.xr?.isPresenting && hooks.check('player:reach', { object, action })) reachFor(at, { hand });
+  }));
   const activity = createRenderActivity(app);
   // 伏せたときに体が床に埋まらないよう持ち上げた量（m）
   let floorLift = 0;

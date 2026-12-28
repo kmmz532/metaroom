@@ -313,7 +313,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
   // 見た目を持たない物（ゲームの進行など）は、描画を必要としない
   const needsFrame = () => {
     for (const { object, motion, view, dirty } of placed.values())
-      if (view && roomMatches(object) && visibleInTree(view) && (dirty || object.following || motion.moving || view.animating())) return true;
+      if (view && roomMatches(object) && visibleInTree(view.parent) && (dirty || object.following || motion.moving || view.animating())) return true;
     return false;
   };
   hooks.on('frame', (dt) => {
@@ -326,7 +326,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     for (const entry of placed.values()) {
       const { object, motion, view } = entry;
       if (entry.mount) entry.mount.visible = roomMatches(object);
-      if (!view || !roomMatches(object) || !visibleInTree(view)) continue;
+      if (!view || !roomMatches(object) || !visibleInTree(view.parent)) continue;
       const following = rootFollowing(object);
       if (!entry.dirty && !following && !motion.moving && !view.animating()) continue;
       let position = motion.sample(Math.min(1, waiting / TICK), dt);
@@ -366,7 +366,24 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
 
   // 見た目の部品を直接押す操作
   const entryOf = (view) => placed.get(view.object.id);
-  const pressButton = ({ object }, { part, action, value, sound }) => {
+  // 自分が操作した場所を知らせる。アバターが手を伸ばす。手の中の物を扱うときは知らせない
+  const SHOULDER = 1.15; // 立った人の手が自然に届く高さ（m）
+  const touched = (object, action, at = null) => {
+    const body = getPlayer()?.group?.position;
+    if (!body || rootFollowing(object)?.player === selfId) return;
+    const view = placed.get(object.id)?.view;
+    if (!at) {
+      // 見た目のうち、手を出した所に最も近い点
+      at = new THREE.Vector3(body.x, body.y + SHOULDER, body.z);
+      const box = view && new THREE.Box3().setFromObject(view);
+      if (box && !box.isEmpty()) box.clampPoint(at, at);
+      else at.copy(object.position);
+      if (Math.hypot(at.x - body.x, at.z - body.z) < 0.05) return;
+    }
+    hooks.emit('object:use', { object, action, at, hand: holdsItem() ? 'left' : 'right' });
+  };
+  const pressButton = ({ object }, { part, action, value, sound }, at) => {
+    touched(object, action, at ?? part.getWorldPosition(new THREE.Vector3()));
     if (sound) hooks.emit('object:press', { object, part, action, sound, at: part.getWorldPosition(new THREE.Vector3()) });
     return perform(object, action, typeof value === 'function' ? value() : value);
   };
@@ -396,7 +413,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       return {
         group: 'button', key: `${view.object.id} ${button.action} ${label}`, worldObject: view.object, target: point,
         verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? button.action), name: label ? t(label) : '',
-        reach: spec.reach ?? DEFAULT_REACH, approach: false, run: () => pressButton(view, button)
+        reach: spec.reach ?? DEFAULT_REACH, approach: false, run: () => pressButton(view, button, point.clone())
       };
     }
   });
@@ -410,13 +427,19 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       if (prompts === false || (typeof prompts === 'function' && !prompts())) continue;
       const { x, y, z } = object.position;
       // 値を渡さない部品のボタンがあれば、それを押したのと同じ扱いにする
-      const button = [...view?.buttons?.values() ?? []].find((each) => each.action === name && each.value === null);
+      const buttons = [...view?.buttons?.values() ?? []].filter((each) => each.action === name);
+      const button = buttons.find((each) => each.value === null);
+      const parts = buttons.map(({ part }) => part); // 押す部品がすべて隠れている操作は、案内しない
       list.push({
         group: id, key: name, worldObject: object, target: { x, y, z }, name: label ? t(label) : '',
         verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? name),
         reach: spec.reach ?? DEFAULT_REACH,
-        available: () => roomMatches(object) && (!view || visibleInTree(view)),
-        run: () => button ? pressButton(view, button) : perform(id, name)
+        available: () => roomMatches(object) && (!view || visibleInTree(view)) && (!parts.length || parts.some(visibleInTree)),
+        run() {
+          if (button) return pressButton(view, button);
+          touched(object, name);
+          return perform(id, name);
+        }
       });
     }
     return list;

@@ -22,7 +22,7 @@ export function bodyDistance(body, point) {
 }
 
 // views(): 狙える見た目 [view] を返す / reachOf(view, button): 使えるなら届く距離、使えなければ null
-// clear(view, point): 途中に遮る物がないか / press(view, button) / tooFar() / invalidate()
+// clear(view, point): 途中に遮る物がないか / press(view, button, point) / tooFar() / invalidate()
 export function createViewButtons({ hooks, camera, views, reachOf, clear = () => true, press, tooFar = () => {}, invalidate = () => {} }) {
   const ray = new THREE.Raycaster();
   let hovered = null; // { view, button, point, marks }
@@ -75,7 +75,7 @@ export function createViewButtons({ hooks, camera, views, reachOf, clear = () =>
   const offPress = hooks.filter('input:primary-start', (handled, event, body) => {
     const found = handled ? null : aim(pointerAt(event), body);
     if (!found) return handled;
-    if (found.near) press(found.view, found.button);
+    if (found.near) press(found.view, found.button, found.point.clone());
     else tooFar();
     return true;
   });

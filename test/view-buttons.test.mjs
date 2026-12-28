@@ -126,3 +126,37 @@ test('ない操作と知らない項目は、置く時点で断る', () => {
   assert.throws(() => s.service.place('other', pad, { view }), /push/);
   assert.equal(s.service.get('other'), undefined);
 });
+
+test('押す部品が隠れている間は案内せず、見た目が自分を隠しても更新は続く', () => {
+  class Coin extends EntityObject {
+    static state = { taken: false };
+    static actions = { take: { label: '拾う' } };
+    take() { this.state.taken = !this.state.taken; }
+  }
+  class CoinView extends ObjectView {
+    constructor(coin) { super(coin); this.part = this.button(box(0), 'take'); this.add(this.part); }
+    update() { this.part.visible = !this.object.state.taken; }
+  }
+  const { hooks, registries, service } = setup();
+  const coin = new Coin(), view = new CoinView(coin);
+  service.place('coin', coin, { position: [0, 1.4, 0], view, label: '硬貨' });
+  const offered = () => registries.of('interactable').get('entities').action().find(({ group }) => group === 'coin').available();
+  const step = () => { hooks.emit('simulation:tick', 1 / 30); hooks.emit('frame', 1 / 60); };
+  step();
+  assert.equal(offered(), true);
+  service.perform('coin', 'take');
+  step();
+  assert.equal(view.part.visible, false);
+  assert.equal(offered(), false);
+  view.visible = false; // 見た目が自分全体を隠した場合も、状態が変われば update が呼ばれる
+  service.perform('coin', 'take');
+  step();
+  assert.equal(view.part.visible, true);
+});
+
+test('操作した部品の位置を知らせる', async () => {
+  const { hooks, press } = setup(), used = [];
+  hooks.on('object:use', ({ action, at, hand }) => used.push([action, at.x.toFixed(1), hand]));
+  await press(-0.3);
+  assert.deepEqual(used, [['press', '-0.3', 'right']]);
+});

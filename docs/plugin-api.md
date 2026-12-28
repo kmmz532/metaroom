@@ -441,6 +441,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `settings:sections` | 書き換え | 設定画面の節の配列。開くたびに呼ばれる。節を除けば消え、`label`・`order`・`items`・`build` を差し替えれば書き換わる（`order` の変更は並び直しに効く）。配列でない戻り値・`id` の無い節・重複した `id` は理由付きエラー |
 | `input:keydown` | 判定 | キーの `KeyboardEvent`。`false` を返すと createPlayer はそのキーを扱わない（選択画面のキー操作など） |
 | `input:command` | 書き換え | 実行してよいか（`true`）と操作の ID。メニューを開いている間は使える操作を絞る |
+| `player:reach` | 判定 | `{ object, action }`。`false` を返すと、物を操作しても手を伸ばさない |
 | `player:swing` | 判定 | なし。`false` を返すと、クリックしても腕を振らない |
 | `input:interact-click` | 判定 | 右クリックの `PointerEvent`。`false` を返すと操作 `interact` を実行しない |
 | `input:hover` | 書き換え | 狙いの状態（`false`）、狙いの位置（-1〜1の `{ x, y }`。狙えない間は `null`）、アバターの足元の位置。押せる物の上なら `'press'`、押せる物がある面の上なら `'aim'`、クリックがほかの操作に使われるなら `'busy'` を返す。`'press'` の間は照準が輪、マウスカーソルが指の形になる。`null` のときは強調の表示を消す。タッチとVRでは呼ばれない |
@@ -1257,7 +1258,7 @@ entities.place('door', door, { position: [0, 0, -3], view: new DoorView(door, { 
 | 物 | 指定 | 状態 |
 |---|---|---|
 | `Door` | `width`・`height`（開口部の大きさ）、`thickness`、`locked` | `open` |
-| `DoorView` | `style`（`'swing'`・`'slide'`・`'double'`）、`surface`・`color`（板）、`frame`・`frameColor`（枠）、`window`（ガラス窓）、`wall`（壁の厚み。既定0.2 m）、`sound` | — |
+| `DoorView` | `style`（`'swing'`・`'slide'`・`'double'`・`'shutter'`）、`surface`・`color`（板）、`frame`・`frameColor`（枠）、`window`（ガラス窓）、`wall`（壁の厚み。既定0.2 m）、`sound` | — |
 | `Keypad` | `code`（正しい順番）、`keys`（キーの並び。既定は0〜9と消す）、`locked` | `input`・`accepted`・`mistakes` |
 | `KeypadView` | `color`・`surface`（盤）、`keyColor`・`ink`（キー）、`hidden`（入力を隠す） | — |
 

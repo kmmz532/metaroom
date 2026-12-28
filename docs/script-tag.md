@@ -494,6 +494,7 @@ app.objects.addWall({ from: [-3, 1], to: [3, 1], openings: [{ width: 1 }] });   
 - 向きは、`north` が -Z（最初の正面）、`south` が +Z、`east` が +X、`west` が -X とする
 - 開口部の `at` は壁の中央からの距離（m。東か南が正。`addWall` では `from` から `to` の向きが正）、`bottom` は床からの高さとする。`height` の既定は2.1 m。`bottom` が0の開口部は通れる。`bottom` を指定した開口部のうち、幅0.6 m・高さ1.8 m以上のものは階段の上などの出入口として通れ、それより小さいものは窓として通れない
 - 壁は内側の広さの外に厚み（`thickness`、既定0.2 m）を持つ。`beside` を指定すると、`room` の `side` 側に、壁を1枚共有して並べる。`position` は指定しない。`at` は横のずれで、出入口の `at` と同じ値にすると出入口が中央になる。共有する壁の出入口は、先に作る広いほうの部屋の `openings` に指定する
+- 出入口に扉を置くときは、戻り値の `doorways` を使用する。出入口の位置・向き・幅・高さが向きごとの配列で入っており、扉と開口部の寸法が一致する。`const [entry] = hall.doorways.north; const door = new Door(entry); app.entities.place('door', door, { position: entry.position, yaw: entry.yaw, view: new DoorView(door) })`
 - `wall`・`floor`・`ceiling` は質感の名前か `{ surface, color }` とする。`floor` と `ceiling` は `false` で省く。屋外に続く場所は `ceiling: false` とし、`daylight` プラグインで空を出す
 - 戻り値は `{ floor, ceiling, walls: { north, south, east, west }, position, size, height, dispose() }` とする。`position` を基準にすると、部屋の中の物の位置を計算しやすい。`floor` などは個々のメッシュである。`addWall` は壁のメッシュを返す。どちらも `dispose()` で消せる
 
