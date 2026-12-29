@@ -316,7 +316,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   if (camera && modal && mapFront && mapBack && mapPortal) {
     const mapView = createSurfaceView({
       camera, modal, hooks, id: 'ai-test-room-map',
-      label: 'AIテストルームマップ', closeLabel: t('metaroom.dialog.close')
+      label: 'AIテストルームマップ', closeLabel: text('map.close')
     });
     const frontTarget = { x: x - 13, z: z - 28.15 };
     const backTarget = { x: x - 13, z: z - 30.45 };
