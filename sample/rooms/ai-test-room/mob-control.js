@@ -33,6 +33,7 @@ export function mobLaneBounds(lane) {
   return [centre - 1.35, centre + 1.35];
 }
 export const MOB_RED_CAP = 400;
+export const MOB_MAX_CANNONS = 5;
 const BLUE_SPEED = 3.4;
 const RED_SPEED = 1.7;
 const GATE_ROWS = [4.5, 8.5, 12.5, 16.5];
@@ -74,15 +75,16 @@ export function mobStageConfig(stage) {
   const s = Math.max(1, Math.floor(Number.isFinite(stage) ? stage : 1));
   const mul = value => ({ op: 'mul', value });
   const div = value => ({ op: 'div', value });
+  const cannon = () => ({ op: 'cannon', value: 1 });
   // Three gate columns (one per lane), each a different bet:
   //  - rich: the big final multiplier, but its lane draws most enemies
-  //  - steady: a division early, then solid growth
-  //  - trap: looks generous up front (x4) and quietly halves later
+  //  - steady: solid growth plus a cannon panel (one more parallel cannon)
+  //  - trap: a cannon up front as bait, then quietly halves later
   // Columns rotate lanes every stage so the answer is read, not memorised.
   const columns = [
     { gates: [mul(3), mul(Math.min(6, 2 + s)), div(2), mul(Math.min(100, 8 * 2 ** (s - 1)))], weight: 0.45 },
-    { gates: [mul(2), div(2), mul(Math.min(8, 3 + s)), mul(3 + Math.floor((s - 1) / 2))], weight: 0.3 },
-    { gates: [mul(4), mul(2), div(2), mul(2)], weight: 0.25 },
+    { gates: [mul(2), cannon(), mul(Math.min(8, 3 + s)), mul(3 + Math.floor((s - 1) / 2))], weight: 0.3 },
+    { gates: [cannon(), mul(2), div(2), mul(2)], weight: 0.25 },
   ];
   const shift = (s - 1) % 3;
   const lanes = [0, 1, 2].map(i => columns[(i + shift) % 3]);
@@ -90,10 +92,10 @@ export function mobStageConfig(stage) {
   const laneWeights = lanes.map(lane => lane.weight);
   return {
     stage: s,
-    bossHp: Math.round(800 * 1.12 ** (s - 1) / 10) * 10,
+    bossHp: Math.round(950 * 1.12 ** (s - 1) / 10) * 10,
     baseHp: 25,
     blueRate: Math.min(10, 4 + (s - 1) * 0.5),
-    enemyRate: Math.min(16, 6 + (s - 1) * 0.6),
+    enemyRate: Math.min(17, 6.6 + (s - 1) * 0.65),
     gates, laneWeights,
   };
 }
@@ -115,7 +117,7 @@ export function createMobState(stage = 1) {
   return {
     stage: config.stage, phase: 'ready', time: 0,
     bossHp: config.bossHp, baseHp: config.baseHp,
-    blue: [], red: [], events: [],
+    blue: [], red: [], events: [], cannons: 1, usedPanels: 0, spawnCount: 0,
     emitAcc: 0, enemyAcc: 0, rng: (config.stage * 2654435761) >>> 0,
   };
 }
@@ -163,10 +165,13 @@ export function simulateMobStep(state, dt, cannonU = 0) {
   state.time += step;
   const aim = Math.min(4.2, Math.max(-4.2, Number.isFinite(cannonU) ? cannonU : 0));
 
-  state.emitAcc += config.blueRate * step;
+  state.emitAcc += config.blueRate * (state.cannons ?? 1) * step;
   while (state.emitAcc >= 1) {
     state.emitAcc -= 1;
-    spawn(state, state.blue, aim + (nextRand(state) - 0.5) * 0.5, 0.2, MOB_BLUE_CAP);
+    // Parallel cannons fire side by side around the aim, one stream each.
+    const index = (state.spawnCount = (state.spawnCount ?? 0) + 1) % (state.cannons ?? 1);
+    const offset = (index - ((state.cannons ?? 1) - 1) / 2) * 0.55;
+    spawn(state, state.blue, aim + offset + (nextRand(state) - 0.5) * 0.3, 0.2, MOB_BLUE_CAP);
   }
   state.enemyAcc += config.enemyRate * step;
   while (state.enemyAcc >= 1) {
@@ -192,8 +197,19 @@ export function simulateMobStep(state, dt, cannonU = 0) {
         // probability 1/value, matching applyGate on the whole crowd.
         if (row === GATE_ROWS.length - 1 && gate.op === 'mul' && gate.value >= 8)
           state.events.push({ type: 'bigGate', u: unit.u, v: unit.v, value: gate.value, row, lane: gateLane });
+        if (gate.op === 'cannon') {
+          // One-shot panel: the first unit through adds a cannon, then the
+          // panel is spent (greyed) for the rest of the stage.
+          const bit = 1 << (row * 3 + gateLane);
+          if (!(state.usedPanels & bit)) {
+            state.usedPanels |= bit;
+            state.cannons = Math.min(MOB_MAX_CANNONS, (state.cannons ?? 1) + 1);
+            state.events.push({ type: 'cannonUp', u: unit.u, v: unit.v, cannons: state.cannons, row, lane: gateLane });
+          }
+        }
         const copies = gate.op === 'div'
           ? (nextRand(state) < 1 / gate.value ? 1 : 0)
+          : gate.op === 'cannon' ? 1
           : applyGate(1, gate);
         if (copies === 0) alive = false;
         else {
@@ -441,6 +457,14 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   cannon.scale.setScalar(0.62); // ad-sized cannon, not a monument
   cannon.position.set(laneX(0), 0.05, z + CANNON_Z + 0.4);
   group.add(cannon);
+  // Extra cannons earned from cannon panels, fanned out beside the first.
+  const extraCannons = [];
+  for (let i = 1; i < MOB_MAX_CANNONS; i++) {
+    const clone = cannon.clone();
+    clone.visible = false;
+    group.add(clone);
+    extraCannons.push(clone);
+  }
   colliders.push({
     minX: x + CX - 4.6, maxX: x + CX + 4.6,
     minZ: z + CANNON_Z - 0.1, maxZ: z + CANNON_Z + 0.9, topY: 0.55,
@@ -561,6 +585,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   group.add(gateGroup);
   const gateLabel = gate => gate.op === 'mul' ? '×' + gate.value
     : gate.op === 'div' ? '÷' + gate.value
+    : gate.op === 'cannon' ? text('mob.cannonGate')
     : gate.op === 'add' ? '+' + gate.value : '−' + gate.value;
   let gatePanels = [];
   let gateMovers = [];
@@ -579,7 +604,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       config.gates[row].forEach((gate, lane) => {
         const good = gate.op === 'mul' && gate.value >= 4;
         const bad = gate.op === 'div';
-        const color = bad ? 0xe84a4a : good ? 0x9b4de8 : 0x37b24d;
+        const color = bad ? 0xe84a4a : gate.op === 'cannon' ? 0x2470c8 : good ? 0x9b4de8 : 0x37b24d;
         const u = MOB_LANES[lane];
         const panel = new THREE.Mesh(
           new THREE.PlaneGeometry(3.2, 1.9),
@@ -606,7 +631,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
         ctx.restore();
         ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 8;
         ctx.strokeRect(6, 6, 372, 178);
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 112px sans-serif';
+        ctx.fillStyle = '#ffffff'; ctx.font = gate.op === 'cannon' ? 'bold 64px sans-serif' : 'bold 112px sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 12;
         ctx.fillText(gateLabel(gate), 192, 100);
@@ -647,7 +672,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     bctx.font = 'bold 40px sans-serif';
     bctx.fillText(text('mob.status', { stage: state.stage, boss: state.bossHp, base: state.baseHp }), 320, 132);
     bctx.font = '32px sans-serif'; bctx.fillStyle = '#bfe3f2';
-    bctx.fillText(text('mob.counts', { blue: viewBlue.length, red: viewRed.length }), 320, 190);
+    bctx.fillText(text('mob.counts', { blue: viewBlue.length, red: viewRed.length, cannons: state.cannons ?? 1 }), 320, 190);
     bctx.font = 'bold 36px sans-serif';
     bctx.fillStyle = state.phase === 'playing' ? '#a5d6a7' : '#ffd54f';
     const hint = state.phase === 'playing' ? text('mob.hintAim')
@@ -797,6 +822,10 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       if (Number.isFinite(event.row) && Number.isFinite(event.lane))
         gateFlash = { row: event.row, lane: event.lane, at: clock };
       if (clock - lastGateSound > 0.4) { lastGateSound = clock; tone(660 + Math.min(660, event.value * 6), 0.05, 0.18, 'triangle'); }
+    } else if (event.type === 'cannonUp') {
+      burst(event.u, event.v, 0x54a8e8, 26, 1.3);
+      tone(440, 0.07, 0.2, 'triangle');
+      setTimeout(() => tone(880, 0.07, 0.25, 'triangle'), 90);
     } else if (event.type === 'baseHit') {
       burst(event.u, 0.3, 0xe84a4a, 8, 0.8);
       tone(140, 0.05, 0.15, 'square');
@@ -835,7 +864,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     if (!connected() || !isHost()) return;
     hooks.emit('multiplayer:send', 'mob:state', {
       stage: state.stage, phase: state.phase, bossHp: state.bossHp, baseHp: state.baseHp,
-      cannonU, time: state.time, ev: pendingEvents.splice(0),
+      cannonU, time: state.time, cannons: state.cannons, usedPanels: state.usedPanels, ev: pendingEvents.splice(0),
       blue: pack(state.blue), red: packRed(state.red),
     });
   };
@@ -882,7 +911,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       state = {
         ...state,
         stage: data.stage, phase: data.phase, bossHp: data.bossHp, baseHp: data.baseHp,
-        time: data.time ?? state.time,
+        time: data.time ?? state.time, cannons: data.cannons ?? state.cannons, usedPanels: data.usedPanels ?? 0,
       };
       guestTimeBase = state.time; guestClockBase = clock;
       for (const event of data.ev ?? []) handleEvent(event);
@@ -956,8 +985,15 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     // The cannon snaps to the chosen lane centre and recoils as it fires.
     const laneTargetX = laneX(MOB_LANES[mobLaneForAim(cannonU)]);
     cannon.position.x += (laneTargetX - cannon.position.x) * Math.min(1, step * 10);
-    cannon.position.z = z + CANNON_Z + 0.4 +
-      (state.phase === 'playing' ? Math.max(0, Math.sin(clock * 11)) * 0.07 : 0);
+    const cannonCount = Math.min(MOB_MAX_CANNONS, Math.max(1, state.cannons ?? 1));
+    const allCannons = [cannon, ...extraCannons];
+    allCannons.forEach((mesh, i) => {
+      mesh.visible = i < cannonCount;
+      if (!mesh.visible) return;
+      mesh.position.x = cannon.position.x + (i - (cannonCount - 1) / 2) * 0.85;
+      mesh.position.z = z + CANNON_Z + 0.4 +
+        (state.phase === 'playing' ? Math.max(0, Math.sin(clock * 11 + i * 1.3)) * 0.07 : 0);
+    });
     muzzle.material.emissiveIntensity = state.phase === 'playing' ? 0.9 + Math.sin(clock * 14) * 0.35 : 0.35;
     for (const { shoulder, side } of bossArms) {
       const raised = state.phase === 'cleared' ? 2.8 : 0.25 + Math.sin(clock * 2.2 + side) * 0.18;
@@ -980,7 +1016,11 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
         mover.beam.position.x = px;
       }
     });
-    gatePanels.flat().forEach(panel => { if (panel) panel.material.opacity = 0.38; });
+    gatePanels.forEach((rowPanels, row) => rowPanels.forEach((panel, lane) => {
+      if (!panel) return;
+      const spent = (state.usedPanels ?? 0) & (1 << (row * 3 + lane));
+      panel.material.opacity = spent ? 0.08 : 0.38;
+    }));
     if (gateFlash && clock - gateFlash.at < 0.45) {
       const panel = gatePanels[gateFlash.row]?.[gateFlash.lane];
       if (panel) panel.material.opacity = 0.38 + 0.5 * (1 - (clock - gateFlash.at) / 0.45);

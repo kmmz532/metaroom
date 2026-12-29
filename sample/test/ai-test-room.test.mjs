@@ -17,7 +17,7 @@ import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
-import { MOB_BLUE_CAP, MOB_LANES, applyGate, createMobState, mobGateLaneAt, mobGateOffsetAt, mobLaneForAim, mobStageConfig, mobStartStageNumber, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
+import { MOB_BLUE_CAP, MOB_LANES, MOB_MAX_CANNONS, applyGate, createMobState, mobGateLaneAt, mobGateOffsetAt, mobLaneForAim, mobStageConfig, mobStartStageNumber, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
@@ -218,6 +218,27 @@ test('mob arena simulation is deterministic and the best gates clear stage 1', (
   const state = startMobStage(createMobState(1));
   for (let i = 0; i < 30 * 6; i++) simulateMobStep(state, 1 / 30, MOB_LANES[0]);
   assert.ok(state.blue.some(u => u.v > 12.5), 'crowd survives past the division gate');
+});
+
+test('mob arena cannon panels add parallel cannons once', () => {
+  const config = mobStageConfig(1);
+  const cannonPanels = config.gates.flat().filter(g => g.op === 'cannon');
+  assert.ok(cannonPanels.length >= 1, 'stage has a cannon panel');
+  // Crossing a cannon panel adds a cannon; the spent panel does not repeat.
+  const state = startMobStage(createMobState(1));
+  assert.equal(state.cannons, 1);
+  let guard = 0;
+  while (state.cannons < 2 && guard++ < 30 * 20) simulateMobStep(state, 1 / 30, MOB_LANES[1]);
+  assert.ok(state.cannons >= 2, 'cannon panel fired');
+  assert.ok(state.cannons <= MOB_MAX_CANNONS);
+  // More cannons really emit more crowd per second.
+  const count = cannons => {
+    const st = startMobStage(createMobState(1));
+    st.cannons = cannons; st.red = [];
+    for (let i = 0; i < 30; i++) { simulateMobStep(st, 1 / 30, MOB_LANES[1]); st.red = []; }
+    return st.blue.length;
+  };
+  assert.ok(count(3) > count(1) * 1.8, 'three cannons out-fire one');
 });
 
 test('mob arena is only the ad game: crowd, gates, red crowd, boss', () => {
