@@ -89,6 +89,7 @@ export const API_STABILITY = Object.freeze({
   Keypad: 'experimental',
   KeypadView: 'experimental',
   Holdable: 'experimental',
+  Carrier: 'experimental',
   Rolling: 'experimental',
   createHologram: 'experimental',
   THREE: 'experimental',

@@ -85,6 +85,25 @@ export function besideRoom({ room, side, at = 0 }, { size, height, thickness }) 
   };
 }
 
+// 壁の内側の表面の { position, yaw }。yaw は部屋の内側を向く（物の正面は +Z）。
+// at は部屋の中央から見た横のずれ（開口部の at と同じ向き）、y は床からの高さ、out は壁の表面から離す距離
+export function onWall({ position: [x, floor, z], size: [width, depth], height, openings }, side, { at = 0, y = 1.4, out = 0, ...unknown } = {}) {
+  const names = Object.keys(unknown);
+  if (names.length) fail(`onWall: 知らない項目 ${names.join('・')}（使えるのは at・y・out）`);
+  if (!SIDES[side]) fail(`onWall: 知らない向き ${side}（使えるのは ${Object.keys(SIDES).join('・')}）`);
+  if (![at, y, out].every(Number.isFinite)) fail('onWall: at・y・out は数で指定してください');
+  const { x: dx, z: dz } = SIDES[side];
+  const length = dz ? width : depth;
+  if (Math.abs(at) > length / 2 || y < 0 || y > height) fail(`onWall: ${side} の壁（幅 ${length} m、高さ ${height} m）からはみ出しています`);
+  const hole = openings[side]?.find(({ at: centre = 0, width: wide = 1, height: high = 2.1, bottom = 0 }) =>
+    Math.abs(at - centre) < wide / 2 && y >= bottom && y < bottom + high);
+  if (hole) fail(`onWall: ${side} の壁の at ${at}・y ${y} は、出入口か窓の中です`);
+  return {
+    position: [x + dx * (width / 2 - out) + (dz ? at : 0), floor + y, z + dz * (depth / 2 - out) + (dz ? 0 : at)],
+    yaw: Math.atan2(-dx, -dz) + 0
+  };
+}
+
 // 部屋の床・天井・壁の置き方。size は内側の [幅, 奥行き]。壁は内側の外へ厚みを持たせ、角は南北の壁が受け持つ
 export function roomLayout({ size: [width, depth], thickness, open = [] }) {
   const over = (side) => (open.includes(side) ? 0 : thickness);

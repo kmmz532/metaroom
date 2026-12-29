@@ -95,8 +95,10 @@ export class InteractionReach {
     // Implicit point anchors may be inside their furniture. Explicit bounds
     // describe a reachable surface and require an unobstructed segment.
     const collider = this.#query.findOccluder(this.#origin, target, {
-      // 操作する物が分かっていれば、その物自身の当たり判定では遮らない（閉じた扉など）
-      ignore: action.worldObject ? collider => WorldObject.of(collider) === action.worldObject : null,
+      // 操作する物が分かっていれば、その物自身の当たり判定では遮らない（閉じた扉、取っ手の付いた台など）
+      ignore: action.worldObject
+        ? collider => WorldObject.of(collider) === action.worldObject || action.worldObject.colliders?.includes(collider)
+        : null,
       allowTargetInterior: action.interactionBounds == null
         ? collider => WorldObject.of(collider) === instance
         : false

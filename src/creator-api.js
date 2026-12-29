@@ -66,7 +66,7 @@ import { findFloating } from './world/floating-check.js';
 import { findOverlaps } from './world/overlap-check.js';
 import { findBlockedDoors, findCoveredOpenings, findMisfitDoors, findSunken } from './world/standing-check.js';
 import { drawPaper } from './world/paper.js';
-import { besideRoom, openingsOf, roomLayout, SIDES, solidParts, wallGeometry } from './world/walls.js';
+import { besideRoom, onWall, openingsOf, roomLayout, SIDES, solidParts, wallGeometry } from './world/walls.js';
 import { attachToFloor, attachToWall, measureSeat } from './world/shape-probe.js';
 import { StaticObject, WorldObject } from './world/world-object.js';
 
@@ -84,9 +84,17 @@ function readableFromBehind(material) {
 
 const SEAT_WIDTH = 0.55; // 並んで座るときの1人分の幅（m）
 
+// 向き。rotationY と yaw は同じ意味。entities.place と同じ yaw でも書ける
+function yawOf(api, { rotationY, yaw }) {
+  if (rotationY !== undefined && yaw !== undefined && rotationY !== yaw)
+    throw new Error(`${api}: rotationY と yaw は同じ意味なので、どちらか一方で指定してください`);
+  const value = yaw ?? rotationY;
+  if (value !== undefined && !Number.isFinite(value)) throw new Error(`${api}: ${yaw === undefined ? 'rotationY' : 'yaw'} は数で指定してください`);
+  return value;
+}
 const SHAPE_KEYS = new Set([
   'size', 'width', 'height', 'depth', 'radius', 'radiusTop', 'radiusBottom',
-  'position', 'rotationY', 'color', 'opacity', 'name', 'parent',
+  'position', 'rotationY', 'yaw', 'color', 'opacity', 'name', 'parent',
   'castShadow', 'receiveShadow', 'surface', ...FEATURE_KEYS
 ]);
 
@@ -118,12 +126,12 @@ function buildShape(api, geometry, options, defaultPosition, defaultCollider = t
   try {
     checkKeys(api, options, SHAPE_KEYS);
     const {
-      rotationY = 0, color, opacity = 1, name, parent, surface,
+      color, opacity = 1, name, parent, surface,
       castShadow = true, receiveShadow = true
     } = options;
     if (parent !== undefined && !parent?.add)
       throw new Error(`${api}: parent は THREE の Group / Scene で指定してください`);
-    if (!Number.isFinite(rotationY)) throw new Error(`${api}: rotationY は数で指定してください`);
+    const rotationY = yawOf(api, options) ?? 0;
     if (!(opacity >= 0 && opacity <= 1)) throw new Error(`${api}: opacity は 0〜1 で指定してください`);
     const position = positionOf(api, options.position, defaultPosition);
     const features = parseFeatures(options, { collider: defaultCollider });
@@ -189,7 +197,7 @@ function buildFloor(options = {}) {
   return built;
 }
 
-const TEXT_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'color', 'background', 'fontSize', 'name', 'parent', 'doubleSide', 'wall', 'flat', 'paper', 'title', ...FEATURE_KEYS]);
+const TEXT_KEYS = new Set(['position', 'rotationY', 'yaw', 'width', 'height', 'color', 'background', 'fontSize', 'name', 'parent', 'doubleSide', 'wall', 'flat', 'paper', 'title', ...FEATURE_KEYS]);
 function buildText(text, options = {}) {
   checkKeys('addText', options, TEXT_KEYS);
   // 紙の既定の大きさは A4
@@ -200,8 +208,7 @@ function buildText(text, options = {}) {
   if (options.parent !== undefined && !options.parent?.add)
     throw new Error('addText: parent は THREE の Group / Scene で指定してください');
   const position = positionOf('addText', options.position, [0, 1.8, -3]);
-  const rotationY = options.rotationY ?? 0;
-  if (!Number.isFinite(rotationY)) throw new Error('addText: rotationY は数で指定してください');
+  const yaw = yawOf('addText', options), rotationY = yaw ?? 0;
   const features = parseFeatures(options);
   if (typeof document === 'undefined')
     throw new Error('addText: ブラウザ環境で使ってください（文字を描く canvas がありません）');
@@ -227,7 +234,7 @@ function buildText(text, options = {}) {
   const built = {
     object: mesh, parent: options.parent, features,
     // rotationY を書いた場合は向きを変えず、奥行きだけを合わせる
-    wall: options.wall ? { keepYaw: options.rotationY !== undefined } : null,
+    wall: options.wall ? { keepYaw: yaw !== undefined } : null,
     invalidate: () => {},
     disposeResources: () => { geometry.dispose(); material.dispose(); texture.dispose(); }
   };
@@ -287,14 +294,14 @@ function buildLight(options = {}) {
 
 // モデル（.glb・.gltf）。source は素材の名前（assets）かURL。
 // すぐに空の Group ができ、部屋に入れて読み込みが終わると中身が入る。position は底面の中央
-const MODEL_KEYS = new Set(['position', 'rotationY', 'width', 'height', 'depth', 'castShadow', 'receiveShadow', 'name', 'parent', ...FEATURE_KEYS]);
+const MODEL_KEYS = new Set(['position', 'rotationY', 'yaw', 'width', 'height', 'depth', 'castShadow', 'receiveShadow', 'name', 'parent', ...FEATURE_KEYS]);
 function buildModel(source, options = {}) {
   checkKeys('addModel', options, MODEL_KEYS);
-  const { rotationY = 0, castShadow = true, receiveShadow = true, name, parent } = options;
+  const { castShadow = true, receiveShadow = true, name, parent } = options;
   const sizes = ['width', 'height', 'depth'].filter((key) => options[key] !== undefined);
   if (sizes.length > 1) throw new Error(`addModel: 大きさは ${sizes.join('・')} のうち1つだけを指定してください（比率は保たれます）`);
   for (const key of sizes) positive('addModel', key, options[key]);
-  if (!Number.isFinite(rotationY)) throw new Error('addModel: rotationY は数で指定してください');
+  const rotationY = yawOf('addModel', options) ?? 0;
   if (parent !== undefined && !parent?.add) throw new Error('addModel: parent は THREE の Group / Scene で指定してください');
   const group = new THREE.Group();
   if (name !== undefined) group.name = String(name);
@@ -741,7 +748,7 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
     // 質感の名前か、{ surface, color }
     const look = (value) => (typeof value === 'string' ? { surface: value } : value);
     const { slab, walls } = roomLayout({ size, thickness, open });
-    const parts = { walls: {}, doorways: {}, position: [x, y, z], size: [...size], height, thickness };
+    const parts = { walls: {}, doorways: {}, position: [x, y, z], size: [...size], height, thickness, openings };
     const plate = (top, spec) => addBox({ size: [slab.width, 0.2, slab.depth], position: [x + slab.x, top - 0.1, z + slab.z], parent, ...spec });
     if (floor) parts.floor = plate(y, look(floor));
     if (ceiling) parts.ceiling = plate(y + height + 0.2, { collider: false, ...look(ceiling) });
@@ -758,6 +765,12 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
         y, height, thickness, parent, openings: openings[side]?.map((opening) => ({ ...opening, at: (opening.at ?? 0) + at.shift })), ...look(wall)
       });
     }
+    parts.onWall = (side, options) => {
+      if (!parts.walls[side] && next?.open !== side && SIDES[side]) throw new Error(`onWall: ${side} の壁は open で省かれています`);
+      // 共有する壁の開口部は、隣の部屋が持つ。at はこの部屋の中央からのずれに直す
+      const shared = next && { [next.open]: beside.room.openings[beside.side]?.map((each) => ({ ...each, at: (each.at ?? 0) - (beside.at ?? 0) })) };
+      return onWall({ ...parts, openings: { ...openings, ...shared } }, side, options);
+    };
     parts.dispose = () => { for (const part of [parts.floor, parts.ceiling, ...Object.values(parts.walls)]) part?.dispose(); };
     return parts;
   }

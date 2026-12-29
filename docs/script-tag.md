@@ -270,7 +270,7 @@ npm版で `metaroom/plugins/…` から読み込む部品のうち、次のも�
 | 名前 | 内容 |
 |---|---|
 | `Metaroom.portalPlugin` | [部屋間の出入口](plugin-api.md#部屋間の移動portal) |
-| `Metaroom.Holdable` / `Metaroom.Rolling` | [持てる物・転がる物の部品](plugin-api.md#部品を付ける) |
+| `Metaroom.Holdable` / `Metaroom.Rolling` / `Metaroom.Carrier` | [持てる物・転がる物の部品](plugin-api.md#部品を付ける) |
 | `Metaroom.EntityObject` / `Metaroom.ObjectView` | [共有する物](plugin-api.md#共有する物) |
 
 出入口は `createPlayer` の後に登録する。`plugins` に書いた場合は、自動でその順番になる。
@@ -495,6 +495,7 @@ app.objects.addWall({ from: [-3, 1], to: [3, 1], openings: [{ width: 1 }] });   
 - 向きは、`north` が -Z（最初の正面）、`south` が +Z、`east` が +X、`west` が -X とする
 - 開口部の `at` は壁の中央からの距離（m。東か南が正。`addWall` では `from` から `to` の向きが正）、`bottom` は床からの高さとする。`height` の既定は2.1 m。`bottom` が0の開口部は通れる。`bottom` を指定した開口部のうち、幅0.6 m・高さ1.8 m以上のものは階段の上などの出入口として通れ、それより小さいものは窓として通れない
 - 壁は内側の広さの外に厚み（`thickness`、既定0.2 m）を持つ。`beside` を指定すると、`room` の `side` 側に、壁を1枚共有して並べる。`position` は指定しない。`at` は横のずれで、出入口の `at` と同じ値にすると出入口が中央になる。共有する壁の出入口は、先に作る広いほうの部屋の `openings` に指定する
+- 壁に物を付けるときは、戻り値の `onWall(向き, { at, y, out })` を使用する。部屋の内側の壁の表面の `position` と、内側を向く `yaw` を返す。`at` は開口部と同じ横のずれ、`y` は床からの高さ（既定1.4 m）、`out` は表面から離す距離とする。出入口や窓の中を指定するとエラーになる。例: `app.objects.addText('出口', { ...hall.onWall('north', { at: 2, y: 2 }), width: 0.6 })`
 - 出入口に扉を置くときは、戻り値の `doorways` を使用する。出入口の位置・向き・幅・高さが向きごとの配列で入っており、扉と開口部の寸法が一致する。`const [entry] = hall.doorways.north; const door = new Door(entry); app.entities.place('door', door, { position: entry.position, yaw: entry.yaw, view: new DoorView(door) })`
 - `wall`・`floor`・`ceiling` は質感の名前か `{ surface, color }` とする。`floor` と `ceiling` は `false` で省く。屋外に続く場所は `ceiling: false` とし、`daylight` プラグインで空を出す
 - 戻り値は `{ floor, ceiling, walls: { north, south, east, west }, position, size, height, dispose() }` とする。`position` を基準にすると、部屋の中の物の位置を計算しやすい。`floor` などは個々のメッシュである。`addWall` は壁のメッシュを返す。どちらも `dispose()` で消せる

@@ -205,18 +205,21 @@ function pluginGame() {
 - 手に持つ物は、握る所が見た目の原点に来るように作る。1人称の画像で、拳に隠れる場合と手から離れる場合だけ、`new Holdable({ offset: { up: 0.05 } })` のように位置を調整する。
 - 部品の文字は `new TextObject('文字', { position, width, height, background })` の `mesh` を見た目に加える。`setText()` で書き換える。小さい札は `fontSize` で字を大きくする（札の幅を1024とした大きさ）。
 - 見た目（`ObjectView`）の中では、DOMの `canvas` を使用できる。
-- 通り抜けられない物は、クラスに `static collider = { mode: 'hard', radius: 0.4, height: 1 }` を書く。
+- 台・棚・操作盤のように通り抜けられない部品は、見た目の中で `this.add(this.solid(部品))` と書く。物と一緒に動き、その物の操作への見通しを遮らない。取っ手やボタンの付いた台は、`addBox` で別に置かず、この方法で物の一部にする。
+- 全体が1つの柱や箱で足りる物は、クラスに `static collider = { mode: 'hard', radius: 0.4, height: 1 }` を書く。
 
 ## 5. 本体にある機能
 
 | 作りたい物 | 使用するもの |
 |---|---|
-| 床・壁・天井のある部屋 | `objects.addRoom({ size, height, openings, wall, floor, ceiling, beside })`。戻り値は `position`・`size`・`doorways` |
+| 床・壁・天井のある部屋 | `objects.addRoom({ size, height, openings, wall, floor, ceiling, beside })`。戻り値は `position`・`size`・`doorways`・`onWall` |
+| 壁に付ける物 | `...room.onWall('east', { at, y })`。壁の表面の `position` と、部屋の内側を向く `yaw` を返す。`entities.place` や `addBox`・`addText`・`addModel` の指定にそのまま加える。手で計算しない |
 | 仕切り | `objects.addWall({ from: [x, z], to: [x, z], openings })` |
 | 窓 | `openings` の項目に `bottom`（床からの高さ）を付ける |
 | 扉 | `Door`・`DoorView`。`style` は `'swing'`（開き戸）・`'slide'`（引き戸）・`'double'`（両開きの引き戸）・`'shutter'`。場所に合わせて選ぶ |
 | 番号盤 | `Keypad`・`KeypadView` |
 | 持ち運べる物 | `Holdable` |
+| 上に置いた物を一緒に運ぶ物（電車・台車・盆） | `components = { cargo: new Carrier({ size: [幅, 高さ, 奥行き] }) }`。参加者は運ばない |
 | 座れる物 | `seat: true`（`addBox`・`addModel`） |
 | 看板・紙 | `objects.addText`。`paper: true` で紙、`wall: true` で近くの壁に付く |
 | 手に取って読む物・調べる物 | `interact: { verb: '読む', name: '手紙', examine: true }` |

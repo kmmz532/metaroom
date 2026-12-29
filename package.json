@@ -46,6 +46,7 @@
     "./plugins/objects/door.js": "./src/plugins/objects/door.js",
     "./plugins/objects/keypad.js": "./src/plugins/objects/keypad.js",
     "./plugins/objects/holdable.js": "./src/plugins/objects/holdable.js",
+    "./plugins/objects/carrier.js": "./src/plugins/objects/carrier.js",
     "./plugins/objects/rolling.js": "./src/plugins/objects/rolling.js",
     "./plugins/portal/room-portals.js": "./src/plugins/portal/room-portals.js",
     "./prefs.js": "./src/prefs.js",

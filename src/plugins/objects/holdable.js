@@ -1,4 +1,5 @@
 import { Component } from '../../world/entity/entity-object.js';
+import { Carrier } from './carrier.js';
 import { Rolling } from './rolling.js';
 
 // 手に持つ・置く・投げる
@@ -32,6 +33,7 @@ export class Holdable extends Component {
     if (this.state.heldBy !== player.id) return this.refuse('object.notHeld');
     this.release();
     this.settle(player);
+    Carrier.load(this.object);
   }
   throw(player) {
     if (this.state.heldBy !== player.id) return this.refuse('object.notHeld');
@@ -43,6 +45,7 @@ export class Holdable extends Component {
     if (this.state.heldBy !== player.id) return;
     this.release();
     this.settle(player);
+    Carrier.load(this.object);
   }
   settle(player) {
     const { object, surface } = this;

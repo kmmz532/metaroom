@@ -1202,6 +1202,8 @@ class KeypadView extends ObjectView {
 ```
 
 - 狙った部品は明るく表示し、クリック・タップ・VRの光線・操作 `interact`（キー）で押せる。押した結果は、ほかの操作と同じく全員で共有される。
+- 台や棚など、体を止める部品は `solid(部品, { top })` で指定する。部品の形に合わせた当たり判定が付き、物と一緒に動く。`visible` を `false` にした部品は通り抜けられる。その物の操作への見通しは遮らず、ほかの物の操作は遮る。
+- 値と `accepts` が合わない `button` は、置く時点でエラーになる。値を返す関数は、押した時に検査する。
 - 値を渡さない操作は `button(部品, 操作名)` とする。値には、押した時に値を返す関数も指定できる。
 - 押すと `audio/click` が鳴る。`{ sound: 'audio/switch' }` で変え、`false` で鳴らさない。
 - 部品には、メッシュを入れた `Group` も指定できる。小さい部品には、`material.visible = false` の大きめのメッシュを重ね、押せる範囲を広げる。
@@ -1330,6 +1332,7 @@ class WateringCan extends EntityObject {
 |---|---|
 | `metaroom/plugins/objects/holdable.js` の `Holdable({ throwSpeed, throwLift, offset, surface, arm })` | 持つ・置く・投げる。操作名は `pickUp`・`putDown`・`throw`。持っている参加者は `state.heldBy`。持てる物は1つで、別の物を持つと前の物はその場に置く。持っている物の操作は、近くに操作できる物がないときに案内する。持つ間は腕を前へ出して握る姿勢になる。物の中心が手のひらに合うため、大きい物は `offset: { right?, up?, forward? }`（m）でずらす。`arm: false` で姿勢を変えない。置いた物は足元の高さになる。棚などに置く場合は `surface: (position) => 高さ` を指定する。`null` で手を離した高さのままとする |
 | `metaroom/plugins/objects/rolling.js` の `Rolling({ radius, bounce, friction, colliders, bounds })` | 落下し、弾んで転がる |
+| `metaroom/plugins/objects/carrier.js` の `Carrier({ size, at })` | 範囲の中で手から離した `Holdable` の物を、一緒に運ぶ。`size` は範囲の `[幅, 高さ, 奥行き]`、`at` は範囲の床の中央（物の位置と向きが基準）。運んでいる物は `items`。規則の中で `unload()` を呼ぶと、その場に残して外す。参加者は運ばない |
 
 ### 規則のテスト
 

@@ -25,16 +25,27 @@ export function copyLatestBundle(outDir) {
 }
 
 // 1つでも取得できなければ失敗させる（公開済みの版が配信から消えるのを防ぐ）
-export async function addReleasedBundles(outDir, { request = fetch, token = process.env.GH_TOKEN } = {}) {
+export async function addReleasedBundles(outDir, { request = fetch, token = process.env.GH_TOKEN, retryDelay = 2000 } = {}) {
+  // 通信の切断と、相手側の一時的な失敗（429・5xx）は、間を空けて3回までやり直す
   const get = async (url, headers) => {
-    const response = await request(url, { headers });
-    if (!response.ok) throw new Error(`copy-versioned-bundle: ${url} を取得できません（HTTP ${response.status}）`);
-    return response;
+    for (let left = 3; ; left--) {
+      let failure;
+      try {
+        const response = await request(url, { headers });
+        if (response.ok) return Buffer.from(await response.arrayBuffer());
+        failure = new Error(`copy-versioned-bundle: ${url} を取得できません（HTTP ${response.status}）`);
+        if (response.status !== 429 && response.status < 500) left = 0;
+      } catch (error) {
+        failure = new Error(`copy-versioned-bundle: ${url} の取得中に通信が切れました`, { cause: error });
+      }
+      if (left <= 0) throw failure;
+      await new Promise((done) => setTimeout(done, retryDelay * (4 - left)));
+    }
   };
   const releases = [];
   for (let page = 1; ; page++) {
-    const list = await (await get(`https://api.github.com/repos/${REPOSITORY}/releases?per_page=100&page=${page}`,
-      token ? { authorization: `Bearer ${token}` } : {})).json();
+    const list = JSON.parse(await get(`https://api.github.com/repos/${REPOSITORY}/releases?per_page=100&page=${page}`,
+      token ? { authorization: `Bearer ${token}` } : {}));
     releases.push(...list);
     if (list.length < 100) break;
   }
@@ -45,7 +56,7 @@ export async function addReleasedBundles(outDir, { request = fetch, token = proc
     const files = await Promise.all(BUNDLE_FILES.map(async (file) => {
       const asset = assets.find(({ name }) => name === file);
       if (!asset) throw new Error(`copy-versioned-bundle: ${tag} に ${file} がありません`);
-      const data = Buffer.from(await (await get(asset.browser_download_url)).arrayBuffer());
+      const data = await get(asset.browser_download_url);
       if (asset.digest && asset.digest !== `sha256:${createHash('sha256').update(data).digest('hex')}`)
         throw new Error(`copy-versioned-bundle: ${tag} の ${file} の内容が一致しません`);
       return [file, data];

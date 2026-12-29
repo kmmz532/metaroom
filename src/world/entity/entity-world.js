@@ -399,6 +399,9 @@ export class EntityWorld {
         if (actions.has(name)) throw new Error(`${id}: 操作 ${name} が重複しています`);
         if (typeof part[name] !== 'function')
           throw new Error(`${id}: 操作 ${name} のメソッドが ${part.constructor.name} にありません`);
+        // 値を受け取るメソッドを、値なしで実行できるままにしない
+        if (part[name].length > 1 && !spec.accepts)
+          throw new Error(`${id}: 操作 ${name} は値を受け取りますが、accepts がありません。static actions に accepts: (値) => 受け取ってよいか を書いてください`);
         actions.set(name, { part, spec });
       }
       checkNames(id, part);

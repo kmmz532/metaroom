@@ -21,6 +21,7 @@ export { default as portalPlugin } from './plugins/portal/index.js';
 export { Door, DoorView } from './plugins/objects/door.js';
 export { Keypad, KeypadView } from './plugins/objects/keypad.js';
 export { Holdable } from './plugins/objects/holdable.js';
+export { Carrier } from './plugins/objects/carrier.js';
 export { Rolling } from './plugins/objects/rolling.js';
 
 // 全部入り版と同じ形で見えるよう、既定プラグインは空の一覧を出す

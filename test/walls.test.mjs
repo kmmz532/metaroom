@@ -97,3 +97,23 @@ test('beside の書き間違いは理由を示す', () => {
   assert.throws(next({}, { side: 'south' }), /省かれています/);
   assert.throws(next({}, { room: {} }), /addRoom の戻り値/);
 });
+
+test('onWall は、部屋の内側の壁の表面と、内側を向く角度を返す', () => {
+  const { objects } = setup();
+  const hall = objects.addRoom({ position: [10, 1, 20], size: [6, 4], openings: { north: [{ at: 1, width: 1 }] } });
+  const next = objects.addRoom({ size: [3, 4], beside: { room: hall, side: 'north', at: 0.5 } });
+  const facing = (yaw) => [Math.sin(yaw), Math.cos(yaw)].map((v) => Math.round(v) + 0);
+  for (const [side, position, front] of [['north', [9, 2.5, 18], [0, 1]], ['south', [9, 2.5, 22], [0, -1]], ['east', [13, 2.5, 19], [-1, 0]], ['west', [7, 2.5, 19], [1, 0]]]) {
+    const at = hall.onWall(side, { at: -1, y: 1.5 });
+    assert.deepEqual([at.position, facing(at.yaw)], [position, front], side);
+  }
+  assert.equal(hall.onWall('east', { out: 0.1 }).position[0], 12.9);
+  assert.throws(() => hall.onWall('north', { at: 1.2 }), /出入口か窓の中/);
+  assert.throws(() => next.onWall('south', { at: 0.5 }), /出入口か窓の中/, '共有する壁の開口部も調べる');
+  assert.throws(() => hall.onWall('north', { at: 4 }), /はみ出しています/);
+  assert.throws(() => hall.onWall('up'), /知らない向き/);
+  // 返り値は、物を置く関数にそのまま渡せる
+  const plate = objects.addBox({ size: [0.4, 0.3, 0.02], ...hall.onWall('east', { out: 0.01 }) });
+  assert.equal(plate.rotation.y, -Math.PI / 2);
+  assert.throws(() => objects.addBox({ yaw: 1, rotationY: 2 }), /どちらか一方/);
+});

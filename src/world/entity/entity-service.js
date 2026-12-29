@@ -8,6 +8,7 @@ import { EntityClient, EntityHost } from './entity-session.js';
 import { Motion } from './motion.js';
 import { spatialSound } from '../../avatar/footsteps.js';
 import { createViewButtons } from './view-buttons.js';
+import { colliderFromObject } from '../collider.js';
 
 const LOCAL = 'local';
 const MAX_STEPS = 33;
@@ -149,14 +150,47 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     });
   }
 
+  // 見た目の solid() で指定した部品の当たり判定。物の colliders に入れ、自分の操作の見通しから除く（interaction-reach.js）
+  function solidColliders(object, view) {
+    const solids = [...view?.solids ?? []].map(([part, { top }]) => {
+      if (!insideRoomGroup(part, view)) throw new Error(`${view.name}: solid の部品が見た目の中にありません。add で加えてください`);
+      return { part, collider: object.addCollider(colliderFromObject(part, { top, follow: true })) };
+    });
+    if (!solids.length) return () => {};
+    const off = hooks.filter('player:colliders', (list, context = {}) => {
+      const room = Object.hasOwn(context, 'room') ? context.room : currentRoom();
+      if (!roomMatches(object, room)) return list;
+      return [...list, ...solids.filter(({ part }) => shownIn(part, view)).map(({ collider }) => collider)];
+    });
+    return () => {
+      off();
+      for (const { collider } of solids) object.colliders.splice(object.colliders.indexOf(collider), 1);
+    };
+  }
+  // 部品から見た目までの間で、隠されていないか
+  const shownIn = (part, view) => {
+    for (let at = part; at; at = at.parent) {
+      if (at.visible === false) return false;
+      if (at === view) return true;
+    }
+    return false;
+  };
+
   // 物の表示を始める。取り除く関数を返す
   function show(id, object, { view = null, parent, label = '', prompts = true, onChange = null, type } = {}) {
     const entry = { object, view, mount: null, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
       reads: new Set(), // 前回の update で状態を読んだ物の id
-      offCollider: null, held: null, // 自分の手にある間の表示位置
+      offCollider: null, offSolids: null, held: null, // 自分の手にある間の表示位置
       seen: onChange && type === undefined ? stateText(object) : null };
-    for (const { action } of view?.buttons?.values() ?? [])
-      if (!world.actionOf(id, action)) throw new Error(`entities.place('${id}'): button の操作 ${action} が static actions にありません`);
+    for (const { action, value, label: name } of view?.buttons?.values() ?? []) {
+      const entry = world.actionOf(id, action), button = `entities.place('${id}'): button${name && `（${name}）`}`;
+      if (!entry) throw new Error(`${button} の操作 ${action} が static actions にありません`);
+      const { accepts } = entry.spec;
+      // 押しても必ず断られる組み合わせは、置くときに知らせる。関数で決まる値は、押すまで分からない
+      if (typeof value === 'function') continue;
+      if (!accepts && value !== null) throw new Error(`${button} は値 ${JSON.stringify(value)} を渡しますが、操作 ${action} に accepts がありません`);
+      if (accepts && !accepts(value)) throw new Error(`${button} の値 ${JSON.stringify(value)} を、操作 ${action} の accepts が受け付けません`);
+    }
     const targetParent = parentFor(object, parent);
     const roomGroup = object.room === null ? null : roomRegistry()?.get(object.room)?.group;
     let viewParent = targetParent;
@@ -187,9 +221,11 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
         if (entry.mount) entry.mount.visible = roomMatches(object);
       }
       entry.offCollider = entityCollider(object);
+      entry.offSolids = solidColliders(object, view);
       placed.set(id, entry);
     } catch (error) {
       entry.offCollider?.();
+      entry.offSolids?.();
       entry.mount?.removeFromParent?.();
       view?.removeFromParent?.();
       throw error;
@@ -206,6 +242,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       try { cleanup(); } catch (error) { failures.push(error); }
     };
     attempt(() => entry.offCollider?.());
+    attempt(() => entry.offSolids?.());
     attempt(() => entry.mount?.removeFromParent());
     attempt(() => entry.view && buttons.forget(entry.view));
     attempt(() => entry.view?.removeFromParent());

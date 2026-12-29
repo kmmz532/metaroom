@@ -151,7 +151,18 @@ test('latest/ にはビルドの写しを、版番号のフォルダーには公
   // 公開済みの版を配信から欠けさせない
   await assert.rejects(addReleasedBundles(dir, { request: serve(releases, () => '別の内容') }), /内容が一致しません/);
   await assert.rejects(addReleasedBundles(dir, { request: serve([release('v9.0.0', { assets: [] })]) }), /がありません/);
-  await assert.rejects(addReleasedBundles(dir, { request: async () => new Response('', { status: 503 }) }), /HTTP 503/);
+  await assert.rejects(addReleasedBundles(dir, { request: async () => new Response('', { status: 503 }), retryDelay: 0 }), /HTTP 503/);
+  // 一時的な失敗はやり直し、見つからない場合はやり直さない
+  let asked = 0;
+  const flaky = serve(releases);
+  const request = async (url) => {
+    if (++asked === 1) throw new TypeError('fetch failed');
+    return asked === 2 ? new Response('', { status: 502 }) : flaky(url);
+  };
+  assert.deepEqual(await addReleasedBundles(dir, { request, retryDelay: 0 }), ['9.1.0', '9.0.0']);
+  asked = 0;
+  await assert.rejects(addReleasedBundles(dir, { request: async () => { asked++; return new Response('', { status: 404 }); }, retryDelay: 0 }), /HTTP 404/);
+  assert.equal(asked, 1);
 });
 
 test('core bundle is the light build without default plugins', async () => {

@@ -5,11 +5,13 @@ import * as THREE from 'three';
 //   animating(): 状態が変わらなくても毎フレーム update が必要な間、true を返す
 //   playSound(sound, { range }): この物の位置で音を鳴らす。update で状態の変化を見つけたときに呼ぶ
 //   button(part, action, value, { label, sound }): 部品（this の中のメッシュかグループ）を直接押せるようにする
+//   solid(part, { top }): 部品を通り抜けられないようにする。台や棚など。この物の操作は遮らない
 export class ObjectView extends THREE.Group {
   constructor(object) {
     super();
     this.object = object;
     this.buttons = new Map(); // 部品 → { part, action, value, label, sound }
+    this.solids = new Map(); // 部品 → { top }
   }
   /**
    * 部品を直接押せるようにする。クリック・タップ・VRの光線で押すと、物の操作を実行する。
@@ -26,6 +28,20 @@ export class ObjectView extends THREE.Group {
     if (!part?.isObject3D) throw new TypeError('ObjectView.button: 部品は Mesh か Group にしてください');
     if (typeof action !== 'string' || !action) throw new TypeError('ObjectView.button: 操作の名前を指定してください');
     this.buttons.set(part, { part, action, value, label, sound });
+    return part;
+  }
+  /**
+   * 部品を通り抜けられないようにする。物と一緒に動き、隠した部品は通り抜けられる。この物の操作への見通しは遮らない。
+   * @template {THREE.Object3D} T
+   * @param {T} part この見た目の中のメッシュかグループ
+   * @param {{ top?: boolean }} [options] top: 上に乗れるか。既定は true
+   * @returns {T} part
+   */
+  solid(part, { top = true, ...unknown } = {}) {
+    const names = Object.keys(unknown);
+    if (names.length) throw new Error(`ObjectView.solid: 知らない項目 ${names.join('・')} があります`);
+    if (!part?.isObject3D) throw new TypeError('ObjectView.solid: 部品は Mesh か Group にしてください');
+    this.solids.set(part, { top });
     return part;
   }
   // node を含む部品
