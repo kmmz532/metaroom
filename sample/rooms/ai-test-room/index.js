@@ -375,7 +375,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
           verb: 'マップを開く', reach: 2.4, dialog: true,
           run: () => openMap(mapBack, backTarget)
         }
-      ] : []
+      ] : null
     });
   }
   installMobControl(context);
