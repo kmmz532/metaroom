@@ -49,7 +49,7 @@ export const AI_TEST_MAP_PLACES = [
   }
 ];
 
-function projection(width, height) {
+export function createAiTestMapProjection(width, height) {
   const { minX, maxX, minZ, maxZ } = AI_TEST_MAP_BOUNDS;
   const margin = 18, top = 54, bottom = 18;
   const scale = Math.min(
@@ -70,7 +70,7 @@ function projection(width, height) {
 // Draws the AI test room and its west-wing grounds without stretching either axis.
 // The returned rectangles are used as the clickable destinations on the board.
 export function drawAiTestMap(ctx, width, height, here = null, { labels = true } = {}) {
-  const { scale, px, py } = projection(width, height);
+  const { scale, px, py } = createAiTestMapProjection(width, height);
   const rectangle = (minX, minZ, maxX, maxZ, fill, stroke = '#9eb6bb', lineWidth = 2) => {
     const left = px(minX), right = px(maxX), upper = py(maxZ), lower = py(minZ);
     ctx.fillStyle = fill;
