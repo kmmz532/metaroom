@@ -340,6 +340,7 @@
   "sample.aiTest.flock.hintGather": "広がった今、集めて収穫しよう",
   "sample.aiTest.flock.gain": "星屑 +{points}！",
   "sample.aiTest.flock.cleared": "満天クリア！新しい空が始まる",
+  "sample.aiTest.map.close": "閉じる",
   "sample.aiTest.mob.title": "モブアリーナ",
   "sample.aiTest.mob.start": "出撃する",
   "sample.aiTest.mob.retry": "再挑戦する",
