@@ -450,10 +450,18 @@ export function buildLayout({ x, z, box, material }) {
     const pz = loggia.z - 5.55;
     box(px, 2.70, pz, 0.32, 0.08, 0.32, copper);
     box(px, 2.75, pz, 0.24, 0.025, 0.24, gutterWater);
+    // Raised copper rim retains the water while leaving the ripple surface open.
+    for (const edge of [-1, 1]) {
+      box(px + edge * 0.14, 2.76, pz, 0.04, 0.06, 0.32, copper);
+      box(px, 2.76, pz + edge * 0.14, 0.24, 0.06, 0.04, copper);
+    }
     // A short return pipe follows the wall rather than crossing the room.
     box(loggia.x + side * 4.075, 2.69, pz, 0.95, 0.07, 0.07, copper);
     box(loggia.x + side * 3.6, 3.02, pz, 0.07, 0.66, 0.07, copper);
-    box(loggia.x + side * 3.6, 3.35, pz + 0.15, 0.07, 0.07, 0.30, copper);
+    // Feed the rear end of the planting trough from the return riser.
+    box(loggia.x + side * 3.6, 3.35, pz + 0.28, 0.07, 0.07, 0.56, copper);
+    box(loggia.x + side * 3.6, 3.49, pz + 0.56, 0.07, 0.28, 0.07, copper);
+    box(loggia.x + side * 3.6, 3.63, pz + 0.66, 0.07, 0.07, 0.20, copper);
   }
   // Room L: angled copper rain catchers feed the chains from the trellis.
   // Keep the catchers above the rear wall, leaving the sky aperture open.
