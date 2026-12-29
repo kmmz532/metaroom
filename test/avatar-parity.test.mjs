@@ -407,8 +407,8 @@ test('sitting on the floor puts the hips and the feet on it', () => {
   assert.ok(worldY(rig.leftLowerLeg.bone) > worldY(rig.leftUpperLeg.bone), 'the knees are up');
 });
 
-for (const [name, action] of [['a chair', { sitHeight: 0.5 }], ['the floor', { floor: true }]])
-  test(`sitting on ${name} rests both hands on the thighs, and standing up releases them`, () => {
+for (const [name, action, rest] of [['a chair', { sitHeight: 0.5 }, 'on the thighs'], ['the floor', { floor: true }, 'around the shins']])
+  test(`sitting on ${name} rests both hands ${rest}, and standing up releases them`, () => {
     const f = figure();
     const controller = new AvatarController(f);
     const hands = [f.rig.leftHand, f.rig.rightHand];
@@ -422,6 +422,11 @@ for (const [name, action] of [['a chair', { sitHeight: 0.5 }], ['the floor', { f
     step([1, 0, 0, 0, 0, 0, 0, 0], action);
     for (const side of ['left', 'right']) {
       const [hip, knee, hand] = [f.rig[`${side}UpperLeg`].bone, f.rig[`${side}LowerLeg`].bone, f.rig[`${side}Hand`]].map(at);
+      if (action.floor) {
+        assert.ok(hand.z > knee.z - 0.1 && hand.y < knee.y, `${side} hand is in front of the shin`);
+        assert.ok(Math.abs(hand.x - f.actor.position.x) < 0.12, `${side} hand is near the middle, at ${hand.x.toFixed(3)} m`);
+        continue;
+      }
       const thigh = new THREE.Line3(hip, knee);
       const near = thigh.closestPointToPoint(hand, true, new THREE.Vector3());
       const gap = hand.distanceTo(near) / hip.distanceTo(knee);

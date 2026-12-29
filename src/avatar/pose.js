@@ -633,7 +633,12 @@ function hugKnees(rig, actor, hipY, weight) {
   const legs = HAND_SIDES.map((side) => {
     const knee = rig[`${side}LowerLeg`]?.bone;
     const foot = knee && childJoint(knee);
-    return foot ? knee.getWorldPosition(new THREE.Vector3()).lerp(foot.getWorldPosition(lap.target), HUG.along) : null;
+    if (!knee) return null;
+    const point = knee.getWorldPosition(new THREE.Vector3());
+    // 足の骨がないモデルは、すねが前下がりに伸びているとみなす
+    if (foot) foot.getWorldPosition(lap.target);
+    else lap.target.copy(point).addScaledVector(forward, hipY * 0.15).setY(point.y - hipY * 0.4);
+    return point.lerp(lap.target, HUG.along);
   });
   if (legs.some((point) => !point)) return;
   center.addVectors(...legs).multiplyScalar(0.5).addScaledVector(forward, hipY * HUG.front);
