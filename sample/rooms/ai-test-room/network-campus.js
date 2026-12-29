@@ -252,14 +252,14 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
 
   // A two-sided directory faces the open court; building positions are now intentionally spaced.
   const directoryCanvas = document.createElement('canvas');
-  directoryCanvas.width = 768;
-  directoryCanvas.height = 384;
+  directoryCanvas.width = 648;
+  directoryCanvas.height = 768;
   const directoryCtx = directoryCanvas.getContext('2d', { willReadFrequently: true });
   drawAiTestMap(directoryCtx, directoryCanvas.width, directoryCanvas.height, { x: -13, z: -29.18 });
   const directoryTexture = staticCanvasTexture(directoryCanvas);
   directoryTexture.colorSpace = THREE.SRGBColorSpace;
   const directory = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.8, 1.9),
+    new THREE.PlaneGeometry(2.7, 3.2),
     new THREE.MeshBasicMaterial({ map: directoryTexture, side: THREE.DoubleSide })
   );
   // Keep the directory outside the promenade and garden approach, between the two routes.
