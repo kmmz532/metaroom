@@ -527,5 +527,18 @@ export function buildLayout({ x, z, box, material }) {
       vane.rotation.y = end * Math.PI / 5;
     }
   }
+  // Room J: a timber-and-brass acoustic canopy, inspired by instrument ribs.
+  // Small suspended resonator blocks follow the vault crown, above head height.
+  const resonatorWood = material(0x9c7048);
+  for (let i = -3; i <= 3; i++) {
+    const dx = i * 0.72;
+    const roofY = 3.4 + vaultRise * Math.sqrt(1 - (dx / vaultRadius) ** 2);
+    const length = 0.24 + (3 - Math.abs(i)) * 0.10;
+    const bottom = roofY - 0.22 - length;
+    box(vault.x + dx, roofY - 0.11, vault.z, 0.025, 0.22, 0.025, brass);
+    box(vault.x + dx, bottom + length / 2, vault.z,
+      0.24, length, 0.30, resonatorWood);
+    box(vault.x + dx, bottom + 0.04, vault.z, 0.25, 0.08, 0.31, brass);
+  }
   return { partitions, cameraCutaways };
 }
