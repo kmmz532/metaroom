@@ -312,7 +312,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   const mapFront = group.getObjectByName('ai-test-room-map-front');
   const mapBack = group.getObjectByName('ai-test-room-map-back');
   const mapPortal = host.plugins.get('portal');
-  const modal = app.ui?.modal;
+  const modal = app.modal;
   if (camera && modal && mapFront && mapBack && mapPortal) {
     const mapView = createSurfaceView({
       camera, modal, hooks, id: 'ai-test-room-map',
