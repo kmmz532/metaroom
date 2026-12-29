@@ -93,7 +93,7 @@ export function drawAiTestMap(ctx, width, height, here = null, { labels = true }
   const targets = [];
   for (const place of AI_TEST_MAP_PLACES) {
     const x = px(place.x), y = py(place.z);
-    const buttonWidth = Math.max(34, ctx.measureText(place.label).width + 16);
+    const buttonWidth = Math.max(34, [...place.label].length * 22 + 16);
     const target = {
       id: place.id, label: place.label,
       x: x - buttonWidth / 2, y: y - 15,
