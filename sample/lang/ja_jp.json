@@ -358,6 +358,7 @@
   "sample.aiTest.mob.speedGate": "足UP",
   "sample.aiTest.mob.sizeGate": "巨大化",
   "sample.aiTest.mob.upgrades": "連射+{rate}%　足+{speed}%　大きさ+{size}%",
+  "sample.aiTest.mob.bonusGate": "ボーナス+{value}",
   "sample.aiTest.mob.howto": "左右に動く倍率ゲートを見てレーンを選び、群衆を増やしてボスを倒そう",
   "sample.aiTest.mob.cleared": "ステージクリア！次のステージへ…",
   "sample.aiTest.mob.lost": "拠点が突破された…再挑戦しよう",

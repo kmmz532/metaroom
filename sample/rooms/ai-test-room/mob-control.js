@@ -77,6 +77,10 @@ export function mobStageConfig(stage) {
   const div = value => ({ op: 'div', value });
   const cannon = () => ({ op: 'cannon', value: 1 });
   const upgrade = kind => ({ op: kind, value: 1 });
+  // Every third stage the steady column ends in a golden bonus panel that
+  // dumps a ready-made crowd in instead of a multiplier.
+  const steadyFinal = s % 3 === 0 ? { op: 'bonus', value: 40 + 20 * s }
+    : mul(3 + Math.floor((s - 1) / 2));
   // Three gate columns (one per lane), each a different bet:
   //  - rich: the big final multiplier, but its lane draws most enemies
   //  - steady: solid growth plus a cannon panel (one more parallel cannon)
@@ -84,7 +88,7 @@ export function mobStageConfig(stage) {
   // Columns rotate lanes every stage so the answer is read, not memorised.
   const columns = [
     { gates: [mul(3), mul(Math.min(6, 2 + s)), div(2), mul(Math.min(100, 8 * 2 ** (s - 1)))], weight: 0.45 },
-    { gates: [upgrade('rate'), cannon(), mul(Math.min(8, 3 + s)), mul(3 + Math.floor((s - 1) / 2))], weight: 0.3 },
+    { gates: [upgrade('rate'), cannon(), mul(Math.min(8, 3 + s)), steadyFinal], weight: 0.3 },
     { gates: [cannon(), upgrade('speed'), div(2), upgrade('size')], weight: 0.25 },
   ];
   const shift = (s - 1) % 3;
@@ -208,7 +212,7 @@ export function simulateMobStep(state, dt, cannonU = 0) {
         // probability 1/value, matching applyGate on the whole crowd.
         if (row === GATE_ROWS.length - 1 && gate.op === 'mul' && gate.value >= 8)
           state.events.push({ type: 'bigGate', u: unit.u, v: unit.v, value: gate.value, row, lane: gateLane });
-        if (gate.op === 'cannon' || gate.op === 'rate' || gate.op === 'speed' || gate.op === 'size') {
+        if (gate.op === 'cannon' || gate.op === 'rate' || gate.op === 'speed' || gate.op === 'size' || gate.op === 'bonus') {
           // One-shot panel: the first unit through takes the upgrade, then
           // the panel is spent (greyed) for the rest of the stage. No coins
           // or meta progression: the panel itself is the whole upgrade.
@@ -217,6 +221,14 @@ export function simulateMobStep(state, dt, cannonU = 0) {
             state.usedPanels |= bit;
             if (gate.op === 'cannon')
               state.cannons = Math.min(MOB_MAX_CANNONS, (state.cannons ?? 1) + 1);
+            else if (gate.op === 'bonus') {
+              for (let i = 0; i < gate.value && blueNext.length < MOB_BLUE_CAP; i++)
+                blueNext.push({
+                  u: Math.min(laneHi, Math.max(laneLo, unit.u + (nextRand(state) - 0.5) * 2.4)),
+                  v: unit.v - nextRand(state) * 1.2, w: (nextRand(state) - 0.5) * 0.35,
+                  g: unit.g, t: 0, hp: 1, l: unit.l,
+                });
+            }
             else if (gate.op === 'rate') state.rateMul = Math.min(2.2, (state.rateMul ?? 1) * 1.35);
             else if (gate.op === 'speed') state.speedMul = Math.min(1.6, (state.speedMul ?? 1) * 1.18);
             else state.sizeMul = Math.min(1.8, (state.sizeMul ?? 1) * 1.25);
@@ -620,6 +632,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     : gate.op === 'rate' ? text('mob.rateGate')
     : gate.op === 'speed' ? text('mob.speedGate')
     : gate.op === 'size' ? text('mob.sizeGate')
+    : gate.op === 'bonus' ? text('mob.bonusGate', { value: gate.value })
     : gate.op === 'add' ? '+' + gate.value : '−' + gate.value;
   let gatePanels = [];
   let gateMovers = [];
@@ -638,7 +651,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       config.gates[row].forEach((gate, lane) => {
         const good = gate.op === 'mul' && gate.value >= 4;
         const bad = gate.op === 'div';
-        const color = bad ? 0xe84a4a : gate.op === 'cannon' ? 0x2470c8 : gate.op === 'rate' ? 0xf08a24 : gate.op === 'speed' ? 0x12b5a5 : gate.op === 'size' ? 0xe84a9b : good ? 0x9b4de8 : 0x37b24d;
+        const color = bad ? 0xe84a4a : gate.op === 'cannon' ? 0x2470c8 : gate.op === 'rate' ? 0xf08a24 : gate.op === 'speed' ? 0x12b5a5 : gate.op === 'size' ? 0xe84a9b : gate.op === 'bonus' ? 0xffb300 : good ? 0x9b4de8 : 0x37b24d;
         const u = MOB_LANES[lane];
         const panel = new THREE.Mesh(
           new THREE.PlaneGeometry(3.2, 1.9),

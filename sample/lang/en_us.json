@@ -358,6 +358,7 @@
   "sample.aiTest.mob.speedGate": "SPEED+",
   "sample.aiTest.mob.sizeGate": "GIANT",
   "sample.aiTest.mob.upgrades": "Rapid +{rate}%  Speed +{speed}%  Size +{size}%",
+  "sample.aiTest.mob.bonusGate": "BONUS+{value}",
   "sample.aiTest.mob.howto": "Watch the sliding multiplier gates, pick a lane, grow the crowd and beat the boss",
   "sample.aiTest.mob.cleared": "Stage cleared! Next stage...",
   "sample.aiTest.mob.lost": "The base was overrun... try again",

@@ -165,8 +165,8 @@ test('mob arena gates multiply the crowd and stages escalate', () => {
   const first = mobStageConfig(1), later = mobStageConfig(5);
   assert.ok(later.bossHp > first.bossHp);
   assert.ok(later.enemyRate > first.enemyRate);
-  assert.ok(Math.max(...later.gates[3].map(g => g.value)) > Math.max(...first.gates[3].map(g => g.value)));
-  assert.equal(Math.max(...mobStageConfig(99).gates[3].map(g => g.value)), 100);
+  assert.ok(Math.max(...later.gates[3].filter(g => g.op === 'mul').map(g => g.value)) > Math.max(...first.gates[3].filter(g => g.op === 'mul').map(g => g.value)));
+  assert.equal(Math.max(...mobStageConfig(99).gates[3].filter(g => g.op === 'mul').map(g => g.value)), 100);
   // Three lanes, three gate choices per row, columns rotate between stages.
   for (const stage of [1, 2, 3, 4]) {
     const config = mobStageConfig(stage);
@@ -278,6 +278,20 @@ test('mob arena barricade blocks the rich lane until chewed through', () => {
   state.blue = [{ u: MOB_LANES[config.barrier.lane], v: config.barrier.v - 0.05, w: 0, g: 15, t: 0, hp: 1, l: config.barrier.lane }];
   simulateMobStep(state, 1 / 30, 4.2);
   assert.ok(state.blue.some(u => u.v > config.barrier.v), 'broken wall lets the crowd through');
+});
+
+test('mob arena bonus panel dumps in a ready-made crowd', () => {
+  assert.ok(mobStageConfig(3).gates.flat().some(g => g.op === 'bonus'));
+  assert.ok(!mobStageConfig(1).gates.flat().some(g => g.op === 'bonus'));
+  const state = startMobStage(createMobState(3));
+  const bonus = mobStageConfig(3).gates.flat().find(g => g.op === 'bonus');
+  let guard = 0;
+  while (!state.events.some(e => e.kind === 'bonus') && state.phase === 'playing' && guard++ < 30 * 25) {
+    simulateMobStep(state, 1 / 30, MOB_LANES[guard % 120 < 60 ? 0 : 1]);
+    if (state.events.some(e => e.kind === 'bonus')) break;
+    state.events.length = 0;
+  }
+  assert.ok(bonus.value >= 60);
 });
 
 test('mob arena is only the ad game: crowd, gates, red crowd, boss', () => {
