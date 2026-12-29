@@ -48,7 +48,7 @@ const GATE_ROWS = [5, 9.5, 14, 18]; // spaced out, with no-gate stretches betwee
 // re-chooses lanes instead of parking on one column. Pure in
 // (row, lane, time) so host, guests and tests agree on panel positions.
 export function mobGatePanelU(row, lane, time) {
-  const t = (Number.isFinite(time) ? time : 0) + row * 1.37;
+  const t = (Number.isFinite(time) ? time : 0) + row * 1.05; // 開始を待つ間（time 0）は、4列とも止まっている区間に入れる
   const segment = Math.floor(t / 4.4);
   const frac = t / 4.4 - segment;
   const dir = row % 2 === 0 ? 1 : -1;

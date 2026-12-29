@@ -43,6 +43,16 @@ Metaroomで3Dの部屋やゲームを作るAIに渡す文書である。この1�
 
 - `lighting` は全体の明るさの倍率とする。暗い場面でも `0.12` 程度を残す。
 - `app` と `player` は `<script>` の直下に書く。確認の道具が使用する。
+- 参加者を人の姿で表示する場合は、標準アバターの一覧を読み込み、`createPlayer` へ渡す。読み込むだけでは反映されず、青い筒の形のままになる。`id` は `pixel`・`voxel`・`kernel`・`shell` で、先頭が初期のアバターになる。
+
+  ```html
+  <script src="https://kmmz.jp/metaroom/metaroom-default-avatars.min.js"></script>
+  ```
+
+  ```js
+  const models = MetaroomDefaultAvatars.DEFAULT_AVATAR_MODELS.filter(({ id }) => id === 'pixel' || id === 'voxel');
+  const player = Metaroom.createPlayer(app, { avatar: { defaultModels: models } });
+  ```
 - 普通の `<script>` では、全ファイルが名前を共有する。クラスと定数は関数の中に書くか、作品に固有の接頭辞を付ける。
 
 `game.js`。鍵を取って扉を開け、奥のレバーで明かりを点ける。この文書の基本の書き方をすべて含む。
