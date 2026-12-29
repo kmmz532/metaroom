@@ -25,6 +25,10 @@ export function checkBundleCss(outDir) {
   const latest = join(outDir, 'latest', 'metaroom.min.css');
   if (existsSync(latest) && readFileSync(latest, 'utf8') !== css)
     throw new Error('check-bundle-css: latest/metaroom.min.css がルートと食い違います');
+  // Three.js や本体が2つずつ入ると、クラスの判定が食い違い、物を置けない。Windows でドライブ名の大文字と小文字が混ざると起きる
+  const script = join(outDir, 'metaroom.min.js');
+  if (existsSync(script) && readFileSync(script, 'utf8').split('THREE.WebGLRenderer: Context Lost').length > 2)
+    throw new Error('check-bundle-css: metaroom.min.js に同じモジュールが2つ入っています。PowerShell から、ドライブ名をそろえてビルドしてください');
   return css.length;
 }
 

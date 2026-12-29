@@ -688,17 +688,18 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
         const bad = gate.op === 'div';
         const color = bad ? 0xe84a4a : gate.op === 'cannon' ? 0x2470c8 : gate.op === 'rate' ? 0xf08a24 : gate.op === 'speed' ? 0x12b5a5 : gate.op === 'size' ? 0xe84a9b : gate.op === 'bonus' ? 0xffb300 : good ? 0x9b4de8 : 0x37b24d;
         const u = MOB_LANES[lane];
+        const depth = laneZ(v) + (lane - 1) * 0.16; // 動くゲートどうしが、前後にずれてすれ違う
         const panel = new THREE.Mesh(
           new THREE.PlaneGeometry(3.2, 1.35),
           new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })
         );
-        panel.position.set(laneX(u), 0.72, laneZ(v));
+        panel.position.set(laneX(u), 0.72, depth);
         gateGroup.add(panel);
         gatePanels[row][lane] = panel;
         // Frame: top beam in the lane colour, posts at the lane edges.
         const beam = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.16, 0.14),
           material([0x2f7fe0, 0x9b4de8, 0xf08a24][lane]));
-        beam.position.set(laneX(u), 1.47, laneZ(v));
+        beam.position.set(laneX(u), 1.47, depth);
         gateGroup.add(beam);
         const canvas = document.createElement('canvas');
         canvas.width = 384; canvas.height = 190;
@@ -721,7 +722,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
           new THREE.PlaneGeometry(2.6, 0.95),
           new THREE.MeshBasicMaterial({ map: staticCanvasTexture(canvas), transparent: true, side: THREE.DoubleSide })
         );
-        label.position.set(laneX(u), 0.75, laneZ(v) + 0.03);
+        label.position.set(laneX(u), 0.75, depth + 0.03);
         gateGroup.add(label);
         gateMovers[row][lane] = { panel, label, beam, lane };
         if (gate.op === 'none') { panel.visible = false; label.visible = false; beam.visible = false; }
