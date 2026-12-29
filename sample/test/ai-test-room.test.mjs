@@ -294,6 +294,14 @@ test('mob arena bonus panel dumps in a ready-made crowd', () => {
   assert.ok(bonus.value >= 60);
 });
 
+test('mob arena boss variants cycle with different traits', () => {
+  assert.deepEqual([1, 2, 3, 4].map(s => mobStageConfig(s).bossVariant), [0, 1, 2, 0]);
+  // Purple floods enemies, green brute is tougher with a thicker wall.
+  assert.ok(mobStageConfig(2).enemyRate / mobStageConfig(1).enemyRate > 1.2);
+  assert.ok(mobStageConfig(3).bossHp > mobStageConfig(2).bossHp);
+  assert.ok(mobStageConfig(3).barrier.hp > mobStageConfig(2).barrier.hp);
+});
+
 test('mob arena is only the ad game: crowd, gates, red crowd, boss', () => {
   // No coins, upgrades or meta state on the game state at all.
   const state = startMobStage(createMobState(1));
@@ -317,7 +325,7 @@ test('mob arena is only the ad game: crowd, gates, red crowd, boss', () => {
   assert.equal(mobStartStageNumber({ stage: 2, phase: 'lost' }), 2);
   // Later stages are simply harder: more boss HP, more enemies.
   assert.ok(mobStageConfig(3).bossHp > mobStageConfig(2).bossHp);
-  assert.ok(mobStageConfig(3).enemyRate > mobStageConfig(2).enemyRate);
+  assert.ok(mobStageConfig(4).enemyRate > mobStageConfig(1).enemyRate, 'same variant, later stage floods more');
 });
 
 test('harmonograph quest clears when ratio and held phase match the target', () => {

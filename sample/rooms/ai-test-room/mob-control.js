@@ -95,16 +95,19 @@ export function mobStageConfig(stage) {
   const lanes = [0, 1, 2].map(i => columns[(i + shift) % 3]);
   const gates = GATE_ROWS.map((_, row) => lanes.map(lane => lane.gates[row]));
   const laneWeights = lanes.map(lane => lane.weight);
+  // Boss variants cycle: gold king (balanced), purple horned (floods red
+  // crowd, softer body), green brute (huge HP and barricade, slower flood).
+  const bossVariant = (s - 1) % 3;
   return {
-    stage: s,
-    bossHp: Math.round(1250 * 1.15 ** (s - 1) / 10) * 10,
+    stage: s, bossVariant,
+    bossHp: Math.round(1250 * 1.15 ** (s - 1) * [1, 0.85, 1.35][bossVariant] / 10) * 10,
     baseHp: 25,
     blueRate: Math.min(10, 4 + (s - 1) * 0.5),
-    enemyRate: Math.min(18, 7.2 + (s - 1) * 0.7),
+    enemyRate: Math.min(18, (7.2 + (s - 1) * 0.7) * [1, 1.25, 0.85][bossVariant]),
     gates, laneWeights,
     // A barricade with HP blocks the richest lane before the last gate row:
     // the crowd has to chew through it one body at a time, like the ads.
-    barrier: { lane: laneWeights.indexOf(Math.max(...laneWeights)), hp: 120 + 90 * (s - 1), v: 14.5 },
+    barrier: { lane: laneWeights.indexOf(Math.max(...laneWeights)), hp: Math.round((120 + 90 * (s - 1)) * (bossVariant === 2 ? 1.5 : 1)), v: 14.5 },
   };
 }
 
@@ -576,21 +579,40 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   mouth.position.set(0, 1.78, 1.16);
   mouth.rotation.z = Math.PI;
   boss.add(mouth);
+  const crownParts = [];
   const crownBand = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.8, 0.3, 20, 1, true), gold);
   crownBand.position.y = 3.02;
-  boss.add(crownBand);
+  boss.add(crownBand); crownParts.push(crownBand);
   [0xe84a4a, 0x54a8e8, 0x37b24d, 0x9b4de8, 0xe84a4a].forEach((color, i) => {
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.13),
       new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.8 }));
     const angle = (i - 2) * 0.55;
     gem.position.set(Math.sin(angle) * 0.76, 3.02, Math.cos(angle) * 0.76);
-    boss.add(gem);
+    boss.add(gem); crownParts.push(gem);
   });
   for (let i = -2; i <= 2; i++) {
     const spike = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.55, 8), gold);
     spike.position.set(i * 0.42, 3.38 - Math.abs(i) * 0.12, 0);
-    boss.add(spike);
+    boss.add(spike); crownParts.push(spike);
   }
+  const horns = [];
+  for (const side of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.95, 10), material(0xe8e0d0));
+    horn.position.set(side * 0.95, 3.05, 0);
+    horn.rotation.z = -side * 0.55;
+    horn.visible = false;
+    boss.add(horn);
+    horns.push(horn);
+  }
+  const applyBossVariant = () => {
+    const variant = mobStageConfig(state.stage).bossVariant;
+    const colors = [[0xf2b83b, 0x6b4400], [0x9b4de8, 0x3a1466], [0x37b24d, 0x14532a]][variant];
+    gold.color.setHex(colors[0]);
+    gold.emissive.setHex(colors[1]);
+    crownParts.forEach(part => { part.visible = variant === 0; });
+    horns.forEach(horn => { horn.visible = variant === 1; });
+    boss.scale.setScalar(variant === 2 ? 1.18 : 1);
+  };
   boss.position.set(x + CX, 0, laneZ(MOB_LANE_LENGTH + 0.9));
   group.add(boss);
   colliders.push({
@@ -778,6 +800,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     bctx.fillStyle = '#cfd8dc';
     bctx.fillText(text('mob.howto'), 320, 356, 600);
     boardTexture.needsUpdate = true;
+    applyBossVariant();
     drawHp();
     drawBarrier();
   };
