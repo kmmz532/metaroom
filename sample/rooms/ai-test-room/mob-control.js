@@ -2,8 +2,8 @@ import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 
 // Mob arena: the crowd-runner from the ads, actually playable. A cannon on the
-// deck fires a blue crowd down one of three lanes; walking left/centre/right
-// on the deck chooses the lane (and its gate column) for the next units.
+// deck fires a blue crowd down the track; walking left and right on the
+// deck steers the stream continuously, like dragging in the ads.
 // Multiplier gates slide side to side and really multiply the crowd, a red
 // crowd pushes back and
 // trades one-for-one on contact, and whatever survives chews through the gold
@@ -141,11 +141,12 @@ function nextRand(state) {
 
 function spawn(state, list, u, v, cap) {
   if (list.length >= cap) return;
-  const lane = mobLaneForAim(u);
-  const [lo, hi] = mobLaneBounds(lane);
+  // Continuous steering: units spawn where the cannon actually points,
+  // not snapped to a lane centre, and keep that line down the track.
+  const clamped = Math.min(4.9, Math.max(-4.9, u + (nextRand(state) - 0.5) * 0.35));
   list.push({
-    u: Math.min(hi, Math.max(lo, MOB_LANES[lane] + (nextRand(state) - 0.5) * 1.8)),
-    v, w: (nextRand(state) - 0.5) * 0.35, g: 0, t: 0, hp: 1, l: lane,
+    u: clamped, v, w: (nextRand(state) - 0.5) * 0.18, g: 0, t: 0, hp: 1,
+    l: mobLaneForAim(clamped),
   });
 }
 function pickLane(state, weights) {
@@ -202,8 +203,8 @@ export function simulateMobStep(state, dt, cannonU = 0) {
   for (const unit of state.blue) {
     const prevV = unit.v;
     unit.v += BLUE_SPEED * (state.speedMul ?? 1) * step;
-    unit.l ??= mobLaneForAim(unit.u);
-    const [laneLo, laneHi] = mobLaneBounds(unit.l);
+    unit.l = mobLaneForAim(unit.u);
+    const laneLo = -4.9, laneHi = 4.9;
     unit.u = Math.min(laneHi, Math.max(laneLo, unit.u + unit.w * step));
     let alive = true;
     for (let row = 0; row < GATE_ROWS.length; row++) {
@@ -253,7 +254,7 @@ export function simulateMobStep(state, dt, cannonU = 0) {
       }
     }
     if (!alive) continue;
-    if (state.barrierHp > 0 && unit.l === config.barrier.lane &&
+    if (state.barrierHp > 0 && Math.abs(unit.u - MOB_LANES[config.barrier.lane]) < 1.6 &&
         prevV < config.barrier.v && unit.v >= config.barrier.v) {
       state.barrierHp = Math.max(0, state.barrierHp - ((state.sizeMul ?? 1) >= 1.2 ? 2 : 1));
       if (state.barrierHp === 0) state.events.push({ type: 'barrierBroken', u: unit.u, v: unit.v });
@@ -1101,7 +1102,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     }
 
     // The cannon snaps to the chosen lane centre and recoils as it fires.
-    const laneTargetX = laneX(MOB_LANES[mobLaneForAim(cannonU)]);
+    const laneTargetX = laneX(cannonU); // continuous aim, no lane snap
     cannon.position.x += (laneTargetX - cannon.position.x) * Math.min(1, step * 10);
     const cannonCount = Math.min(MOB_MAX_CANNONS, Math.max(1, state.cannons ?? 1));
     const allCannons = [cannon, ...extraCannons];

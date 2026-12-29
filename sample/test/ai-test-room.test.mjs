@@ -216,7 +216,7 @@ test('mob arena simulation is deterministic and the best gates clear stage 1', (
   let lt = 0;
   while (late.phase === 'playing' && lt < 120) { simulateMobStep(late, 1 / 30, MOB_LANES[0]); lt += 1 / 30; }
   assert.equal(late.phase, 'lost');
-  assert.ok(a.state.blue.every(u => Math.abs(u.u - MOB_LANES[u.l]) <= 1.35));
+  assert.ok(a.state.blue.every(u => Math.abs(u.u) <= 4.9), 'crowd stays on the track');
   // A division gate thins the crowd instead of wiping it out.
   const state = startMobStage(createMobState(1));
   for (let i = 0; i < 30 * 6; i++) simulateMobStep(state, 1 / 30, MOB_LANES[0]);
@@ -300,6 +300,15 @@ test('mob arena boss variants cycle with different traits', () => {
   assert.ok(mobStageConfig(2).enemyRate / mobStageConfig(1).enemyRate > 1.2);
   assert.ok(mobStageConfig(3).bossHp > mobStageConfig(2).bossHp);
   assert.ok(mobStageConfig(3).barrier.hp > mobStageConfig(2).barrier.hp);
+});
+
+test('mob arena steering is continuous, not lane-snapped', () => {
+  const state = startMobStage(createMobState(1));
+  for (let i = 0; i < 30; i++) simulateMobStep(state, 1 / 30, -1.2);
+  const fresh = state.blue.filter(u => u.v < 1.5);
+  assert.ok(fresh.length > 0);
+  assert.ok(fresh.every(u => Math.abs(u.u + 1.2) < 0.6),
+    'units spawn where the cannon points, between lanes included');
 });
 
 test('mob arena is only the ad game: crowd, gates, red crowd, boss', () => {
