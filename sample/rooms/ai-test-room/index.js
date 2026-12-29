@@ -376,7 +376,14 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       }
       const pace = echo.pace ?? 0.4;
       const hue = echo.northbound ? northEchoColor : echoColor;
-      const target = nearby ? 1 : 0;
+      // Send a short preview towards the next threshold in the walking direction.
+      const source = echoLamps.find(other => other !== echo &&
+        Math.abs(other.lamp.position.z - p.z) === 12 &&
+        (other.northbound ? p.z < other.lamp.position.z : p.z > other.lamp.position.z) &&
+        position && Math.abs(position.y) < 1.8 &&
+        Math.abs(position.x - other.lamp.position.x) < 2.3 &&
+        Math.abs(position.z - other.lamp.position.z) < 0.8);
+      const target = nearby ? 1 : source ? 0.28 : 0;
       const rate = nearby ? 5 + pace * 10 : 0.45 + pace * 1.1;
       echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * Math.max(0, dt)));
       echo.lamp.material.color.copy(restingColor).lerp(hue, echo.energy);
