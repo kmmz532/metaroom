@@ -5,7 +5,8 @@ import { isValidFortune, TreeVisits } from '../rooms/ai-test-room/new-year-tree.
 import { NpcChoice } from '../rooms/ai-test-room/npc.js';
 import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
-import { MosaicQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
+import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
+import { HarmonographQuest } from '../rooms/ai-test-room/science-exhibits.js';
 
 test('おみくじは参加者の画面でもHostの結果だけを示し、開いている間は引き直せない', () => {
   const shown = { host: [], a: [] };
@@ -92,5 +93,46 @@ test('モザイクは全員で同じ盤面を塗り、途中参加にも届く',
     // The guest's paint lands after the host moved the cursor.
     assert.equal(one.state('mosaic').tiles.reduce((a, b) => a + b, 0), 1);
     assert.equal(one.state('mosaic').cursor, 1);
+  }
+});
+
+test('記憶ゲームは全員で同じ順番を見て答え、途中参加にも届く', () => {
+  const { screens, run, join } = createRoom((place) => place('memory', new MemoryQuest(), { prompts: false }));
+  // A guest starts the game; everyone receives the same sequence.
+  screens.a.service.perform('memory', 'press', 0);
+  run(20);
+  const sequence = screens.host.state('memory').sequence;
+  assert.equal(sequence.length, 3);
+  assert.deepEqual(screens.a.state('memory').sequence, sequence);
+  // Let the flash finish (3 tiles x 0.8s), then host and guest answer
+  // the first two tiles between them.
+  run(300);
+  screens.host.service.perform('memory', 'press', sequence[0]);
+  run(20);
+  screens.a.service.perform('memory', 'press', sequence[1]);
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    assert.deepEqual(one.state('memory').sequence, sequence);
+    assert.equal(one.state('memory').entered, 2);
+  }
+});
+
+test('ハーモノグラフは比・位相・止める操作が全員に届き、途中参加にも届く', () => {
+  const { screens, run, join } = createRoom((place) => place('harmonograph', new HarmonographQuest(), { prompts: false }));
+  screens.a.service.perform('harmonograph', 'ratio');
+  run(20);
+  screens.host.service.perform('harmonograph', 'hold');
+  run(20);
+  screens.a.service.perform('harmonograph', 'stepPhase');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { ratio, phaseStep, held } = one.state('harmonograph');
+    assert.equal(ratio, 1);
+    assert.equal(held, true);
+    assert.equal(phaseStep, screens.host.state('harmonograph').phaseStep);
   }
 });

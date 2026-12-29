@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { createSurfaceView } from 'metaroom/ui/surface-view.js';
+import { AI_TEST_MAP_PLACES, drawAiTestMap } from './map.js';
 import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import { createLiveBatches } from 'metaroom/live-batch.js';
 import { installShadowRelay } from './shadow-relay.js';
 import { installGrandPiano } from './grand-piano.js';
-import { buildLayout } from './layout.js';
+import { buildLayout, roomPoint } from './layout.js';
 import { GATE_SITES, sitePoint } from '../garden/gate-sites.js';
 import { GARDEN } from '../garden/layout.js';
 import { createResonanceNodes } from './resonance-nodes.js';
@@ -16,6 +18,7 @@ import { installDreamAquarium } from './dream-aquarium.js';
 import { installMeteorStrike } from './meteor-strike.js';
 import { installReactionTable } from './reaction-table.js';
 import { installFlockLantern } from './flock-lantern.js';
+import { installMobControl } from './mob-control.js';
 import { installPegDrop } from './peg-drop.js';
 import { installModularSandbox } from './modular-sandbox.js';
 import { installTidalOrrery } from './tidal-orrery.js';
@@ -35,7 +38,7 @@ const GATE = GATE_SITES['ai-test'], OUTSIDE = sitePoint(GATE, 0, 1.2);
 export const AI_TEST_GATE = { x: GARDEN.x + GATE.x, z: GARDEN.z + GATE.z };
 export const AI_TEST_BOUNDS = {
   minX: AI_TEST_ORIGIN.x - 56, maxX: AI_TEST_ORIGIN.x + 30,
-  minZ: AI_TEST_ORIGIN.z - 70, maxZ: AI_TEST_ORIGIN.z + 6
+  minZ: AI_TEST_ORIGIN.z - 96, maxZ: AI_TEST_ORIGIN.z + 6
 };
 
 export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = null, avatarModels = []) {
@@ -235,6 +238,38 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     return mesh;
   };
   const { partitions, cameraCutaways } = buildLayout({ x, z, box, material });
+  // Room L: a small recirculating rain-chain display, local to each visitor.
+  // Transparent meshes stay outside live batching; no lights or colliders are needed.
+  const rainDrops = [];
+  const dropGeometry = new THREE.SphereGeometry(0.018, 8, 6);
+  const dropMaterial = new THREE.MeshBasicMaterial({ color: 0xa9e5ef, transparent: true, opacity: 0.8 });
+  const rippleGeometry = new THREE.RingGeometry(0.8, 1, 24);
+  for (const side of [-1, 1]) {
+    const point = roomPoint('L', side * 4.55, -5.55);
+    const drop = new THREE.Mesh(dropGeometry, dropMaterial);
+    drop.scale.y = 2.2;
+    drop.position.set(x + point.x, 3.57, z + point.z);
+    group.add(drop);
+    const ripple = new THREE.Mesh(rippleGeometry, new THREE.MeshBasicMaterial({
+      color: 0xc0edf0, transparent: true, opacity: 0, depthWrite: false
+    }));
+    ripple.rotation.x = -Math.PI / 2;
+    ripple.position.set(drop.position.x, 2.766, drop.position.z);
+    ripple.scale.setScalar(0.02);
+    group.add(ripple);
+    rainDrops.push({ drop, ripple, phase: side === 1 ? 0.65 : 0 });
+  }
+  hooks.on('frame', dt => {
+    for (const entry of rainDrops) {
+      entry.phase = (entry.phase + Math.min(0.1, Math.max(0, dt))) % 1.3;
+      const fall = Math.min(1, entry.phase / 0.55);
+      entry.drop.visible = entry.phase < 0.55;
+      entry.drop.position.y = 3.57 - 0.79 * fall * fall;
+      const rippleAge = Math.max(0, (entry.phase - 0.55) / 0.75);
+      entry.ripple.scale.setScalar(0.02 + 0.09 * rippleAge);
+      entry.ripple.material.opacity = entry.phase >= 0.55 ? 0.75 * (1 - rippleAge) : 0;
+    }
+  }, { active: () => group.visible && rainDrops.some(({ drop }) => isNearby(drop.position, 10)) });
   // Painted canvas textures, for exhibits that want gradients and patterns
   // instead of the room's usual flat colours.
   const canvasTexture = (width, height, paint) => {
@@ -271,6 +306,79 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installNewYearTree(context);
   installSpiQuiz(context);
   installNetworkCampus(context);
+
+  // The west-wing directory doubles as the AI room's interactive guide map.
+  // Both faces are selectable so visitors can approach it from either side.
+  const mapFront = group.getObjectByName('ai-test-room-map-front');
+  const mapBack = group.getObjectByName('ai-test-room-map-back');
+  const mapPortal = host.plugins.get('portal');
+  const modal = app.modal;
+  if (camera && modal && mapFront && mapBack && mapPortal) {
+    const mapView = createSurfaceView({
+      camera, modal, hooks, id: 'ai-test-room-map',
+      label: 'AIテストルームマップ', closeLabel: text('map.close')
+    });
+    const frontTarget = { x: x - 13, z: z - 28.15 };
+    const backTarget = { x: x - 13, z: z - 30.45 };
+
+    function openMap(board, anchor) {
+      const { width, height } = board.geometry.parameters;
+      const element = document.createElement('div');
+      element.className = 'garden-map';
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(width * 240);
+      canvas.height = Math.round(height * 240);
+      const position = localPlayer?.group?.position;
+      const here = position ? { x: position.x - x, z: position.z - z } : { x: -13, z: -29.18 };
+      const targets = drawAiTestMap(canvas.getContext('2d'), canvas.width, canvas.height, here, { labels: false });
+      element.append(canvas);
+
+      for (const target of targets) {
+        const place = AI_TEST_MAP_PLACES.find(item => item.id === target.id);
+        if (!place) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = place.label;
+        button.style.left = `${((target.x + target.width / 2) / canvas.width) * 100}%`;
+        button.style.top = `${((target.y + target.height / 2) / canvas.height) * 100}%`;
+        button.onclick = () => {
+          if (mapPortal.room() !== AI_TEST_ROOM) return;
+          const portalId = 'ai-test-room-map:' + place.id;
+          const remove = mapPortal.add({
+            id: portalId, rooms: [AI_TEST_ROOM, AI_TEST_ROOM],
+            anchor, reach: 3, teleport: true,
+            destination: () => ({
+              x: x + place.destination.x,
+              z: z + place.destination.z
+            }),
+            facing: () => place.yaw
+          });
+          mapView.close({ instant: true });
+          try {
+            if (!mapPortal.use(portalId)) showToast?.('移動できません。案内板の近くで操作してください。');
+          } finally { remove(); }
+        };
+        element.append(button);
+      }
+      mapView.open({ object: board, center: [0, 0, 0], size: [width, height] }, element);
+    }
+
+    host.registries.register('interactable', 'ai-test-room-map', {
+      action: () => mapPortal.room() === AI_TEST_ROOM ? [
+        {
+          target: frontTarget, name: 'AIテストルームマップ',
+          verb: 'マップを開く', reach: 2.4, dialog: true,
+          run: () => openMap(mapFront, frontTarget)
+        },
+        {
+          target: backTarget, name: 'AIテストルームマップ',
+          verb: 'マップを開く', reach: 2.4, dialog: true,
+          run: () => openMap(mapBack, backTarget)
+        }
+      ] : null
+    });
+  }
+  installMobControl(context);
   const casinoShift = -35;
   const casinoContext = {
     ...context,
@@ -344,7 +452,14 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       }
       const pace = echo.pace ?? 0.4;
       const hue = echo.northbound ? northEchoColor : echoColor;
-      const target = nearby ? 1 : 0;
+      // Send a short preview towards the next threshold in the walking direction.
+      const source = echoLamps.find(other => other !== echo &&
+        Math.abs(other.lamp.position.z - p.z) === 12 &&
+        (other.northbound ? p.z < other.lamp.position.z : p.z > other.lamp.position.z) &&
+        position && Math.abs(position.y) < 1.8 &&
+        Math.abs(position.x - other.lamp.position.x) < 2.3 &&
+        Math.abs(position.z - other.lamp.position.z) < 0.8);
+      const target = nearby ? 1 : source ? 0.28 : 0;
       const rate = nearby ? 5 + pace * 10 : 0.45 + pace * 1.1;
       echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * Math.max(0, dt)));
       echo.lamp.material.color.copy(restingColor).lerp(hue, echo.energy);

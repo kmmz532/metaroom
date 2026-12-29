@@ -362,6 +362,25 @@ export function buildLayout({ x, z, box, material }) {
       leaf.rotation.z = side * (i % 2 === 0 ? 0.45 : -0.35);
     }
   }
+  // Fern-like fronds spill over the inner edge of the planted loggia.
+  // Their staggered heights keep the foliage readable from the floor.
+  for (const side of [-1, 1]) {
+    const px = loggia.x + side * 3.6;
+    for (const offset of [-0.4, 0.4]) {
+      const pz = loggia.z - 4.15 + offset;
+      const stem = box(px - side * 0.26, 3.62, pz,
+        0.025, 0.36, 0.025, botanicalStem);
+      stem.rotation.z = -side * 0.65;
+      for (let i = 0; i < 4; i++) {
+        const dz = (i % 2 === 0 ? -1 : 1) * 0.10;
+        const leaf = box(px - side * (0.18 + i * 0.075),
+          3.76 - i * 0.075, pz + dz,
+          0.20 - i * 0.025, 0.035, 0.18 - i * 0.025, foliage[i % foliage.length]);
+        leaf.rotation.z = side * 0.45;
+        leaf.rotation.y = dz > 0 ? 0.5 : -0.5;
+      }
+    }
+  }
   // Copper suspension rods connect the troughs to the timber below.
   // Short exposed ends make the raised planters read as fixed installations.
   const copper = material(0x987653);
@@ -450,10 +469,18 @@ export function buildLayout({ x, z, box, material }) {
     const pz = loggia.z - 5.55;
     box(px, 2.70, pz, 0.32, 0.08, 0.32, copper);
     box(px, 2.75, pz, 0.24, 0.025, 0.24, gutterWater);
+    // Raised copper rim retains the water while leaving the ripple surface open.
+    for (const edge of [-1, 1]) {
+      box(px + edge * 0.14, 2.76, pz, 0.04, 0.06, 0.32, copper);
+      box(px, 2.76, pz + edge * 0.14, 0.24, 0.06, 0.04, copper);
+    }
     // A short return pipe follows the wall rather than crossing the room.
     box(loggia.x + side * 4.075, 2.69, pz, 0.95, 0.07, 0.07, copper);
     box(loggia.x + side * 3.6, 3.02, pz, 0.07, 0.66, 0.07, copper);
-    box(loggia.x + side * 3.6, 3.35, pz + 0.15, 0.07, 0.07, 0.30, copper);
+    // Feed the rear end of the planting trough from the return riser.
+    box(loggia.x + side * 3.6, 3.35, pz + 0.28, 0.07, 0.07, 0.56, copper);
+    box(loggia.x + side * 3.6, 3.49, pz + 0.56, 0.07, 0.28, 0.07, copper);
+    box(loggia.x + side * 3.6, 3.63, pz + 0.66, 0.07, 0.07, 0.20, copper);
   }
   // Room L: angled copper rain catchers feed the chains from the trellis.
   // Keep the catchers above the rear wall, leaving the sky aperture open.
@@ -467,6 +494,23 @@ export function buildLayout({ x, z, box, material }) {
       box(px + edge * 0.46, 3.89, pz, 0.045, 0.09, 0.42, copper);
     }
     box(px, 3.73, pz, 0.16, 0.12, 0.16, copper);
+  }
+  // A suspended brass mobile in the steel hall makes the wind motif spatial.
+  // The lowest element is above 3 m; the roof aperture and floor stay clear.
+  const mobileRod = material(0x987653);
+  for (const side of [-1, 1]) {
+    const mx = shed.x + side * 2.775;
+    const my = lowY + (highY - lowY) * (side * 2.775 + halfSpan) / (2 * halfSpan);
+    box(mx, my - 0.28, shed.z + 2.1, 0.035, 0.56, 0.035, mobileRod);
+    const armY = my - 0.58;
+    box(mx, armY, shed.z + 2.1, 0.95, 0.035, 0.035, mobileRod);
+    for (const end of [-1, 1]) {
+      const px = mx + end * 0.43;
+      box(px, armY - 0.10, shed.z + 2.1, 0.025, 0.20, 0.025, mobileRod);
+      const vane = box(px, armY - 0.24, shed.z + 2.1,
+        0.30, 0.18, 0.035, end === side ? windBlue : windBrass);
+      vane.rotation.y = end * Math.PI / 5;
+    }
   }
   return { partitions, cameraCutaways };
 }

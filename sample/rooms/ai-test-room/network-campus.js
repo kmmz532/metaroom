@@ -1,4 +1,5 @@
 import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
+import { drawAiTestMap } from './map.js';
 import * as THREE from 'three';
 import { createGardenMaterials } from '../garden/materials.js';
 import { bench, createKit, flowerBed, lamp, shrub, tree } from '../garden/kit.js';
@@ -68,7 +69,9 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
 
   // A dark stone border makes the property read as one coherent campus rather than loose props.
   box(-55, 0.16, -36, 0.34, 0.32, 66.34, border);
-  box(-29.25, 0.16, -69, 51.16, 0.32, 0.34, border);
+  // South border with a six-metre entrance gap (x -21..-15) to the mob arena.
+  box(-38, 0.16, -69, 34, 0.32, 0.34, border);
+  box(-9.25, 0.16, -69, 11.5, 0.32, 0.34, border);
   box(-30.515, 0.16, -3, 48.63, 0.32, 0.34, border);
   box(-3.5, 0.16, -63.585, 0.34, 0.32, 11.17, border);
   box(-3.5, 0.16, -44.79, 0.34, 0.32, 5.42, border);
@@ -79,7 +82,8 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
     minZ: z + minZ, maxZ: z + maxZ, topY
   });
   solid(-55.18, -69.18, -54.82, -2.82);
-  solid(-55.15, -69.18, -3.35, -68.82);
+  solid(-55.15, -69.18, -21, -68.82);
+  solid(-15, -69.18, -3.35, -68.82);
   solid(-55.05, -3.18, -6.15, -2.82);
   solid(-3.68, -69.0, -3.32, -58.0);
   solid(-3.68, -47.5, -3.32, -42.0);
@@ -125,11 +129,14 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   gateCtx.strokeRect(18, 18, 988, 284);
   gateCtx.textAlign = 'center';
   gateCtx.fillStyle = '#f5e8c9';
-  gateCtx.font = 'bold 112px Georgia';
-  gateCtx.fillText('WEST WING', 512, 140);
+  gateCtx.font = 'bold 96px Georgia';
+  gateCtx.fillText('WEST WING', 512, 118);
   gateCtx.fillStyle = '#a9d6d0';
-  gateCtx.font = 'bold 38px sans-serif';
-  gateCtx.fillText('CASINO  •  NETWORK LAB', 512, 226);
+  gateCtx.font = 'bold 36px sans-serif';
+  gateCtx.fillText('CASINO  •  NETWORK LAB', 512, 188);
+  gateCtx.fillStyle = '#eac77b';
+  gateCtx.font = 'bold 46px sans-serif';
+  gateCtx.fillText('MOB ARENA ↓', 512, 262);
   const gateTexture = staticCanvasTexture(gateCanvas);
   gateTexture.colorSpace = THREE.SRGBColorSpace;
   const gateSign = new THREE.Mesh(
@@ -144,6 +151,59 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   gateSignBack.position.set(x - 7.03, 3.5, z - 12);
   gateSignBack.rotation.y = -Math.PI / 2;
   group.add(gateSignBack);
+
+  // Mob arena wayfinding: the arena hides south of the casino, so name it at
+  // the gate (above), at the turn into the casino's east passage, and at the
+  // south-border turn west. Gold floor chevrons carry the route between signs.
+  const arenaSign = (dx, dz, arrow, detail) => {
+    const texture = canvasTexture(640, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#172932';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#d7b777';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(14, 14, w - 28, h - 28);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#eac77b';
+      ctx.font = 'bold 72px sans-serif';
+      ctx.fillText(`${arrow} モブアリーナ`, w / 2, 112);
+      ctx.fillStyle = '#d5e9e9';
+      ctx.font = '36px sans-serif';
+      ctx.fillText(detail, w / 2, 188);
+    });
+    const panel = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.3, 0.92),
+      new THREE.MeshBasicMaterial({ map: texture })
+    );
+    panel.position.set(x + dx, 1.72, z + dz);
+    group.add(panel);
+    box(dx, 1.72, dz - 0.05, 2.38, 1.0, 0.08, dark);
+    box(dx, 0.62, dz - 0.05, 0.14, 1.24, 0.14, dark);
+    box(dx, 0.08, dz - 0.05, 0.52, 0.16, 0.52, brass);
+    solid(dx - 0.26, dz - 0.31, dx + 0.26, dz + 0.21, 0.16);
+    solid(dx - 0.07, dz - 0.12, dx + 0.07, dz + 0.02, 1.24);
+  };
+  // Facing north, so southbound walkers read them before each turn.
+  arenaSign(-10.7, -43.0, '↓', 'カジノ東側を南へ');
+  arenaSign(-4.5, -66.6, '←', '南端を西へ');
+  const chevronMat = new THREE.MeshStandardMaterial({
+    color: 0xeac77b, emissive: 0xa97b1e, emissiveIntensity: 0.75, roughness: 0.4
+  });
+  const floorArrow = (dx, dz, dirX, dirZ) => {
+    const heading = Math.atan2(dirZ, dirX);
+    for (const side of [-1, 1]) {
+      const armAngle = heading + side * 2.44; // arms trail back from the tip
+      const arm = box(
+        dx + dirX * 0.3 + Math.cos(armAngle) * 0.28, 0.055,
+        dz + dirZ * 0.3 + Math.sin(armAngle) * 0.28,
+        0.62, 0.03, 0.15, chevronMat
+      );
+      arm.rotation.y = -armAngle;
+    }
+  };
+  for (const dz of [-20, -32, -41]) floorArrow(-8.4, dz, 0, -1);
+  for (const dz of [-57, -63]) floorArrow(-5.2, dz, 0, -1);
+  for (const dx of [-8, -12]) floorArrow(dx, -67.4, -1, 0);
+  floorArrow(-18, -67.4, 0, -1);
 
   // The threshold pad bridges the gallery's west doorway to the new site paving.
   box(-7.0, 0.018, -12, 2.4, 0.036, 3.6, inset);
@@ -248,35 +308,24 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
 
   // A two-sided directory faces the open court; building positions are now intentionally spaced.
   const directoryCanvas = document.createElement('canvas');
-  directoryCanvas.width = 768;
-  directoryCanvas.height = 384;
+  directoryCanvas.width = 648;
+  directoryCanvas.height = 768;
   const directoryCtx = directoryCanvas.getContext('2d', { willReadFrequently: true });
-  directoryCtx.fillStyle = '#172630';
-  directoryCtx.fillRect(0, 0, 768, 384);
-  directoryCtx.strokeStyle = '#d3b276';
-  directoryCtx.lineWidth = 10;
-  directoryCtx.strokeRect(12, 12, 744, 360);
-  directoryCtx.textAlign = 'center';
-  directoryCtx.fillStyle = '#f3e8cf';
-  directoryCtx.font = 'bold 58px sans-serif';
-  directoryCtx.fillText('WEST WING', 384, 88);
-  directoryCtx.fillStyle = '#9ee2dc';
-  directoryCtx.font = 'bold 34px sans-serif';
-  directoryCtx.fillText('NETWORK LAB  /  NORTH', 384, 190);
-  directoryCtx.fillStyle = '#f2c67b';
-  directoryCtx.fillText('GOLDEN HALL  /  SOUTH', 384, 284);
+  drawAiTestMap(directoryCtx, directoryCanvas.width, directoryCanvas.height, { x: -13, z: -29.18 });
   const directoryTexture = staticCanvasTexture(directoryCanvas);
   directoryTexture.colorSpace = THREE.SRGBColorSpace;
   const directory = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.8, 1.9),
+    new THREE.PlaneGeometry(2.7, 3.2),
     new THREE.MeshBasicMaterial({ map: directoryTexture, side: THREE.DoubleSide })
   );
   // Keep the directory outside the promenade and garden approach, between the two routes.
   // Each face sits just outside the 0.22 m post.
+  directory.name = 'ai-test-room-map-front';
   directory.position.set(x - 13.0, 2.05, z - 29.18);
   group.add(directory);
   const directoryBack = new THREE.Mesh(directory.geometry, directory.material);
   directory.material.side = THREE.FrontSide;
+  directoryBack.name = 'ai-test-room-map-back';
   directoryBack.position.copy(directory.position);
   directoryBack.rotation.y = Math.PI;
   directoryBack.position.z -= 0.24;
@@ -294,10 +343,10 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   const kit = createKit(decorRoot, { x, z }, garden);
   flowerBed(kit, garden, -44, -5.6, { width: 13, depth: 1.2, columns: 7, rows: 1 });
   flowerBed(kit, garden, -46, -66.1, { width: 13, depth: 1.15, columns: 7, rows: 1, offset: 2 });
-  flowerBed(kit, garden, -21, -65.2, { width: 12, depth: 1.15, columns: 7, rows: 1, offset: 1 });
+  flowerBed(kit, garden, -8.5, -65.2, { width: 7, depth: 1.15, columns: 5, rows: 1, offset: 1 });
   for (const [dx, dz, variant] of [
     [-53.2, -12, 0], [-53.2, -25, 1], [-53.2, -47, 2],
-    [-39, -5.5, 1], [-27, -66.0, 2], [-16, -66.0, 0]
+    [-39, -5.5, 1], [-27, -66.0, 2], [-12.8, -66.5, 0]
   ]) shrub(kit, garden, dx, dz, variant);
   for (const [dx, dz] of [
     [-53.3, -5.5], [-53.3, -36], [-53.3, -65],

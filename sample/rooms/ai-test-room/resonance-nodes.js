@@ -356,6 +356,9 @@ export function createResonanceNodes(THREE, options = {}) {
     if (!ripple) ripple = ripples.reduce((a, b) => a.life >= b.life ? a : b);
     ripple.life = 0;
     ripple.mesh.position.copy(node.mesh.position);
+    // Project each note onto the floor so nearby visitors can follow the rhythm
+    // even when looking down or playing with audio muted.
+    ripple.mesh.position.y = 0.055;
     ripple.mesh.scale.setScalar(1);
     ripple.mesh.material.color.setHex(accompaniment ? 0xffffff : node.color);
     ripple.mesh.material.opacity = 0.7;
@@ -501,6 +504,10 @@ export function createResonanceNodes(THREE, options = {}) {
       if (!autoEcho) {
         restartEcho();
         echoRemaining = 0;
+      } else {
+        // Switching back to automatic mode arms the existing score again.
+        // Keep occupied nodes latched so the mode switch does not add notes.
+        restartEcho();
       }
       return autoEcho;
     },
@@ -516,6 +523,8 @@ export function createResonanceNodes(THREE, options = {}) {
       // Preserve beat progress when changing speed during playback.
       echoTimer *= previous / rate;
       trailDuration *= previous / rate;
+      // Tempo changes also silence the old envelope; the next beat uses the new rate.
+      if (wasEchoing) stopVoices();
       return rate;
     },
     savePhrase,

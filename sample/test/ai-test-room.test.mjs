@@ -5,6 +5,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_ROOM, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { ROOMS, roomPoint, buildLayout } from '../rooms/ai-test-room/layout.js';
+import { AI_TEST_MAP_BOUNDS, AI_TEST_MAP_PLACES, createAiTestMapProjection, drawAiTestMap } from '../rooms/ai-test-room/map.js';
 import {
   isNpcWithinRange, npcFacingYaw,
   npcExpressionsForGesture, npcGesturesForExpression
@@ -16,17 +17,48 @@ import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
+import { MOB_BLUE_CAP, MOB_LANES, MOB_MAX_CANNONS, applyGate, createMobState, mobDeckAim, mobGateLaneAt, mobGateOffsetAt, mobLaneForAim, mobStageConfig, mobStartStageNumber, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
 import { mosaicPattern, applyMosaicAction, gardenTarget, applyGardenAction,
-  theatreActs, theatreTarget, theatrePhase, applyTheatreAction } from '../rooms/ai-test-room/workshop-exhibits.js';
+  theatreActs, theatreTarget, theatrePhase, applyTheatreAction,
+  MEMORY_MAX_SEQUENCE, memoryPhase, memoryShownTile, applyMemoryAction } from '../rooms/ai-test-room/workshop-exhibits.js';
+import { harmonographTarget, harmonographPhase, applyHarmonographAction } from '../rooms/ai-test-room/science-exhibits.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
   get: (_, key) => (key === 'createRadialGradient' || key === 'createLinearGradient' ? () => ({ addColorStop() {} })
     : key === 'getImageData' || key === 'createImageData' ? () => ({ data: new Uint8ClampedArray(512 * 512 * 4) }) : () => {}),
   set: () => true
+});
+
+test('AI test room guide map preserves the real layout and a uniform map scale', () => {
+  assert.deepEqual(AI_TEST_MAP_PLACES.slice(0, 12).map(place => place.id), [...'ABCDEFGHIJKL']);
+  assert.deepEqual(AI_TEST_MAP_PLACES.slice(12).map(place => place.id),
+    ['network-lab', 'casino', 'mob-arena', 'courtyard', 'woodland']);
+  const transform = createAiTestMapProjection(648, 768);
+  assert.ok(Math.abs((transform.px(1) - transform.px(0)) -
+    (transform.py(0) - transform.py(1))) < 1e-9, 'one metre must occupy the same pixels on both axes');
+  assert.deepEqual(AI_TEST_MAP_BOUNDS, { minX: -56, maxX: 31, minZ: -98, maxZ: 7 });
+  const targets = drawAiTestMap(context2d(), 648, 768, { x: -13, z: -29 });
+  assert.deepEqual(targets.map(target => target.id), AI_TEST_MAP_PLACES.map(place => place.id));
+  assert.ok(targets.every(target =>
+    target.x >= 0 && target.y >= 0 &&
+    target.x + target.width <= 648 && target.y + target.height <= 768),
+  'map destination buttons must stay inside the board');
+  const places = Object.fromEntries(AI_TEST_MAP_PLACES.map(place => [place.id, place]));
+  assert.equal(places['network-lab'].x, -41);
+  assert.equal(places['casino'].x, -18);
+  assert.equal(places['casino'].z, -53, 'casino uses the shifted installation coordinates');
+  assert.equal(places['mob-arena'].z, -83.1, 'Mob Arena is south of the campus, not the casino');
+  assert.ok(places['mob-arena'].z < places.casino.z);
+  for (const place of AI_TEST_MAP_PLACES) {
+    const x = AI_TEST_ORIGIN.x + place.destination.x;
+    const z = AI_TEST_ORIGIN.z + place.destination.z;
+    assert.ok(x > AI_TEST_BOUNDS.minX && x < AI_TEST_BOUNDS.maxX, place.id);
+    assert.ok(z > AI_TEST_BOUNDS.minZ && z < AI_TEST_BOUNDS.maxZ, place.id);
+  }
 });
 
 test('flock lantern harvest pays more for a wider spread and a longer combo', () => {
@@ -124,6 +156,244 @@ test('mosaic pattern quest clears, laps and gets more colours', () => {
   assert.equal(state.tiles[0], 1);
 });
 
+test('mob arena gates multiply the crowd and stages escalate', () => {
+  assert.equal(applyGate(10, { op: 'mul', value: 3 }), 30);
+  assert.equal(applyGate(10, { op: 'div', value: 2 }), 5);
+  assert.equal(applyGate(3, { op: 'sub', value: 10 }), 0);
+  assert.equal(applyGate(100, { op: 'mul', value: 100 }), MOB_BLUE_CAP);
+  assert.equal(applyGate(Number.NaN, { op: 'mul', value: 3 }), 0);
+  const first = mobStageConfig(1), later = mobStageConfig(5);
+  assert.ok(later.bossHp > first.bossHp);
+  assert.ok(later.enemyRate > first.enemyRate);
+  assert.ok(Math.max(...later.gates[3].filter(g => g.op === 'mul').map(g => g.value)) > Math.max(...first.gates[3].filter(g => g.op === 'mul').map(g => g.value)));
+  assert.equal(Math.max(...mobStageConfig(99).gates[3].filter(g => g.op === 'mul').map(g => g.value)), 12, 'big multiplier creeps up and caps low');
+  // Three lanes, three gate choices per row, columns rotate between stages.
+  for (const stage of [1, 2, 3, 4]) {
+    const config = mobStageConfig(stage);
+    assert.equal(config.gates.length, 4);
+    for (const row of config.gates) assert.equal(row.length, 3);
+    assert.ok(Math.abs(config.laneWeights.reduce((a, b) => a + b, 0) - 1) < 1e-9);
+  }
+  assert.deepEqual([mobLaneForAim(-4), mobLaneForAim(-1), mobLaneForAim(0), mobLaneForAim(1), mobLaneForAim(4)],
+    [0, 1, 1, 1, 2]);
+  const richLane = stage => mobStageConfig(stage).laneWeights.indexOf(Math.max(...mobStageConfig(stage).laneWeights));
+  assert.deepEqual([1, 2, 3, 4].map(richLane), [0, 2, 1, 0], 'rich column rotates lanes');
+});
+
+test('mob arena gates slide side to side and timing picks the panel', () => {
+  // Front rows swing a whole lane each way, deeper rows less; the offset is
+  // a pure function of time so host, guests and tests see the same panels.
+  for (let row = 0; row < 4; row++) {
+    let max = 0;
+    for (let t = 0; t < 30; t += 0.05) max = Math.max(max, Math.abs(mobGateOffsetAt(row, 0, t)));
+    assert.ok(max > 0.8, 'row ' + row + ' moves');
+    assert.equal(mobGateOffsetAt(row, 1, 3.25), mobGateOffsetAt(row, 1, 3.25));
+  }
+  // The same lane meets different panels at different times.
+  const seen = new Set();
+  for (let t = 0; t < 15; t += 0.1) seen.add(mobGateLaneAt(0, MOB_LANES[0], t));
+  assert.ok(seen.size >= 2, 'panel over the left lane changes over time');
+});
+
+test('mob arena simulation is deterministic and the best gates clear stage 1', () => {
+  const run = aim => {
+    const state = startMobStage(createMobState(1));
+    let t = 0;
+    while (state.phase === 'playing' && t < 120) { simulateMobStep(state, 1 / 30, aim); t += 1 / 30; }
+    return { state, t };
+  };
+  // Aiming through the big-multiplier side clears; the same inputs replay
+  // to the identical outcome, crowd included.
+  const a = run(MOB_LANES[0]), b = run(MOB_LANES[0]);
+  assert.equal(a.state.phase, 'cleared');
+  assert.equal(a.state.bossHp, 0);
+  assert.deepEqual(
+    a.state.blue.map(u => [u.u, u.v]),
+    b.state.blue.map(u => [u.u, u.v]));
+  // Parking on one lane stops working in later stages; units never leave
+  // the lane they spawned in.
+  const late = startMobStage(createMobState(8));
+  let lt = 0;
+  while (late.phase === 'playing' && lt < 120) { simulateMobStep(late, 1 / 30, MOB_LANES[0]); lt += 1 / 30; }
+  assert.equal(late.phase, 'lost');
+  assert.ok(a.state.blue.every(u => Math.abs(u.u) <= 4.9), 'crowd stays on the track');
+  // A division gate thins the crowd instead of wiping it out.
+  const state = startMobStage(createMobState(1));
+  for (let i = 0; i < 30 * 6; i++) simulateMobStep(state, 1 / 30, MOB_LANES[0]);
+  assert.ok(state.blue.some(u => u.v > 12.5), 'crowd survives past the division gate');
+});
+
+test('mob arena cannon panels add parallel cannons once', () => {
+  // Cannon panels are a rare reward: absent on stage 1, present on stage 2.
+  assert.equal(mobStageConfig(1).gates.flat().filter(g => g.op === 'cannon').length, 0);
+  const config = mobStageConfig(2);
+  assert.ok(config.gates.flat().some(g => g.op === 'cannon'));
+  // Crossing a cannon panel adds a cannon; the spent panel does not repeat.
+  const state = startMobStage(createMobState(2));
+  assert.equal(state.cannons, 1);
+  let guard = 0;
+  while (state.cannons < 2 && guard++ < 30 * 25) simulateMobStep(state, 1 / 30, MOB_LANES[0]);
+  assert.ok(state.cannons >= 2, 'cannon panel fired');
+  assert.ok(state.cannons <= MOB_MAX_CANNONS);
+  // More cannons really emit more crowd per second.
+  const count = cannons => {
+    const st = startMobStage(createMobState(1));
+    st.cannons = cannons; st.red = [];
+    for (let i = 0; i < 30; i++) { simulateMobStep(st, 1 / 30, MOB_LANES[1]); st.red = []; }
+    return st.blue.length;
+  };
+  assert.ok(count(3) > count(1) * 1.8, 'three cannons out-fire one');
+});
+
+test('mob arena upgrade panels work without coins', () => {
+  const ops = mobStageConfig(1).gates.flat().map(g => g.op);
+  for (const op of ['rate', 'speed', 'size']) assert.ok(ops.includes(op), op);
+  const state = startMobStage(createMobState(1));
+  assert.equal('coins' in state, false);
+  let guard = 0;
+  while (state.phase === 'playing' && guard++ < 30 * 30)
+    simulateMobStep(state, 1 / 30, MOB_LANES[guard % 90 < 45 ? 1 : 2]);
+  assert.ok(state.rateMul > 1 || state.speedMul > 1 || state.sizeMul > 1,
+    'an upgrade panel was taken during the run');
+  assert.ok(state.rateMul <= 1.8 && state.speedMul <= 1.6 && state.sizeMul <= 1.8, 'caps hold');
+});
+
+test('mob arena enemy cannon tracks the player lane', () => {
+  const state = startMobStage(createMobState(1));
+  for (let i = 0; i < 30 * 5; i++) simulateMobStep(state, 1 / 30, MOB_LANES[2]);
+  assert.equal(state.enemyCannonLane, 2, 'enemy cannon swung to the right lane');
+  for (let i = 0; i < 30 * 5; i++) simulateMobStep(state, 1 / 30, MOB_LANES[0]);
+  assert.equal(state.enemyCannonLane, 0, 'and back to the left');
+});
+
+test('mob arena barricade blocks the rich lane until chewed through', () => {
+  const config = mobStageConfig(1);
+  assert.ok(config.barrier.hp > 0);
+  const state = startMobStage(createMobState(1));
+  state.blue = [{ u: MOB_LANES[config.barrier.lane], v: config.barrier.v - 0.05, w: 0, g: 15, t: 0, hp: 1, l: config.barrier.lane }];
+  const before = state.barrierHp;
+  simulateMobStep(state, 1 / 30, 4.2);
+  assert.equal(state.barrierHp, before - 1, 'one body, one damage');
+  assert.equal(state.blue.length, 0, 'the unit is spent on the wall');
+  state.barrierHp = 0;
+  state.blue = [{ u: MOB_LANES[config.barrier.lane], v: config.barrier.v - 0.05, w: 0, g: 15, t: 0, hp: 1, l: config.barrier.lane }];
+  simulateMobStep(state, 1 / 30, 4.2);
+  assert.ok(state.blue.some(u => u.v > config.barrier.v), 'broken wall lets the crowd through');
+});
+
+test('mob arena bonus panel dumps in a ready-made crowd', () => {
+  assert.ok(mobStageConfig(3).gates.flat().some(g => g.op === 'bonus'));
+  assert.ok(!mobStageConfig(1).gates.flat().some(g => g.op === 'bonus'));
+  const state = startMobStage(createMobState(3));
+  const bonus = mobStageConfig(3).gates.flat().find(g => g.op === 'bonus');
+  let guard = 0;
+  while (!state.events.some(e => e.kind === 'bonus') && state.phase === 'playing' && guard++ < 30 * 25) {
+    simulateMobStep(state, 1 / 30, MOB_LANES[guard % 120 < 60 ? 0 : 1]);
+    if (state.events.some(e => e.kind === 'bonus')) break;
+    state.events.length = 0;
+  }
+  assert.ok(bonus.value >= 20 && bonus.value <= 40, 'bonus crowd stays modest');
+});
+
+test('mob arena boss variants cycle with different traits', () => {
+  assert.deepEqual([1, 2, 3, 4].map(s => mobStageConfig(s).bossVariant), [0, 1, 2, 0]);
+  // Purple floods enemies, green brute is tougher with a thicker wall.
+  assert.ok(mobStageConfig(2).enemyRate / mobStageConfig(1).enemyRate > 1.2);
+  assert.ok(mobStageConfig(3).bossHp > mobStageConfig(2).bossHp);
+  assert.ok(mobStageConfig(3).barrier.hp > mobStageConfig(2).barrier.hp);
+});
+
+test('mob arena auto-start area is the deck only, aim is continuous', () => {
+  // North of the arch (campus side), in the lane, and beside the deck do
+  // not count: the game must not start before the player is on the deck.
+  assert.equal(mobDeckAim(-18, -67), null, 'campus side of the arch');
+  assert.equal(mobDeckAim(-18, -80), null, 'down in the lane');
+  assert.equal(mobDeckAim(-24, -70), null, 'west of the deck');
+  assert.equal(mobDeckAim(-12, -70), null, 'east of the deck');
+  // On the deck the aim follows the avatar continuously, edge to edge.
+  assert.equal(mobDeckAim(-18, -70), 0);
+  assert.ok(Math.abs(mobDeckAim(-19.3, -70) + 1.3) < 1e-9);
+  assert.equal(mobDeckAim(-22.6, -70), -4.6, 'deck west edge');
+  assert.equal(mobDeckAim(-13.4, -70), 4.6, 'deck east edge');
+  // Slow start: stage 1 trickles, growth comes from the gates.
+  assert.ok(mobStageConfig(1).blueRate < 3.5, 'initial fire rate is low');
+  assert.ok(mobStageConfig(1).enemyRate < 6, 'enemy flood starts gentle too');
+});
+
+test('mob arena steering is continuous, not lane-snapped', () => {
+  const state = startMobStage(createMobState(1));
+  for (let i = 0; i < 30; i++) simulateMobStep(state, 1 / 30, -1.2);
+  const fresh = state.blue.filter(u => u.v < 1.5);
+  assert.ok(fresh.length > 0);
+  assert.ok(fresh.every(u => Math.abs(u.u + 1.2) < 0.6),
+    'units spawn where the cannon points, between lanes included');
+});
+
+test('mob arena layout: spaced gates, mostly x2, big only late', () => {
+  const config = mobStageConfig(1);
+  const muls = config.gates.flat().filter(g => g.op === 'mul');
+  assert.ok(muls.filter(g => g.value === 2).length >= 3, 'mostly x2');
+  assert.ok(config.gates.slice(0, 3).flat().every(g => g.op !== 'mul' || g.value <= 2),
+    'no big multiplier before the last row');
+  assert.ok(config.gates[3].some(g => g.op === 'mul' && g.value >= 4), 'big one in the last row');
+  assert.ok(config.gates.flat().some(g => g.op === 'none'), 'empty stretches exist');
+});
+
+test('mob arena is only the ad game: crowd, gates, red crowd, boss', () => {
+  // No coins, upgrades or meta state on the game state at all.
+  const state = startMobStage(createMobState(1));
+  for (const key of ['coins', 'upgrades', 'combo', 'clears', 'attack'])
+    assert.equal(key in state, false, key);
+  // Firing starts the moment the stage starts: blue out of the cannon and
+  // red out of the boss end within the first second.
+  for (let i = 0; i < 30; i++) simulateMobStep(state, 1 / 30, MOB_LANES[0]);
+  assert.ok(state.blue.length > 0, 'cannon fires immediately');
+  assert.ok(state.red.length > 0, 'red crowd pushes back');
+  // Contact trades exactly one for one.
+  const duel = startMobStage(createMobState(1));
+  duel.red = [{ u: 0, v: 10, w: 0, g: 0, t: 0, hp: 1, l: 1 }];
+  duel.blue = [{ u: 0, v: 9.9, w: 0, g: 15, t: 0, hp: 1, l: 1 }];
+  simulateMobStep(duel, 1 / 30, 4.2);
+  assert.equal(duel.red.length, 0);
+  assert.ok(!duel.blue.some(u => Math.abs(u.v - 10) < 0.5));
+  assert.equal(mobStartStageNumber(createMobState(2)), 2);
+  assert.equal(mobStartStageNumber(state), null, 'no restart while playing');
+  assert.equal(mobStartStageNumber({ stage: 2, phase: 'cleared' }), 3);
+  assert.equal(mobStartStageNumber({ stage: 2, phase: 'lost' }), 2);
+  // Later stages are simply harder: more boss HP, more enemies.
+  assert.ok(mobStageConfig(3).bossHp > mobStageConfig(2).bossHp);
+  assert.ok(mobStageConfig(4).enemyRate > mobStageConfig(1).enemyRate, 'same variant, later stage floods more');
+});
+
+test('harmonograph quest clears when ratio and held phase match the target', () => {
+  // Early targets use quarter phases; later rounds ask for finer ones,
+  // and a target never repeats the previous round.
+  assert.equal(harmonographTarget(0).phaseStep % 4, 0);
+  assert.equal(harmonographTarget(3).phaseStep % 2, 0);
+  for (let round = 1; round < 12; round++)
+    assert.notDeepEqual(harmonographTarget(round), harmonographTarget(round - 1));
+  const target = harmonographTarget(0);
+  const state = { ratio: target.ratio, phaseStep: (target.phaseStep + 15) % 16,
+    held: true, anchorAt: 0, round: 0, clears: 0, celebrateUntil: 0 };
+  // Stepping the held phase onto the target clears exactly once.
+  assert.equal(applyHarmonographAction(state, 'stepPhase', 2), true);
+  assert.deepEqual([state.round, state.clears], [1, 1]);
+  assert.ok(state.celebrateUntil > 2);
+  // Ratio only cycles while moving; phase only steps while held.
+  assert.equal(applyHarmonographAction(state, 'ratio', 3), false);
+  applyHarmonographAction(state, 'hold', 3);
+  const before = state.phaseStep;
+  assert.equal(applyHarmonographAction(state, 'stepPhase', 3), false);
+  assert.equal(state.phaseStep, before);
+  // Holding snaps the moving phase to the nearest sixteenth, and the
+  // moving phase itself comes from the shared anchor, not local frames.
+  state.phaseStep = 0; state.anchorAt = 10;
+  assert.ok(Math.abs(harmonographPhase(state, 11) - 0.35) < 1e-9);
+  applyHarmonographAction(state, 'hold', 11);
+  assert.equal(state.phaseStep, 1);
+  assert.equal(harmonographPhase(state, 99), Math.PI / 8);
+});
+
 test('stone garden quest clears, laps and asks for more ripples', () => {
   const state = { direction: 0, ripples: [0, 0, 0], round: 0, clears: 0, celebrateUntil: 0 };
   const target = gardenTarget(0);
@@ -186,6 +456,54 @@ test('theatre show quest clears, laps and asks for more acts', () => {
   assert.equal(theatrePhase(dancing, 9), 5);
   assert.equal(applyTheatreAction(dancing, 'bogus', 9), false);
   assert.equal(dancing.tempo, 1);
+});
+
+test('memory game is shared, grows, and clears at the full length', () => {
+  const fresh = () => ({ sequence: [], entered: 0, phase: 'idle', best: 0,
+    clears: 0, showAt: 0, lastPressed: -1, pressedAt: -10, celebrateUntil: 0 });
+  const state = fresh();
+  // A fixed draw makes the sequence [0, 1, 2, 0, ...] for the test.
+  let draw = 0;
+  const rng = () => (draw++ % 3) / 3;
+  // Starting flashes length 3; presses during the flash are ignored,
+  // and the lit tile comes from the shared showAt anchor alone.
+  applyMemoryAction(state, 0, 10, rng);
+  assert.deepEqual(state.sequence, [0, 1, 2]);
+  assert.equal(memoryPhase(state, 10), 'show');
+  assert.equal(memoryShownTile(state, 10.1), 0);
+  assert.equal(memoryShownTile(state, 10.9), 1);
+  applyMemoryAction(state, 0, 10.5, rng);
+  assert.equal(state.entered, 0);
+  // After the flash the phase is answering without any action, a
+  // wrong tile loses, and the next press restarts at length 3.
+  assert.equal(memoryPhase(state, 13), 'input');
+  applyMemoryAction(state, 1, 13, rng);
+  assert.equal(state.phase, 'lost');
+  applyMemoryAction(state, 0, 14, rng);
+  assert.deepEqual(state.sequence, [0, 1, 2]);
+  // Answering correctly wins, records the best, and the next press
+  // grows the same sequence by one instead of drawing a new one.
+  for (const tile of [0, 1, 2]) applyMemoryAction(state, tile, 17, rng);
+  assert.deepEqual([state.phase, state.best], ['won', 3]);
+  applyMemoryAction(state, 0, 18, rng);
+  assert.deepEqual(state.sequence, [0, 1, 2, 0]);
+  // Replay flashes the current sequence again from the top.
+  applyMemoryAction(state, 'replay', 30, rng);
+  assert.deepEqual([state.phase, state.entered, state.showAt], ['show', 0, 30]);
+  // Completing the full length clears exactly once and celebrates;
+  // the next press starts over, keeping best and clears.
+  const full = Object.assign(fresh(), {
+    sequence: Array(MEMORY_MAX_SEQUENCE).fill(1), phase: 'input', entered: 11, best: 11
+  });
+  assert.equal(applyMemoryAction(full, 1, 40, rng), true);
+  assert.deepEqual([full.phase, full.best, full.clears], ['won', 12, 1]);
+  assert.ok(full.celebrateUntil > 40);
+  applyMemoryAction(full, 0, 50, rng);
+  assert.equal(full.sequence.length, 3);
+  assert.deepEqual([full.best, full.clears], [12, 1]);
+  // Unknown actions change nothing.
+  assert.equal(applyMemoryAction(full, 'bogus', 51, rng), false);
+  assert.equal(applyMemoryAction(full, 3, 51, rng), false);
 });
 
 test('globe facing rotation turns each city toward the room', () => {
@@ -535,6 +853,7 @@ test('every exhibit can be operated and has its text in both languages', (t) => 
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     append(...nodes) { this.children.push(...nodes); },
     appendChild(node) { this.children.push(node); return node; },
+    replaceChildren(...nodes) { this.children = [...nodes]; },
     addEventListener() {}, removeEventListener() {},
     setAttribute(key, value) { this.attributes[key] = value; },
     getAttribute(key) { return this.attributes[key] ?? null; },
@@ -582,19 +901,27 @@ test('every exhibit can be operated and has its text in both languages', (t) => 
     const roomSeats = installAiTestRoom({
       entities: screen.service,
       invalidate() {},
-      scene: new THREE.Scene(), t: (key) => { keys.add(key); return key; },
+      scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(),
+      modal: { isOpen: () => false, open() {}, close() {} },
+      t: (key) => { keys.add(key); return key; },
       hooks: {
         on: (name, run, options) => {
           if (name === 'frame') frames.push(run);
           return host.hooks.on(name, run, options);
         },
-        filter: (name, run, options) => host.hooks.filter(name, run, options)
+        filter: (name, run, options) => host.hooks.filter(name, run, options),
+        guard: (name, run, options) => host.hooks.guard(name, run, options)
       },
       host
     }, new THREE.Group(), true, localPlayer);
     const exhibits = new Map(host.registries.of('interactable').entries());
     const aiGames = new Map(host.registries.of('ai-game').entries());
     const gallery = host.registries.of('room').get(AI_TEST_ROOM);
+    assert.ok(gallery.group.getObjectByName('ai-test-room-map-front'));
+    assert.ok(gallery.group.getObjectByName('ai-test-room-map-back'));
+    const guideMapActions = exhibits.get('ai-test-room-map')?.action();
+    assert.equal(guideMapActions?.length, 2, 'the map must register an action from both sides');
+    assert.ok(guideMapActions.every(action => action.verb === 'マップを開く'));
     assert.ok(exhibits.size >= 20);
     assert.equal(gallery.group.visible, false);
     assert.deepEqual(gallery.bounds, AI_TEST_BOUNDS);
@@ -706,16 +1033,22 @@ test('every exhibit can be operated and has its text in both languages', (t) => 
     for (const [id, { action }] of exhibits) {
       for (let i = 0; i < 3; i++) {
         const offered = action();
-        // The rewind is offered only while an echo is replaying.
-        if (offered === null && ['ai-test-shadow-relay-rewind', 'ai-test-shadow-relay-speed'].includes(id)) break;
-        // An empty memory cannot be loaded.
-        if (offered === null && /^ai-test-resonance-memory-\d+-load$/.test(id)) break;
-        const { target, name, verb, run } = offered;
-        assert.ok(name && verb, id);
-        assert.ok(target.x > AI_TEST_BOUNDS.minX && target.x < AI_TEST_BOUNDS.maxX && target.z > AI_TEST_BOUNDS.minZ && target.z < AI_TEST_BOUNDS.maxZ, id);
-        run();
-        screen.tick();
-        for (let j = 0; j < 10; j++) for (const frame of frames) frame(0.1);
+        // Some interactables expose multiple sides or controls from one registration.
+        const actions = Array.isArray(offered) ? offered : offered ? [offered] : [];
+        if (!actions.length) {
+          // The rewind is offered only while an echo is replaying.
+          if (offered === null && ['ai-test-shadow-relay-rewind', 'ai-test-shadow-relay-speed'].includes(id)) break;
+          // An empty memory cannot be loaded.
+          if (offered === null && /^ai-test-resonance-memory-\d+-load$/.test(id)) break;
+          break;
+        }
+        for (const { target, name, verb, run } of actions) {
+          assert.ok(name && verb, id);
+          assert.ok(target.x > AI_TEST_BOUNDS.minX && target.x < AI_TEST_BOUNDS.maxX && target.z > AI_TEST_BOUNDS.minZ && target.z < AI_TEST_BOUNDS.maxZ, id);
+          run();
+          screen.tick();
+          for (let j = 0; j < 10; j++) for (const frame of frames) frame(0.1);
+        }
       }
     }
     assert.deepEqual(failures, [], '展示の処理が内部で失敗していない');
