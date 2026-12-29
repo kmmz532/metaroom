@@ -2,7 +2,7 @@
 //
 // 操作した参加者（Client）は、操作を送ると同時に同じルールを自分の画面で先に動かす。
 // Host の確定した状態が届いたら、そこへ戻してから未確定の入力を順に当て直す。
-// 動いている物も操作もない間は、何も送らず計算もしない。
+// 動いている物も操作もない間は、何も送らず計算もしない。ただし、人の位置で始まる規則のため、歩いた分の位置は間隔を空けて送る。
 import { isPlain, parentsEnd, TICK, validCounts } from './entity-world.js';
 
 const MAX_ACTIONS = 8;
@@ -13,6 +13,8 @@ const MAX_LEAD = 3; // 操作していない Client が、届いた状態より�
 const MAX_SILENCE = 30; // 通信が途切れたとき、届いた状態から推定を続ける刻み数
 const ENGAGED_TICKS = 5 / TICK; // 最後の操作から、先に動かし続ける長さ
 const JOIN_RETRY = 2 / TICK;
+const POSE_EVERY = 0.2 / TICK; // 操作していない Client が、歩いた位置を送る最短の間隔（刻み）
+const POSE_STEP = 0.25; // 位置を送り直す移動の量（m）
 
 const finite = (v) => v && ['x', 'y', 'z'].every((axis) => Number.isFinite(v[axis]) && Math.abs(v[axis]) < 1e5);
 const validRoom = (room) => room === null || (typeof room === 'string' && room.length > 0 && room.length <= 256);
@@ -61,6 +63,12 @@ export class EntityHost {
       return true;
     }
     const peer = this.#peers.get(from);
+    // 位置だけの知らせ。規則が次に動くときに使う
+    if (peer && message?.type === 'pose') {
+      if (!validPose(message.pose)) return false;
+      this.world.join(from, message.pose);
+      return true;
+    }
     if (!peer || message?.type !== 'input' || !Number.isSafeInteger(message.seq) || message.seq <= peer.received ||
       !validPose(message.pose) || !Array.isArray(message.actions) || message.actions.length > MAX_ACTIONS ||
       !message.actions.every(validAction))
@@ -160,6 +168,8 @@ export class EntityClient {
   #deferred = []; // Host の結果を待つ操作 [{ seq, index, resolve }]
   #sinceAction = Infinity;
   #sinceJoin = JOIN_RETRY;
+  #sincePose = POSE_EVERY;
+  #sentPose = null; // 最後に送った位置と部屋
 
   // send(message)。onCorrected({ 物の id: 位置の差 }): 先に動かした結果 − 計算し直した結果
   constructor(world, { id, send, onRefused = () => {}, onCorrected = () => {} }) {
@@ -217,7 +227,9 @@ export class EntityClient {
     this.#sinceAction = actions.length ? 0 : this.#sinceAction + 1;
     const holding = world.objects.some((object) => object.following?.player === this.id);
     const engaged = actions.length || holding || (this.#sinceAction < ENGAGED_TICKS && world.awake);
+    this.#sincePose++;
     if (!engaged) {
+      this.#sendPose(pose);
       if (world.awake && world.tick - this.#confirmed.tick < MAX_SILENCE) world.step();
       else world.elapse(1);
       return [];
@@ -227,10 +239,21 @@ export class EntityClient {
       return actions.map((action) => ({ player: this.id, action, ok: false, reason: 'object.unavailable' }));
     const input = { type: 'input', seq: ++this.#seq, pose, actions };
     this.#pending.push(input);
+    this.#sincePose = 0;
+    this.#sentPose = pose?.position ? { ...pose.position, room: pose.room } : null;
     this.send(input);
     return world.step([{ player: this.id, pose, actions }]).map((result, index) => !result.deferred ? result : {
       ...result, later: new Promise((resolve) => { this.#deferred.push({ seq: input.seq, index, resolve }); })
     });
+  }
+
+  #sendPose(pose) {
+    if (this.#sincePose < POSE_EVERY || !pose?.position) return;
+    const { x, y, z } = pose.position, last = this.#sentPose;
+    if (last && last.room === pose.room && Math.hypot(x - last.x, y - last.y, z - last.z) < POSE_STEP) return;
+    this.#sincePose = 0;
+    this.#sentPose = { x, y, z, room: pose.room };
+    this.send({ type: 'pose', pose: { ...pose, points: {} } });
   }
 
   #reconcile() {

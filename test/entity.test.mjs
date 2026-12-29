@@ -534,6 +534,28 @@ test('誰も操作していない間も、全員の world.time が進む', () =>
   assert.ok(Math.abs(here - there) <= 5, `${here} ${there}`);
 });
 
+test('人の位置で始まる規則は、操作していない参加者にも反応する。位置は間隔を空けて送る', async () => {
+  const { EntityClient, EntityHost } = await import('../src/world/entity/entity-session.js');
+  class Train extends EntityObject {
+    static state = { coming: false };
+    awake() { return !this.state.coming; }
+    tick() { if (this.world.players.some(({ position }) => position && position.z < -5)) this.state.coming = true; }
+  }
+  const make = () => { const world = new EntityWorld(); world.add('train', new Train()); return world; };
+  const [here, there] = [make(), make()];
+  const sent = [];
+  const host = new EntityHost(here, { id: 'host', send: (_to, message) => client.receive(structuredClone(message)) });
+  const client = new EntityClient(there, { id: 'a', send: (message) => { sent.push(message); host.receive('a', structuredClone(message)); } });
+  const pose = (z) => ({ position: { x: 0, y: 0, z }, yaw: 0, points: {} });
+  const step = (z) => { client.step({ pose: pose(z) }); host.step({ pose: pose(0) }); };
+  for (let i = 0; i < 60; i++) step(0);
+  const poses = () => sent.filter(({ type }) => type === 'pose').length;
+  assert.equal(poses(), 1); // 立ち止まっている間は、最初の1回だけ
+  for (let i = 0; i < 90; i++) step(-i * 0.08); // 3秒で約7 m 歩く
+  assert.equal(here.object('train').state.coming, true);
+  assert.ok(poses() > 5 && poses() <= 17, `${poses()}件`);
+});
+
 test('誰も操作せず物も動いていない間は、何も送らない', () => {
   const { screens: { a }, run, stats } = createRoom();
   stats.messages = 0;

@@ -178,6 +178,7 @@ function pluginGame() {
 | 部品を押せるようにする | 見た目の中で `this.button(部品, '操作名', 値, { label })` |
 | 状態に見た目を合わせる | `update(dt)`。状態が変わったときに呼ばれる |
 | 動き続ける見た目 | `animating()` で `true` を返す。その間 `update(dt)` が毎フレーム呼ばれる |
+| 人が近づくと始まる規則 | `tick()` で `this.world.players.some(({ position }) => position && 条件)`。待つ間は `awake()` で `true` を返す |
 | 音 | `update()` で変化を見つけて `this.playSound('audio/success')`。どこでも聞こえる音は `{ range: Infinity }` |
 
 - `id` は全員の画面で同じ値にする。`state`・`position`・`parent`・`world` は、メソッドや欄の名前に使用できない。
