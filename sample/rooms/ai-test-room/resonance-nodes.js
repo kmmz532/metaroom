@@ -519,6 +519,8 @@ export function createResonanceNodes(THREE, options = {}) {
       // Preserve beat progress when changing speed during playback.
       echoTimer *= previous / rate;
       trailDuration *= previous / rate;
+      // Tempo changes also silence the old envelope; the next beat uses the new rate.
+      if (wasEchoing) stopVoices();
       return rate;
     },
     savePhrase,
