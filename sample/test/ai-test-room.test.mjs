@@ -17,7 +17,7 @@ import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
-import { MOB_BLUE_CAP, MOB_LANES, applyGate, buyMobUpgrade, createMobState, mobLaneForAim, mobStageConfig, mobUpgradeCost, mobStartStageNumber, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
+import { MOB_BLUE_CAP, MOB_LANES, applyGate, createMobState, mobLaneForAim, mobStageConfig, mobStartStageNumber, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
@@ -156,21 +156,6 @@ test('mosaic pattern quest clears, laps and gets more colours', () => {
   assert.equal(state.tiles[0], 1);
 });
 
-test('mob arena start action is unavailable during a stage and upgrades stop at level 20', () => {
-  const state = createMobState(2, 10000);
-  assert.equal(mobStartStageNumber(state), 2);
-  state.phase = 'playing';
-  assert.equal(mobStartStageNumber(state), null);
-  state.phase = 'lost';
-  assert.equal(mobStartStageNumber(state), 2);
-  state.phase = 'cleared';
-  assert.equal(mobStartStageNumber(state), 3);
-  state.upgrades.power = 20;
-  const coins = state.coins;
-  assert.equal(buyMobUpgrade(state, 'power'), false);
-  assert.equal(state.coins, coins);
-});
-
 test('mob arena gates multiply the crowd and stages escalate', () => {
   assert.equal(applyGate(10, { op: 'mul', value: 3 }), 30);
   assert.equal(applyGate(10, { op: 'div', value: 2 }), 5);
@@ -207,7 +192,6 @@ test('mob arena simulation is deterministic and the best gates clear stage 1', (
   const a = run(MOB_LANES[0]), b = run(MOB_LANES[0]);
   assert.equal(a.state.phase, 'cleared');
   assert.equal(a.state.bossHp, 0);
-  assert.ok(a.state.coins > 0 && a.state.clears === 1);
   assert.deepEqual(
     a.state.blue.map(u => [u.u, u.v]),
     b.state.blue.map(u => [u.u, u.v]));
@@ -221,46 +205,30 @@ test('mob arena simulation is deterministic and the best gates clear stage 1', (
   assert.ok(state.blue.some(u => u.v > 12.5), 'crowd survives past the division gate');
 });
 
-test('mob arena upgrades spend coins and persist across stages', () => {
-  const state = createMobState(1, 100);
-  assert.equal(buyMobUpgrade(state, 'power'), true);
-  assert.equal(state.coins, 100 - mobUpgradeCost('power', 0));
-  assert.equal(buyMobUpgrade(state, 'nope'), false);
-  assert.equal(buyMobUpgrade(state, 'power'), false, 'second level costs more than the rest');
-  const next = startMobStage(state, 2);
-  assert.equal(next.upgrades.power, 1);
-  assert.equal(next.coins, state.coins);
-  // Base upgrade raises current and future base HP.
-  const rich = createMobState(1, 500);
-  assert.equal(buyMobUpgrade(rich, 'base'), true);
-  assert.equal(rich.baseHp, mobStageConfig(1).baseHp + 10);
-  assert.equal(startMobStage(rich, 2).baseHp, mobStageConfig(2).baseHp + 10);
-});
-
-test('mob arena stage kinds, enemy types and boss slam', () => {
-  assert.deepEqual([1, 2, 3, 4, 5].map(s => mobStageConfig(s).kind),
-    ['normal', 'swarm', 'brutes', 'slammer', 'normal']);
-  assert.ok(mobStageConfig(4).slamEvery < mobStageConfig(1).slamEvery);
-  assert.equal(mobStageConfig(1).runnerShare, 0);
-  assert.ok(mobStageConfig(2).runnerShare > 0);
-  assert.ok(mobStageConfig(3).bruteShare > 0);
-  // A brute soaks blue units instead of trading one for one.
-  const state = startMobStage(createMobState(3));
-  state.red = [{ u: 0, v: 10, w: 0, g: 0, t: 2, hp: 4 }];
-  state.blue = [{ u: 0, v: 9.9, w: 0, g: 7, t: 0, hp: 1 }];
-  simulateMobStep(state, 1 / 30, 4.2);
-  assert.equal(state.red.length, 1);
-  assert.equal(state.red[0].hp, 3);
-  // The slam telegraphs, then clears blue units inside the ring.
-  const slam = startMobStage(createMobState(4));
-  slam.attack.nextAt = 0;
-  simulateMobStep(slam, 1 / 30, 4.2);
-  assert.ok(slam.events.some(e => e.type === 'slamWarn'));
-  slam.blue = [{ u: slam.attack.u, v: slam.attack.v, w: 0, g: 15, t: 0, hp: 1 }];
-  slam.time = slam.attack.warnAt + 1.2;
-  simulateMobStep(slam, 1 / 30, 4.2);
-  assert.ok(slam.events.some(e => e.type === 'slam' && e.killed >= 1));
-  assert.ok(!slam.blue.some(u => Math.abs(u.u - slam.attack.u) < 0.1 && Math.abs(u.v - slam.attack.v) < 0.5));
+test('mob arena is only the ad game: crowd, gates, red crowd, boss', () => {
+  // No coins, upgrades or meta state on the game state at all.
+  const state = startMobStage(createMobState(1));
+  for (const key of ['coins', 'upgrades', 'combo', 'clears', 'attack'])
+    assert.equal(key in state, false, key);
+  // Firing starts the moment the stage starts: blue out of the cannon and
+  // red out of the boss end within the first second.
+  for (let i = 0; i < 30; i++) simulateMobStep(state, 1 / 30, MOB_LANES[0]);
+  assert.ok(state.blue.length > 0, 'cannon fires immediately');
+  assert.ok(state.red.length > 0, 'red crowd pushes back');
+  // Contact trades exactly one for one.
+  const duel = startMobStage(createMobState(1));
+  duel.red = [{ u: 0, v: 10, w: 0, g: 0, t: 0, hp: 1, l: 1 }];
+  duel.blue = [{ u: 0, v: 9.9, w: 0, g: 15, t: 0, hp: 1, l: 1 }];
+  simulateMobStep(duel, 1 / 30, 4.2);
+  assert.equal(duel.red.length, 0);
+  assert.ok(!duel.blue.some(u => Math.abs(u.v - 10) < 0.5));
+  assert.equal(mobStartStageNumber(createMobState(2)), 2);
+  assert.equal(mobStartStageNumber(state), null, 'no restart while playing');
+  assert.equal(mobStartStageNumber({ stage: 2, phase: 'cleared' }), 3);
+  assert.equal(mobStartStageNumber({ stage: 2, phase: 'lost' }), 2);
+  // Later stages are simply harder: more boss HP, more enemies.
+  assert.ok(mobStageConfig(3).bossHp > mobStageConfig(2).bossHp);
+  assert.ok(mobStageConfig(3).enemyRate > mobStageConfig(2).enemyRate);
 });
 
 test('harmonograph quest clears when ratio and held phase match the target', () => {
@@ -931,7 +899,7 @@ test('every exhibit can be operated and has its text in both languages', (t) => 
       for (let i = 0; i < 3; i++) {
         const offered = action();
         // The rewind is offered only while an echo is replaying.
-        if (offered === null && ['ai-test-shadow-relay-rewind', 'ai-test-shadow-relay-speed', 'ai-test-mob-start'].includes(id)) break;
+        if (offered === null && ['ai-test-shadow-relay-rewind', 'ai-test-shadow-relay-speed'].includes(id)) break;
         // An empty memory cannot be loaded.
         if (offered === null && /^ai-test-resonance-memory-\d+-load$/.test(id)) break;
         const { target, name, verb, run } = offered;
