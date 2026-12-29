@@ -31,15 +31,17 @@ export function heldDirection(heading, [yaw, pitch], out) {
 }
 
 // 手の位置（世界座標）。肩の高さを中心に aim の向きへ回す。
-// pen（0〜1）は、胸の前で持つ構えから、ペンを顔の高さへ上げる構えへ移す量。lower は姿勢で下がる高さ（m）
-export function heldTarget(actor, height, aim, pen, out, { lower = 0, draw = 1, push = 0 } = {}) {
+// pen（0〜1）は、胸の前で持つ構えから、ペンを顔の高さへ上げる構えへ移す量。lower は姿勢で下がる高さ（m）。
+// firstPerson（0〜1）は、袖が視界を覆わないよう、手をカメラから離す量
+export function heldTarget(actor, height, aim, pen, out, { lower = 0, draw = 1, push = 0, firstPerson = 0 } = {}) {
   const heading = actor.rotation.y;
   const [yaw, pitch] = aim;
   const mix = (a, b) => THREE.MathUtils.lerp(a, b, pen);
-  const lateral = THREE.MathUtils.lerp(0.22, mix(0.15, 0.13), draw);
+  const away = firstPerson * draw;
+  const lateral = THREE.MathUtils.lerp(0.22, mix(0.15, 0.13), draw) + 0.03 * away;
   const pivot = mix(0.72, 0.8);
-  const forward = THREE.MathUtils.lerp(-0.04, mix(0.28, 0.27), draw) + push;
-  const up = THREE.MathUtils.lerp(0.48, mix(0.65, 0.9), draw) - pivot;
+  const forward = THREE.MathUtils.lerp(-0.04, mix(0.28, 0.27), draw) + push + 0.12 * away;
+  const up = THREE.MathUtils.lerp(0.48, mix(0.65, 0.9), draw) - pivot - 0.05 * away;
   const reach = forward * Math.cos(pitch) - up * Math.sin(pitch);
   const rise = up * Math.cos(pitch) + forward * Math.sin(pitch);
   return out.set(

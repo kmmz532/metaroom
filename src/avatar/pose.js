@@ -664,7 +664,7 @@ function hugKnees(rig, actor, hipY, weight) {
 //   root: アバターの表示（上下動と傾きを入れる）/ actor: 体の向きを持つ親 / rig: ボーン
 //   emote: エモートの状態 / crouch・deep・prone・tuck: しゃがむ・深くしゃがむ・伏せる・ジャンプの膝の引き寄せ（0〜1）
 //   floor: 床に座っているか / hipY: 股関節の高さ / height: 身長 / hands: 手の追跡の状態
-//   local: 自分のアバターか / firstPersonSwing: 1人称で腕を振っているか（腕の向きは別に計算する）
+//   local: 自分のアバターか / firstPerson: 1人称で見ているか（持った物の構えを変える） / firstPersonSwing: 1人称で腕を振っているか（腕の向きは別に計算する）
 //   carryPose: 物を持つ姿勢（{ bend, weight, gripWidth, gripHeight, radius, x, y, z }）/ debugGrip: 指の確認用
 //   shownHands: 1人称で表示する手を入れる配列 / hideTrackedHands: 手の追跡を反映しない
 //   vrHands: コントローラーで動かす手（{ left, right }。各 { direction: 指の向き, palm: 手のひらの向き }、体を基準）。持ち物もその手で持つ
@@ -854,6 +854,7 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
     const target = heldTarget(actor, height, aim, context.manualArm ? 1 : pinch, new THREE.Vector3(), {
       draw,
       push: swing,
+      firstPerson: context.firstPerson && !context.manualArm ? 1 - pinch : 0,
       lower: height * (0.16 * crouch + 0.12 * deep + 0.19 * sitAmt - raise)
     });
     reachHand(rig.rightUpperArm.bone, rig.rightLowerArm.bone, rig.rightHand, target, Math.min(pinch > 0 || context.manualArm ? 1 : 0.95, Math.max(hold * 3, throwPhase ? Math.min(1, (1 - throwPhase) * 8) : 0)), new THREE.Vector3(0, -1, 0));

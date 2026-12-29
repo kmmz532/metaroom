@@ -302,7 +302,7 @@ export function createPlayer(
     host, actions, actor: group, avatar, headLook, heldAim, firstPerson, character: () => character
   });
   const { poseContext, remotePoseContext, applyPose } = createPlayerPose({
-    hooks, actor: group, avatar, rig, hipY: () => hipY(), heldAim, trackedHands, shownHands, isFirstPersonSwing,
+    hooks, actor: group, avatar, rig, hipY: () => hipY(), heldAim, trackedHands, shownHands, firstPerson, isFirstPersonSwing,
     character: () => character, options: poseOptions
   });
   const { lookTarget, sharedLook } = createHeadLook({

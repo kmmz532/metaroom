@@ -29,6 +29,14 @@ test('a pen is held up in front of the body, also when the camera faces the avat
   }
 });
 
+test('in first person, a held item is farther from the eyes and stays on the right', () => {
+  const actor = actorAt(0);
+  const hand = (firstPerson) => heldTarget(actor, 1.6, clampHeldAim(), 0, new THREE.Vector3(), { firstPerson }).sub(actor.position);
+  const [usual, own] = [hand(0), hand(1)];
+  assert.ok(own.z > usual.z + 0.1, `forward: ${own.z}`);
+  assert.ok(own.x < usual.x && own.y < usual.y, 'out of the centre of the view');
+});
+
 test('the arm follows the view up and down', () => {
   const up = handFor(0, new THREE.Vector3(0, 0.5, 1));
   const down = handFor(0, new THREE.Vector3(0, -0.5, 1));

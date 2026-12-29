@@ -3,7 +3,7 @@ import { applyBodyPose } from '../avatar/pose.js';
 
 //   character: 自分の Character を返す関数 / options: createPlayer の pose
 export function createPlayerPose({
-  hooks, actor, avatar, rig, hipY, heldAim, trackedHands, shownHands, isFirstPersonSwing, character, options
+  hooks, actor, avatar, rig, hipY, heldAim, trackedHands, shownHands, firstPerson, isFirstPersonSwing, character, options
 }) {
   // 姿勢の計算に渡す状態。pose.context() の値を加える（家具を持つ姿勢など）
   function poseContext() {
@@ -24,6 +24,7 @@ export function createPlayerPose({
       height: avatar.height,
       hands: trackedHands,
       local: true,
+      firstPerson: firstPerson(),
       firstPersonSwing: isFirstPersonSwing(),
       heldAim: heldAim.value(),
       ...options.context?.()
