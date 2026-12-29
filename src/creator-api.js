@@ -541,10 +541,13 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
     registerInteractable(owner, mesh, specs) {
       const id = `creator-interactable-${++interactableCount}`;
       if (specs.some((spec) => spec.examine) && !camera) throw new Error('addInteractable: examine は createMetaroom 経由で使ってください');
+      // グループの中の物も、世界の位置で距離を測る
+      const nested = new THREE.Vector3();
+      const place = () => (mesh.parent && mesh.parent !== scene ? mesh.getWorldPosition(nested) : mesh.position ?? mesh);
       const examined = createExamine(mesh, { scene, camera, hooks, avatar, invalidate });
       const off = registries.register('interactable', id, {
         action: () => specs.map((spec) => ({
-          target: mesh.position ?? mesh,
+          target: place(),
           verb: spec.examine && examined.active ? '戻す' : spec.verb,
           name: spec.name,
           reach: spec.reach,
