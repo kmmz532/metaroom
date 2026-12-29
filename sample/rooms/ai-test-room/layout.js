@@ -362,6 +362,25 @@ export function buildLayout({ x, z, box, material }) {
       leaf.rotation.z = side * (i % 2 === 0 ? 0.45 : -0.35);
     }
   }
+  // Fern-like fronds spill over the inner edge of the planted loggia.
+  // Their staggered heights keep the foliage readable from the floor.
+  for (const side of [-1, 1]) {
+    const px = loggia.x + side * 3.6;
+    for (const offset of [-0.4, 0.4]) {
+      const pz = loggia.z - 4.15 + offset;
+      const stem = box(px - side * 0.26, 3.62, pz,
+        0.025, 0.36, 0.025, botanicalStem);
+      stem.rotation.z = -side * 0.65;
+      for (let i = 0; i < 4; i++) {
+        const dz = (i % 2 === 0 ? -1 : 1) * 0.10;
+        const leaf = box(px - side * (0.18 + i * 0.075),
+          3.76 - i * 0.075, pz + dz,
+          0.20 - i * 0.025, 0.035, 0.18 - i * 0.025, foliage[i % foliage.length]);
+        leaf.rotation.z = side * 0.45;
+        leaf.rotation.y = dz > 0 ? 0.5 : -0.5;
+      }
+    }
+  }
   // Copper suspension rods connect the troughs to the timber below.
   // Short exposed ends make the raised planters read as fixed installations.
   const copper = material(0x987653);
