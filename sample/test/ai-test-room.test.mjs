@@ -16,7 +16,7 @@ import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
-import { MOB_BLUE_CAP, applyGate, createMobState, mobStageConfig, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
+import { MOB_BLUE_CAP, applyGate, buyMobUpgrade, createMobState, mobStageConfig, mobUpgradeCost, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
@@ -136,8 +136,8 @@ test('mob arena gates multiply the crowd and stages escalate', () => {
   const first = mobStageConfig(1), later = mobStageConfig(5);
   assert.ok(later.bossHp > first.bossHp);
   assert.ok(later.enemyRate > first.enemyRate);
-  assert.ok(later.gates[3][0].value > first.gates[3][0].value);
-  assert.equal(mobStageConfig(99).gates[3][0].value, 100);
+  assert.ok(Math.max(...later.gates[3].map(g => g.value)) > Math.max(...first.gates[3].map(g => g.value)));
+  assert.equal(Math.max(...mobStageConfig(99).gates[3].map(g => g.value)), 100);
 });
 
 test('mob arena simulation is deterministic and the best gates clear stage 1', () => {
@@ -162,6 +162,48 @@ test('mob arena simulation is deterministic and the best gates clear stage 1', (
   const state = startMobStage(createMobState(1));
   for (let i = 0; i < 30 * 6; i++) simulateMobStep(state, 1 / 30, -2.5);
   assert.ok(state.blue.some(u => u.v > 12.5), 'crowd survives past the division gate');
+});
+
+test('mob arena upgrades spend coins and persist across stages', () => {
+  const state = createMobState(1, 100);
+  assert.equal(buyMobUpgrade(state, 'power'), true);
+  assert.equal(state.coins, 100 - mobUpgradeCost('power', 0));
+  assert.equal(buyMobUpgrade(state, 'nope'), false);
+  assert.equal(buyMobUpgrade(state, 'power'), false, 'second level costs more than the rest');
+  const next = startMobStage(state, 2);
+  assert.equal(next.upgrades.power, 1);
+  assert.equal(next.coins, state.coins);
+  // Base upgrade raises current and future base HP.
+  const rich = createMobState(1, 500);
+  assert.equal(buyMobUpgrade(rich, 'base'), true);
+  assert.equal(rich.baseHp, mobStageConfig(1).baseHp + 10);
+  assert.equal(startMobStage(rich, 2).baseHp, mobStageConfig(2).baseHp + 10);
+});
+
+test('mob arena stage kinds, enemy types and boss slam', () => {
+  assert.deepEqual([1, 2, 3, 4, 5].map(s => mobStageConfig(s).kind),
+    ['normal', 'swarm', 'brutes', 'slammer', 'normal']);
+  assert.ok(mobStageConfig(4).slamEvery < mobStageConfig(1).slamEvery);
+  assert.equal(mobStageConfig(1).runnerShare, 0);
+  assert.ok(mobStageConfig(2).runnerShare > 0);
+  assert.ok(mobStageConfig(3).bruteShare > 0);
+  // A brute soaks blue units instead of trading one for one.
+  const state = startMobStage(createMobState(3));
+  state.red = [{ u: 0, v: 10, w: 0, g: 0, t: 2, hp: 4 }];
+  state.blue = [{ u: 0, v: 9.9, w: 0, g: 7, t: 0, hp: 1 }];
+  simulateMobStep(state, 1 / 30, 4.2);
+  assert.equal(state.red.length, 1);
+  assert.equal(state.red[0].hp, 3);
+  // The slam telegraphs, then clears blue units inside the ring.
+  const slam = startMobStage(createMobState(4));
+  slam.attack.nextAt = 0;
+  simulateMobStep(slam, 1 / 30, 4.2);
+  assert.ok(slam.events.some(e => e.type === 'slamWarn'));
+  slam.blue = [{ u: slam.attack.u, v: slam.attack.v, w: 0, g: 15, t: 0, hp: 1 }];
+  slam.time = slam.attack.warnAt + 1.2;
+  simulateMobStep(slam, 1 / 30, 4.2);
+  assert.ok(slam.events.some(e => e.type === 'slam' && e.killed >= 1));
+  assert.ok(!slam.blue.some(u => Math.abs(u.u - slam.attack.u) < 0.1 && Math.abs(u.v - slam.attack.v) < 0.5));
 });
 
 test('harmonograph quest clears when ratio and held phase match the target', () => {

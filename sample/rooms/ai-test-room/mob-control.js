@@ -23,25 +23,72 @@ const BLUE_SPEED = 3.4;
 const RED_SPEED = 1.7;
 const GATE_ROWS = [4.5, 8.5, 12.5, 16.5];
 
+// Stage kinds cycle so consecutive stages play differently: a plain push, a
+// fast swarm, slow armoured brutes, then a boss that slams often.
+export const MOB_STAGE_KINDS = ['normal', 'swarm', 'brutes', 'slammer'];
+// Coin upgrades bought between (or during) stages; levels persist across
+// stages and retries. power: boss damage per blue unit, rate: cannon output,
+// base: base HP.
+export const MOB_UPGRADES = {
+  power: { baseCost: 60 },
+  rate: { baseCost: 50 },
+  base: { baseCost: 40 },
+};
+export function mobUpgradeCost(key, level) {
+  const def = MOB_UPGRADES[key];
+  if (!def) return Infinity;
+  return def.baseCost * (Math.max(0, Math.floor(level) || 0) + 1);
+}
+export function normalizeMobUpgrades(upgrades) {
+  const out = {};
+  for (const key of Object.keys(MOB_UPGRADES))
+    out[key] = Math.min(20, Math.max(0, Math.floor(upgrades?.[key]) || 0));
+  return out;
+}
+// Spend coins on one upgrade level. Returns false (and changes nothing) when
+// the key is unknown or the coins are short, so the board can say why.
+export function buyMobUpgrade(state, key) {
+  if (!MOB_UPGRADES[key]) return false;
+  state.upgrades = normalizeMobUpgrades(state.upgrades);
+  const cost = mobUpgradeCost(key, state.upgrades[key]);
+  if (state.coins < cost) return false;
+  state.coins -= cost;
+  state.upgrades[key]++;
+  if (key === 'base') state.baseHp += 10;
+  state.events?.push({ type: 'buy', key });
+  return true;
+}
+
 export function mobStageConfig(stage) {
   const s = Math.max(1, Math.floor(Number.isFinite(stage) ? stage : 1));
   const mul = value => ({ op: 'mul', value });
   const div = value => ({ op: 'div', value });
+  const add = value => ({ op: 'add', value });
+  const kind = MOB_STAGE_KINDS[(s - 1) % MOB_STAGE_KINDS.length];
+  const gates = [
+    [mul(3), mul(2)],
+    [mul(Math.min(6, 2 + s)), div(2)],
+    [div(2), mul(Math.min(8, 3 + s))],
+    [mul(Math.min(100, 8 * 2 ** (s - 1))), mul(3)],
+  ];
+  // Later stages shuffle the puzzle: mirrored rows, then flat-add gates that
+  // reward a thin crowd early instead of a multiplied one.
+  if (s % 3 === 2) for (const row of gates) row.reverse();
+  if (s % 3 === 0) { gates[0] = [add(15 + 5 * s), mul(3)]; gates[2] = [mul(4), add(30 + 10 * s)]; }
   return {
     stage: s,
-    bossHp: Math.round(800 * 1.5 ** (s - 1) / 10) * 10,
+    kind,
+    bossHp: Math.round(800 * 1.5 ** (s - 1) * (kind === 'slammer' ? 1.2 : 1) / 10) * 10,
     baseHp: 25,
     blueRate: Math.min(8, 4 + (s - 1) * 0.35),
-    enemyRate: Math.min(24, 6 + (s - 1) * 1.8),
+    enemyRate: Math.min(30, (6 + (s - 1) * 1.8) * (kind === 'swarm' ? 1.5 : kind === 'brutes' ? 0.65 : 1)),
     reward: 40 + 30 * s,
-    // Left/right gate of each row, nearest the cannon first. The last row is
-    // the ad's big multiplier, growing toward x100 on later stages.
-    gates: [
-      [mul(3), mul(2)],
-      [mul(Math.min(6, 2 + s)), div(2)],
-      [div(2), mul(Math.min(8, 3 + s))],
-      [mul(Math.min(100, 8 * 2 ** (s - 1))), mul(3)],
-    ],
+    // Enemy mix: runners from stage 2, armoured brutes from stage 3.
+    runnerShare: s >= 2 ? (kind === 'swarm' ? 0.45 : 0.25) : 0,
+    bruteShare: s >= 3 ? (kind === 'brutes' ? 0.4 : 0.15) : 0,
+    // Boss boulder slam cadence (seconds between slams).
+    slamEvery: kind === 'slammer' ? 5.5 : 9,
+    gates,
   };
 }
 
@@ -57,12 +104,15 @@ export function applyGate(count, gate) {
   return Math.min(MOB_BLUE_CAP, Math.max(0, Math.floor(next)));
 }
 
-export function createMobState(stage = 1, coins = 0, clears = 0) {
+export function createMobState(stage = 1, coins = 0, clears = 0, upgrades = null) {
   const config = mobStageConfig(stage);
+  const levels = normalizeMobUpgrades(upgrades);
   return {
     stage: config.stage, phase: 'ready', time: 0,
-    bossHp: config.bossHp, baseHp: config.baseHp,
-    coins, clears, blue: [], red: [],
+    bossHp: config.bossHp, baseHp: config.baseHp + levels.base * 10,
+    coins, clears, upgrades: levels, blue: [], red: [],
+    combo: 0, comboAt: -Infinity, events: [],
+    attack: { nextAt: config.slamEvery, warnAt: null, u: 0, v: 12 },
     emitAcc: 0, enemyAcc: 0, rng: (config.stage * 2654435761) >>> 0,
   };
 }
@@ -74,8 +124,21 @@ function nextRand(state) {
 
 function spawn(state, list, u, v, cap) {
   if (list.length >= cap) return;
-  list.push({ u, v, w: (nextRand(state) - 0.5) * 0.35, g: 0 });
+  list.push({ u, v, w: (nextRand(state) - 0.5) * 0.35, g: 0, t: 0, hp: 1 });
 }
+// Red types: 0 normal, 1 runner (fast, fragile), 2 brute (slow, armoured,
+// hits the base harder).
+function spawnRed(state, config) {
+  if (state.red.length >= MOB_RED_CAP) return;
+  const roll = nextRand(state);
+  const t = roll < config.bruteShare ? 2 : roll < config.bruteShare + config.runnerShare ? 1 : 0;
+  state.red.push({
+    u: (nextRand(state) - 0.5) * 7.2, v: MOB_LANE_LENGTH - 0.6,
+    w: (nextRand(state) - 0.5) * 0.35, g: 0, t, hp: t === 2 ? 4 : 1,
+  });
+}
+const RED_SPEEDS = [RED_SPEED, 3.1, 0.95];
+const RED_BASE_DAMAGE = [1, 1, 3];
 
 // One fixed simulation step. Deterministic for a given state and cannon aim:
 // the same seed and inputs always produce the same crowd and outcome.
@@ -86,7 +149,7 @@ export function simulateMobStep(state, dt, cannonU = 0) {
   state.time += step;
   const aim = Math.min(4.2, Math.max(-4.2, Number.isFinite(cannonU) ? cannonU : 0));
 
-  state.emitAcc += config.blueRate * step;
+  state.emitAcc += (config.blueRate + state.upgrades.rate * 0.8) * step;
   while (state.emitAcc >= 1) {
     state.emitAcc -= 1;
     spawn(state, state.blue, aim + (nextRand(state) - 0.5) * 0.5, 0.2, MOB_BLUE_CAP);
@@ -94,7 +157,7 @@ export function simulateMobStep(state, dt, cannonU = 0) {
   state.enemyAcc += config.enemyRate * step;
   while (state.enemyAcc >= 1) {
     state.enemyAcc -= 1;
-    spawn(state, state.red, (nextRand(state) - 0.5) * 7.2, MOB_LANE_LENGTH - 0.6, MOB_RED_CAP);
+    spawnRed(state, config);
   }
 
   // Blue crowd runs south, multiplying at gates it crosses.
@@ -110,6 +173,8 @@ export function simulateMobStep(state, dt, cannonU = 0) {
         const gate = config.gates[row][unit.u < 0 ? 0 : 1];
         // A division gate thins the crowd: each unit survives with
         // probability 1/value, matching applyGate on the whole crowd.
+        if (row === GATE_ROWS.length - 1 && gate.op === 'mul' && gate.value >= 8)
+          state.events.push({ type: 'bigGate', u: unit.u, v: unit.v, value: gate.value });
         const copies = gate.op === 'div'
           ? (nextRand(state) < 1 / gate.value ? 1 : 0)
           : applyGate(1, gate);
@@ -122,7 +187,14 @@ export function simulateMobStep(state, dt, cannonU = 0) {
     }
     if (!alive) continue;
     if (unit.v >= MOB_LANE_LENGTH - 0.7) {
-      state.bossHp = Math.max(0, state.bossHp - 1);
+      state.bossHp = Math.max(0, state.bossHp - (1 + state.upgrades.power));
+      // Boss-hit combo: a steady stream pays bonus coins every 50 hits.
+      state.combo = state.time - state.comboAt < 2 ? state.combo + 1 : 1;
+      state.comboAt = state.time;
+      if (state.combo % 50 === 0) {
+        state.coins += 5;
+        state.events.push({ type: 'combo', combo: state.combo });
+      }
       continue;
     }
     blueNext.push(unit);
@@ -132,10 +204,11 @@ export function simulateMobStep(state, dt, cannonU = 0) {
   // Red crowd pushes north toward the cannon line.
   const redNext = [];
   for (const unit of state.red) {
-    unit.v -= RED_SPEED * step;
+    unit.v -= RED_SPEEDS[unit.t ?? 0] * step;
     unit.u = Math.min(4.8, Math.max(-4.8, unit.u + unit.w * step));
     if (unit.v <= 0.25) {
-      state.baseHp = Math.max(0, state.baseHp - 1);
+      state.baseHp = Math.max(0, state.baseHp - RED_BASE_DAMAGE[unit.t ?? 0]);
+      state.events.push({ type: 'baseHit', u: unit.u });
       continue;
     }
     redNext.push(unit);
@@ -156,7 +229,9 @@ export function simulateMobStep(state, dt, cannonU = 0) {
     for (const k of [key - 1, key, key + 1]) {
       for (const foe of buckets.get(k) ?? []) {
         if (!deadRed.has(foe) && Math.abs(foe.u - unit.u) < 0.42 && Math.abs(foe.v - unit.v) < 0.42) {
-          deadRed.add(foe);
+          // A brute soaks several blue units before it falls.
+          foe.hp = (foe.hp ?? 1) - 1;
+          if (foe.hp <= 0) deadRed.add(foe);
           return false;
         }
       }
@@ -165,18 +240,38 @@ export function simulateMobStep(state, dt, cannonU = 0) {
   });
   if (deadRed.size) state.red = state.red.filter(unit => !deadRed.has(unit));
 
+  // Boss boulder slam: telegraphed warning, then an AoE that clears blue
+  // units around the target. Aim away from the ring or lose the crowd.
+  const attack = state.attack;
+  if (attack.warnAt === null && state.time >= attack.nextAt) {
+    attack.warnAt = state.time;
+    attack.u = (nextRand(state) - 0.5) * 7;
+    attack.v = 7 + nextRand(state) * 10;
+    state.events.push({ type: 'slamWarn', u: attack.u, v: attack.v });
+  } else if (attack.warnAt !== null && state.time >= attack.warnAt + 1.1) {
+    const before = state.blue.length;
+    state.blue = state.blue.filter(unit =>
+      (unit.u - attack.u) ** 2 + (unit.v - attack.v) ** 2 > 1.7 ** 2);
+    state.events.push({ type: 'slam', u: attack.u, v: attack.v, killed: before - state.blue.length });
+    attack.warnAt = null;
+    attack.nextAt = state.time + config.slamEvery;
+  }
+  if (state.events.length > 40) state.events.splice(0, state.events.length - 40);
+
   if (state.bossHp <= 0) {
     state.phase = 'cleared';
     state.clears++;
     state.coins += config.reward;
+    state.events.push({ type: 'cleared', reward: config.reward });
   } else if (state.baseHp <= 0) {
     state.phase = 'lost';
+    state.events.push({ type: 'lost' });
   }
   return state;
 }
 
 export function startMobStage(state, stage = state.stage) {
-  const fresh = createMobState(stage, state.coins, state.clears);
+  const fresh = createMobState(stage, state.coins, state.clears, state.upgrades);
   fresh.phase = 'playing';
   return fresh;
 }
@@ -371,16 +466,16 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
 
   // Stage board and start pedestal flanking the entrance, facing the campus.
   const boardCanvas = document.createElement('canvas');
-  boardCanvas.width = 640; boardCanvas.height = 400;
+  boardCanvas.width = 640; boardCanvas.height = 500;
   const bctx = boardCanvas.getContext('2d', { willReadFrequently: true });
   const boardTexture = new THREE.CanvasTexture(boardCanvas);
   boardTexture.colorSpace = THREE.SRGBColorSpace;
   const drawBoard = () => {
     const config = mobStageConfig(state.stage);
     bctx.fillStyle = 'rgba(18,26,40,0.94)';
-    bctx.fillRect(0, 0, 640, 400);
+    bctx.fillRect(0, 0, 640, 500);
     bctx.strokeStyle = state.phase === 'cleared' ? '#ffd600' : state.phase === 'lost' ? '#e84a4a' : '#54a8e8';
-    bctx.lineWidth = 8; bctx.strokeRect(10, 10, 620, 380);
+    bctx.lineWidth = 8; bctx.strokeRect(10, 10, 620, 480);
     bctx.textAlign = 'center';
     bctx.fillStyle = '#ffffff'; bctx.font = 'bold 46px sans-serif';
     bctx.fillText(text('mob.title'), 320, 66);
@@ -398,11 +493,19 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     bctx.font = '28px sans-serif'; bctx.fillStyle = '#cfd8dc';
     bctx.fillText(text('mob.howto'), 320, 322, 600);
     bctx.fillText(text('mob.nextReward', { reward: config.reward }), 320, 364, 600);
+    bctx.fillStyle = '#ffd54f'; bctx.font = 'bold 30px sans-serif';
+    bctx.fillText(text('mob.kind.' + config.kind) +
+      (state.combo >= 10 ? '　' + text('mob.combo', { combo: state.combo }) : ''), 320, 412, 600);
+    bctx.font = '27px sans-serif'; bctx.fillStyle = '#cfd8dc';
+    bctx.fillText(Object.keys(MOB_UPGRADES).map(key =>
+      text('mob.upgrade.' + key) + ' Lv' + state.upgrades[key] +
+      ' (' + mobUpgradeCost(key, state.upgrades[key]) + ')').join('　'), 320, 458, 600);
     boardTexture.needsUpdate = true;
     drawHp();
+    if (typeof drawUpgradeLabels === 'function') drawUpgradeLabels();
   };
   const board = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.9, 1.19),
+    new THREE.PlaneGeometry(1.9, 1.48),
     new THREE.MeshBasicMaterial({ map: boardTexture, side: THREE.DoubleSide })
   );
   board.position.set(x + CX - 5.6, 1.25, z - 68.3);
@@ -427,6 +530,59 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     minZ: z + pedestalZ - 0.22, maxZ: z + pedestalZ + 0.22, topY: 0.95,
   });
 
+  // Upgrade pedestals in a row beside the start button: power / rate / base.
+  // Labels redraw with level and cost; anyone can buy, the host decides.
+  const upgradeColors = { power: 0xe84a4a, rate: 0x54a8e8, base: 0x37b24d };
+  const upgradeLabels = {};
+  Object.keys(MOB_UPGRADES).forEach((key, i) => {
+    const px = CX + 1.1 + i * 1.5, pz = pedestalZ;
+    const postMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.19, 0.8, 12), wood);
+    postMesh.position.set(x + px, 0.4, z + pz);
+    group.add(postMesh);
+    const button = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 18, 12),
+      new THREE.MeshStandardMaterial({ color: upgradeColors[key], emissive: upgradeColors[key], emissiveIntensity: 0.55, roughness: 0.35 }));
+    button.position.set(x + px, 0.92, z + pz);
+    group.add(button);
+    colliders.push({
+      minX: x + px - 0.2, maxX: x + px + 0.2, minZ: z + pz - 0.2, maxZ: z + pz + 0.2, topY: 0.9,
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = 320; canvas.height = 150;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.05, 0.49),
+      new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide }));
+    label.position.set(x + px, 1.45, z + pz);
+    group.add(label);
+    upgradeLabels[key] = () => {
+      const cost = mobUpgradeCost(key, state.upgrades[key]);
+      ctx.clearRect(0, 0, 320, 150);
+      ctx.fillStyle = 'rgba(18,26,40,0.9)'; ctx.fillRect(10, 10, 300, 130);
+      ctx.strokeStyle = state.coins >= cost ? '#ffd54f' : '#546e7a';
+      ctx.lineWidth = 5; ctx.strokeRect(10, 10, 300, 130);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 44px sans-serif';
+      ctx.fillText(text('mob.upgrade.' + key) + ' Lv' + state.upgrades[key], 160, 66);
+      ctx.fillStyle = state.coins >= cost ? '#ffd54f' : '#90a4ae'; ctx.font = 'bold 40px sans-serif';
+      ctx.fillText(cost + ' ' + text('mob.coins'), 160, 118);
+      texture.needsUpdate = true;
+    };
+    exhibit('ai-test-mob-upgrade-' + key, () => ({
+      target: { x: x + px, z: z + pz },
+      reach: 1.0,
+      name: text('mob.upgrade.' + key),
+      verb: text('mob.buy', { cost: mobUpgradeCost(key, state.upgrades[key]) }),
+      run: () => {
+        if (isHost()) { if (buyMobUpgrade(state, key)) { drawBoard(); broadcast(); } }
+        else if (connected()) hooks.emit('multiplayer:send', 'mob:buy', { key });
+      },
+    }));
+  });
+  const drawUpgradeLabels = () => { for (const draw of Object.values(upgradeLabels)) draw(); };
+
   // Crowds: one instanced capsule mesh per side.
   const crowdGeo = new THREE.CapsuleGeometry(0.14, 0.3, 3, 8);
   const blueMesh = new THREE.InstancedMesh(crowdGeo, new THREE.MeshStandardMaterial({ color: 0x2f7fe0, roughness: 0.55 }), MOB_BLUE_CAP);
@@ -435,19 +591,98 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   redMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(blueMesh, redMesh);
   const dummy = new THREE.Object3D();
+  const RED_COLORS = [new THREE.Color(0xe03a2f), new THREE.Color(0xff8a3d), new THREE.Color(0x8e1f1f)];
+  const RED_SCALES = [1, 0.78, 1.65];
   const renderCrowd = (mesh, list, phase) => {
     const count = Math.min(list.length, mesh.instanceMatrix.count);
     for (let i = 0; i < count; i++) {
       const unit = list[i];
+      const scale = phase === 0 ? 1 + state.upgrades.power * 0.06 : RED_SCALES[unit.t ?? 0];
       const bounce = Math.abs(Math.sin(clock * 9 + i * 1.7 + phase)) * (state.phase === 'cleared' ? 0.22 : 0.09);
-      dummy.position.set(laneX(unit.u), 0.32 + bounce, laneZ(unit.v));
+      dummy.position.set(laneX(unit.u), 0.32 * scale + bounce, laneZ(unit.v));
       dummy.rotation.set(0.18, phase === 0 ? Math.PI : 0, Math.sin(clock * 9 + i * 1.7 + phase) * 0.12);
+      dummy.scale.setScalar(scale);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
+      if (phase !== 0) mesh.setColorAt(i, RED_COLORS[unit.t ?? 0]);
     }
+    dummy.scale.setScalar(1);
     mesh.count = count;
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   };
+
+  // Particle bursts for gates, slams, clears and buys (local rendering of
+  // simulation events; guests get the same events over the state broadcast).
+  const FX_CAP = 360;
+  const fxMesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.07, 6, 5),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }), FX_CAP);
+  fxMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  fxMesh.frustumCulled = false;
+  group.add(fxMesh);
+  let fx = [];
+  const burst = (u, v, color, count = 18, power = 1) => {
+    for (let i = 0; i < count && fx.length < FX_CAP; i++) {
+      const angle = Math.random() * Math.PI * 2, speed = (0.6 + Math.random() * 1.8) * power;
+      fx.push({
+        x: laneX(u), y: 0.5, z: laneZ(v),
+        vx: Math.cos(angle) * speed, vy: 1.6 + Math.random() * 2.2 * power, vz: Math.sin(angle) * speed,
+        life: 0.7 + Math.random() * 0.5, color: new THREE.Color(color),
+      });
+    }
+  };
+  const nearArena = () => {
+    const p = localPlayer?.group?.position;
+    if (!p) return true;
+    return (p.x - (x + CX)) ** 2 + (p.z - (z - 80)) ** 2 < 30 ** 2;
+  };
+  const tone = (frequency, gain, duration, type = 'sine') => {
+    if (nearArena()) host.plugins.get('audio')?.playTone?.({ frequency, gain, duration, type });
+  };
+  let lastGateSound = -Infinity;
+  const handleEvent = event => {
+    if (!event) return;
+    if (event.type === 'bigGate') {
+      burst(event.u, event.v, 0xc77dff, 22, 1.2);
+      if (clock - lastGateSound > 0.4) { lastGateSound = clock; tone(660 + Math.min(660, event.value * 6), 0.05, 0.18, 'triangle'); }
+    } else if (event.type === 'slamWarn') {
+      tone(196, 0.06, 0.5, 'sawtooth');
+    } else if (event.type === 'slam') {
+      burst(event.u, event.v, 0xffb300, 42, 1.8);
+      burst(event.u, event.v, 0x8d6e63, 26, 1.2);
+      tone(72, 0.16, 0.45, 'sine');
+    } else if (event.type === 'baseHit') {
+      burst(event.u, 0.3, 0xe84a4a, 8, 0.8);
+      tone(140, 0.05, 0.15, 'square');
+    } else if (event.type === 'combo') {
+      burst(0, MOB_LANE_LENGTH - 1, 0xffd54f, 30, 1.4);
+      tone(880, 0.06, 0.2, 'triangle');
+      setTimeout(() => tone(1320, 0.06, 0.25, 'triangle'), 90);
+    } else if (event.type === 'cleared') {
+      for (let i = 0; i < 5; i++) burst(-4 + i * 2, MOB_LANE_LENGTH - 2 - i, [0xffd54f, 0x54a8e8, 0x9b4de8][i % 3], 36, 1.7);
+      [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.08, 0.35, 'triangle'), i * 110));
+    } else if (event.type === 'lost') {
+      tone(220, 0.09, 0.6, 'sawtooth');
+      setTimeout(() => tone(147, 0.09, 0.8, 'sawtooth'), 180);
+    } else if (event.type === 'buy') {
+      tone(1046, 0.07, 0.15, 'triangle');
+      setTimeout(() => tone(1568, 0.07, 0.2, 'triangle'), 80);
+    }
+  };
+
+  // Boss slam telegraph: warning ring on the lane plus a falling boulder.
+  const warnRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.45, 1.7, 40),
+    new THREE.MeshBasicMaterial({ color: 0xe84a4a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  warnRing.rotation.x = -Math.PI / 2;
+  warnRing.visible = false;
+  group.add(warnRing);
+  const boulder = new THREE.Mesh(
+    new THREE.SphereGeometry(0.55, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.9 }));
+  boulder.visible = false;
+  group.add(boulder);
 
   const localAim = () => {
     const p = localPlayer?.group?.position;
@@ -458,17 +693,27 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   };
 
   const pack = list => list.map(unit => Math.round((unit.u + 5) * 20) * 512 + Math.round(unit.v * 20));
+  const packRed = list => list.map(unit =>
+    (Math.round((unit.u + 5) * 20) * 512 + Math.round(unit.v * 20)) * 4 + (unit.t ?? 0));
   const unpack = packed => (Array.isArray(packed) ? packed : []).map(code => ({
     u: Math.floor(code / 512) / 20 - 5,
     v: (code % 512) / 20,
   }));
+  const unpackRed = packed => (Array.isArray(packed) ? packed : []).map(code => ({
+    u: Math.floor(code / 2048) / 20 - 5,
+    v: (Math.floor(code / 4) % 512) / 20,
+    t: code % 4,
+  }));
 
+  const pendingEvents = [];
   const broadcast = () => {
     if (!connected() || !isHost()) return;
     hooks.emit('multiplayer:send', 'mob:state', {
       stage: state.stage, phase: state.phase, bossHp: state.bossHp, baseHp: state.baseHp,
       coins: state.coins, clears: state.clears, cannonU,
-      blue: pack(state.blue), red: pack(state.red),
+      upgrades: state.upgrades, combo: state.combo, time: state.time,
+      attack: state.attack, ev: pendingEvents.splice(0),
+      blue: pack(state.blue), red: packRed(state.red),
     });
   };
 
@@ -499,6 +744,9 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     if (isHost()) {
       if (!mp().members().includes(id)) return;
       if (name === 'mob:start') requestStart();
+      else if (name === 'mob:buy' && MOB_UPGRADES[data?.key]) {
+        if (buyMobUpgrade(state, data.key)) { drawBoard(); broadcast(); }
+      }
       else if (name === 'mob:aim' && Number.isFinite(data?.u)) {
         guestAim = Math.min(4.2, Math.max(-4.2, data.u));
         guestAimAt = clock;
@@ -509,10 +757,14 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
         ...state,
         stage: data.stage, phase: data.phase, bossHp: data.bossHp, baseHp: data.baseHp,
         coins: data.coins, clears: data.clears,
+        upgrades: normalizeMobUpgrades(data.upgrades),
+        combo: data.combo ?? 0, time: data.time ?? state.time,
+        attack: data.attack ?? state.attack,
       };
+      for (const event of data.ev ?? []) handleEvent(event);
       cannonU = Number.isFinite(data.cannonU) ? data.cannonU : cannonU;
       viewBlue = unpack(data.blue);
-      viewRed = unpack(data.red);
+      viewRed = unpackRed(data.red);
       if (stageChanged) drawGates();
       drawBoard();
     }
@@ -537,6 +789,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
           if (state.phase !== 'playing') { drawBoard(); broadcast(); break; }
         }
       }
+      for (const event of state.events.splice(0)) { handleEvent(event); pendingEvents.push(event); }
       viewBlue = state.blue;
       viewRed = state.red;
       if (connected()) {
@@ -560,6 +813,34 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     startButton.material.emissiveIntensity = state.phase === 'playing' ? 0.15 : 0.75 + Math.sin(clock * 5) * 0.3;
     boss.position.y = state.phase === 'cleared' ? Math.abs(Math.sin(clock * 6)) * 0.25 : Math.sin(clock * 2) * 0.05;
     boss.rotation.y = Math.sin(clock * 0.8) * 0.14;
+    // Slam telegraph from the shared attack state (host sim / guest copy).
+    const attack = state.attack;
+    const warning = state.phase === 'playing' && attack?.warnAt !== null && attack?.warnAt !== undefined;
+    warnRing.visible = warning;
+    boulder.visible = warning;
+    if (warning) {
+      const progress = Math.min(1, Math.max(0, (state.time - attack.warnAt) / 1.1));
+      warnRing.position.set(laneX(attack.u), 0.09, laneZ(attack.v));
+      warnRing.material.opacity = 0.45 + Math.sin(clock * 16) * 0.3;
+      boulder.position.set(laneX(attack.u), 6.5 * (1 - progress) + 0.55, laneZ(attack.v));
+      boss.position.y += progress * 0.35;
+    }
+    // Particles.
+    fx = fx.filter(p => (p.life -= step) > 0);
+    fx.forEach((p, i) => {
+      p.vy -= 6.5 * step;
+      p.x += p.vx * step; p.y = Math.max(0.07, p.y + p.vy * step); p.z += p.vz * step;
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(Math.min(1, p.life * 2));
+      dummy.updateMatrix();
+      fxMesh.setMatrixAt(i, dummy.matrix);
+      fxMesh.setColorAt(i, p.color);
+    });
+    dummy.scale.setScalar(1);
+    fxMesh.count = fx.length;
+    fxMesh.instanceMatrix.needsUpdate = true;
+    if (fxMesh.instanceColor) fxMesh.instanceColor.needsUpdate = true;
     renderCrowd(blueMesh, viewBlue, 0);
     renderCrowd(redMesh, viewRed, 2.1);
   }, { active: () => group.visible });
