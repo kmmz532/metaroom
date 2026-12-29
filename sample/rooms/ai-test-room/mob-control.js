@@ -2,7 +2,8 @@ import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 
 // Mob arena: the crowd-runner from the ads, actually playable. A cannon on the
-// deck fires a blue crowd down a lane; walking left/right on the deck aims it.
+// deck fires a blue crowd down one of three lanes; walking left/centre/right
+// on the deck chooses the lane (and its gate column) for the next units.
 // Multiplier gates really multiply the crowd, a red crowd pushes back and
 // trades one-for-one on contact, and whatever survives chews through the gold
 // boss's HP. Clearing a stage pays coins and raises boss HP, enemy rate and
@@ -18,6 +19,17 @@ import * as THREE from 'three';
 // installer; the pure functions below only know u/v so they can be tested.
 export const MOB_LANE_LENGTH = 21;
 export const MOB_BLUE_CAP = 600;
+// Three lanes, left / centre / right. Units stay in the lane they spawn in,
+// so a lane is a real choice: each column of gates has its own product, and
+// the richest column also draws the heaviest enemy traffic.
+export const MOB_LANES = [-3.4, 0, 3.4];
+export function mobLaneForAim(u) {
+  return u < -1.7 ? 0 : u > 1.7 ? 2 : 1;
+}
+export function mobLaneBounds(lane) {
+  const centre = MOB_LANES[lane] ?? 0;
+  return [centre - 1.35, centre + 1.35];
+}
 export const MOB_RED_CAP = 400;
 const BLUE_SPEED = 3.4;
 const RED_SPEED = 1.7;
@@ -63,32 +75,35 @@ export function mobStageConfig(stage) {
   const s = Math.max(1, Math.floor(Number.isFinite(stage) ? stage : 1));
   const mul = value => ({ op: 'mul', value });
   const div = value => ({ op: 'div', value });
-  const add = value => ({ op: 'add', value });
   const kind = MOB_STAGE_KINDS[(s - 1) % MOB_STAGE_KINDS.length];
-  const gates = [
-    [mul(3), mul(2)],
-    [mul(Math.min(6, 2 + s)), div(2)],
-    [div(2), mul(Math.min(8, 3 + s))],
-    [mul(Math.min(100, 8 * 2 ** (s - 1))), mul(3)],
+  // Three gate columns (one per lane), each a different bet:
+  //  - rich: the big final multiplier, but its lane draws most enemies
+  //  - steady: a division early, then solid growth
+  //  - trap: looks generous up front (x4) and quietly halves later
+  // Columns rotate lanes every stage so the answer is read, not memorised.
+  const columns = [
+    { gates: [mul(3), mul(Math.min(6, 2 + s)), div(2), mul(Math.min(100, 8 * 2 ** (s - 1)))], weight: 0.45 },
+    { gates: [mul(2), div(2), mul(Math.min(8, 3 + s)), mul(3 + Math.floor((s - 1) / 2))], weight: 0.3 },
+    { gates: [mul(4), mul(2), div(2), mul(2)], weight: 0.25 },
   ];
-  // Later stages shuffle the puzzle: mirrored rows, then flat-add gates that
-  // reward a thin crowd early instead of a multiplied one.
-  if (s % 3 === 2) for (const row of gates) row.reverse();
-  if (s % 3 === 0) { gates[0] = [add(15 + 5 * s), mul(3)]; gates[2] = [mul(4), add(30 + 10 * s)]; }
+  const shift = (s - 1) % 3;
+  const lanes = [0, 1, 2].map(i => columns[(i + shift) % 3]);
+  const gates = GATE_ROWS.map((_, row) => lanes.map(lane => lane.gates[row]));
+  const laneWeights = lanes.map(lane => lane.weight);
   return {
     stage: s,
     kind,
-    bossHp: Math.round(800 * 1.5 ** (s - 1) * (kind === 'slammer' ? 1.2 : 1) / 10) * 10,
+    bossHp: Math.round(800 * 1.32 ** (s - 1) * (kind === 'slammer' ? 1.2 : 1) / 10) * 10,
     baseHp: 25,
     blueRate: Math.min(8, 4 + (s - 1) * 0.35),
-    enemyRate: Math.min(30, (6 + (s - 1) * 1.8) * (kind === 'swarm' ? 1.5 : kind === 'brutes' ? 0.65 : 1)),
+    enemyRate: Math.min(22, (6 + (s - 1) * 1.2) * (kind === 'swarm' ? 1.5 : kind === 'brutes' ? 0.65 : 1)),
     reward: 40 + 30 * s,
     // Enemy mix: runners from stage 2, armoured brutes from stage 3.
     runnerShare: s >= 2 ? (kind === 'swarm' ? 0.45 : 0.25) : 0,
     bruteShare: s >= 3 ? (kind === 'brutes' ? 0.4 : 0.15) : 0,
     // Boss boulder slam cadence (seconds between slams).
     slamEvery: kind === 'slammer' ? 5.5 : 9,
-    gates,
+    gates, laneWeights,
   };
 }
 
@@ -124,7 +139,20 @@ function nextRand(state) {
 
 function spawn(state, list, u, v, cap) {
   if (list.length >= cap) return;
-  list.push({ u, v, w: (nextRand(state) - 0.5) * 0.35, g: 0, t: 0, hp: 1 });
+  const lane = mobLaneForAim(u);
+  const [lo, hi] = mobLaneBounds(lane);
+  list.push({
+    u: Math.min(hi, Math.max(lo, MOB_LANES[lane] + (nextRand(state) - 0.5) * 1.8)),
+    v, w: (nextRand(state) - 0.5) * 0.35, g: 0, t: 0, hp: 1, l: lane,
+  });
+}
+function pickLane(state, weights) {
+  let roll = nextRand(state);
+  for (let lane = 0; lane < 3; lane++) {
+    roll -= weights[lane] ?? 1 / 3;
+    if (roll <= 0) return lane;
+  }
+  return 2;
 }
 // Red types: 0 normal, 1 runner (fast, fragile), 2 brute (slow, armoured,
 // hits the base harder).
@@ -132,9 +160,12 @@ function spawnRed(state, config) {
   if (state.red.length >= MOB_RED_CAP) return;
   const roll = nextRand(state);
   const t = roll < config.bruteShare ? 2 : roll < config.bruteShare + config.runnerShare ? 1 : 0;
+  const lane = pickLane(state, config.laneWeights);
+  const [lo, hi] = mobLaneBounds(lane);
   state.red.push({
-    u: (nextRand(state) - 0.5) * 7.2, v: MOB_LANE_LENGTH - 0.6,
-    w: (nextRand(state) - 0.5) * 0.35, g: 0, t, hp: t === 2 ? 4 : 1,
+    u: Math.min(hi, Math.max(lo, MOB_LANES[lane] + (nextRand(state) - 0.5) * 1.8)),
+    v: MOB_LANE_LENGTH - 0.6,
+    w: (nextRand(state) - 0.5) * 0.35, g: 0, t, hp: t === 2 ? 4 : 1, l: lane,
   });
 }
 const RED_SPEEDS = [RED_SPEED, 3.1, 0.95];
@@ -165,23 +196,29 @@ export function simulateMobStep(state, dt, cannonU = 0) {
   for (const unit of state.blue) {
     const prevV = unit.v;
     unit.v += BLUE_SPEED * step;
-    unit.u = Math.min(4.8, Math.max(-4.8, unit.u + unit.w * step));
+    unit.l ??= mobLaneForAim(unit.u);
+    const [laneLo, laneHi] = mobLaneBounds(unit.l);
+    unit.u = Math.min(laneHi, Math.max(laneLo, unit.u + unit.w * step));
     let alive = true;
     for (let row = 0; row < GATE_ROWS.length; row++) {
       if (!(unit.g & (1 << row)) && prevV < GATE_ROWS[row] && unit.v >= GATE_ROWS[row]) {
         unit.g |= 1 << row;
-        const gate = config.gates[row][unit.u < 0 ? 0 : 1];
+        const gate = config.gates[row][unit.l];
         // A division gate thins the crowd: each unit survives with
         // probability 1/value, matching applyGate on the whole crowd.
         if (row === GATE_ROWS.length - 1 && gate.op === 'mul' && gate.value >= 8)
-          state.events.push({ type: 'bigGate', u: unit.u, v: unit.v, value: gate.value });
+          state.events.push({ type: 'bigGate', u: unit.u, v: unit.v, value: gate.value, row, lane: unit.l });
         const copies = gate.op === 'div'
           ? (nextRand(state) < 1 / gate.value ? 1 : 0)
           : applyGate(1, gate);
         if (copies === 0) alive = false;
         else {
-          for (let i = 1; i < copies && blueNext.length + state.blue.length < MOB_BLUE_CAP + 64; i++)
-            blueNext.push({ u: Math.min(4.8, Math.max(-4.8, unit.u + (nextRand(state) - 0.5) * 2.6)), v: unit.v - nextRand(state) * 0.3, w: (nextRand(state) - 0.5) * 0.35, g: unit.g });
+          for (let i = 1; i < copies && blueNext.length < MOB_BLUE_CAP; i++)
+            blueNext.push({
+              u: Math.min(laneHi, Math.max(laneLo, unit.u + (nextRand(state) - 0.5) * 2.2)),
+              v: unit.v - nextRand(state) * 0.3, w: (nextRand(state) - 0.5) * 0.35,
+              g: unit.g, t: 0, hp: 1, l: unit.l,
+            });
         }
       }
     }
@@ -205,7 +242,9 @@ export function simulateMobStep(state, dt, cannonU = 0) {
   const redNext = [];
   for (const unit of state.red) {
     unit.v -= RED_SPEEDS[unit.t ?? 0] * step;
-    unit.u = Math.min(4.8, Math.max(-4.8, unit.u + unit.w * step));
+    unit.l ??= mobLaneForAim(unit.u);
+    const [redLo, redHi] = mobLaneBounds(unit.l);
+    unit.u = Math.min(redHi, Math.max(redLo, unit.u + unit.w * step));
     if (unit.v <= 0.25) {
       state.baseHp = Math.max(0, state.baseHp - RED_BASE_DAMAGE[unit.t ?? 0]);
       state.events.push({ type: 'baseHit', u: unit.u });
@@ -245,7 +284,7 @@ export function simulateMobStep(state, dt, cannonU = 0) {
   const attack = state.attack;
   if (attack.warnAt === null && state.time >= attack.nextAt) {
     attack.warnAt = state.time;
-    attack.u = (nextRand(state) - 0.5) * 7;
+    attack.u = MOB_LANES[pickLane(state, config.laneWeights)] + (nextRand(state) - 0.5) * 1.2;
     attack.v = 7 + nextRand(state) * 10;
     state.events.push({ type: 'slamWarn', u: attack.u, v: attack.v });
   } else if (attack.warnAt !== null && state.time >= attack.warnAt + 1.1) {
@@ -305,6 +344,52 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   // visitor can stand in the crowd; the rails keep the arena readable.
   const sand = material(0xd8b98a);
   box(CX, 0.02, CANNON_Z - MOB_LANE_LENGTH / 2 - 1, 11.4, 0.04, MOB_LANE_LENGTH + 5.5, sand);
+  // Three painted lanes (left blue / centre purple / right orange), with
+  // chevrons pointing at the boss so the choice reads from the deck.
+  const LANE_COLORS = [0x2f7fe0, 0x9b4de8, 0xf08a24];
+  const flames = [];
+  MOB_LANES.forEach((u, lane) => {
+    box(CX + u, 0.045, CANNON_Z - MOB_LANE_LENGTH / 2, 3.25, 0.03, MOB_LANE_LENGTH + 1.6,
+      material(lane === 1 ? 0xe3c298 : 0xeccfa3));
+    for (const edge of [-1.58, 1.58])
+      box(CX + u + edge, 0.065, CANNON_Z - MOB_LANE_LENGTH / 2, 0.09, 0.02, MOB_LANE_LENGTH + 1.6,
+        material(LANE_COLORS[lane]));
+    for (let v = 2.2; v < MOB_LANE_LENGTH - 1; v += 3.1) {
+      for (const side of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.025, 0.16),
+          new THREE.MeshBasicMaterial({ color: LANE_COLORS[lane], transparent: true, opacity: 0.55 }));
+        arm.position.set(laneX(u) + side * 0.27, 0.075, laneZ(v));
+        arm.rotation.y = side * 0.7;
+        group.add(arm);
+      }
+    }
+  });
+  // Glowing divider strips between lanes, studded with marker orbs.
+  for (const u of [-1.7, 1.7]) {
+    box(CX + u, 0.09, CANNON_Z - MOB_LANE_LENGTH / 2, 0.12, 0.1, MOB_LANE_LENGTH + 1.2, material(0x39424e));
+    for (let i = 0; i <= 7; i++) {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xffb300, emissiveIntensity: 0.9 }));
+      orb.position.set(laneX(u), 0.22, laneZ(i * MOB_LANE_LENGTH / 7));
+      group.add(orb);
+    }
+  }
+  // Side banners and torches flanking the boss end.
+  for (const side of [-1, 1]) {
+    for (const v of [3, 10.5, 18]) {
+      box(CX + side * 5.95, 1.5, CANNON_Z - v, 0.12, 3, 0.12, wood);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.5),
+        new THREE.MeshStandardMaterial({ color: side < 0 ? 0x2470c8 : 0xe03a2f, side: THREE.DoubleSide, roughness: 0.8 }));
+      flag.position.set(laneX(side * 5.5), 2.15, laneZ(v));
+      flag.rotation.y = Math.PI / 2;
+      group.add(flag);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.55, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff6d00, emissiveIntensity: 1.6 }));
+      flame.position.set(laneX(side * 5.95), 3.25, laneZ(v));
+      group.add(flame);
+      flames.push(flame);
+    }
+  }
   const rail = material(0x8a5a3b);
   for (const side of [-1, 1]) {
     box(CX + side * 5.45, 0.28, CANNON_Z - MOB_LANE_LENGTH / 2, 0.28, 0.56, MOB_LANE_LENGTH + 2.4, rail);
@@ -324,8 +409,18 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   // Deck: a painted platform the player walks on to aim. Nearly flat so it
   // never blocks the entrance path.
   box(CX, 0.045, (DECK.minZ + DECK.maxZ) / 2, DECK.maxX - DECK.minX, 0.09, DECK.maxZ - DECK.minZ, material(0x3d6e8f));
-  for (let i = -4; i <= 4; i++)
-    box(CX + i, 0.095, (DECK.minZ + DECK.maxZ) / 2, 0.07, 0.012, DECK.maxZ - DECK.minZ - 0.2, material(0xbfe3f2));
+  // One coloured pad per lane: stand on a pad to fire down that lane.
+  MOB_LANES.forEach((u, lane) => {
+    box(CX + u, 0.095, (DECK.minZ + DECK.maxZ) / 2, 3.1, 0.02, DECK.maxZ - DECK.minZ - 0.25,
+      material([0x2f7fe0, 0x9b4de8, 0xf08a24][lane]));
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.02, 0.14),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
+      arm.position.set(laneX(u) + side * 0.24, 0.115, z + (DECK.minZ + DECK.maxZ) / 2);
+      arm.rotation.y = side * 0.7;
+      group.add(arm);
+    }
+  });
 
   // Entrance arch over the campus border gap, sign facing the campus.
   for (const side of [-1, 1]) {
@@ -366,6 +461,20 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   );
   muzzle.position.set(0, 0.95, -0.78);
   cannon.add(muzzle);
+  for (const side of [-1, 1]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.16, 18), material(0x39424e));
+    wheel.position.set(side * 0.62, 0.34, 0.15);
+    wheel.rotation.z = Math.PI / 2;
+    cannon.add(wheel);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.2, 12), material(0xffd54f));
+    hub.position.copy(wheel.position);
+    hub.rotation.z = Math.PI / 2;
+    cannon.add(hub);
+  }
+  const cannonStripe = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.05, 8, 20), material(0xffd54f));
+  cannonStripe.position.set(0, 0.62, -0.18);
+  cannonStripe.rotation.x = Math.PI / 2.6;
+  cannon.add(cannonStripe);
   cannon.position.set(laneX(0), 0.05, z + CANNON_Z + 0.4);
   group.add(cannon);
   colliders.push({
@@ -376,21 +485,79 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   // Gold boss at the far end with a floating HP plate.
   const boss = new THREE.Group();
   const gold = new THREE.MeshStandardMaterial({ color: 0xf2b83b, metalness: 0.65, roughness: 0.3, emissive: 0x6b4400, emissiveIntensity: 0.35 });
+  const platform = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.6, 0.32, 28), material(0x5d4037));
+  platform.position.y = 0.16;
+  boss.add(platform);
+  const platformTrim = new THREE.Mesh(new THREE.TorusGeometry(2.32, 0.07, 8, 36), gold);
+  platformTrim.position.y = 0.32;
+  platformTrim.rotation.x = Math.PI / 2;
+  boss.add(platformTrim);
+  const cape = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.9, 20, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x8e1f1f, side: THREE.DoubleSide, roughness: 0.85 }));
+  cape.position.set(0, 1.55, -0.55);
+  boss.add(cape);
   const bossBody = new THREE.Mesh(new THREE.SphereGeometry(1.25, 24, 18), gold);
-  bossBody.position.y = 1.45;
+  bossBody.position.y = 1.65;
   bossBody.scale.y = 1.15;
   boss.add(bossBody);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.82, 20, 14),
+    new THREE.MeshStandardMaterial({ color: 0xffe082, metalness: 0.4, roughness: 0.45 }));
+  belly.position.set(0, 1.35, 0.72);
+  belly.scale.set(1, 1.1, 0.62);
+  boss.add(belly);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.13, 10, 28), material(0x4e342e));
+  belt.position.y = 1.02;
+  belt.rotation.x = Math.PI / 2;
+  boss.add(belt);
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.12),
+    new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xffb300, emissiveIntensity: 0.7 }));
+  buckle.position.set(0, 1.02, 1.12);
+  boss.add(buckle);
+  const bossArms = [];
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), gold);
-    arm.position.set(side * 1.45, 1.5, 0.25);
-    boss.add(arm);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), material(0x20242a));
-    eye.position.set(side * 0.42, 1.95, 1.12);
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 1.2, 2.05, 0.2);
+    const arm = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 12), gold);
+    arm.position.set(side * 0.42, -0.42, 0.08);
+    shoulder.add(arm);
+    const fist = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 10), gold);
+    fist.position.set(side * 0.62, -0.95, 0.22);
+    shoulder.add(fist);
+    boss.add(shoulder);
+    bossArms.push({ shoulder, side });
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), material(0x20242a));
+    eye.position.set(side * 0.42, 2.18, 1.1);
     boss.add(eye);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    glint.position.set(side * 0.42 + 0.05, 2.26, 1.22);
+    boss.add(glint);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.08), material(0x4e342e));
+    brow.position.set(side * 0.44, 2.42, 1.08);
+    brow.rotation.z = -side * 0.45;
+    boss.add(brow);
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), gold);
+    foot.position.set(side * 0.72, 0.42, 0.55);
+    foot.scale.set(1, 0.62, 1.35);
+    boss.add(foot);
   }
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 8, 18, Math.PI), material(0x4e342e));
+  mouth.position.set(0, 1.78, 1.16);
+  mouth.rotation.z = Math.PI;
+  boss.add(mouth);
+  const crownBand = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.8, 0.3, 20, 1, true), gold);
+  crownBand.position.y = 3.02;
+  boss.add(crownBand);
+  [0xe84a4a, 0x54a8e8, 0x37b24d, 0x9b4de8, 0xe84a4a].forEach((color, i) => {
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.13),
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.8 }));
+    const angle = (i - 2) * 0.55;
+    gem.position.set(Math.sin(angle) * 0.76, 3.02, Math.cos(angle) * 0.76);
+    boss.add(gem);
+  });
   for (let i = -2; i <= 2; i++) {
     const spike = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.55, 8), gold);
-    spike.position.set(i * 0.42, 3.05 - Math.abs(i) * 0.12, 0);
+    spike.position.set(i * 0.42, 3.38 - Math.abs(i) * 0.12, 0);
     boss.add(spike);
   }
   boss.position.set(x + CX, 0, laneZ(MOB_LANE_LENGTH + 0.9));
@@ -408,23 +575,31 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     new THREE.PlaneGeometry(2.6, 0.65),
     new THREE.MeshBasicMaterial({ map: hpTexture, transparent: true, side: THREE.DoubleSide })
   );
-  hpPlate.position.set(x + CX, 3.85, laneZ(MOB_LANE_LENGTH + 0.9));
+  hpPlate.position.set(x + CX, 4.25, laneZ(MOB_LANE_LENGTH + 0.9));
   group.add(hpPlate);
   const drawHp = () => {
     hctx.clearRect(0, 0, 512, 128);
     hctx.fillStyle = 'rgba(24,20,16,0.85)';
     hctx.fillRect(56, 14, 400, 100);
     hctx.strokeStyle = '#ffd54f'; hctx.lineWidth = 6; hctx.strokeRect(56, 14, 400, 100);
-    hctx.fillStyle = '#ffd54f'; hctx.font = 'bold 64px sans-serif';
+    const maxHp = mobStageConfig(state.stage).bossHp;
+    hctx.fillStyle = '#37474f'; hctx.fillRect(76, 84, 360, 18);
+    hctx.fillStyle = state.bossHp / maxHp > 0.3 ? '#66bb6a' : '#e84a4a';
+    hctx.fillRect(76, 84, 360 * Math.max(0, Math.min(1, state.bossHp / maxHp)), 18);
+    hctx.fillStyle = '#ffd54f'; hctx.font = 'bold 56px sans-serif';
     hctx.textAlign = 'center'; hctx.textBaseline = 'middle';
-    hctx.fillText(String(state.bossHp), 256, 66);
+    hctx.fillText(String(state.bossHp), 256, 50);
     hpTexture.needsUpdate = true;
   };
 
   // Multiplier gates: translucent panels with big labels, rebuilt per stage.
   const gateGroup = new THREE.Group();
   group.add(gateGroup);
-  const gateLabel = gate => gate.op === 'mul' ? '×' + gate.value : '÷' + gate.value;
+  const gateLabel = gate => gate.op === 'mul' ? '×' + gate.value
+    : gate.op === 'div' ? '÷' + gate.value
+    : gate.op === 'add' ? '+' + gate.value : '−' + gate.value;
+  let gatePanels = [];
+  let gateFlash = null;
   const drawGates = () => {
     while (gateGroup.children.length) {
       const child = gateGroup.children.pop();
@@ -433,34 +608,58 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       child.material?.dispose?.();
     }
     const config = mobStageConfig(state.stage);
+    gatePanels = GATE_ROWS.map(() => []);
     GATE_ROWS.forEach((v, row) => {
-      config.gates[row].forEach((gate, side) => {
+      config.gates[row].forEach((gate, lane) => {
         const good = gate.op === 'mul' && gate.value >= 4;
         const bad = gate.op === 'div';
         const color = bad ? 0xe84a4a : good ? 0x9b4de8 : 0x37b24d;
-        const u = side === 0 ? -2.5 : 2.5;
+        const u = MOB_LANES[lane];
         const panel = new THREE.Mesh(
-          new THREE.PlaneGeometry(4.9, 1.45),
-          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false })
+          new THREE.PlaneGeometry(3.15, 1.55),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
         );
-        panel.position.set(laneX(u), 0.82, laneZ(v));
+        panel.position.set(laneX(u), 0.88, laneZ(v));
         gateGroup.add(panel);
+        gatePanels[row][lane] = panel;
+        // Frame: top beam in the lane colour, posts at the lane edges.
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.16, 0.14),
+          material([0x2f7fe0, 0x9b4de8, 0xf08a24][lane]));
+        beam.position.set(laneX(u), 1.74, laneZ(v));
+        gateGroup.add(beam);
         const canvas = document.createElement('canvas');
-        canvas.width = 384; canvas.height = 160;
+        canvas.width = 384; canvas.height = 190;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 104px sans-serif';
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, 0, 384, 190); ctx.clip();
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        for (let i = -3; i < 9; i++) {
+          ctx.save(); ctx.translate(i * 64, 0); ctx.rotate(0.5);
+          ctx.fillRect(0, -80, 26, 380); ctx.restore();
+        }
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 8;
+        ctx.strokeRect(6, 6, 372, 178);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 112px sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 10;
-        ctx.fillText(gateLabel(gate), 192, 84);
+        ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 12;
+        ctx.fillText(gateLabel(gate), 192, 100);
         const label = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.3, 0.96),
+          new THREE.PlaneGeometry(2.15, 1.06),
           new THREE.MeshBasicMaterial({ map: staticCanvasTexture(canvas), transparent: true, side: THREE.DoubleSide })
         );
-        label.position.set(laneX(u), 1.0, laneZ(v) + 0.03);
+        label.position.set(laneX(u), 0.95, laneZ(v) + 0.03);
         gateGroup.add(label);
-        for (const edge of [-2.45, 0, 2.45])
-          box(CX + u + edge, 0.85, CANNON_Z - v, 0.09, 1.7, 0.09, material(0x39424e));
       });
+      for (const edge of [-5.05, -1.7, 1.7, 5.05]) {
+        const postMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.85, 10), material(0x39424e));
+        postMesh.position.set(laneX(edge), 0.92, laneZ(v));
+        gateGroup.add(postMesh);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8),
+          new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xffb300, emissiveIntensity: 0.7 }));
+        cap.position.set(laneX(edge), 1.9, laneZ(v));
+        gateGroup.add(cap);
+      }
     });
   };
 
@@ -589,11 +788,20 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   const redMesh = new THREE.InstancedMesh(crowdGeo, new THREE.MeshStandardMaterial({ color: 0xe03a2f, roughness: 0.55 }), MOB_RED_CAP);
   blueMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   redMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  group.add(blueMesh, redMesh);
+  // Heads ride on the bodies: blue helmets, red hoods, big brute heads.
+  const headGeo = new THREE.SphereGeometry(0.155, 10, 8);
+  const blueHeads = new THREE.InstancedMesh(headGeo,
+    new THREE.MeshStandardMaterial({ color: 0xffd9a0, roughness: 0.6 }), MOB_BLUE_CAP);
+  const redHeads = new THREE.InstancedMesh(headGeo,
+    new THREE.MeshStandardMaterial({ color: 0xffb59d, roughness: 0.6 }), MOB_RED_CAP);
+  blueHeads.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  redHeads.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(blueMesh, redMesh, blueHeads, redHeads);
+  const BLUE_SHADES = [new THREE.Color(0x2f7fe0), new THREE.Color(0x54a8e8), new THREE.Color(0x1f5fb8), new THREE.Color(0x37b6d9)];
   const dummy = new THREE.Object3D();
   const RED_COLORS = [new THREE.Color(0xe03a2f), new THREE.Color(0xff8a3d), new THREE.Color(0x8e1f1f)];
   const RED_SCALES = [1, 0.78, 1.65];
-  const renderCrowd = (mesh, list, phase) => {
+  const renderCrowd = (mesh, heads, list, phase) => {
     const count = Math.min(list.length, mesh.instanceMatrix.count);
     for (let i = 0; i < count; i++) {
       const unit = list[i];
@@ -604,11 +812,17 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       dummy.scale.setScalar(scale);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      if (phase !== 0) mesh.setColorAt(i, RED_COLORS[unit.t ?? 0]);
+      mesh.setColorAt(i, phase === 0 ? BLUE_SHADES[i % BLUE_SHADES.length] : RED_COLORS[unit.t ?? 0]);
+      dummy.position.y += 0.52 * scale;
+      dummy.rotation.set(0, phase === 0 ? Math.PI : 0, Math.sin(clock * 9 + i * 1.7 + phase) * 0.1);
+      dummy.updateMatrix();
+      heads.setMatrixAt(i, dummy.matrix);
     }
     dummy.scale.setScalar(1);
     mesh.count = count;
+    heads.count = count;
     mesh.instanceMatrix.needsUpdate = true;
+    heads.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   };
 
@@ -645,6 +859,8 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     if (!event) return;
     if (event.type === 'bigGate') {
       burst(event.u, event.v, 0xc77dff, 22, 1.2);
+      if (Number.isFinite(event.row) && Number.isFinite(event.lane))
+        gateFlash = { row: event.row, lane: event.lane, at: clock };
       if (clock - lastGateSound > 0.4) { lastGateSound = clock; tone(660 + Math.min(660, event.value * 6), 0.05, 0.18, 'triangle'); }
     } else if (event.type === 'slamWarn') {
       tone(196, 0.06, 0.5, 'sawtooth');
@@ -678,6 +894,12 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   warnRing.rotation.x = -Math.PI / 2;
   warnRing.visible = false;
   group.add(warnRing);
+  const warnDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(1.45, 36),
+    new THREE.MeshBasicMaterial({ color: 0xe84a4a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+  warnDisc.rotation.x = -Math.PI / 2;
+  warnDisc.visible = false;
+  group.add(warnDisc);
   const boulder = new THREE.Mesh(
     new THREE.SphereGeometry(0.55, 14, 10),
     new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.9 }));
@@ -808,19 +1030,38 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       }
     }
 
-    cannon.position.x = laneX(cannonU);
+    const warning = state.phase === 'playing' && state.attack?.warnAt !== null && state.attack?.warnAt !== undefined;
+    // The cannon snaps to the chosen lane centre and recoils as it fires.
+    const laneTargetX = laneX(MOB_LANES[mobLaneForAim(cannonU)]);
+    cannon.position.x += (laneTargetX - cannon.position.x) * Math.min(1, step * 10);
+    cannon.position.z = z + CANNON_Z + 0.4 +
+      (state.phase === 'playing' ? Math.max(0, Math.sin(clock * 11)) * 0.07 : 0);
     muzzle.material.emissiveIntensity = state.phase === 'playing' ? 0.9 + Math.sin(clock * 14) * 0.35 : 0.35;
+    for (const { shoulder, side } of bossArms) {
+      const raised = warning ? 2.4 : state.phase === 'cleared' ? 2.8 : 0.25 + Math.sin(clock * 2.2 + side) * 0.18;
+      shoulder.rotation.z += (side * raised - shoulder.rotation.z) * Math.min(1, step * 7);
+    }
+    flames.forEach((flame, i) => {
+      const flicker = 1 + Math.sin(clock * 11 + i * 2.3) * 0.18;
+      flame.scale.set(flicker, 1 + Math.sin(clock * 13 + i) * 0.25, flicker);
+    });
+    gatePanels.flat().forEach(panel => { if (panel) panel.material.opacity = 0.32; });
+    if (gateFlash && clock - gateFlash.at < 0.45) {
+      const panel = gatePanels[gateFlash.row]?.[gateFlash.lane];
+      if (panel) panel.material.opacity = 0.32 + 0.5 * (1 - (clock - gateFlash.at) / 0.45);
+    }
     startButton.material.emissiveIntensity = state.phase === 'playing' ? 0.15 : 0.75 + Math.sin(clock * 5) * 0.3;
     boss.position.y = state.phase === 'cleared' ? Math.abs(Math.sin(clock * 6)) * 0.25 : Math.sin(clock * 2) * 0.05;
     boss.rotation.y = Math.sin(clock * 0.8) * 0.14;
     // Slam telegraph from the shared attack state (host sim / guest copy).
     const attack = state.attack;
-    const warning = state.phase === 'playing' && attack?.warnAt !== null && attack?.warnAt !== undefined;
     warnRing.visible = warning;
+    warnDisc.visible = warning;
     boulder.visible = warning;
     if (warning) {
       const progress = Math.min(1, Math.max(0, (state.time - attack.warnAt) / 1.1));
       warnRing.position.set(laneX(attack.u), 0.09, laneZ(attack.v));
+      warnDisc.position.set(laneX(attack.u), 0.085, laneZ(attack.v));
       warnRing.material.opacity = 0.45 + Math.sin(clock * 16) * 0.3;
       boulder.position.set(laneX(attack.u), 6.5 * (1 - progress) + 0.55, laneZ(attack.v));
       boss.position.y += progress * 0.35;
@@ -841,8 +1082,8 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     fxMesh.count = fx.length;
     fxMesh.instanceMatrix.needsUpdate = true;
     if (fxMesh.instanceColor) fxMesh.instanceColor.needsUpdate = true;
-    renderCrowd(blueMesh, viewBlue, 0);
-    renderCrowd(redMesh, viewRed, 2.1);
+    renderCrowd(blueMesh, blueHeads, viewBlue, 0);
+    renderCrowd(redMesh, redHeads, viewRed, 2.1);
   }, { active: () => group.visible });
 
   drawGates();

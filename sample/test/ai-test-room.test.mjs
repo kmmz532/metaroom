@@ -16,7 +16,7 @@ import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
-import { MOB_BLUE_CAP, applyGate, buyMobUpgrade, createMobState, mobStageConfig, mobUpgradeCost, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
+import { MOB_BLUE_CAP, MOB_LANES, applyGate, buyMobUpgrade, createMobState, mobLaneForAim, mobStageConfig, mobUpgradeCost, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
@@ -138,6 +138,17 @@ test('mob arena gates multiply the crowd and stages escalate', () => {
   assert.ok(later.enemyRate > first.enemyRate);
   assert.ok(Math.max(...later.gates[3].map(g => g.value)) > Math.max(...first.gates[3].map(g => g.value)));
   assert.equal(Math.max(...mobStageConfig(99).gates[3].map(g => g.value)), 100);
+  // Three lanes, three gate choices per row, columns rotate between stages.
+  for (const stage of [1, 2, 3, 4]) {
+    const config = mobStageConfig(stage);
+    assert.equal(config.gates.length, 4);
+    for (const row of config.gates) assert.equal(row.length, 3);
+    assert.ok(Math.abs(config.laneWeights.reduce((a, b) => a + b, 0) - 1) < 1e-9);
+  }
+  assert.deepEqual([mobLaneForAim(-4), mobLaneForAim(-1), mobLaneForAim(0), mobLaneForAim(1), mobLaneForAim(4)],
+    [0, 1, 1, 1, 2]);
+  const richLane = stage => mobStageConfig(stage).laneWeights.indexOf(Math.max(...mobStageConfig(stage).laneWeights));
+  assert.deepEqual([1, 2, 3, 4].map(richLane), [0, 2, 1, 0], 'rich column rotates lanes');
 });
 
 test('mob arena simulation is deterministic and the best gates clear stage 1', () => {
@@ -149,18 +160,20 @@ test('mob arena simulation is deterministic and the best gates clear stage 1', (
   };
   // Aiming through the big-multiplier side clears; the same inputs replay
   // to the identical outcome, crowd included.
-  const a = run(-2.5), b = run(-2.5);
+  const a = run(MOB_LANES[0]), b = run(MOB_LANES[0]);
   assert.equal(a.state.phase, 'cleared');
   assert.equal(a.state.bossHp, 0);
   assert.ok(a.state.coins > 0 && a.state.clears === 1);
   assert.deepEqual(
     a.state.blue.map(u => [u.u, u.v]),
     b.state.blue.map(u => [u.u, u.v]));
-  // The wrong side feeds the division gates and loses the base instead.
-  assert.equal(run(2.5).state.phase, 'lost');
+  // The trap lane (generous x4 first, halves later) loses the base instead,
+  // and units never leave the lane they spawned in.
+  assert.equal(run(MOB_LANES[2]).state.phase, 'lost');
+  assert.ok(a.state.blue.every(u => Math.abs(u.u - MOB_LANES[u.l]) <= 1.35));
   // A division gate thins the crowd instead of wiping it out.
   const state = startMobStage(createMobState(1));
-  for (let i = 0; i < 30 * 6; i++) simulateMobStep(state, 1 / 30, -2.5);
+  for (let i = 0; i < 30 * 6; i++) simulateMobStep(state, 1 / 30, MOB_LANES[0]);
   assert.ok(state.blue.some(u => u.v > 12.5), 'crowd survives past the division gate');
 });
 
