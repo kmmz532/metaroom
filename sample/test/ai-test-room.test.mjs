@@ -5,7 +5,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_ROOM, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { ROOMS, roomPoint, buildLayout } from '../rooms/ai-test-room/layout.js';
-import { AI_TEST_MAP_PLACES, drawAiTestMap } from '../rooms/ai-test-room/map.js';
+import { AI_TEST_MAP_BOUNDS, AI_TEST_MAP_PLACES, createAiTestMapProjection, drawAiTestMap } from '../rooms/ai-test-room/map.js';
 import {
   isNpcWithinRange, npcFacingYaw,
   npcExpressionsForGesture, npcGesturesForExpression
@@ -17,7 +17,7 @@ import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
-import { MOB_BLUE_CAP, MOB_LANES, applyGate, buyMobUpgrade, createMobState, mobLaneForAim, mobStageConfig, mobUpgradeCost, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
+import { MOB_BLUE_CAP, MOB_LANES, applyGate, buyMobUpgrade, createMobState, mobLaneForAim, mobStageConfig, mobUpgradeCost, mobStartStageNumber, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
@@ -33,16 +33,26 @@ const context2d = () => new Proxy({}, {
   set: () => true
 });
 
-test('AI test room guide map covers A-L and the main campus destinations', () => {
+test('AI test room guide map preserves the real layout and a uniform map scale', () => {
   assert.deepEqual(AI_TEST_MAP_PLACES.slice(0, 12).map(place => place.id), [...'ABCDEFGHIJKL']);
   assert.deepEqual(AI_TEST_MAP_PLACES.slice(12).map(place => place.id),
-    ['network-lab', 'casino', 'courtyard', 'woodland']);
-  const targets = drawAiTestMap(context2d(), 768, 384, { x: -13, z: -29 });
+    ['network-lab', 'casino', 'mob-arena', 'courtyard', 'woodland']);
+  const transform = createAiTestMapProjection(648, 768);
+  assert.ok(Math.abs((transform.px(1) - transform.px(0)) -
+    (transform.py(0) - transform.py(1))) < 1e-9, 'one metre must occupy the same pixels on both axes');
+  assert.deepEqual(AI_TEST_MAP_BOUNDS, { minX: -56, maxX: 31, minZ: -98, maxZ: 7 });
+  const targets = drawAiTestMap(context2d(), 648, 768, { x: -13, z: -29 });
   assert.deepEqual(targets.map(target => target.id), AI_TEST_MAP_PLACES.map(place => place.id));
   assert.ok(targets.every(target =>
     target.x >= 0 && target.y >= 0 &&
-    target.x + target.width <= 768 && target.y + target.height <= 384),
+    target.x + target.width <= 648 && target.y + target.height <= 768),
   'map destination buttons must stay inside the board');
+  const places = Object.fromEntries(AI_TEST_MAP_PLACES.map(place => [place.id, place]));
+  assert.equal(places['network-lab'].x, -41);
+  assert.equal(places['casino'].x, -18);
+  assert.equal(places['casino'].z, -53, 'casino uses the shifted installation coordinates');
+  assert.equal(places['mob-arena'].z, -83.1, 'Mob Arena is south of the campus, not the casino');
+  assert.ok(places['mob-arena'].z < places.casino.z);
   for (const place of AI_TEST_MAP_PLACES) {
     const x = AI_TEST_ORIGIN.x + place.destination.x;
     const z = AI_TEST_ORIGIN.z + place.destination.z;
@@ -144,6 +154,21 @@ test('mosaic pattern quest clears, laps and gets more colours', () => {
   assert.equal(state.tiles[2], 1);
   applyMosaicAction(state, 'mirror', 3);
   assert.equal(state.tiles[0], 1);
+});
+
+test('mob arena start action is unavailable during a stage and upgrades stop at level 20', () => {
+  const state = createMobState(2, 10000);
+  assert.equal(mobStartStageNumber(state), 2);
+  state.phase = 'playing';
+  assert.equal(mobStartStageNumber(state), null);
+  state.phase = 'lost';
+  assert.equal(mobStartStageNumber(state), 2);
+  state.phase = 'cleared';
+  assert.equal(mobStartStageNumber(state), 3);
+  state.upgrades.power = 20;
+  const coins = state.coins;
+  assert.equal(buyMobUpgrade(state, 'power'), false);
+  assert.equal(state.coins, coins);
 });
 
 test('mob arena gates multiply the crowd and stages escalate', () => {
@@ -898,7 +923,7 @@ test('every exhibit can be operated and has its text in both languages', (t) => 
       for (let i = 0; i < 3; i++) {
         const offered = action();
         // The rewind is offered only while an echo is replaying.
-        if (offered === null && ['ai-test-shadow-relay-rewind', 'ai-test-shadow-relay-speed'].includes(id)) break;
+        if (offered === null && ['ai-test-shadow-relay-rewind', 'ai-test-shadow-relay-speed', 'ai-test-mob-start'].includes(id)) break;
         // An empty memory cannot be loaded.
         if (offered === null && /^ai-test-resonance-memory-\d+-load$/.test(id)) break;
         const { target, name, verb, run } = offered;
