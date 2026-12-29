@@ -335,6 +335,14 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     if (completed.ingotReady) notify('ingotReady');
     if (completed.plateReady) notify('plateReady');
 
+    // Start smelting as soon as the conveyor has delivered enough ore.
+    // This keeps the starter line automatic instead of requiring a furnace click.
+    const furnaceStatus = getMachineRecipeStatus(state, 'furnace', 'smelt-ore');
+    if (furnaceStatus?.canStart && startSmelting(state)) {
+      notify('smelting');
+      changed = true;
+    }
+
     // Feed the press automatically from the furnace output. The transfer
     // helper validates compatibility and keeps both buffers unchanged on failure.
     const pressStatus = getMachineRecipeStatus(state, 'press', 'press-plate');
