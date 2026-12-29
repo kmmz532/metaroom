@@ -798,19 +798,27 @@ test('every exhibit can be operated and has its text in both languages', (t) => 
     const roomSeats = installAiTestRoom({
       entities: screen.service,
       invalidate() {},
-      scene: new THREE.Scene(), t: (key) => { keys.add(key); return key; },
+      scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(),
+      modal: { isOpen: () => false, open() {}, close() {} },
+      t: (key) => { keys.add(key); return key; },
       hooks: {
         on: (name, run, options) => {
           if (name === 'frame') frames.push(run);
           return host.hooks.on(name, run, options);
         },
-        filter: (name, run, options) => host.hooks.filter(name, run, options)
+        filter: (name, run, options) => host.hooks.filter(name, run, options),
+        guard: (name, run, options) => host.hooks.guard(name, run, options)
       },
       host
     }, new THREE.Group(), true, localPlayer);
     const exhibits = new Map(host.registries.of('interactable').entries());
     const aiGames = new Map(host.registries.of('ai-game').entries());
     const gallery = host.registries.of('room').get(AI_TEST_ROOM);
+    assert.ok(gallery.group.getObjectByName('ai-test-room-map-front'));
+    assert.ok(gallery.group.getObjectByName('ai-test-room-map-back'));
+    const guideMapActions = exhibits.get('ai-test-room-map')?.action();
+    assert.equal(guideMapActions?.length, 2, 'the map must register an action from both sides');
+    assert.ok(guideMapActions.every(action => action.verb === 'マップを開く'));
     assert.ok(exhibits.size >= 20);
     assert.equal(gallery.group.visible, false);
     assert.deepEqual(gallery.bounds, AI_TEST_BOUNDS);
