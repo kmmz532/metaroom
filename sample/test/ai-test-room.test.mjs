@@ -898,16 +898,22 @@ test('every exhibit can be operated and has its text in both languages', (t) => 
     for (const [id, { action }] of exhibits) {
       for (let i = 0; i < 3; i++) {
         const offered = action();
-        // The rewind is offered only while an echo is replaying.
-        if (offered === null && ['ai-test-shadow-relay-rewind', 'ai-test-shadow-relay-speed'].includes(id)) break;
-        // An empty memory cannot be loaded.
-        if (offered === null && /^ai-test-resonance-memory-\d+-load$/.test(id)) break;
-        const { target, name, verb, run } = offered;
-        assert.ok(name && verb, id);
-        assert.ok(target.x > AI_TEST_BOUNDS.minX && target.x < AI_TEST_BOUNDS.maxX && target.z > AI_TEST_BOUNDS.minZ && target.z < AI_TEST_BOUNDS.maxZ, id);
-        run();
-        screen.tick();
-        for (let j = 0; j < 10; j++) for (const frame of frames) frame(0.1);
+        // Some interactables expose multiple sides or controls from one registration.
+        const actions = Array.isArray(offered) ? offered : offered ? [offered] : [];
+        if (!actions.length) {
+          // The rewind is offered only while an echo is replaying.
+          if (offered === null && ['ai-test-shadow-relay-rewind', 'ai-test-shadow-relay-speed'].includes(id)) break;
+          // An empty memory cannot be loaded.
+          if (offered === null && /^ai-test-resonance-memory-\\d+-load$/.test(id)) break;
+          break;
+        }
+        for (const { target, name, verb, run } of actions) {
+          assert.ok(name && verb, id);
+          assert.ok(target.x > AI_TEST_BOUNDS.minX && target.x < AI_TEST_BOUNDS.maxX && target.z > AI_TEST_BOUNDS.minZ && target.z < AI_TEST_BOUNDS.maxZ, id);
+          run();
+          screen.tick();
+          for (let j = 0; j < 10; j++) for (const frame of frames) frame(0.1);
+        }
       }
     }
     assert.deepEqual(failures, [], '展示の処理が内部で失敗していない');
