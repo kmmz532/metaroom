@@ -11,6 +11,7 @@
 //   eval:式         ページの中で式を評価して結果を出す。await を使える。app と player を使える
 //   shot:a.png      今の画面を保存する
 //   around:a.png    今の位置から東西南北の4枚を撮り、1枚に並べて保存する
+//   gaps:a.png      今の位置から6方向を見て、壁や床の隙間（何も描かれない所）を探す。あれば桃色で示した画像を保存する。屋内で使う
 //   look:north:-20  1人称にして向く（north=-Z・south・east=+X・west、または角度）。2つ目は上下の角度（下がマイナス）
 //   third           3人称に戻す
 //   wait:1000       待つ（ミリ秒）
@@ -168,6 +169,26 @@ function install() {
   play.save = () => JSON.stringify({ at: player.group.position.toArray(), entities: app.entities.save() });
   play.load = ({ at, entities }) => { app.entities.load(entities); play.at(...at); };
   play.at = (...to) => { play.moved++; player.group.position.set(...to); app.invalidate(); };
+  // 何も描かれない所を桃色にする。空の半球は隠す。戻す関数は play.unmark
+  play.mark = () => {
+    const { scene } = app, before = scene.background, fog = scene.fog, hidden = [];
+    scene.traverse((node) => { if (node.isMesh && node.visible && node.material?.side === 1 && node.geometry.type === 'SphereGeometry' && node.geometry.parameters.radius > 30) { node.visible = false; hidden.push(node); } });
+    const pink = new Metaroom.THREE.Color(0xff00ff);
+    const paint = () => { scene.background = pink; scene.fog = null; for (const node of hidden) node.visible = false; };
+    const off = hooks.on('frame', paint);
+    paint();
+    app.invalidate();
+    play.unmark = () => { off(); scene.background = before; scene.fog = fog; for (const node of hidden) node.visible = true; app.invalidate(); };
+  };
+  play.pinkShare = async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const canvas = new OffscreenCanvas(image.width, image.height), context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    let count = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > 200 && pixels[i + 1] < 60 && pixels[i + 2] > 200) count++;
+    return count / (pixels.length / 4);
+  };
   play.look = (yaw, pitch) => { player.view.setMode(1); player.view.setYaw(yaw); player.view.setPitch(pitch); app.invalidate(); };
 }
 
@@ -304,6 +325,21 @@ try {
       save: async (file) => { await writeFile(file, await run('__play.save()')); return file; },
       load: async (file) => run(`__play.load(${JSON.stringify(JSON.parse(await readFile(file, 'utf8')))})`),
       shot: async (file) => save(file, await shoot()),
+      gaps: async (file) => {
+        await run('__play.mark()');
+        const found = [];
+        try {
+          for (const [name, side, pitch] of [...Object.keys(SIDES).map((side) => [side, side, 0]), ['up', 'north', 70], ['down', 'north', -65]]) {
+            await look(side, pitch);
+            const data = await shoot();
+            const share = await run(`__play.pinkShare(${JSON.stringify(data)})`);
+            if (share < 0.0001) continue;
+            await save(file.replace(/(\.png)?$/, `-${name}.png`), data);
+            found.push(`${name} ${(share * 100).toFixed(2)}%`);
+          }
+        } finally { await run('__play.unmark(); player.view.setMode(3); app.invalidate()'); }
+        return found.length ? `隙間: ${found.join('、')}` : '隙間なし';
+      },
       around: async (file) => {
         const views = [];
         for (const side of Object.keys(SIDES)) { await look(side); views.push([side, await shoot()]); }
