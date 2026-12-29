@@ -214,7 +214,7 @@ export function simulateMobStep(state, dt, cannonU = 0) {
         const gate = config.gates[row][gateLane];
         // A division gate thins the crowd: each unit survives with
         // probability 1/value, matching applyGate on the whole crowd.
-        if (row === GATE_ROWS.length - 1 && gate.op === 'mul' && gate.value >= 8)
+        if (gate.op === 'mul' && gate.value >= 4)
           state.events.push({ type: 'bigGate', u: unit.u, v: unit.v, value: gate.value, row, lane: gateLane });
         if (gate.op === 'cannon' || gate.op === 'rate' || gate.op === 'speed' || gate.op === 'size' || gate.op === 'bonus') {
           // One-shot panel: the first unit through takes the upgrade, then
@@ -1053,6 +1053,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     return lx > CX - 8 && lx < CX + 8 && lz > -97 && lz < -65;
   };
   let prevPhase = state.phase, phaseChangedAt = 0, autoStartClock = 0;
+  let prevBossHp = state.bossHp, bossFlinchAt = -Infinity;
   let accumulator = 0, stateClock = 0, aimClock = 0, boardClock = 0;
   hooks.on('frame', dt => {
     if (!group.visible) return;
@@ -1151,7 +1152,11 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       if (panel) panel.material.opacity = 0.38 + 0.5 * (1 - (clock - gateFlash.at) / 0.45);
     }
     startButton.material.emissiveIntensity = state.phase === 'playing' ? 0.15 : 0.75 + Math.sin(clock * 5) * 0.3;
+    if (state.bossHp < prevBossHp) bossFlinchAt = clock;
+    prevBossHp = state.bossHp;
+    const flinch = Math.max(0, 1 - (clock - bossFlinchAt) / 0.18);
     boss.position.y = state.phase === 'cleared' ? Math.abs(Math.sin(clock * 6)) * 0.25 : Math.sin(clock * 2) * 0.05;
+    boss.rotation.z = Math.sin(clock * 40) * 0.03 * flinch;
     boss.rotation.y = Math.sin(clock * 0.8) * 0.14;
     // Particles.
     fx = fx.filter(p => (p.life -= step) > 0);
