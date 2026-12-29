@@ -119,3 +119,22 @@ test('硬い当たり判定の物は、自分の判定に遮られずに操作�
   walls.push({ minX: 0.4, maxX: 0.6, minZ: -2, maxZ: 2, minY: 0, height: 3 });
   assert.equal(reach.obstacle(action).reason, 'occluded');
 });
+
+test('保存した後に配置を直すと、動かしていない物は新しい位置に置き、動かした物は保存した位置へ戻す', () => {
+  class Lamp extends EntityObject { static state = { on: false }; }
+  const service = () => createEntityService({ hooks: createHooks(), registries: createRegistries(), scene: new THREE.Scene(), player: () => null });
+  const old = service(), next = service();
+  old.place('fixed', new Lamp(), { position: [1, 0, 0], state: { on: true } });
+  old.place('carried', new Lamp(), { position: [2, 0, 0] });
+  const saved = JSON.parse(JSON.stringify(old.save()));
+  assert.deepEqual(saved.moved, []);
+  Object.assign(saved.objects.carried.position, { x: 5 });
+  old.load({ ...saved, moved: ['carried'] });
+  const kept = JSON.parse(JSON.stringify(old.save()));
+  assert.deepEqual(kept.moved, ['carried']);
+  next.place('fixed', new Lamp(), { position: [1.2, 0, 0], yaw: 1 });
+  next.place('carried', new Lamp(), { position: [2.2, 0, 0] });
+  next.load(kept);
+  const [fixed, carried] = [next.get('fixed'), next.get('carried')];
+  assert.deepEqual([fixed.position.x, fixed.yaw, fixed.state.on, carried.position.x], [1.2, 1, true, 5]);
+});

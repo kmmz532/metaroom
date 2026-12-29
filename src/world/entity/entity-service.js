@@ -459,6 +459,13 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     queue.push({ action: JSON.parse(JSON.stringify(action)), resolve });
   });
 
+  // place で指定した位置と向き。保存した後に作品の配置を直しても、動かしていない物が古い位置へ戻らないようにする
+  const homes = new Map();
+  const atHome = (id) => {
+    const { position, yaw, following, parent } = world.dataFor(id), home = homes.get(id);
+    return !following && !parent && yaw === home.yaw && ['x', 'y', 'z'].every((axis) => position[axis] === home.position[axis]);
+  };
+
   return {
     // 物を置く。取り除く関数を返す
     //   state: 最初の状態の上書き（保存した内容の復元など）。参加中の部屋では、届いた状態が優先する
@@ -479,10 +486,12 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
         world.unplace(id);
         throw error;
       }
+      homes.set(id, { position: pointOf(position ?? [0, 0, 0], { partial: true }), yaw: yaw ?? 0 });
       session.refresh?.();
       return () => {
         if (placed.get(id)?.object !== object) return;
         world.unplace(id);
+        homes.delete(id);
         hide(id);
       };
     },
@@ -545,14 +554,18 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
         dispose() { transport = null; syncRole(); }
       };
     },
-    // 全部の物の状態。保存と復元に使う。復元できない内容なら、何も変えずにエラーにする
-    save: () => world.save(),
+    // 全部の物の状態。保存と復元に使う。復元できない内容なら、何も変えずにエラーにする。
+    // moved は、置いた位置から動いた物の id。ほかの物は、復元するときの作品の配置に従う
+    save: () => ({ ...world.save(), moved: [...homes.keys()].filter((id) => !atHome(id)) }),
     load(saved) {
       if (session instanceof EntityClient) throw new Error('参加中の部屋の状態は、Host だけが復元できます');
       world.check(saved);
       const { players } = world.save();
       const absent = Object.keys(isPlain(saved.players) ? saved.players : {}).filter((id) => !Object.hasOwn(players, id));
-      world.load({ ...saved, players: { ...Object.fromEntries(absent.map((id) => [id, null])), ...players } });
+      const objects = { ...saved.objects };
+      if (Array.isArray(saved.moved)) for (const [id, home] of homes)
+        if (Object.hasOwn(objects, id) && !saved.moved.includes(id)) objects[id] = { ...objects[id], ...home };
+      world.load({ ...saved, objects, players: { ...Object.fromEntries(absent.map((id) => [id, null])), ...players } });
       // 保存した時にいて今はいない参加者は、退出したものとして扱う（持っていた物は手を離れる）
       for (const id of absent) world.leave(id);
       world.settle();
