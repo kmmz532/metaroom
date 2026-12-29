@@ -62,6 +62,7 @@ export function normalizeMobUpgrades(upgrades) {
 export function buyMobUpgrade(state, key) {
   if (!MOB_UPGRADES[key]) return false;
   state.upgrades = normalizeMobUpgrades(state.upgrades);
+  if (state.upgrades[key] >= 20) return false;
   const cost = mobUpgradeCost(key, state.upgrades[key]);
   if (state.coins < cost) return false;
   state.coins -= cost;
@@ -309,6 +310,11 @@ export function simulateMobStep(state, dt, cannonU = 0) {
   return state;
 }
 
+export function mobStartStageNumber(state) {
+  if (!state || state.phase === 'playing') return null;
+  return state.phase === 'cleared' ? state.stage + 1 : state.stage;
+}
+
 export function startMobStage(state, stage = state.stage) {
   const fresh = createMobState(stage, state.coins, state.clears, state.upgrades);
   fresh.phase = 'playing';
@@ -333,6 +339,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   let guestAim = null;        // host side: latest aim sent by a guest on the deck
   let guestAimAt = -Infinity;
   let clock = 0;
+  let accumulator = 0, stateClock = 0, aimClock = 0, boardClock = 0;
   // What this screen renders. On the host it mirrors the simulation; on a
   // guest it lerps toward the host's packed positions.
   let viewBlue = [], viewRed = [];
@@ -689,6 +696,10 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       : state.phase === 'lost' ? text('mob.lost')
       : text('mob.hintStart');
     bctx.fillText(hint, 320, 262, 600);
+    const laneName = ['left', 'center', 'right'][mobLaneForAim(cannonU)];
+    bctx.font = 'bold 30px sans-serif';
+    bctx.fillStyle = [ '#83c5ff', '#d0a4ff', '#ffba75' ][mobLaneForAim(cannonU)];
+    bctx.fillText(text('mob.selectedLane', { lane: text('mob.lane.' + laneName) }), 320, 294, 600);
     bctx.font = '28px sans-serif'; bctx.fillStyle = '#cfd8dc';
     bctx.fillText(text('mob.howto'), 320, 322, 600);
     bctx.fillText(text('mob.nextReward', { reward: config.reward }), 320, 364, 600);
@@ -698,7 +709,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     bctx.font = '27px sans-serif'; bctx.fillStyle = '#cfd8dc';
     bctx.fillText(Object.keys(MOB_UPGRADES).map(key =>
       text('mob.upgrade.' + key) + ' Lv' + state.upgrades[key] +
-      ' (' + mobUpgradeCost(key, state.upgrades[key]) + ')').join('　'), 320, 458, 600);
+      (state.upgrades[key] >= 20 ? ' MAX' : ' (' + mobUpgradeCost(key, state.upgrades[key]) + ')')).join('　'), 320, 458, 600);
     boardTexture.needsUpdate = true;
     drawHp();
     if (typeof drawUpgradeLabels === 'function') drawUpgradeLabels();
@@ -757,19 +768,20 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     label.position.set(x + px, 1.45, z + pz);
     group.add(label);
     upgradeLabels[key] = () => {
-      const cost = mobUpgradeCost(key, state.upgrades[key]);
+      const maxed = state.upgrades[key] >= 20;
+      const cost = maxed ? Infinity : mobUpgradeCost(key, state.upgrades[key]);
       ctx.clearRect(0, 0, 320, 150);
       ctx.fillStyle = 'rgba(18,26,40,0.9)'; ctx.fillRect(10, 10, 300, 130);
-      ctx.strokeStyle = state.coins >= cost ? '#ffd54f' : '#546e7a';
+      ctx.strokeStyle = maxed ? '#8a9ba3' : state.coins >= cost ? '#ffd54f' : '#546e7a';
       ctx.lineWidth = 5; ctx.strokeRect(10, 10, 300, 130);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffffff'; ctx.font = 'bold 44px sans-serif';
       ctx.fillText(text('mob.upgrade.' + key) + ' Lv' + state.upgrades[key], 160, 66);
-      ctx.fillStyle = state.coins >= cost ? '#ffd54f' : '#90a4ae'; ctx.font = 'bold 40px sans-serif';
-      ctx.fillText(cost + ' ' + text('mob.coins'), 160, 118);
+      ctx.fillStyle = maxed ? '#b0bec5' : state.coins >= cost ? '#ffd54f' : '#90a4ae'; ctx.font = 'bold 40px sans-serif';
+      ctx.fillText(maxed ? text('mob.max') : cost + ' ' + text('mob.coins'), 160, 118);
       texture.needsUpdate = true;
     };
-    exhibit('ai-test-mob-upgrade-' + key, () => ({
+    exhibit('ai-test-mob-upgrade-' + key, () => state.upgrades[key] >= 20 ? null : ({
       target: { x: x + px, z: z + pz },
       reach: 1.0,
       name: text('mob.upgrade.' + key),
@@ -940,26 +952,30 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   };
 
   const beginStage = stage => {
+    accumulator = 0;
     state = startMobStage(state, stage);
     drawGates();
     drawBoard();
     broadcast();
   };
   const requestStart = () => {
-    // Pressing during play restarts the stage, so the button always works.
-    const next = state.phase === 'cleared' ? state.stage + 1 : state.stage;
+    const next = mobStartStageNumber(state);
+    if (next === null) return;
     if (isHost()) beginStage(next);
     else if (connected()) hooks.emit('multiplayer:send', 'mob:start', {});
   };
 
-  exhibit('ai-test-mob-start', () => ({
-    target: { x: x + pedestalX, z: z + pedestalZ },
-    reach: 1.0,
-    name: text('mob.title'),
-    verb: state.phase === 'cleared' ? text('mob.nextStage')
-      : state.phase === 'ready' ? text('mob.start') : text('mob.retry'),
-    run: requestStart,
-  }));
+  exhibit('ai-test-mob-start', () => {
+    if (state.phase === 'playing') return null;
+    return {
+      target: { x: x + pedestalX, z: z + pedestalZ },
+      reach: 1.0,
+      name: text('mob.title'),
+      verb: state.phase === 'cleared' ? text('mob.nextStage')
+        : state.phase === 'ready' ? text('mob.start') : text('mob.retry'),
+      run: requestStart,
+    };
+  });
 
   hooks.on('multiplayer:event', (name, data, { id }) => {
     if (!connected()) return;
@@ -992,10 +1008,11 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     }
   });
 
-  let accumulator = 0, stateClock = 0, aimClock = 0, boardClock = 0;
   hooks.on('frame', dt => {
     if (!group.visible) return;
-    const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.05);
+    // Keep the simulation close to real time when a device briefly drops frames.
+    // The fixed-step loop below catches up without one oversized physics step.
+    const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.25);
     clock += step;
 
     if (isHost()) {
@@ -1005,10 +1022,15 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       if (state.phase === 'playing') {
         accumulator += step;
         let guard = 0;
-        while (accumulator >= 1 / 30 && guard++ < 4) {
+        while (accumulator >= 1 / 30 && guard++ < 8) {
           simulateMobStep(state, 1 / 30, cannonU);
           accumulator -= 1 / 30;
-          if (state.phase !== 'playing') { drawBoard(); broadcast(); break; }
+          if (state.phase !== 'playing') {
+            accumulator = 0;
+            drawBoard();
+            broadcast();
+            break;
+          }
         }
       }
       for (const event of state.events.splice(0)) { handleEvent(event); pendingEvents.push(event); }
