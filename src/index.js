@@ -29,6 +29,7 @@ export {
   TextObject,
   createCreatorApi
 } from './creator-api.js';
+export { detachParts } from './world/model.js';
 export { SURFACE_KINDS, surfaceColor, surfaceMaterial, surfaceMesh } from './surfaces.js';
 export { AvatarEntity } from './player/avatar-entity.js';
 export { fetchJson, loadPluginConfig, mergeConfig } from './config.js';

@@ -76,6 +76,7 @@ export const API_STABILITY = Object.freeze({
   surfaceColor: 'experimental',
   surfaceMaterial: 'experimental',
   surfaceMesh: 'experimental',
+  detachParts: 'experimental', // モデルから扉などを切り離す
   // アバター読み込み
   createAvatarLoader: 'stable',
   AVATAR_FILE_ACCEPT: 'experimental',

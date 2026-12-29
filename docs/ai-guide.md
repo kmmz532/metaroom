@@ -202,6 +202,7 @@ function pluginGame() {
 | 手に取って読む物・調べる物 | `interact: { verb: '読む', name: '手紙', examine: true }` |
 | 絵・表・文字盤 | `THREE.CanvasTexture`。`colorSpace = THREE.SRGBColorSpace` を必ず指定する |
 | 配布されているモデル | `objects.addModel('./chair.glb', { height: 0.9, position })`。`file://` では素材の変換が必要 |
+| モデルの扉・蓋を動かす | `Metaroom.detachParts(model, (center, size) => 名前か null)`。`await model.ready` の後に呼ぶ |
 | 質感 | `surface` か `surfaceMesh(geometry, 名前, { color })`。`wall`・`tile`・`brick`・`plaster`・`panel`・`ceiling`・`floorTile`・`concrete`・`asphalt`・`gravel`・`metal`・`steel`・`rust`・`brass`・`wood`・`cloth`・`velvet`・`paper` など |
 | 音 | `'audio/click'`・`'audio/switch'`・`'audio/success'`・`'audio/error'`・`'audio/unlock'`・`'audio/door'`・`'audio/chime'`。旋律は `'audio/notes:C4 E4 - G4'` |
 | 屋外・空 | `Metaroom.daylightPlugin()` と `context.plugin('daylight').createSky()` |
