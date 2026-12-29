@@ -353,7 +353,7 @@
   "sample.aiTest.mob.lane.left": "left",
   "sample.aiTest.mob.lane.center": "centre",
   "sample.aiTest.mob.lane.right": "right",
-  "sample.aiTest.mob.howto": "Pick a lane and its multiplier gates, grow the crowd, beat the boss",
+  "sample.aiTest.mob.howto": "Watch the sliding multiplier gates, pick a lane, grow the crowd and beat the boss",
   "sample.aiTest.mob.cleared": "Stage cleared! Next stage...",
   "sample.aiTest.mob.lost": "The base was overrun... try again",
   "sample.aiTest.spi.q0": "Which is closest to the opposite of 'flexible'?",

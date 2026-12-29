@@ -353,7 +353,7 @@
   "sample.aiTest.mob.lane.left": "左",
   "sample.aiTest.mob.lane.center": "中央",
   "sample.aiTest.mob.lane.right": "右",
-  "sample.aiTest.mob.howto": "3つのレーンから倍率ゲートを選んで群衆を増やし、ボスを倒そう",
+  "sample.aiTest.mob.howto": "左右に動く倍率ゲートを見てレーンを選び、群衆を増やしてボスを倒そう",
   "sample.aiTest.mob.cleared": "ステージクリア！次のステージへ…",
   "sample.aiTest.mob.lost": "拠点が突破された…再挑戦しよう",
   "sample.aiTest.spi.q0": "「柔軟」の反対の意味に最も近いものは？",

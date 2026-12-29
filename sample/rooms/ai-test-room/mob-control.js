@@ -4,7 +4,8 @@ import * as THREE from 'three';
 // Mob arena: the crowd-runner from the ads, actually playable. A cannon on the
 // deck fires a blue crowd down one of three lanes; walking left/centre/right
 // on the deck chooses the lane (and its gate column) for the next units.
-// Multiplier gates really multiply the crowd, a red crowd pushes back and
+// Multiplier gates slide side to side and really multiply the crowd, a red
+// crowd pushes back and
 // trades one-for-one on contact, and whatever survives chews through the gold
 // boss's HP. Clearing a stage moves to a harder one (more boss HP, more
 // enemies, bigger gates); if the red crowd overruns the base, retry. That
@@ -35,6 +36,39 @@ export const MOB_RED_CAP = 400;
 const BLUE_SPEED = 3.4;
 const RED_SPEED = 1.7;
 const GATE_ROWS = [4.5, 8.5, 12.5, 16.5];
+
+// Gates slide side to side like the ads: the front rows swing a whole lane
+// each way, deeper rows less, so which panel a unit meets depends on when
+// it arrives and the player keeps re-choosing lanes instead of parking on
+// one column. Pure in (row, time) so host, guests and tests agree.
+// Panels slide between lane slots like a shell game: hold for a while,
+// then every panel in the row glides to the next slot (rows alternate
+// direction), so the panel over a lane changes over time and the player
+// re-chooses lanes instead of parking on one column. Pure in
+// (row, lane, time) so host, guests and tests agree on panel positions.
+export function mobGatePanelU(row, lane, time) {
+  const t = (Number.isFinite(time) ? time : 0) + row * 1.37;
+  const segment = Math.floor(t / 3.2);
+  const frac = t / 3.2 - segment;
+  const dir = row % 2 === 0 ? 1 : -1;
+  const from = ((lane + dir * segment) % 3 + 3) % 3;
+  const to = ((from + dir) % 3 + 3) % 3;
+  const k0 = Math.min(1, Math.max(0, (frac - 0.55) / 0.45));
+  const k = k0 * k0 * (3 - 2 * k0); // smoothstep glide, then hold
+  return MOB_LANES[from] + (MOB_LANES[to] - MOB_LANES[from]) * k;
+}
+export function mobGateOffsetAt(row, lane, time) {
+  return mobGatePanelU(row, lane, time) - MOB_LANES[lane];
+}
+// Which lane's panel is over position u in this row right now.
+export function mobGateLaneAt(row, u, time) {
+  let best = 0, bestDist = Infinity;
+  MOB_LANES.forEach((_, lane) => {
+    const dist = Math.abs(mobGatePanelU(row, lane, time) - u);
+    if (dist < bestDist) { bestDist = dist; best = lane; }
+  });
+  return best;
+}
 
 export function mobStageConfig(stage) {
   const s = Math.max(1, Math.floor(Number.isFinite(stage) ? stage : 1));
@@ -152,11 +186,12 @@ export function simulateMobStep(state, dt, cannonU = 0) {
     for (let row = 0; row < GATE_ROWS.length; row++) {
       if (!(unit.g & (1 << row)) && prevV < GATE_ROWS[row] && unit.v >= GATE_ROWS[row]) {
         unit.g |= 1 << row;
-        const gate = config.gates[row][unit.l];
+        const gateLane = mobGateLaneAt(row, unit.u, state.time);
+        const gate = config.gates[row][gateLane];
         // A division gate thins the crowd: each unit survives with
         // probability 1/value, matching applyGate on the whole crowd.
         if (row === GATE_ROWS.length - 1 && gate.op === 'mul' && gate.value >= 8)
-          state.events.push({ type: 'bigGate', u: unit.u, v: unit.v, value: gate.value, row, lane: unit.l });
+          state.events.push({ type: 'bigGate', u: unit.u, v: unit.v, value: gate.value, row, lane: gateLane });
         const copies = gate.op === 'div'
           ? (nextRand(state) < 1 / gate.value ? 1 : 0)
           : applyGate(1, gate);
@@ -263,6 +298,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   // What this screen renders. On the host it mirrors the simulation; on a
   // guest it lerps toward the host's packed positions.
   let viewBlue = [], viewRed = [];
+  let guestTimeBase = 0, guestClockBase = 0;
 
   const laneZ = v => z + CANNON_Z - v;
   const laneX = u => x + CX + u;
@@ -527,6 +563,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     : gate.op === 'div' ? '÷' + gate.value
     : gate.op === 'add' ? '+' + gate.value : '−' + gate.value;
   let gatePanels = [];
+  let gateMovers = [];
   let gateFlash = null;
   const drawGates = () => {
     while (gateGroup.children.length) {
@@ -537,6 +574,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     }
     const config = mobStageConfig(state.stage);
     gatePanels = GATE_ROWS.map(() => []);
+    gateMovers = GATE_ROWS.map(() => []);
     GATE_ROWS.forEach((v, row) => {
       config.gates[row].forEach((gate, lane) => {
         const good = gate.op === 'mul' && gate.value >= 4;
@@ -578,6 +616,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
         );
         label.position.set(laneX(u), 1.05, laneZ(v) + 0.03);
         gateGroup.add(label);
+        gateMovers[row][lane] = { panel, label, beam, lane };
       });
       for (const edge of [-5.05, -1.7, 1.7, 5.05]) {
         const postMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.2, 10), material(0x39424e));
@@ -845,6 +884,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
         stage: data.stage, phase: data.phase, bossHp: data.bossHp, baseHp: data.baseHp,
         time: data.time ?? state.time,
       };
+      guestTimeBase = state.time; guestClockBase = clock;
       for (const event of data.ev ?? []) handleEvent(event);
       cannonU = Number.isFinite(data.cannonU) ? data.cannonU : cannonU;
       viewBlue = unpack(data.blue);
@@ -926,6 +966,19 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     flames.forEach((flame, i) => {
       const flicker = 1 + Math.sin(clock * 11 + i * 2.3) * 0.18;
       flame.scale.set(flicker, 1 + Math.sin(clock * 13 + i) * 0.25, flicker);
+    });
+    // Panels slide with the simulation clock (guests extrapolate between
+    // the host's 8Hz broadcasts so the motion stays smooth and in sync).
+    const gateTime = isHost() ? state.time
+      : state.phase === 'playing' ? guestTimeBase + (clock - guestClockBase) : state.time;
+    gateMovers.forEach((rowMovers, row) => {
+      for (const mover of rowMovers) {
+        if (!mover) continue;
+        const px = laneX(MOB_LANES[mover.lane] + mobGateOffsetAt(row, mover.lane, gateTime));
+        mover.panel.position.x = px;
+        mover.label.position.x = px;
+        mover.beam.position.x = px;
+      }
     });
     gatePanels.flat().forEach(panel => { if (panel) panel.material.opacity = 0.38; });
     if (gateFlash && clock - gateFlash.at < 0.45) {

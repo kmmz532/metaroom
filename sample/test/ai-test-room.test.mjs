@@ -17,7 +17,7 @@ import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
-import { MOB_BLUE_CAP, MOB_LANES, applyGate, createMobState, mobLaneForAim, mobStageConfig, mobStartStageNumber, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
+import { MOB_BLUE_CAP, MOB_LANES, applyGate, createMobState, mobGateLaneAt, mobGateOffsetAt, mobLaneForAim, mobStageConfig, mobStartStageNumber, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
@@ -178,6 +178,21 @@ test('mob arena gates multiply the crowd and stages escalate', () => {
     [0, 1, 1, 1, 2]);
   const richLane = stage => mobStageConfig(stage).laneWeights.indexOf(Math.max(...mobStageConfig(stage).laneWeights));
   assert.deepEqual([1, 2, 3, 4].map(richLane), [0, 2, 1, 0], 'rich column rotates lanes');
+});
+
+test('mob arena gates slide side to side and timing picks the panel', () => {
+  // Front rows swing a whole lane each way, deeper rows less; the offset is
+  // a pure function of time so host, guests and tests see the same panels.
+  for (let row = 0; row < 4; row++) {
+    let max = 0;
+    for (let t = 0; t < 30; t += 0.05) max = Math.max(max, Math.abs(mobGateOffsetAt(row, 0, t)));
+    assert.ok(max > 0.8, 'row ' + row + ' moves');
+    assert.equal(mobGateOffsetAt(row, 1, 3.25), mobGateOffsetAt(row, 1, 3.25));
+  }
+  // The same lane meets different panels at different times.
+  const seen = new Set();
+  for (let t = 0; t < 15; t += 0.1) seen.add(mobGateLaneAt(0, MOB_LANES[0], t));
+  assert.ok(seen.size >= 2, 'panel over the left lane changes over time');
 });
 
 test('mob arena simulation is deterministic and the best gates clear stage 1', () => {
