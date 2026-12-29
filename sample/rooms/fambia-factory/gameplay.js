@@ -53,7 +53,12 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   const factoryRoute = connectFactoryConveyor(layout, 'ore-to-furnace',
     { machine: 'ore-loader', port: { x: 5, z: 8 } },
     { machine: 'furnace', port: { x: 8, z: 4 } });
+  const ingotRoute = connectFactoryConveyor(layout, 'furnace-to-press',
+    { machine: 'furnace', port: { x: 12, z: 4 } },
+    { machine: 'press', port: { x: 14, z: 4 } });
   const conveyorPath = factoryRoute?.path ?? [{ x: 5, z: 8 }, { x: 6, z: 8 }, { x: 7, z: 8 }, { x: 8, z: 8 }, { x: 8, z: 7 }, { x: 8, z: 6 }, { x: 8, z: 5 }, { x: 8, z: 4 }];
+  const ingotPath = (ingotRoute?.path ?? [{ x: 12, z: 4 }, { x: 13, z: 4 }, { x: 14, z: 4 }])
+    .map(cell => new THREE.Vector3(origin.x + cell.x, 0.82, origin.z + cell.z));
   const at = (x, z) => ({ x: origin.x + x, z: origin.z + z });
   const addCollider = (x, z, w, d, topY) => colliders.push({
     minX: origin.x + x - w / 2, maxX: origin.x + x + w / 2,
@@ -113,8 +118,13 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   const machineTransfers = [];
   const transferMaterial = material(0xc78b4b, { metalness: 0.72, roughness: 0.3 });
   const transferGeometry = new THREE.BoxGeometry(0.42, 0.16, 0.28);
-  const transferStart = new THREE.Vector3(origin.x + 11.1, 0.82, origin.z + 4);
-  const transferEnd = new THREE.Vector3(origin.x + 14.9, 0.82, origin.z + 4);
+  const transferStart = ingotPath[0].clone();
+  const transferEnd = ingotPath[ingotPath.length - 1].clone();
+  const pointOnIngotRoute = progress => {
+    const scaled = Math.max(0, Math.min(1, progress)) * (ingotPath.length - 1);
+    const segment = Math.min(Math.floor(scaled), ingotPath.length - 2);
+    return new THREE.Vector3().lerpVectors(ingotPath[segment], ingotPath[segment + 1], scaled - segment);
+  };
 
 
   // Furnace: the glowing chamber is the actual production state indicator.
@@ -320,7 +330,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     for (let i = machineTransfers.length - 1; i >= 0; i--) {
       const transfer = machineTransfers[i];
       transfer.progress = Math.min(1, transfer.progress + dt / 1.6);
-      transfer.mesh.position.lerpVectors(transferStart, transferEnd, transfer.progress);
+      transfer.mesh.position.copy(pointOnIngotRoute(transfer.progress));
       transfer.mesh.position.y += Math.sin(transfer.progress * Math.PI) * 0.32;
       transfer.mesh.rotation.y += dt * 2.5;
       if (transfer.progress >= 1) {
