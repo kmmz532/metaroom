@@ -143,6 +143,7 @@ function install() {
     if (!spot) throw new Error(`「${id}」の部品「${name}」に形がありません`);
     return spot;
   };
+  play.has = (id, name) => { try { return Boolean(find(id, name)); } catch { return false; } };
   // 部品を画面の中央に捉える。返すのは画面上の位置
   play.aim = async (id, name) => {
     player.view.setMode(1);
@@ -254,10 +255,12 @@ try {
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...spot });
       return { changed: await run('__play.changed()'), notice: await run('__play.notice()') };
     };
-    const partsOf = (kind, text) => {
+    const partsOf = async (kind, text) => {
       const cut = text.indexOf('/');
       if (cut < 0) throw new Error(`${kind}:id/部品 の形で指定してください`);
-      return [text.slice(0, cut), text.slice(cut + 1).split(/\s+/).filter(Boolean)];
+      const [id, all] = [text.slice(0, cut), text.slice(cut + 1).trim()];
+      // 名前に空白を含む部品は、全体を1つの名前とみなす
+      return [id, await run(`__play.has(${JSON.stringify(id)}, ${JSON.stringify(all)})`) ? [all] : all.split(/\s+/).filter(Boolean)];
     };
     const kinds = {
       go: async (text) => {
@@ -275,14 +278,14 @@ try {
         return run(`__play.use(${JSON.stringify(text)})`);
       },
       press: async (text) => {
-        const [id, names] = partsOf('press', text);
+        const [id, names] = await partsOf('press', text);
         for (const name of names) {
           const { changed, notice } = await click(id, name);
           if (!changed) throw new Error(`「${name}」を押しても、どの物の状態も変わりませんでした（${notice ? `画面の知らせ: ${notice}` : '離れすぎているか、手前に物があります'}）`);
         }
       },
       refuse: async (text) => {
-        const [id, names] = partsOf('refuse', text);
+        const [id, names] = await partsOf('refuse', text);
         const reasons = [];
         for (const name of names) {
           const { changed, notice } = await click(id, name);

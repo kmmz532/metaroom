@@ -81,3 +81,14 @@ test('模様を繰り返す壁紙は、前に壁があっても看板とみな�
   paper.wrapS = paper.wrapT = THREE.RepeatWrapping;
   assert.deepEqual(check(board(paper), wall()), []);
 });
+
+test('小さな札が円柱に隠れたことも報告する', () => {
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.06), new THREE.MeshBasicMaterial({ map: new THREE.Texture() }));
+  tag.position.set(0, 1, 0.46);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.08, 32), new THREE.MeshStandardMaterial());
+  rim.position.y = 1;
+  const scene = new THREE.Group().add(tag, rim);
+  assert.deepEqual(findOverlaps(scene).map(({ kind }) => kind), ['sign']);
+  rim.position.y = 1.2;
+  assert.deepEqual(findOverlaps(scene), []);
+});

@@ -2,6 +2,7 @@
 //   findSunken(scene): 半分が床に埋まった物。箱と円柱の位置は中心のため、床の高さを指定すると半分埋まる
 //   findBlockedDoors(scene, colliders): 前後を物にふさがれて、歩いて通れない扉
 //   findMisfitDoors(scene): 壁の開口部と位置か大きさが合わない扉
+//   findCoveredOpenings(scene): 扉以外の物に覆われて、見えない出入口
 import * as THREE from 'three';
 import { colliderTop, coversXZ, overlapsBoxXZ } from '../physics/collision.js';
 import { partLabel } from './part-label.js';
@@ -119,5 +120,40 @@ export function findMisfitDoors(scene, { skip } = {}) {
     }
     if (!best || best.gap <= FIT) return [];
     return [{ kind: 'fit', at: door.getWorldPosition(new THREE.Vector3()).toArray().map(round), size: round(best.gap), what: [door.name || '扉'] }];
+  });
+}
+
+const COVER = 1; // 壁の中央からこの距離までに立って見る（m）
+
+export function findCoveredOpenings(scene, { skip } = {}) {
+  const walls = visibleObjects(scene, skip, ({ userData }) => userData.openings?.length);
+  if (!walls.length) return [];
+  const isDoor = (object) => object && (object.userData.passage || isDoor(object.parent));
+  const solid = visibleObjects(scene, skip, (object) => object.isMesh && !object.isSkinnedMesh && object.layers.mask !== 0 &&
+    [object.material].flat().every((each) => each && each.visible !== false && !(each.transparent && each.opacity < 0.6)) && !isDoor(object));
+  const ray = new THREE.Raycaster();
+  const [from, to] = [new THREE.Vector3(), new THREE.Vector3()];
+  return walls.flatMap((wall) => {
+    const others = solid.filter((object) => object !== wall);
+    const { panel, openings } = wall.userData;
+    return openings.filter(({ bottom }) => bottom === 0).flatMap(({ left, right, top }) => {
+      const x = (share) => left + (right - left) * share - panel.width / 2;
+      const spots = [0.2, 0.5, 0.8].flatMap((share) => [0.4, 0.75].map((high) => [x(share), Math.min(top, 2) * high]));
+      for (const side of [1, -1]) {
+        const blockers = [];
+        for (const [across, high] of spots) {
+          wall.localToWorld(from.set(across, high, side * COVER));
+          wall.localToWorld(to.set(across, high, -side * COVER));
+          ray.far = from.distanceTo(to);
+          ray.set(from, to.sub(from).normalize());
+          const [hit] = ray.intersectObjects(others, false);
+          if (!hit) break;
+          blockers.push(partLabel(hit.object));
+        }
+        if (blockers.length < spots.length) continue;
+        return [{ kind: 'cover', at: wall.localToWorld(from.set(x(0.5), 0, 0)).toArray().map(round), size: round(right - left), what: [...new Set(blockers)].slice(0, 2) }];
+      }
+      return [];
+    });
   });
 }

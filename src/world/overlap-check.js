@@ -185,12 +185,16 @@ export function findOverlaps(scene, { skip } = {}) {
       if (aligned && (flat || geometry.type === 'BoxGeometry')) items.push(item);
       const { width, height } = geometry.parameters ?? {};
       // 模様を繰り返す面は、壁紙や床であり看板ではない
-      if (flat && material.map && material.map.wrapS !== THREE.RepeatWrapping && width * height > 0.02 && width < 12) signs.push(item);
+      if (flat && material.map && material.map.wrapS !== THREE.RepeatWrapping && width * height > 0.004 && width < 12) signs.push(item);
     }
     object.children.forEach(walk);
   })(scene);
   const found = faceOverlaps(meshes, items.filter(({ material }) => !material.transparent));
   const [COLUMNS, ROWS] = [9, 5];
+  const boxed = new Set(items.map(({ object }) => object));
+  const curved = meshes.filter((object) => !boxed.has(object) && !(object.material.transparent && object.material.opacity < 0.6))
+    .map((object) => ({ object, label: labelOf(object), bounds: object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld) }));
+  const ray = new THREE.Raycaster();
   for (const sign of signs) {
     // 水平に置いた紙のように、形そのものを回した看板もあるため、向きと位置は頂点から求める。
     // PlaneGeometry の頂点は、左上・右上・左下・右下の順に並ぶ
@@ -202,6 +206,16 @@ export function findOverlaps(scene, { skip } = {}) {
     const normal = down.clone().cross(right).normalize().toArray();
     const blockers = new Map();
     let hidden = 0;
+    // 円柱など箱でない物は、看板の正面から光線を当てて調べる
+    const face = new THREE.Vector3(...normal);
+    const view = new THREE.Box3().setFromPoints([0, 1].flatMap((x) => [0, 1].flatMap((y) => [0, SIGN_VIEW].map((z) =>
+      topLeft.clone().addScaledVector(right, x).addScaledVector(down, y).addScaledVector(face, z)))));
+    const near = curved.filter(({ object, bounds }) => object !== sign.object && bounds.intersectsBox(view));
+    const curvedAt = (point) => {
+      ray.set(new THREE.Vector3(...point).addScaledVector(face, SIGN_VIEW), face.clone().negate());
+      ray.far = SIGN_VIEW - 0.0005;
+      return near.find(({ object }) => ray.intersectObject(object, false).length);
+    };
     for (let i = 0; i < COLUMNS; i++)
       for (let j = 0; j < ROWS; j++) {
         const point = topLeft.clone().addScaledVector(right, (i + 0.5) / COLUMNS).addScaledVector(down, (j + 0.5) / ROWS).toArray();
@@ -218,7 +232,7 @@ export function findOverlaps(scene, { skip } = {}) {
             far = Math.min(far, t[1]);
           }
           return near <= far;
-        });
+        }) ?? (near.length ? curvedAt(point) : undefined);
         if (!blocker) continue;
         hidden++;
         blockers.set(blocker.label, (blockers.get(blocker.label) ?? 0) + 1);

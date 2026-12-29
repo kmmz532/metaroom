@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { findBlockedDoors, findMisfitDoors, findSunken } from '../src/world/standing-check.js';
+import { findBlockedDoors, findCoveredOpenings, findMisfitDoors, findSunken } from '../src/world/standing-check.js';
 
 const mesh = (geometry, position) => {
   const object = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial());
@@ -62,4 +62,27 @@ test('壁の開口部と位置か大きさが合わない扉を、向きによ�
   door.rotation.y = Math.PI / 2;
   assert.deepEqual(gap(0, 0), []);
   assert.deepEqual(gap(0, 0.1), [['fit', 0.1]]);
+});
+
+test('扉以外の物に覆われて見えない出入口だけを報告する', () => {
+  const wall = new THREE.Group();
+  wall.position.z = -3;
+  wall.userData = { panel: { width: 6, height: 3, depth: 0.2 }, openings: [{ left: 2.4, right: 3.6, bottom: 0, top: 2.2 }] };
+  const scene = new THREE.Group().add(wall);
+  const kinds = () => findCoveredOpenings(scene).map(({ kind, what }) => [kind, what[0]]);
+  assert.deepEqual(kinds(), []);
+  const door = new THREE.Group().add(mesh(new THREE.BoxGeometry(1.2, 2.2, 0.05), [0, 1.1, -3]));
+  door.userData.passage = { width: 1.2, height: 2.2 };
+  const shelf = mesh(new THREE.BoxGeometry(0.5, 2, 0.4), [0.5, 1, -2.6]);
+  scene.add(door, shelf);
+  assert.deepEqual(kinds(), [], '閉じた扉と、一部を隠す棚は報告しない');
+  // 部屋の内側からだけ見える半球の覆い
+  const dome = mesh(new THREE.SphereGeometry(2.9, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), [0, 0, 0]);
+  dome.name = 'dome';
+  dome.material.side = THREE.BackSide;
+  scene.remove(shelf);
+  scene.add(dome);
+  assert.deepEqual(kinds(), [['cover', 'dome']]);
+  dome.position.y = 2.6;
+  assert.deepEqual(kinds(), [], '壁の上に載せた覆いは報告しない');
 });
