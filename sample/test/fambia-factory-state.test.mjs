@@ -28,6 +28,53 @@ import {
   getFactoryMachineAt
 } from '../rooms/fambia-factory/layout.js';
 
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CONVEYOR_CAPACITY,
+  collectIngot,
+  collectPlate,
+  createFactoryState,
+  deliverOreToFurnace,
+  loadOreOntoConveyor,
+  mineOre,
+  startPressing,
+  startSmelting,
+  tickFactoryMachines,
+  transferMachineOutput,
+  addMachineInput,
+  startMachineRecipe,
+  collectMachineOutputs,
+  getMachineRecipeStatus,
+  loadMachineInputFromInventory
+} from '../rooms/fambia-factory/state.js';
+import {
+  createFactoryLayout,
+  placeFactoryMachine,
+  removeFactoryMachine,
+  moveFactoryMachine,
+  findConveyorPath,
+  connectFactoryConveyor,
+  getFactoryMachineAt
+} from '../rooms/fambia-factory/layout.js';
+
+test('factory machine footprints are bounded by the playable grid', () => {
+  const layout = createFactoryLayout();
+  assert.equal(placeFactoryMachine(layout, 'oversized', 'storage', { x: 0, z: 0 },
+    { width: Number.MAX_SAFE_INTEGER, depth: 1 }), false);
+  assert.equal(placeFactoryMachine(layout, 'too-wide', 'storage', { x: 0, z: 0 },
+    { width: 130, depth: 1 }), false);
+  assert.equal(Object.keys(layout.machines).length, 0);
+  assert.equal(Object.keys(layout.occupied).length, 0);
+
+  const edgeToEdge = placeFactoryMachine(layout, 'full-row', 'storage', { x: 0, z: 0 },
+    { width: 129, depth: 1 });
+  assert.ok(edgeToEdge);
+  assert.equal(edgeToEdge.cells.length, 129);
+  assert.equal(layout.occupied['-64,0'], 'full-row');
+  assert.equal(layout.occupied['64,0'], 'full-row');
+});
+
 test('ore can be mined and loaded onto a conveyor up to its capacity', () => {
   const state = createFactoryState();
   mineOre(state);
