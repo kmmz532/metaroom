@@ -425,7 +425,7 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
     shrub(kit, garden, -38.7, dz, 1);
     shrub(kit, garden, -35.3, dz + 0.5, 2);
   }
-  nameplate?.(-38.7, 0.65, -59.8, 0, 'by GPT');
+  nameplate?.(-38.7, 0.65, -58.1, 0, 'by GPT'); // in front of the shrub at -59
 
   // Join the grove and dry stream with flush stone paths, keeping the
   // planted islands and seating clear.

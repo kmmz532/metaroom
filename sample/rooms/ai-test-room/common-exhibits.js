@@ -173,8 +173,8 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
   });
   const archiveSign = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.205),
     new THREE.MeshBasicMaterial({ map: archiveLabel, side: THREE.DoubleSide }));
-  archiveSign.rotation.x = -Math.PI / 2;
-  archiveSign.position.set(x + nurseryX, 0.752, z + nurseryZ + 0.23);
+  // On the front of the stand, below the seeds; on the top it would sit under the pot.
+  archiveSign.position.set(x + nurseryX, 0.56, z + nurseryZ + 0.555);
   group.add(archiveSign);
   let harvestCount = 0;
   // A harvest leaves a seed for the next visitor; successive blooms vary in colour.
@@ -239,7 +239,7 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
     });
   }
   credit(diaryX, 0.75, diaryZ + 0.435);
-  credit(nurseryX, 0.45, nurseryZ + 0.56);
+  credit(nurseryX, 0.3, nurseryZ + 0.56);
   credit(0, 0.35, 0.71);
   return { sculpture, display };
 }
