@@ -354,7 +354,7 @@ export function installGallerySigns({ x, z, group, box, frame, exhibit, text, pl
     group.add(sign);
     plaques.push(sign);
   };
-  wingSign('WEST WING', 'CASINO / NETWORK LAB', -5.90, Math.PI / 2);
+  wingSign('WEST WING', 'CASINO / NETWORK LAB / MOB ARENA ↓', -5.90, Math.PI / 2);
   wingSign('GALLERY B', 'GALLERIES A–L / GARDEN EXIT VIA A', -6.20, -Math.PI / 2);
   const SIGN_OFFSET = 0.15; // 梁の表面の近く。正確な位置は mountPlaques が決める
   const DOORWAY_X = [6, 18];

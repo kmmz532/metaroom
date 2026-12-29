@@ -129,11 +129,14 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   gateCtx.strokeRect(18, 18, 988, 284);
   gateCtx.textAlign = 'center';
   gateCtx.fillStyle = '#f5e8c9';
-  gateCtx.font = 'bold 112px Georgia';
-  gateCtx.fillText('WEST WING', 512, 140);
+  gateCtx.font = 'bold 96px Georgia';
+  gateCtx.fillText('WEST WING', 512, 118);
   gateCtx.fillStyle = '#a9d6d0';
-  gateCtx.font = 'bold 38px sans-serif';
-  gateCtx.fillText('CASINO  •  NETWORK LAB', 512, 226);
+  gateCtx.font = 'bold 36px sans-serif';
+  gateCtx.fillText('CASINO  •  NETWORK LAB', 512, 188);
+  gateCtx.fillStyle = '#eac77b';
+  gateCtx.font = 'bold 46px sans-serif';
+  gateCtx.fillText('MOB ARENA ↓', 512, 262);
   const gateTexture = staticCanvasTexture(gateCanvas);
   gateTexture.colorSpace = THREE.SRGBColorSpace;
   const gateSign = new THREE.Mesh(
@@ -148,6 +151,59 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   gateSignBack.position.set(x - 7.03, 3.5, z - 12);
   gateSignBack.rotation.y = -Math.PI / 2;
   group.add(gateSignBack);
+
+  // Mob arena wayfinding: the arena hides south of the casino, so name it at
+  // the gate (above), at the turn into the casino's east passage, and at the
+  // south-border turn west. Gold floor chevrons carry the route between signs.
+  const arenaSign = (dx, dz, arrow, detail) => {
+    const texture = canvasTexture(640, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#172932';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#d7b777';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(14, 14, w - 28, h - 28);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#eac77b';
+      ctx.font = 'bold 72px sans-serif';
+      ctx.fillText(`${arrow} モブアリーナ`, w / 2, 112);
+      ctx.fillStyle = '#d5e9e9';
+      ctx.font = '36px sans-serif';
+      ctx.fillText(detail, w / 2, 188);
+    });
+    const panel = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.3, 0.92),
+      new THREE.MeshBasicMaterial({ map: texture })
+    );
+    panel.position.set(x + dx, 1.72, z + dz);
+    group.add(panel);
+    box(dx, 1.72, dz - 0.05, 2.38, 1.0, 0.08, dark);
+    box(dx, 0.62, dz - 0.05, 0.14, 1.24, 0.14, dark);
+    box(dx, 0.08, dz - 0.05, 0.52, 0.16, 0.52, brass);
+    solid(dx - 0.26, dz - 0.31, dx + 0.26, dz + 0.21, 0.16);
+    solid(dx - 0.07, dz - 0.12, dx + 0.07, dz + 0.02, 1.24);
+  };
+  // Facing north, so southbound walkers read them before each turn.
+  arenaSign(-10.7, -43.0, '↓', 'カジノ東側を南へ');
+  arenaSign(-4.5, -66.6, '←', '南端を西へ');
+  const chevronMat = new THREE.MeshStandardMaterial({
+    color: 0xeac77b, emissive: 0xa97b1e, emissiveIntensity: 0.75, roughness: 0.4
+  });
+  const floorArrow = (dx, dz, dirX, dirZ) => {
+    const heading = Math.atan2(dirZ, dirX);
+    for (const side of [-1, 1]) {
+      const armAngle = heading + side * 2.44; // arms trail back from the tip
+      const arm = box(
+        dx + dirX * 0.3 + Math.cos(armAngle) * 0.28, 0.055,
+        dz + dirZ * 0.3 + Math.sin(armAngle) * 0.28,
+        0.62, 0.03, 0.15, chevronMat
+      );
+      arm.rotation.y = -armAngle;
+    }
+  };
+  for (const dz of [-20, -32, -41]) floorArrow(-8.4, dz, 0, -1);
+  for (const dz of [-57, -63]) floorArrow(-5.2, dz, 0, -1);
+  for (const dx of [-8, -12]) floorArrow(dx, -67.4, -1, 0);
+  floorArrow(-18, -67.4, 0, -1);
 
   // The threshold pad bridges the gallery's west doorway to the new site paving.
   box(-7.0, 0.018, -12, 2.4, 0.036, 3.6, inset);
