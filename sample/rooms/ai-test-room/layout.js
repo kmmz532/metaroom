@@ -540,5 +540,17 @@ export function buildLayout({ x, z, box, material }) {
       0.24, length, 0.30, resonatorWood);
     box(vault.x + dx, bottom + 0.04, vault.z, 0.25, 0.08, 0.31, brass);
   }
+  // Stone Court: alternating radial joints turn the isolated floor marks
+  // into a continuous annular pavement, echoing the stepped roof above.
+  // Keep the ring flush and outside the central exhibit area.
+  const courtPaving = material(0x788980);
+  for (let i = 0; i < 16; i++) {
+    const angle = 2 * Math.PI * (i + 0.5) / 16;
+    const radius = 4.65;
+    const paving = box(stoneCourt.x + radius * Math.cos(angle), 0.002,
+      stoneCourt.z + radius * Math.sin(angle), 0.24, 0.004,
+      2 * radius * Math.tan(Math.PI / 16) - 0.12, courtPaving);
+    paving.rotation.y = -angle;
+  }
   return { partitions, cameraCutaways };
 }
