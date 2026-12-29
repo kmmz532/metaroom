@@ -22,6 +22,16 @@ test('床や壁につながらない物だけを報告する', () => {
   assert.deepEqual([issue.kind, issue.at, rest.length], ['float', [2, 1.1, 1], 0]);
 });
 
+test('参加者が持っている物は報告しない', () => {
+  const floor = box([6, 0.1, 6], [0, -0.05, 0]);
+  const key = new THREE.Group().add(box([0.1, 0.2, 0.05], [0, 1, 0]));
+  key.object = { following: { player: 'me', point: 'rightHand' } };
+  const scene = new THREE.Group().add(floor, key);
+  assert.deepEqual(findFloating(scene), []);
+  key.object.following = null;
+  assert.equal(findFloating(scene).length, 1);
+});
+
 test('地面より少し高い床のある部屋は、浮いた物としない', () => {
   const ground = box([80, 0.02, 80], [0, -0.11, 0]);
   const floor = box([6, 0.02, 6], [0, 0, 0]);

@@ -14,7 +14,7 @@ export function findSunken(scene, { skip } = {}) {
   scene.updateMatrixWorld(true);
   const items = [];
   (function walk(object) {
-    if (!object.visible || object === skip || object.userData.floating || object.type.includes('Helper')) return;
+    if (!object.visible || object === skip || object.userData.floating || object.object?.following || object.type.includes('Helper')) return;
     const { geometry, material } = object;
     if (object.isMesh && !object.isInstancedMesh && !object.isSkinnedMesh && ['BoxGeometry', 'CylinderGeometry'].includes(geometry?.type) &&
       [material].flat().every((each) => each && each.visible !== false && !(each.transparent && each.opacity < 0.05))) {

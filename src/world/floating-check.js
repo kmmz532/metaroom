@@ -3,7 +3,7 @@ import { partLabel } from './part-label.js';
 
 // 何にも触れずに宙に浮いた物を探す。[{ kind: 'float', at, size, what: [物] }] を返す。
 // 物を囲む箱どうしの接触をたどり、最も大きいまとまり（床・壁とつながった物）に届かないものを報告する。
-// 意図して浮かせる物は userData.floating = true とし、その中も含めて除く。
+// 意図して浮かせる物は userData.floating = true とし、その中も含めて除く。参加者が持っている物（ObjectView の object.following）も除く。
 const TOUCH = 0.03; // この距離までは触れているとみなす（m）
 const FLOOR_SIZE = 2; // 幅と奥行きがこれ以上のまとまりは、床のある部屋や台とみなす（m）
 const FLOOR_GAP = 0.5; // 床のあるまとまりは、下の面からこの高さまでは浮いているとしない（m）
@@ -14,7 +14,7 @@ export function findFloating(scene, { skip } = {}) {
   scene.updateMatrixWorld(true);
   const items = [];
   (function walk(object) {
-    if (!object.visible || object === skip || object.userData.floating || object.type.includes('Helper')) return;
+    if (!object.visible || object === skip || object.userData.floating || object.object?.following || object.type.includes('Helper')) return;
     const { material, geometry } = object;
     const materials = Array.isArray(material) ? material : [material];
     // 空などの内側を向いた物と、文字や光のような透けた物は対象外
