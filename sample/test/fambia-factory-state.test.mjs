@@ -22,6 +22,7 @@ import {
   createFactoryLayout,
   placeFactoryMachine,
   removeFactoryMachine,
+  moveFactoryMachine,
   findConveyorPath,
   connectFactoryConveyor,
   getFactoryMachineAt
