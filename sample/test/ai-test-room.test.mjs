@@ -257,6 +257,14 @@ test('mob arena upgrade panels work without coins', () => {
   assert.ok(state.rateMul <= 2.2 && state.speedMul <= 1.6 && state.sizeMul <= 1.8, 'caps hold');
 });
 
+test('mob arena enemy cannon tracks the player lane', () => {
+  const state = startMobStage(createMobState(1));
+  for (let i = 0; i < 30 * 5; i++) simulateMobStep(state, 1 / 30, MOB_LANES[2]);
+  assert.equal(state.enemyCannonLane, 2, 'enemy cannon swung to the right lane');
+  for (let i = 0; i < 30 * 5; i++) simulateMobStep(state, 1 / 30, MOB_LANES[0]);
+  assert.equal(state.enemyCannonLane, 0, 'and back to the left');
+});
+
 test('mob arena is only the ad game: crowd, gates, red crowd, boss', () => {
   // No coins, upgrades or meta state on the game state at all.
   const state = startMobStage(createMobState(1));

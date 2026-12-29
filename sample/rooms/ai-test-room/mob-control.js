@@ -119,7 +119,7 @@ export function createMobState(stage = 1) {
     stage: config.stage, phase: 'ready', time: 0,
     bossHp: config.bossHp, baseHp: config.baseHp,
     blue: [], red: [], events: [], cannons: 1, usedPanels: 0, spawnCount: 0,
-    rateMul: 1, speedMul: 1, sizeMul: 1,
+    rateMul: 1, speedMul: 1, sizeMul: 1, enemyCannonLane: 1, enemyCannonAt: 0,
     emitAcc: 0, enemyAcc: 0, rng: (config.stage * 2654435761) >>> 0,
   };
 }
@@ -148,7 +148,9 @@ function pickLane(state, weights) {
 }
 function spawnRed(state, config) {
   if (state.red.length >= MOB_RED_CAP) return;
-  const lane = pickLane(state, config.laneWeights);
+  // Half the red crowd comes out of the enemy cannon, which tracks the
+  // player's lane, so camping one lane draws concentrated fire.
+  const lane = nextRand(state) < 0.5 ? (state.enemyCannonLane ?? 1) : pickLane(state, config.laneWeights);
   const [lo, hi] = mobLaneBounds(lane);
   state.red.push({
     u: Math.min(hi, Math.max(lo, MOB_LANES[lane] + (nextRand(state) - 0.5) * 1.8)),
@@ -166,6 +168,10 @@ export function simulateMobStep(state, dt, cannonU = 0) {
     const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.25);
   state.time += step;
   const aim = Math.min(4.2, Math.max(-4.2, Number.isFinite(cannonU) ? cannonU : 0));
+  if (state.time - (state.enemyCannonAt ?? 0) >= 4) {
+    state.enemyCannonAt = state.time;
+    state.enemyCannonLane = mobLaneForAim(aim);
+  }
 
   state.emitAcc += config.blueRate * (state.cannons ?? 1) * (state.rateMul ?? 1) * step;
   while (state.emitAcc >= 1) {
@@ -475,6 +481,16 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     minX: x + CX - 4.6, maxX: x + CX + 4.6,
     minZ: z + CANNON_Z - 0.1, maxZ: z + CANNON_Z + 0.9, topY: 0.55,
   });
+
+  // Enemy cannon at the boss end: red, facing the player, slides to the
+  // lane the player is firing down and pours red crowd out of it.
+  const enemyCannon = cannon.clone();
+  enemyCannon.traverse(mesh => {
+    if (mesh.isMesh) mesh.material = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.5 });
+  });
+  enemyCannon.rotation.y = Math.PI;
+  enemyCannon.position.set(laneX(0), 0.05, laneZ(MOB_LANE_LENGTH - 0.4));
+  group.add(enemyCannon);
 
   // Gold boss at the far end with a floating HP plate.
   const boss = new THREE.Group();
@@ -879,7 +895,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     if (!connected() || !isHost()) return;
     hooks.emit('multiplayer:send', 'mob:state', {
       stage: state.stage, phase: state.phase, bossHp: state.bossHp, baseHp: state.baseHp,
-      cannonU, time: state.time, cannons: state.cannons, usedPanels: state.usedPanels, rateMul: state.rateMul, speedMul: state.speedMul, sizeMul: state.sizeMul, ev: pendingEvents.splice(0),
+      cannonU, time: state.time, cannons: state.cannons, usedPanels: state.usedPanels, rateMul: state.rateMul, speedMul: state.speedMul, sizeMul: state.sizeMul, enemyCannonLane: state.enemyCannonLane, ev: pendingEvents.splice(0),
       blue: pack(state.blue), red: packRed(state.red),
     });
   };
@@ -926,7 +942,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       state = {
         ...state,
         stage: data.stage, phase: data.phase, bossHp: data.bossHp, baseHp: data.baseHp,
-        time: data.time ?? state.time, cannons: data.cannons ?? state.cannons, usedPanels: data.usedPanels ?? 0, rateMul: data.rateMul ?? 1, speedMul: data.speedMul ?? 1, sizeMul: data.sizeMul ?? 1,
+        time: data.time ?? state.time, cannons: data.cannons ?? state.cannons, usedPanels: data.usedPanels ?? 0, rateMul: data.rateMul ?? 1, speedMul: data.speedMul ?? 1, sizeMul: data.sizeMul ?? 1, enemyCannonLane: data.enemyCannonLane ?? 1,
       };
       guestTimeBase = state.time; guestClockBase = clock;
       for (const event of data.ev ?? []) handleEvent(event);
@@ -1010,6 +1026,10 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
         (state.phase === 'playing' ? Math.max(0, Math.sin(clock * 11 + i * 1.3)) * 0.07 : 0);
     });
     muzzle.material.emissiveIntensity = state.phase === 'playing' ? 0.9 + Math.sin(clock * 14) * 0.35 : 0.35;
+    const enemyTargetX = laneX(MOB_LANES[state.enemyCannonLane ?? 1]);
+    enemyCannon.position.x += (enemyTargetX - enemyCannon.position.x) * Math.min(1, step * 3);
+    enemyCannon.position.z = laneZ(MOB_LANE_LENGTH - 0.4) -
+      (state.phase === 'playing' ? Math.max(0, Math.sin(clock * 9)) * 0.07 : 0);
     for (const { shoulder, side } of bossArms) {
       const raised = state.phase === 'cleared' ? 2.8 : 0.25 + Math.sin(clock * 2.2 + side) * 0.18;
       shoulder.rotation.z += (side * raised - shoulder.rotation.z) * Math.min(1, step * 7);
