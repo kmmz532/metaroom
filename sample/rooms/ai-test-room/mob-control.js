@@ -270,7 +270,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   // Arena floor, rails and end wall. The lane itself stays walkable so a
   // visitor can stand in the crowd; the rails keep the arena readable.
   const sand = material(0xd8b98a);
-  box(CX, 0.02, CANNON_Z - MOB_LANE_LENGTH / 2 - 1, 11.4, 0.04, MOB_LANE_LENGTH + 5.5, sand);
+  box(CX, 0.02, CANNON_Z - MOB_LANE_LENGTH / 2 - 0.3, 11.4, 0.04, MOB_LANE_LENGTH + 4.1, sand);
   // Three painted lanes (left blue / centre purple / right orange), with
   // chevrons pointing at the boss so the choice reads from the deck.
   const LANE_COLORS = [0x2f7fe0, 0x9b4de8, 0xf08a24];
@@ -279,7 +279,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     box(CX + u, 0.045, CANNON_Z - MOB_LANE_LENGTH / 2, 3.25, 0.03, MOB_LANE_LENGTH + 1.6,
       material(lane === 1 ? 0xe3c298 : 0xeccfa3));
     for (const edge of [-1.58, 1.58])
-      box(CX + u + edge, 0.065, CANNON_Z - MOB_LANE_LENGTH / 2, 0.09, 0.02, MOB_LANE_LENGTH + 1.6,
+      box(CX + u + edge, 0.071, CANNON_Z - MOB_LANE_LENGTH / 2, 0.09, 0.02, MOB_LANE_LENGTH + 1.6,
         material(LANE_COLORS[lane]));
     for (let v = 2.2; v < MOB_LANE_LENGTH - 1; v += 3.1) {
       for (const side of [-1, 1]) {
