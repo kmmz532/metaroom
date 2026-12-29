@@ -504,6 +504,10 @@ export function createResonanceNodes(THREE, options = {}) {
       if (!autoEcho) {
         restartEcho();
         echoRemaining = 0;
+      } else {
+        // Switching back to automatic mode arms the existing score again.
+        // Keep occupied nodes latched so the mode switch does not add notes.
+        restartEcho();
       }
       return autoEcho;
     },
