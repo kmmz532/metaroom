@@ -668,8 +668,9 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   // Crowds: proper little characters (head, body, swinging arms and legs),
   // each part one InstancedMesh per side, so a x100 crowd is still only a
   // dozen draw calls. Chunky proportions like the ads, readable from the deck.
-  const crowdParts = cap => {
-    const make = (geo, color) => {
+  // Solid colour head to toe like the ads: allies all blue, enemies all red.
+  const crowdParts = (cap, color) => {
+    const make = geo => {
       const mesh = new THREE.InstancedMesh(geo,
         new THREE.MeshStandardMaterial({ color, roughness: 0.55 }), cap);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -678,20 +679,16 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       return mesh;
     };
     return {
-      body: make(new THREE.CapsuleGeometry(0.23, 0.34, 4, 12), 0xffffff),
-      head: make(new THREE.SphereGeometry(0.24, 14, 10), 0xffd9a0),
-      armL: make(new THREE.CapsuleGeometry(0.075, 0.3, 3, 8), 0xffffff),
-      armR: make(new THREE.CapsuleGeometry(0.075, 0.3, 3, 8), 0xffffff),
-      legL: make(new THREE.CapsuleGeometry(0.09, 0.26, 3, 8), 0xffffff),
-      legR: make(new THREE.CapsuleGeometry(0.09, 0.26, 3, 8), 0xffffff),
+      body: make(new THREE.CapsuleGeometry(0.23, 0.34, 4, 12)),
+      head: make(new THREE.SphereGeometry(0.24, 14, 10)),
+      armL: make(new THREE.CapsuleGeometry(0.075, 0.3, 3, 8)),
+      armR: make(new THREE.CapsuleGeometry(0.075, 0.3, 3, 8)),
+      legL: make(new THREE.CapsuleGeometry(0.09, 0.26, 3, 8)),
+      legR: make(new THREE.CapsuleGeometry(0.09, 0.26, 3, 8)),
     };
   };
-  const blueParts = crowdParts(MOB_BLUE_CAP);
-  const redParts = crowdParts(MOB_RED_CAP);
-  const BLUE_SHADES = [new THREE.Color(0x2f7fe0), new THREE.Color(0x54a8e8), new THREE.Color(0x1f5fb8), new THREE.Color(0x37b6d9)];
-  const BLUE_LEGS = new THREE.Color(0x1d3a6e);
-  const RED_COLOR = new THREE.Color(0xe03a2f);
-  const RED_LEGS = new THREE.Color(0x5e1a14);
+  const blueParts = crowdParts(MOB_BLUE_CAP, 0x2f7fe0);
+  const redParts = crowdParts(MOB_RED_CAP, 0xe03a2f);
   const dummy = new THREE.Object3D();
   const renderCrowd = (parts, list, phase) => {
     const count = Math.min(list.length, parts.body.instanceMatrix.count);
@@ -702,30 +699,26 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       const run = clock * 11 + i * 1.7 + phase;
       const bounce = Math.abs(Math.sin(run)) * (state.phase === 'cleared' ? 0.2 : 0.07);
       const cx = laneX(unit.u), cz = laneZ(unit.v);
-      const bodyColor = phase === 0 ? BLUE_SHADES[i % BLUE_SHADES.length] : RED_COLOR;
-      const legColor = phase === 0 ? BLUE_LEGS : RED_LEGS;
-      const set = (mesh, dx, dy, dz, rx, rz, color) => {
+      const set = (mesh, dx, dy, dz, rx, rz) => {
         dummy.position.set(cx + dx, dy + bounce, cz + dz);
         dummy.rotation.set(rx, facing, rz);
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
-        if (color) mesh.setColorAt(i, color);
       };
       // Body leaning into the run, big head on top.
-      set(parts.body, 0, 0.62, 0, dir * 0.16, Math.sin(run) * 0.07, bodyColor);
-      set(parts.head, 0, 1.12, dir * 0.05, 0, Math.sin(run) * 0.06, null);
+      set(parts.body, 0, 0.62, 0, dir * 0.16, Math.sin(run) * 0.07);
+      set(parts.head, 0, 1.12, dir * 0.05, 0, Math.sin(run) * 0.06);
       // Arms and legs swing opposite each other like a run cycle.
       const swing = Math.sin(run) * 0.85;
-      set(parts.armL, -0.32, 0.68, dir * Math.sin(run) * 0.14, swing, 0.35, bodyColor);
-      set(parts.armR, 0.32, 0.68, -dir * Math.sin(run) * 0.14, -swing, -0.35, bodyColor);
-      set(parts.legL, -0.13, 0.24, -dir * Math.sin(run) * 0.16, -swing, 0, legColor);
-      set(parts.legR, 0.13, 0.24, dir * Math.sin(run) * 0.16, swing, 0, legColor);
+      set(parts.armL, -0.32, 0.68, dir * Math.sin(run) * 0.14, swing, 0.35);
+      set(parts.armR, 0.32, 0.68, -dir * Math.sin(run) * 0.14, -swing, -0.35);
+      set(parts.legL, -0.13, 0.24, -dir * Math.sin(run) * 0.16, -swing, 0);
+      set(parts.legR, 0.13, 0.24, dir * Math.sin(run) * 0.16, swing, 0);
     }
     for (const mesh of Object.values(parts)) {
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   };
 
@@ -823,7 +816,13 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
 
   exhibit('ai-test-mob-start', () => ({
     target: { x: x + pedestalX, z: z + pedestalZ },
-    reach: 1.0,
+    // No auto-approach: pressing the prompt must never drag the avatar off
+    // the deck toward the pedestal (that also turned the camera away from
+    // the crowd). Reach covers the deck, and while playing there is no
+    // prompt at all because starting is automatic.
+    approach: false,
+    reach: 6.5,
+    available: () => state.phase !== 'playing',
     name: text('mob.title'),
     verb: state.phase === 'cleared' ? text('mob.nextStage')
       : state.phase === 'ready' ? text('mob.start') : text('mob.retry'),
@@ -884,7 +883,10 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       if (aim !== null) cannonU = aim;
       else if (guestAim !== null && clock - guestAimAt < 1.5) cannonU = guestAim;
       if (state.phase === 'playing') {
-        accumulator += step;
+        // Simulation follows real time even at low frame rates (the 0.05s
+        // clamp above is only for animation); otherwise a slow phone sees
+        // the crowd trickle in slow motion and allies look absent.
+        accumulator += Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.25);
         let guard = 0;
         while (accumulator >= 1 / 30 && guard++ < 8) {
           simulateMobStep(state, 1 / 30, cannonU);
