@@ -36,7 +36,7 @@ export const MOB_RED_CAP = 400;
 export const MOB_MAX_CANNONS = 5;
 const BLUE_SPEED = 3.4;
 const RED_SPEED = 1.7;
-const GATE_ROWS = [4.5, 8.5, 12.5, 16.5];
+const GATE_ROWS = [5, 9.5, 14, 18]; // spaced out, with no-gate stretches between
 
 // Gates slide side to side like the ads: the front rows swing a whole lane
 // each way, deeper rows less, so which panel a unit meets depends on when
@@ -74,40 +74,38 @@ export function mobGateLaneAt(row, u, time) {
 export function mobStageConfig(stage) {
   const s = Math.max(1, Math.floor(Number.isFinite(stage) ? stage : 1));
   const mul = value => ({ op: 'mul', value });
-  const div = value => ({ op: 'div', value });
+  const none = () => ({ op: 'none', value: 0 });
   const cannon = () => ({ op: 'cannon', value: 1 });
   const upgrade = kind => ({ op: kind, value: 1 });
-  // Every third stage the steady column ends in a golden bonus panel that
-  // dumps a ready-made crowd in instead of a multiplier.
-  const steadyFinal = s % 3 === 0 ? { op: 'bonus', value: 40 + 20 * s }
-    : mul(3 + Math.floor((s - 1) / 2));
-  // Three gate columns (one per lane), each a different bet:
-  //  - rich: the big final multiplier, but its lane draws most enemies
-  //  - steady: solid growth plus a cannon panel (one more parallel cannon)
-  //  - upgrade: cannon/speed/size panels instead of multipliers, one division
-  // Columns rotate lanes every stage so the answer is read, not memorised.
-  const columns = [
-    { gates: [mul(3), mul(Math.min(6, 2 + s)), div(2), mul(Math.min(100, 8 * 2 ** (s - 1)))], weight: 0.38 },
-    { gates: [upgrade('rate'), cannon(), mul(Math.min(8, 3 + s)), steadyFinal], weight: 0.3 },
-    { gates: [cannon(), upgrade('speed'), div(2), upgrade('size')], weight: 0.32 },
+  // Approved layout, fun first: start small, gates spaced with empty
+  // stretches, multipliers mostly x2, the big one only in the last row,
+  // and a cannon panel as a rare reward (every other stage, deep in).
+  // Rows rotate panel positions by stage so the answer is read, not memorised.
+  const bigFinal = mul(Math.min(100, 8 * 2 ** (s - 1)));
+  const bonusFinal = s % 3 === 0 ? { op: 'bonus', value: 40 + 20 * s } : mul(3);
+  const rows = [
+    [mul(2), none(), mul(2)],
+    [upgrade('rate'), mul(2), none()],
+    [none(), s % 2 === 0 ? cannon() : mul(2), upgrade('speed')],
+    [bigFinal, bonusFinal, upgrade('size')],
   ];
   const shift = (s - 1) % 3;
-  const lanes = [0, 1, 2].map(i => columns[(i + shift) % 3]);
-  const gates = GATE_ROWS.map((_, row) => lanes.map(lane => lane.gates[row]));
-  const laneWeights = lanes.map(lane => lane.weight);
+  const gates = rows.map(row => [0, 1, 2].map(i => row[(i + shift) % 3]));
+  const bigLane = gates[3].findIndex(g => g.op === 'mul' && g.value >= 8);
+  const laneWeights = [0, 1, 2].map(lane => lane === bigLane ? 0.38 : 0.31);
   // Boss variants cycle: gold king (balanced), purple horned (floods red
   // crowd, softer body), green brute (huge HP and barricade, slower flood).
   const bossVariant = (s - 1) % 3;
   return {
     stage: s, bossVariant,
-    bossHp: Math.round(2200 * 1.15 ** (s - 1) * [1, 0.85, 1.35][bossVariant] / 10) * 10,
+    bossHp: Math.round(1500 * 1.15 ** (s - 1) * [1, 0.85, 1.35][bossVariant] / 10) * 10,
     baseHp: 60,
-    blueRate: Math.min(22, 11 + (s - 1) * 1.2),
-    enemyRate: Math.min(30, (12.5 + (s - 1) * 1.3) * [1, 1.25, 0.85][bossVariant]),
+    blueRate: Math.min(18, 8 + (s - 1) * 1.1), // start small, grow through gates
+    enemyRate: Math.min(26, (10 + (s - 1) * 1.2) * [1, 1.25, 0.85][bossVariant]),
     gates, laneWeights,
-    // A barricade with HP blocks the richest lane before the last gate row:
-    // the crowd has to chew through it one body at a time, like the ads.
-    barrier: { lane: laneWeights.indexOf(Math.max(...laneWeights)), hp: Math.round((220 + 140 * (s - 1)) * (bossVariant === 2 ? 1.5 : 1)), v: 14.5 },
+    // A barricade with HP blocks the big-multiplier lane before the last
+    // gate row: the crowd chews through it one body at a time.
+    barrier: { lane: bigLane, hp: Math.round((160 + 110 * (s - 1)) * (bossVariant === 2 ? 1.5 : 1)), v: 16.2 },
   };
 }
 
@@ -712,6 +710,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
         label.position.set(laneX(u), 0.75, laneZ(v) + 0.03);
         gateGroup.add(label);
         gateMovers[row][lane] = { panel, label, beam, lane };
+        if (gate.op === 'none') { panel.visible = false; label.visible = false; beam.visible = false; }
       });
       for (const edge of [-5.05, -1.7, 1.7, 5.05]) {
         const postMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.65, 10), material(0x39424e));

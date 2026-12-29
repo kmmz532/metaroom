@@ -224,14 +224,15 @@ test('mob arena simulation is deterministic and the best gates clear stage 1', (
 });
 
 test('mob arena cannon panels add parallel cannons once', () => {
-  const config = mobStageConfig(1);
-  const cannonPanels = config.gates.flat().filter(g => g.op === 'cannon');
-  assert.ok(cannonPanels.length >= 1, 'stage has a cannon panel');
+  // Cannon panels are a rare reward: absent on stage 1, present on stage 2.
+  assert.equal(mobStageConfig(1).gates.flat().filter(g => g.op === 'cannon').length, 0);
+  const config = mobStageConfig(2);
+  assert.ok(config.gates.flat().some(g => g.op === 'cannon'));
   // Crossing a cannon panel adds a cannon; the spent panel does not repeat.
-  const state = startMobStage(createMobState(1));
+  const state = startMobStage(createMobState(2));
   assert.equal(state.cannons, 1);
   let guard = 0;
-  while (state.cannons < 2 && guard++ < 30 * 20) simulateMobStep(state, 1 / 30, MOB_LANES[1]);
+  while (state.cannons < 2 && guard++ < 30 * 25) simulateMobStep(state, 1 / 30, MOB_LANES[0]);
   assert.ok(state.cannons >= 2, 'cannon panel fired');
   assert.ok(state.cannons <= MOB_MAX_CANNONS);
   // More cannons really emit more crowd per second.
@@ -309,6 +310,16 @@ test('mob arena steering is continuous, not lane-snapped', () => {
   assert.ok(fresh.length > 0);
   assert.ok(fresh.every(u => Math.abs(u.u + 1.2) < 0.6),
     'units spawn where the cannon points, between lanes included');
+});
+
+test('mob arena layout: spaced gates, mostly x2, big only late', () => {
+  const config = mobStageConfig(1);
+  const muls = config.gates.flat().filter(g => g.op === 'mul');
+  assert.ok(muls.filter(g => g.value === 2).length >= 3, 'mostly x2');
+  assert.ok(config.gates.slice(0, 3).flat().every(g => g.op !== 'mul' || g.value <= 2),
+    'no big multiplier before the last row');
+  assert.ok(config.gates[3].some(g => g.op === 'mul' && g.value >= 8), 'big one in the last row');
+  assert.ok(config.gates.flat().some(g => g.op === 'none'), 'empty stretches exist');
 });
 
 test('mob arena is only the ad game: crowd, gates, red crowd, boss', () => {
