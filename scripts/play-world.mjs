@@ -87,11 +87,14 @@ function install() {
     const eye = app.camera.getWorldPosition(player.group.position.clone());
     player.view.setPitch(-Math.atan2(found.point.y - eye.y, Math.hypot(found.point.x - eye.x, found.point.z - eye.z)));
     app.invalidate();
-    await sleep(300);
-    let selection = interaction.findSelection();
     const same = (action) => action && label(action) === label(found.action);
-    const choice = selection?.choices.find(same);
-    if (choice) { interaction.pick(choice); selection = interaction.findSelection(); }
+    let selection = null;
+    for (let i = 0; i < 10 && !same(selection?.action); i++) { // 向きを変えてから案内が切り替わるまで、描画の数フレームかかる
+      await sleep(300);
+      selection = interaction.findSelection();
+      const choice = selection?.choices.find(same);
+      if (choice) { interaction.pick(choice); selection = interaction.findSelection(); }
+    }
     if (!same(selection?.action)) throw new Error(`「${label(found.action)}」を向いても、案内は「${selection ? label(selection.action) : 'なし'}」です`);
     let failure = null;
     const off = hooks.on('action:approach-failed', ({ reason }) => { failure = reason; });
