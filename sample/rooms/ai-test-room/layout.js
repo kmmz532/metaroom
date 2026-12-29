@@ -495,5 +495,22 @@ export function buildLayout({ x, z, box, material }) {
     }
     box(px, 3.73, pz, 0.16, 0.12, 0.16, copper);
   }
+  // A suspended brass mobile in the steel hall makes the wind motif spatial.
+  // The lowest element is above 3 m; the roof aperture and floor stay clear.
+  const mobileRod = material(0x987653);
+  for (const side of [-1, 1]) {
+    const mx = shed.x + side * 2.775;
+    const my = lowY + (highY - lowY) * (side * 2.775 + halfSpan) / (2 * halfSpan);
+    box(mx, my - 0.28, shed.z + 2.1, 0.035, 0.56, 0.035, mobileRod);
+    const armY = my - 0.58;
+    box(mx, armY, shed.z + 2.1, 0.95, 0.035, 0.035, mobileRod);
+    for (const end of [-1, 1]) {
+      const px = mx + end * 0.43;
+      box(px, armY - 0.10, shed.z + 2.1, 0.025, 0.20, 0.025, mobileRod);
+      const vane = box(px, armY - 0.24, shed.z + 2.1,
+        0.30, 0.18, 0.035, end === side ? windBlue : windBrass);
+      vane.rotation.y = end * Math.PI / 5;
+    }
+  }
   return { partitions, cameraCutaways };
 }
