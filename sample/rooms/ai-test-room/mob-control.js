@@ -87,9 +87,9 @@ export function mobStageConfig(stage) {
   //  - upgrade: cannon/speed/size panels instead of multipliers, one division
   // Columns rotate lanes every stage so the answer is read, not memorised.
   const columns = [
-    { gates: [mul(3), mul(Math.min(6, 2 + s)), div(2), mul(Math.min(100, 8 * 2 ** (s - 1)))], weight: 0.45 },
+    { gates: [mul(3), mul(Math.min(6, 2 + s)), div(2), mul(Math.min(100, 8 * 2 ** (s - 1)))], weight: 0.38 },
     { gates: [upgrade('rate'), cannon(), mul(Math.min(8, 3 + s)), steadyFinal], weight: 0.3 },
-    { gates: [cannon(), upgrade('speed'), div(2), upgrade('size')], weight: 0.25 },
+    { gates: [cannon(), upgrade('speed'), div(2), upgrade('size')], weight: 0.32 },
   ];
   const shift = (s - 1) % 3;
   const lanes = [0, 1, 2].map(i => columns[(i + shift) % 3]);
@@ -100,14 +100,14 @@ export function mobStageConfig(stage) {
   const bossVariant = (s - 1) % 3;
   return {
     stage: s, bossVariant,
-    bossHp: Math.round(1250 * 1.15 ** (s - 1) * [1, 0.85, 1.35][bossVariant] / 10) * 10,
-    baseHp: 25,
-    blueRate: Math.min(10, 4 + (s - 1) * 0.5),
-    enemyRate: Math.min(18, (7.2 + (s - 1) * 0.7) * [1, 1.25, 0.85][bossVariant]),
+    bossHp: Math.round(2200 * 1.15 ** (s - 1) * [1, 0.85, 1.35][bossVariant] / 10) * 10,
+    baseHp: 60,
+    blueRate: Math.min(22, 11 + (s - 1) * 1.2),
+    enemyRate: Math.min(30, (12.5 + (s - 1) * 1.3) * [1, 1.25, 0.85][bossVariant]),
     gates, laneWeights,
     // A barricade with HP blocks the richest lane before the last gate row:
     // the crowd has to chew through it one body at a time, like the ads.
-    barrier: { lane: laneWeights.indexOf(Math.max(...laneWeights)), hp: Math.round((120 + 90 * (s - 1)) * (bossVariant === 2 ? 1.5 : 1)), v: 14.5 },
+    barrier: { lane: laneWeights.indexOf(Math.max(...laneWeights)), hp: Math.round((220 + 140 * (s - 1)) * (bossVariant === 2 ? 1.5 : 1)), v: 14.5 },
   };
 }
 
@@ -297,7 +297,7 @@ export function simulateMobStep(state, dt, cannonU = 0) {
     const key = Math.floor(unit.v * 2);
     for (const k of [key - 1, key, key + 1]) {
       for (const foe of buckets.get(k) ?? []) {
-        if (!deadRed.has(foe) && Math.abs(foe.u - unit.u) < 0.42 && Math.abs(foe.v - unit.v) < 0.42) {
+        if (!deadRed.has(foe) && Math.abs(foe.u - unit.u) < 0.34 && Math.abs(foe.v - unit.v) < 0.34) {
           deadRed.add(foe);
           return false;
         }
@@ -677,16 +677,16 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
         const color = bad ? 0xe84a4a : gate.op === 'cannon' ? 0x2470c8 : gate.op === 'rate' ? 0xf08a24 : gate.op === 'speed' ? 0x12b5a5 : gate.op === 'size' ? 0xe84a9b : gate.op === 'bonus' ? 0xffb300 : good ? 0x9b4de8 : 0x37b24d;
         const u = MOB_LANES[lane];
         const panel = new THREE.Mesh(
-          new THREE.PlaneGeometry(3.2, 1.9),
+          new THREE.PlaneGeometry(3.2, 1.35),
           new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })
         );
-        panel.position.set(laneX(u), 1.02, laneZ(v));
+        panel.position.set(laneX(u), 0.72, laneZ(v));
         gateGroup.add(panel);
         gatePanels[row][lane] = panel;
         // Frame: top beam in the lane colour, posts at the lane edges.
         const beam = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.16, 0.14),
           material([0x2f7fe0, 0x9b4de8, 0xf08a24][lane]));
-        beam.position.set(laneX(u), 2.05, laneZ(v));
+        beam.position.set(laneX(u), 1.47, laneZ(v));
         gateGroup.add(beam);
         const canvas = document.createElement('canvas');
         canvas.width = 384; canvas.height = 190;
@@ -706,20 +706,20 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
         ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 12;
         ctx.fillText(gateLabel(gate), 192, 100);
         const label = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.6, 1.3),
+          new THREE.PlaneGeometry(2.6, 0.95),
           new THREE.MeshBasicMaterial({ map: staticCanvasTexture(canvas), transparent: true, side: THREE.DoubleSide })
         );
-        label.position.set(laneX(u), 1.05, laneZ(v) + 0.03);
+        label.position.set(laneX(u), 0.75, laneZ(v) + 0.03);
         gateGroup.add(label);
         gateMovers[row][lane] = { panel, label, beam, lane };
       });
       for (const edge of [-5.05, -1.7, 1.7, 5.05]) {
-        const postMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.2, 10), material(0x39424e));
-        postMesh.position.set(laneX(edge), 1.1, laneZ(v));
+        const postMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.65, 10), material(0x39424e));
+        postMesh.position.set(laneX(edge), 0.82, laneZ(v));
         gateGroup.add(postMesh);
         const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8),
           new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xffb300, emissiveIntensity: 0.7 }));
-        cap.position.set(laneX(edge), 2.27, laneZ(v));
+        cap.position.set(laneX(edge), 1.72, laneZ(v));
         gateGroup.add(cap);
       }
     });
@@ -1167,8 +1167,8 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     fxMesh.count = fx.length;
     fxMesh.instanceMatrix.needsUpdate = true;
     if (fxMesh.instanceColor) fxMesh.instanceColor.needsUpdate = true;
-    renderCrowd(blueParts, viewBlue, 0, state.sizeMul ?? 1);
-    renderCrowd(redParts, viewRed, 2.1);
+    renderCrowd(blueParts, viewBlue, 0, 0.72 * (state.sizeMul ?? 1));
+    renderCrowd(redParts, viewRed, 2.1, 0.72);
   }, { active: () => group.visible });
 
   drawGates();
