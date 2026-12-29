@@ -68,3 +68,16 @@ test('水平に置いた紙は、上にある物だけを遮る物とみなす',
   scene.add(mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), 0x222222, [0, 0.9, 0]));
   assert.deepEqual(findOverlaps(scene).map(({ kind }) => kind), ['sign']);
 });
+
+test('模様を繰り返す壁紙は、前に壁があっても看板とみなさない', () => {
+  const board = (map) => {
+    const plane = mesh(new THREE.PlaneGeometry(2, 1), 'white', [0, 1.5, 0]);
+    plane.material.map = map;
+    return plane;
+  };
+  const wall = () => mesh(new THREE.BoxGeometry(4, 3, 0.1), 'gray', [0, 1.5, 0.2]);
+  assert.deepEqual(check(board(new THREE.Texture()), wall()).map(({ kind }) => kind), ['sign']);
+  const paper = new THREE.Texture();
+  paper.wrapS = paper.wrapT = THREE.RepeatWrapping;
+  assert.deepEqual(check(board(paper), wall()), []);
+});

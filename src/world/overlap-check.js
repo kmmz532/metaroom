@@ -184,7 +184,8 @@ export function findOverlaps(scene, { skip } = {}) {
       meshes.push(object);
       if (aligned && (flat || geometry.type === 'BoxGeometry')) items.push(item);
       const { width, height } = geometry.parameters ?? {};
-      if (flat && material.map && width * height > 0.02 && width < 12) signs.push(item);
+      // 模様を繰り返す面は、壁紙や床であり看板ではない
+      if (flat && material.map && material.map.wrapS !== THREE.RepeatWrapping && width * height > 0.02 && width < 12) signs.push(item);
     }
     object.children.forEach(walk);
   })(scene);

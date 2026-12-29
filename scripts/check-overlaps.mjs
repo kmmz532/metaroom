@@ -52,9 +52,16 @@ await withSample({ outDir, server: traced ? await openSources() : undefined, que
   for (const room of rooms) {
     await enter(room);
     await wait(1500);
-    const { issues: found, ignored, unused } = await evaluate(() => metaroomSample.host.plugins.get('debug').placement.overlaps());
+    const check = () => evaluate(() => metaroomSample.host.plugins.get('debug').placement.overlaps());
+    const { issues: found, ignored, unused } = await check();
     // まとめた形では、密着して隠れた面を見分けられない。面の重なりは元の形で、看板と宙に浮いた物は公開する形で調べる
-    const issues = found.filter(({ kind }) => (kind === 'face') === traced);
+    let issues = found.filter(({ kind }) => (kind === 'face') === traced);
+    if (!traced && issues.length) {
+      // 動いている物がすれ違う間だけの重なりは、置き方の誤りではない。間を空けて調べ直し、変わらない物だけを残す
+      await wait(700);
+      const again = new Set((await check()).issues.map((issue) => JSON.stringify(issue)));
+      issues = issues.filter((issue) => again.has(JSON.stringify(issue)));
+    }
     total += issues.length;
     console.log(`${room}: ${issues.length}件（除外 ${ignored}件）`);
     for (const { kind, at, size, what } of issues)

@@ -411,9 +411,9 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       flag.position.set(laneX(side * 5.5), 2.15, laneZ(v));
       flag.rotation.y = Math.PI / 2;
       group.add(flag);
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.55, 10),
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.55, 10).translate(0, 0.275, 0), // 根元を基準に伸び縮みさせる
         new THREE.MeshStandardMaterial({ color: 0xffa726, emissive: 0xff6d00, emissiveIntensity: 1.6 }));
-      flame.position.set(laneX(side * 5.95), 3.25, laneZ(v));
+      flame.position.set(laneX(side * 5.95), 2.98, laneZ(v));
       group.add(flame);
       flames.push(flame);
     }
