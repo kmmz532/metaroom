@@ -60,7 +60,7 @@ Metaroomで3Dの部屋やゲームを作るAIに渡す文書である。この1�
 
 ```js
 function pluginGame() {
-  const { THREE, EntityObject, ObjectView, Holdable, Door, DoorView, surfaceMesh } = Metaroom;
+  const { THREE, EntityObject, ObjectView, Holdable, Door, DoorView, TextObject, surfaceMesh } = Metaroom;
 
   // 手に持てる物。持つ・置くは Holdable が受け持つ
   class Key extends EntityObject {
@@ -113,6 +113,9 @@ function pluginGame() {
         grip.position.z = 0.18;
         arm.add(rod, grip);
         root.add(plate, arm);
+        // 部品の名前は、部屋の中でも読めるように札で示す（label は案内に出る名前）
+        const tag = new TextObject(lever.name, { position: [0, 0.27, 0.006], width: 0.2, height: 0.08, fontSize: 280, color: '#1d2226', background: '#f1efe6' });
+        root.add(tag.mesh);
         this.add(root);
         this.button(root, 'pull', lever.id, { label: lever.name, sound: 'audio/switch' });
         return arm;
@@ -186,7 +189,7 @@ function pluginGame() {
 | ほかの物を読む | `this.world.object('id')?.state.…` |
 | 時間で変わる規則 | `tick(dt)`。動いている間だけ `awake()` で `true` を返す |
 | 案内を出す条件 | 操作の `when: (part, player) => …`、または `place` の `prompts: () => …` |
-| 部品を押せるようにする | 見た目の中で `this.button(部品, '操作名', 値, { label })` |
+| 部品を押せるようにする | 見た目の中で `this.button(部品, '操作名', 値, { label })`。値がない操作は `null` を渡す |
 | 状態に見た目を合わせる | `update(dt)`。状態が変わったときに呼ばれる |
 | 動き続ける見た目 | `animating()` で `true` を返す。その間 `update(dt)` が毎フレーム呼ばれる |
 | 人が近づくと始まる規則 | `tick()` で `this.world.players.some(({ position }) => position && 条件)`。待つ間は `awake()` で `true` を返す |
@@ -199,7 +202,10 @@ function pluginGame() {
 - 明かりは `intensity` を0にして消す。`visible` で切り替えると、表示が一時的に止まる。
 - 扉やボタンを操作すると、アバターが自動で手を伸ばす。
 - 操作する部品の手前や上に、当たり判定のある箱を重ねない。見通しを遮ると、近くにいても操作できない。
-- 手に持つ物が1人称で拳に隠れる場合は、`new Holdable({ offset: { up: 0.1 } })` のように持つ位置をずらす。
+- 手に持つ物は、握る所が見た目の原点に来るように作る。1人称の画像で、拳に隠れる場合と手から離れる場合だけ、`new Holdable({ offset: { up: 0.05 } })` のように位置を調整する。
+- 部品の文字は `new TextObject('文字', { position, width, height, background })` の `mesh` を見た目に加える。`setText()` で書き換える。小さい札は `fontSize` で字を大きくする（札の幅を1024とした大きさ）。
+- 見た目（`ObjectView`）の中では、DOMの `canvas` を使用できる。
+- 通り抜けられない物は、クラスに `static collider = { mode: 'hard', radius: 0.4, height: 1 }` を書く。
 
 ## 5. 本体にある機能
 
@@ -231,7 +237,8 @@ function pluginGame() {
 ## 6. 見た目の質
 
 - 無地の箱を1つ置いて済ませない。枠・取っ手・継ぎ目・厚み・脚などの部品に分け、2 m離れて何か分かる形にする。
-- 操作する物は、レバー・つまみ・ボタンなど、使い方が形から分かるようにし、名前の札を付ける。
+- 操作する物は、レバー・つまみ・ボタンなど、使い方が形から分かるようにする。ボタンが2つ以上ある場合は、それぞれに文字か記号の札を付ける。`label` は近づくまで見えない。
+- 題材を表す形を、家具より先に作る。天文台はドームと開いた屋根、駅は線路とホームのように、文字がなくても場所が分かるようにする。
 - 部品が台や枠からはみ出していないか、開いた後の引き出しや扉がどこへ動くかを、画像で確かめる。
 - 光源は1部屋に1〜2個、全体で16個までとする。照明器具は `emissive` で光って見せる。
 - 部屋ごとに、その場所と分かる物を3種類以上置く。椅子は座れるようにし、背もたれを壁に向ける。
@@ -243,6 +250,8 @@ function pluginGame() {
 - 目的が、開始位置から見て分かるようにする。
 - 手掛かりは、答えを知らない人が立つ位置から見えて読めるようにする。色や音だけに頼らず、文字か形でも伝える。
 - 謎は解き方を変える（順番・道具・観察・組み合わせ・音）。番号の入力だけを続けない。
+- 答えをそのまま書いた紙を置かない。2つ以上の手掛かりを合わせるか、部屋の中を観察して分かるようにする。
+- 終わりは、文字だけでなく、部屋の中の変化（見える物・光・音）で示す。
 - 複数の入力がある謎では、全部そろうまで正誤を示さない。1つずつ反応すると、総当たりで解ける。
 - 間違えても詰まないようにする。取り出せる、やり直せる、道具をなくさないことを確かめる。
 - 1人が進めた結果は全員に反映する。全員がそろわないと進めない仕掛けは、1人で遊べる作品には使用しない。
@@ -277,10 +286,10 @@ around:room.png
 eval:app.objects.inspect()
 ```
 
-- 手順は `go:x,z`（歩く）、`use:名前`（操作）、`press:id/部品`（部品を押す）、`expect:式`、`shot:a.png`、`around:a.png`（4方向の画像）、`save:a.json`・`load:a.json`（途中から始める）などがある。一覧は `play-world.mjs` の先頭にある。
+- 手順は `go:x,z`（歩く）、`use:名前`（物を操作する）、`press:id/部品`（`button()` の部品を押す）、`refuse:id/部品`（断られることを確かめる）、`expect:式`、`shot:a.png`、`around:a.png`（4方向の画像）、`save:a.json`・`load:a.json`（途中から始める）などがある。一覧は `play-world.mjs` の先頭にある。
 - 部屋ごとに `around:` で4方向を撮影し、置いた物がすべて見えること、文字が欠けていないことを自分の目で確かめる。
 - `app.objects.inspect()` は、ちらつく面・浮いた物・床に埋まった物・ふさがれた扉を返す。`[]` になるまで直す。**壁の中に埋まって見えない物は報告されないことがある**ため、画像でも確かめる。手に持っている物は `float` として報告されるが、問題ではない。
-- 完成の確認は、最初から最後までを `at:`・`load:` なしで通す。間違えた場合の手順も1つ作る。複数人で遊ぶ作品は `--people 2` でも通す。
+- 完成の確認は、最初から最後までを `at:`・`load:` なしで通す。間違えた場合の手順も1つ作る。複数人で遊ぶ作品は `--people 2` でも通す。`who:2` と書くと、次の手順から2人目が行う。両方が操作する手順にし、1人目は先に通り道から離す。例: `use:扉`、`go:2,-1`、`who:2`、`go:0,-2;0,-7`、`press:panel/左`。
 - `src` や `game.js` を変更して公開するときは、`index.html` の `?v=` の番号を上げる。ブラウザーが古いファイルを最大4時間使用するためである。
 
 報告には、確かめたこと、確かめていないこと、残っている問題を分けて書く。

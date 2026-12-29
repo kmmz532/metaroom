@@ -5,6 +5,7 @@
 //   go:3,-5         その位置（x,z）へ歩く。壁や段差で進めなければ失敗する。「go:3,-5;3,-9」は順に通る
 //   use:改札        「改札」を含む案内（動詞か名前）を、今の位置から操作する。離れていれば歩いて近づく
 //   press:pad/1 7 4 8  id が pad の物の部品（button() の label か value）を、順に実際にクリックする。見えない・届かない部品は失敗する
+//   refuse:pad/1    部品を押し、断られることを確かめる。断りの理由を結果に出す
 //   expect:式       式が真になるまで10秒待つ。ならなければ失敗する
 //   who:2           次の手順から2人目が行う（--people を指定したとき）。1人目が部屋の作成者
 //   eval:式         ページの中で式を評価して結果を出す。await を使える。app と player を使える
@@ -51,6 +52,18 @@ function install() {
   const face = (x, z) => player.view.setYaw(Math.atan2(x - player.group.position.x, z - player.group.position.z));
   const label = ({ verb = '', name = '' }) => `${name}${name && verb ? '：' : ''}${verb}`;
   const play = globalThis.__play = { walked: 0, moved: 0 };
+  // 画面に出た短い知らせ（操作を断られた理由など）
+  let notices = [];
+  const toast = document.getElementById('toast-box');
+  if (toast) new MutationObserver(() => { if (toast.textContent) notices.push(toast.textContent); }).observe(toast, { childList: true, characterData: true, subtree: true });
+  play.notice = () => [...new Set(notices)].join('、');
+  const partsNamed = (text) => {
+    const found = [];
+    app.scene.traverse((node) => {
+      if (node.buttons instanceof Map && node.object?.id) for (const { label: name } of node.buttons.values()) if (name && name.includes(text)) found.push(`press:${node.object.id}/${name}`);
+    });
+    return found;
+  };
   play.go = async (x, z) => {
     if (player.sitState.active) throw new Error('座っています。先に key ではなく eval:player.sitting.standUp() で立ってください');
     face(x, z);
@@ -79,6 +92,8 @@ function install() {
     const { interaction } = player;
     const known = () => interaction.inspect().filter(({ action }) => action);
     const matches = known().filter(({ action }) => label(action).includes(text) || `${action.verb}${action.name}`.includes(text));
+    const parts = matches.length ? [] : partsNamed(text);
+    if (parts.length) throw new Error(`「${text}」は物の部品です。use: ではなく ${parts.join('、')} で押してください`);
     if (!matches.length) throw new Error(`「${text}」を含む操作がありません。今ある操作: ${[...new Set(known().filter(({ distance }) => distance < 4).map(({ action }) => label(action)))].join('、') || '4 m 以内になし'}`);
     const order = { ready: 0, approach: 1 };
     const [found] = matches.sort((a, b) => (order[a.state] ?? 2) - (order[b.state] ?? 2) || a.distance - b.distance);
@@ -98,12 +113,13 @@ function install() {
     if (!same(selection?.action)) throw new Error(`「${label(found.action)}」を向いても、案内は「${selection ? label(selection.action) : 'なし'}」です`);
     let failure = null;
     const off = hooks.on('action:approach-failed', ({ reason }) => { failure = reason; });
+    notices = [];
     interaction.run();
     for (let i = 0; i < 600 && interaction.isApproaching(); i++) { app.invalidate(); await sleep(16); }
     await sleep(400);
     off();
     if (failure) throw new Error(`「${label(found.action)}」へ近づけませんでした（${failure}）`);
-    return label(found.action);
+    return label(found.action) + (notices.length ? `（画面の知らせ: ${play.notice()}）` : '');
   };
   // 時刻の番号（tick）と、手に持った物の位置は、何も押さなくても変わるため、物の状態だけを比べる
   const saved = () => JSON.stringify(Object.entries(app.entities.save().objects).map(([id, object]) => [id, object.states]));
@@ -141,6 +157,7 @@ function install() {
     const seen = spot.clone().project(app.camera);
     if (Math.abs(seen.x) > 0.98 || Math.abs(seen.y) > 0.98 || seen.z > 1) throw new Error(`「${name}」が画面に入りません`);
     play.before = saved();
+    notices = [];
     return [(seen.x + 1) / 2 * innerWidth, (1 - seen.y) / 2 * innerHeight];
   };
   play.changed = async () => {
@@ -229,6 +246,19 @@ try {
       return path;
     };
     const look = (side, pitch = 0) => run(`__play.look(${(180 - (SIDES[side] ?? Number(side))) * Math.PI / 180}, ${-pitch * Math.PI / 180})`);
+    const click = async (id, name) => {
+      const [x, y] = await run(`__play.aim(${JSON.stringify(id)}, ${JSON.stringify(name)})`);
+      const spot = { x, y: y + SIZE[1] * who * (people > 1), button: 'left', clickCount: 1 };
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: spot.x, y: spot.y });
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...spot });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...spot });
+      return { changed: await run('__play.changed()'), notice: await run('__play.notice()') };
+    };
+    const partsOf = (kind, text) => {
+      const cut = text.indexOf('/');
+      if (cut < 0) throw new Error(`${kind}:id/部品 の形で指定してください`);
+      return [text.slice(0, cut), text.slice(cut + 1).split(/\s+/).filter(Boolean)];
+    };
     const kinds = {
       go: async (text) => {
         let end;
@@ -245,16 +275,22 @@ try {
         return run(`__play.use(${JSON.stringify(text)})`);
       },
       press: async (text) => {
-        const cut = text.indexOf('/');
-        if (cut < 0) throw new Error('press:id/部品 の形で指定してください');
-        for (const name of text.slice(cut + 1).split(/\s+/).filter(Boolean)) {
-          const [x, y] = await run(`__play.aim(${JSON.stringify(text.slice(0, cut))}, ${JSON.stringify(name)})`);
-          const spot = { x, y: y + SIZE[1] * who * (people > 1), button: 'left', clickCount: 1 };
-          await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: spot.x, y: spot.y });
-          await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...spot });
-          await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...spot });
-          if (!(await run('__play.changed()'))) throw new Error(`「${name}」を押しても、どの物の状態も変わりませんでした（離れすぎ・手前に物がある・操作を断られた）`);
+        const [id, names] = partsOf('press', text);
+        for (const name of names) {
+          const { changed, notice } = await click(id, name);
+          if (!changed) throw new Error(`「${name}」を押しても、どの物の状態も変わりませんでした（${notice ? `画面の知らせ: ${notice}` : '離れすぎているか、手前に物があります'}）`);
         }
+      },
+      refuse: async (text) => {
+        const [id, names] = partsOf('refuse', text);
+        const reasons = [];
+        for (const name of names) {
+          const { changed, notice } = await click(id, name);
+          if (changed) throw new Error(`「${name}」は断られず、状態が変わりました`);
+          if (!notice) throw new Error(`「${name}」を押しても、断りの理由が画面に出ませんでした（離れすぎているか、手前に物があります）`);
+          reasons.push(notice);
+        }
+        return reasons.join(' / ');
       },
       expect: async (code) => {
         for (let i = 0; i < 100; i++) { if (await run(`(async () => Boolean(${code}))()`)) return '真'; await run('app.invalidate()'); await wait(100); }
