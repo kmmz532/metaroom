@@ -71,8 +71,11 @@ export function mobGateLaneAt(row, u, time) {
   return best;
 }
 
+const stageConfigCache = new Map();
 export function mobStageConfig(stage) {
   const s = Math.max(1, Math.floor(Number.isFinite(stage) ? stage : 1));
+  const cached = stageConfigCache.get(s);
+  if (cached) return cached;
   const mul = value => ({ op: 'mul', value });
   const none = () => ({ op: 'none', value: 0 });
   const cannon = () => ({ op: 'cannon', value: 1 });
@@ -81,8 +84,8 @@ export function mobStageConfig(stage) {
   // stretches, multipliers mostly x2, the big one only in the last row,
   // and a cannon panel as a rare reward (every other stage, deep in).
   // Rows rotate panel positions by stage so the answer is read, not memorised.
-  const bigFinal = mul(Math.min(100, 8 * 2 ** (s - 1)));
-  const bonusFinal = s % 3 === 0 ? { op: 'bonus', value: 40 + 20 * s } : mul(3);
+  const bigFinal = mul(Math.min(12, 3 + Math.ceil(s / 2))); // x4 on stage 1, creeping up
+  const bonusFinal = s % 3 === 0 ? { op: 'bonus', value: 15 + 5 * s } : mul(2);
   const rows = [
     [mul(2), none(), mul(2)],
     [upgrade('rate'), mul(2), none()],
@@ -91,22 +94,25 @@ export function mobStageConfig(stage) {
   ];
   const shift = (s - 1) % 3;
   const gates = rows.map(row => [0, 1, 2].map(i => row[(i + shift) % 3]));
-  const bigLane = gates[3].findIndex(g => g.op === 'mul' && g.value >= 8);
+  const bigLane = gates[3].reduce((best, g, i) =>
+    g.op === 'mul' && g.value > (gates[3][best]?.value ?? 0) ? i : best, 0);
   const laneWeights = [0, 1, 2].map(lane => lane === bigLane ? 0.38 : 0.31);
   // Boss variants cycle: gold king (balanced), purple horned (floods red
   // crowd, softer body), green brute (huge HP and barricade, slower flood).
   const bossVariant = (s - 1) % 3;
-  return {
+  const config = {
     stage: s, bossVariant,
-    bossHp: Math.round(1500 * 1.15 ** (s - 1) * [1, 0.85, 1.35][bossVariant] / 10) * 10,
+    bossHp: Math.round(420 * 1.22 ** (s - 1) * [1, 0.85, 1.35][bossVariant] / 10) * 10,
     baseHp: 60,
-    blueRate: Math.min(18, 8 + (s - 1) * 1.1), // start small, grow through gates
-    enemyRate: Math.min(26, (10 + (s - 1) * 1.2) * [1, 1.25, 0.85][bossVariant]),
+    blueRate: Math.min(7, 2.6 + (s - 1) * 0.45), // slow trickle at first; gates do the growing
+    enemyRate: Math.min(15, (4.2 + (s - 1) * 0.85) * [1, 1.25, 0.85][bossVariant]),
     gates, laneWeights,
     // A barricade with HP blocks the big-multiplier lane before the last
     // gate row: the crowd chews through it one body at a time.
-    barrier: { lane: bigLane, hp: Math.round((160 + 110 * (s - 1)) * (bossVariant === 2 ? 1.5 : 1)), v: 16.2 },
+    barrier: { lane: bigLane, hp: Math.round((55 + 35 * (s - 1)) * (bossVariant === 2 ? 1.5 : 1)), v: 16.2 },
   };
+  stageConfigCache.set(s, config);
+  return config;
 }
 
 // Crowd count after a gate. Never negative, never past the pool cap.
@@ -176,7 +182,7 @@ export function simulateMobStep(state, dt, cannonU = 0) {
   // Catch up after brief frame drops without one oversized physics step.
     const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.25);
   state.time += step;
-  const aim = Math.min(4.2, Math.max(-4.2, Number.isFinite(cannonU) ? cannonU : 0));
+  const aim = Math.min(MOB_AIM_LIMIT, Math.max(-MOB_AIM_LIMIT, Number.isFinite(cannonU) ? cannonU : 0));
   if (state.time - (state.enemyCannonAt ?? 0) >= 4) {
     state.enemyCannonAt = state.time;
     state.enemyCannonLane = mobLaneForAim(aim);
@@ -231,7 +237,7 @@ export function simulateMobStep(state, dt, cannonU = 0) {
                   g: unit.g, t: 0, hp: 1, l: unit.l,
                 });
             }
-            else if (gate.op === 'rate') state.rateMul = Math.min(2.2, (state.rateMul ?? 1) * 1.35);
+            else if (gate.op === 'rate') state.rateMul = Math.min(1.8, (state.rateMul ?? 1) * 1.25);
             else if (gate.op === 'speed') state.speedMul = Math.min(1.6, (state.speedMul ?? 1) * 1.18);
             else state.sizeMul = Math.min(1.8, (state.sizeMul ?? 1) * 1.25);
             state.events.push({ type: 'cannonUp', u: unit.u, v: unit.v, cannons: state.cannons, row, lane: gateLane, kind: gate.op });
@@ -334,6 +340,14 @@ export function startMobStage(state, stage = state.stage) {
 const CX = -18;               // lane centre, local x
 const CANNON_Z = -71.6;       // v = 0
 const DECK = { minX: -22.6, maxX: -13.4, minZ: -71.3, maxZ: -69.1 };
+export const MOB_AIM_LIMIT = 4.6; // deck half-width: cannon sits under the avatar
+// Aim for a player at local (lx, lz), or null when not standing on the deck.
+// Continuous across the whole deck, never snapped to a lane.
+export function mobDeckAim(lx, lz) {
+  if (!Number.isFinite(lx) || !Number.isFinite(lz)) return null;
+  if (lx < DECK.minX || lx > DECK.maxX || lz < DECK.minZ || lz > DECK.maxZ) return null;
+  return Math.min(MOB_AIM_LIMIT, Math.max(-MOB_AIM_LIMIT, lx - CX));
+}
 const STATE_EVERY = 0.125;
 
 export function installMobControl({ host, x, z, group, box, material, wood, exhibit, hooks, colliders, localPlayer, text, nameplate }) {
@@ -851,19 +865,21 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   const crowdParts = (cap, color) => {
     const make = geo => {
       const mesh = new THREE.InstancedMesh(geo,
-        new THREE.MeshStandardMaterial({ color, roughness: 0.55 }), cap);
+        new THREE.MeshLambertMaterial({ color }), cap);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
       group.add(mesh);
       return mesh;
     };
+    // Low segment counts on purpose: at the 600+400 cap the old geometry
+    // was ~1.5M triangles of crowd alone, which is what made phones lag.
     return {
-      body: make(new THREE.CapsuleGeometry(0.23, 0.34, 4, 12)),
-      head: make(new THREE.SphereGeometry(0.24, 14, 10)),
-      armL: make(new THREE.CapsuleGeometry(0.075, 0.3, 3, 8)),
-      armR: make(new THREE.CapsuleGeometry(0.075, 0.3, 3, 8)),
-      legL: make(new THREE.CapsuleGeometry(0.09, 0.26, 3, 8)),
-      legR: make(new THREE.CapsuleGeometry(0.09, 0.26, 3, 8)),
+      body: make(new THREE.CapsuleGeometry(0.23, 0.34, 2, 8)),
+      head: make(new THREE.SphereGeometry(0.24, 10, 7)),
+      armL: make(new THREE.CapsuleGeometry(0.075, 0.3, 2, 6)),
+      armR: make(new THREE.CapsuleGeometry(0.075, 0.3, 2, 6)),
+      legL: make(new THREE.CapsuleGeometry(0.09, 0.26, 2, 6)),
+      legR: make(new THREE.CapsuleGeometry(0.09, 0.26, 2, 6)),
     };
   };
   const blueParts = crowdParts(MOB_BLUE_CAP, 0x2f7fe0);
@@ -897,6 +913,8 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     }
     for (const mesh of Object.values(parts)) {
       mesh.count = count;
+      // Upload only the live instances, not the whole 600/400 pool buffer.
+      mesh.instanceMatrix.addUpdateRange(0, count * 16);
       mesh.instanceMatrix.needsUpdate = true;
     }
   };
@@ -959,9 +977,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
   const localAim = () => {
     const p = localPlayer?.group?.position;
     if (!p) return null;
-    const lx = p.x - x, lz = p.z - z;
-    if (lx < DECK.minX || lx > DECK.maxX || lz < DECK.minZ || lz > DECK.maxZ) return null;
-    return Math.min(4.2, Math.max(-4.2, lx - CX));
+    return mobDeckAim(p.x - x, p.z - z);
   };
 
   const pack = list => list.map(unit => Math.round((unit.u + 5) * 20) * 512 + Math.round(unit.v * 20));
@@ -1021,7 +1037,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       if (!mp().members().includes(id)) return;
       if (name === 'mob:start') requestStart();
       else if (name === 'mob:aim' && Number.isFinite(data?.u)) {
-        guestAim = Math.min(4.2, Math.max(-4.2, data.u));
+        guestAim = Math.min(MOB_AIM_LIMIT, Math.max(-MOB_AIM_LIMIT, data.u));
         guestAimAt = clock;
       }
     } else if (id === mp().hostId() && name === 'mob:state' && data) {
@@ -1041,19 +1057,15 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     }
   });
 
-  // Arrival starts the game: walking up to the arch (or onto the deck)
-  // fires the cannon immediately, no button hunt. After a clear/loss the
-  // next stage/retry also starts by itself while the player stays around,
-  // so the arena is never sitting dead in front of a visitor.
-  const atArena = () => {
-    const p = localPlayer?.group?.position;
-    if (!p) return false;
-    const lx = p.x - x, lz = p.z - z;
-    return lx > CX - 8 && lx < CX + 8 && lz > -97 && lz < -65;
-  };
+  // Stepping onto the deck starts the game: no button hunt, but also no
+  // starting while merely passing the arch or the casino passage (the old
+  // radius reached north of the arch into the campus). After a clear/loss
+  // the next stage/retry also starts by itself while the player stays on
+  // the deck.
+  const atArena = () => localAim() !== null;
   let prevPhase = state.phase, phaseChangedAt = 0, autoStartClock = 0;
   let prevBossHp = state.bossHp, bossFlinchAt = -Infinity;
-  let accumulator = 0, stateClock = 0, aimClock = 0, boardClock = 0;
+  let accumulator = 0, stateClock = 0, aimClock = 0, boardClock = 0, crowdClock = 1;
   hooks.on('frame', dt => {
     if (!group.visible) return;
     const step = Math.min(Math.max(Number.isFinite(dt) ? dt : 0, 0), 0.05);
@@ -1092,6 +1104,12 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       boardClock += step;
       if (state.phase === 'playing' && boardClock >= 0.5) { boardClock = 0; drawBoard(); }
     } else {
+      // Guest: extrapolate the crowd between the host's 8Hz broadcasts so
+      // it flows instead of jumping eight times a second.
+      if (state.phase === 'playing') {
+        for (const unit of viewBlue) unit.v = Math.min(MOB_LANE_LENGTH, unit.v + BLUE_SPEED * (state.speedMul ?? 1) * step);
+        for (const unit of viewRed) unit.v = Math.max(0, unit.v - RED_SPEED * step);
+      }
       // Guest: send deck aim to the host a few times a second.
       const aim = localAim();
       aimClock += step;
@@ -1101,15 +1119,17 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       }
     }
 
-    // The cannon snaps to the chosen lane centre and recoils as it fires.
-    const laneTargetX = laneX(cannonU); // continuous aim, no lane snap
-    cannon.position.x += (laneTargetX - cannon.position.x) * Math.min(1, step * 10);
+    // The cannon moves in parallel with the avatar, continuously across
+    // the deck (never lane-snapped), and recoils as it fires. Direct
+    // placement, no smoothing lag between avatar and cannon.
+    cannon.position.x = laneX(cannonU);
     const cannonCount = Math.min(MOB_MAX_CANNONS, Math.max(1, state.cannons ?? 1));
     const allCannons = [cannon, ...extraCannons];
     allCannons.forEach((mesh, i) => {
       mesh.visible = i < cannonCount;
       if (!mesh.visible) return;
-      mesh.position.x = cannon.position.x + (i - (cannonCount - 1) / 2) * 0.85;
+      mesh.position.x = Math.min(laneX(4.9), Math.max(laneX(-4.9),
+        cannon.position.x + (i - (cannonCount - 1) / 2) * 0.85));
       mesh.position.z = z + CANNON_Z + 0.4 +
         (state.phase === 'playing' ? Math.max(0, Math.sin(clock * 11 + i * 1.3)) * 0.07 : 0);
     });
@@ -1173,8 +1193,19 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     fxMesh.count = fx.length;
     fxMesh.instanceMatrix.needsUpdate = true;
     if (fxMesh.instanceColor) fxMesh.instanceColor.needsUpdate = true;
-    renderCrowd(blueParts, viewBlue, 0, 0.72 * (state.sizeMul ?? 1));
-    renderCrowd(redParts, viewRed, 2.1, 0.72);
+    // Crowd matrices update at simulation rate (30Hz), not every display
+    // frame, and not at all when the player is far from the arena (the
+    // instanced meshes have frustumCulled off, so they would otherwise
+    // draw a full crowd from anywhere in the room).
+    crowdClock += step;
+    const crowdVisible = nearArena();
+    for (const parts of [blueParts, redParts])
+      for (const mesh of Object.values(parts)) mesh.visible = crowdVisible;
+    if (crowdVisible && crowdClock >= 1 / 30) {
+      crowdClock = 0;
+      renderCrowd(blueParts, viewBlue, 0, 0.72 * (state.sizeMul ?? 1));
+      renderCrowd(redParts, viewRed, 2.1, 0.72);
+    }
   }, { active: () => group.visible });
 
   drawGates();

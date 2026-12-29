@@ -17,7 +17,7 @@ import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
-import { MOB_BLUE_CAP, MOB_LANES, MOB_MAX_CANNONS, applyGate, createMobState, mobGateLaneAt, mobGateOffsetAt, mobLaneForAim, mobStageConfig, mobStartStageNumber, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
+import { MOB_BLUE_CAP, MOB_LANES, MOB_MAX_CANNONS, applyGate, createMobState, mobDeckAim, mobGateLaneAt, mobGateOffsetAt, mobLaneForAim, mobStageConfig, mobStartStageNumber, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
@@ -166,7 +166,7 @@ test('mob arena gates multiply the crowd and stages escalate', () => {
   assert.ok(later.bossHp > first.bossHp);
   assert.ok(later.enemyRate > first.enemyRate);
   assert.ok(Math.max(...later.gates[3].filter(g => g.op === 'mul').map(g => g.value)) > Math.max(...first.gates[3].filter(g => g.op === 'mul').map(g => g.value)));
-  assert.equal(Math.max(...mobStageConfig(99).gates[3].filter(g => g.op === 'mul').map(g => g.value)), 100);
+  assert.equal(Math.max(...mobStageConfig(99).gates[3].filter(g => g.op === 'mul').map(g => g.value)), 12, 'big multiplier creeps up and caps low');
   // Three lanes, three gate choices per row, columns rotate between stages.
   for (const stage of [1, 2, 3, 4]) {
     const config = mobStageConfig(stage);
@@ -255,7 +255,7 @@ test('mob arena upgrade panels work without coins', () => {
     simulateMobStep(state, 1 / 30, MOB_LANES[guard % 90 < 45 ? 1 : 2]);
   assert.ok(state.rateMul > 1 || state.speedMul > 1 || state.sizeMul > 1,
     'an upgrade panel was taken during the run');
-  assert.ok(state.rateMul <= 2.2 && state.speedMul <= 1.6 && state.sizeMul <= 1.8, 'caps hold');
+  assert.ok(state.rateMul <= 1.8 && state.speedMul <= 1.6 && state.sizeMul <= 1.8, 'caps hold');
 });
 
 test('mob arena enemy cannon tracks the player lane', () => {
@@ -292,7 +292,7 @@ test('mob arena bonus panel dumps in a ready-made crowd', () => {
     if (state.events.some(e => e.kind === 'bonus')) break;
     state.events.length = 0;
   }
-  assert.ok(bonus.value >= 60);
+  assert.ok(bonus.value >= 20 && bonus.value <= 40, 'bonus crowd stays modest');
 });
 
 test('mob arena boss variants cycle with different traits', () => {
@@ -301,6 +301,23 @@ test('mob arena boss variants cycle with different traits', () => {
   assert.ok(mobStageConfig(2).enemyRate / mobStageConfig(1).enemyRate > 1.2);
   assert.ok(mobStageConfig(3).bossHp > mobStageConfig(2).bossHp);
   assert.ok(mobStageConfig(3).barrier.hp > mobStageConfig(2).barrier.hp);
+});
+
+test('mob arena auto-start area is the deck only, aim is continuous', () => {
+  // North of the arch (campus side), in the lane, and beside the deck do
+  // not count: the game must not start before the player is on the deck.
+  assert.equal(mobDeckAim(-18, -67), null, 'campus side of the arch');
+  assert.equal(mobDeckAim(-18, -80), null, 'down in the lane');
+  assert.equal(mobDeckAim(-24, -70), null, 'west of the deck');
+  assert.equal(mobDeckAim(-12, -70), null, 'east of the deck');
+  // On the deck the aim follows the avatar continuously, edge to edge.
+  assert.equal(mobDeckAim(-18, -70), 0);
+  assert.ok(Math.abs(mobDeckAim(-19.3, -70) + 1.3) < 1e-9);
+  assert.equal(mobDeckAim(-22.6, -70), -4.6, 'deck west edge');
+  assert.equal(mobDeckAim(-13.4, -70), 4.6, 'deck east edge');
+  // Slow start: stage 1 trickles, growth comes from the gates.
+  assert.ok(mobStageConfig(1).blueRate < 3.5, 'initial fire rate is low');
+  assert.ok(mobStageConfig(1).enemyRate < 6, 'enemy flood starts gentle too');
 });
 
 test('mob arena steering is continuous, not lane-snapped', () => {
@@ -318,7 +335,7 @@ test('mob arena layout: spaced gates, mostly x2, big only late', () => {
   assert.ok(muls.filter(g => g.value === 2).length >= 3, 'mostly x2');
   assert.ok(config.gates.slice(0, 3).flat().every(g => g.op !== 'mul' || g.value <= 2),
     'no big multiplier before the last row');
-  assert.ok(config.gates[3].some(g => g.op === 'mul' && g.value >= 8), 'big one in the last row');
+  assert.ok(config.gates[3].some(g => g.op === 'mul' && g.value >= 4), 'big one in the last row');
   assert.ok(config.gates.flat().some(g => g.op === 'none'), 'empty stretches exist');
 });
 
