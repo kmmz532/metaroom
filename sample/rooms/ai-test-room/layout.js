@@ -495,6 +495,21 @@ export function buildLayout({ x, z, box, material }) {
     }
     box(px, 3.73, pz, 0.16, 0.12, 0.16, copper);
   }
+  // Moss-covered ceramic tiles make the damp rear wall of the loggia visible
+  // from eye level. Keep the relief against the wall, away from the doorways.
+  const dampTile = material(0x394c48);
+  const moss = [material(0x526a43), material(0x657b49), material(0x40583c)];
+  for (const side of [-1, 1]) {
+    const px = loggia.x + side * 4.55;
+    const pz = loggia.z - 5.96;
+    box(px, 1.72, pz, 0.72, 1.12, 0.08, dampTile);
+    for (let i = 0; i < 6; i++) {
+      const patch = box(px + ((i % 3) - 1) * 0.19,
+        1.38 + Math.floor(i / 3) * 0.37 + (i % 2) * 0.08,
+        pz + 0.055, 0.19, 0.24, 0.035, moss[i % moss.length]);
+      patch.rotation.z = (i % 2 ? 1 : -1) * 0.16;
+    }
+  }
   // A suspended brass mobile in the steel hall makes the wind motif spatial.
   // The lowest element is above 3 m; the roof aperture and floor stay clear.
   const mobileRod = material(0x987653);
