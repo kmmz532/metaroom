@@ -123,13 +123,26 @@ export function kickReach(hipY = 0.8, height = 1.6) {
   const { hip, knee } = kickPose(KICK_CONTACT);
   return (hipY / 2) * (Math.sin(hip) + Math.sin(hip - knee)) + height * 0.09;
 }
-// 座った姿勢。椅子は太ももを水平にし、床はお尻を着けて膝を立てる。
+// 座った姿勢。椅子は太ももを水平にし、床は膝を立てて両手ですねを抱える（三角座り）。
 export const SIT_POSE = {
   chair: { hip: 88 * DEG, knee: 90 * DEG, upperArm: 22 * DEG, lowerArm: 45 * DEG },
-  floor: { upperArm: 28 * DEG, lowerArm: 20 * DEG, lean: 14 * DEG }
+  floor: { upperArm: 28 * DEG, lowerArm: 20 * DEG, lean: 10 * DEG }
 };
 // 床に座ったときの、床から股関節までの高さ（立ったときの股関節の高さに対する割合）
 export const FLOOR_SIT_HEIGHT = 0.12;
+// 床に座ったときの、股関節から足首までの前後の距離（立ったときの股関節の高さに対する割合）
+const FLOOR_FOOT_DISTANCE = 0.5;
+// 三角座りの脚の角度。足首を腰の手前に置き、脚の長さの配分から股関節と膝の曲げを求める
+export function floorLegs({ thigh, ankle } = DEFAULT_LEG) {
+  const shin = 1 - thigh - ankle;
+  const x = FLOOR_FOOT_DISTANCE;
+  const y = ankle - FLOOR_SIT_HEIGHT; // 股関節から見た足首の高さ
+  const reach = THREE.MathUtils.clamp(Math.hypot(x, y), Math.abs(thigh - shin) + 0.01, thigh + shin - 0.01);
+  const angle = (a, b, c) => Math.acos(THREE.MathUtils.clamp((a * a + b * b - c * c) / (2 * a * b), -1, 1));
+  const hip = Math.PI / 2 + Math.atan2(y, x) + angle(thigh, reach, shin);
+  const knee = Math.PI - angle(thigh, shin, reach);
+  return { hip, knee, foot: hip - knee };
+}
 // 伏せた姿勢。頭の側を少し高くし、背中を反らせて胸を起こす
 const PRONE_TILT = 82 * DEG;
 const PRONE_ARCH = 14 * DEG;
@@ -610,6 +623,37 @@ function restHands(rig, actor, hipY, weight) {
   }
 }
 
+// 三角座りでは、両手をすねの前に回して抱える。位置は膝と足首から求める
+const HUG = { along: 0.45, front: 0.17, apart: 0.04, step: 0.04 }; // すねの上の位置（膝からの割合）と、股関節の高さに対する手首の位置
+function hugKnees(rig, actor, hipY, weight) {
+  if (weight <= 0) return;
+  actor.getWorldQuaternion(lap.body);
+  const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(lap.body);
+  const center = new THREE.Vector3();
+  const legs = HAND_SIDES.map((side) => {
+    const knee = rig[`${side}LowerLeg`]?.bone;
+    const foot = knee && childJoint(knee);
+    return foot ? knee.getWorldPosition(new THREE.Vector3()).lerp(foot.getWorldPosition(lap.target), HUG.along) : null;
+  });
+  if (legs.some((point) => !point)) return;
+  center.addVectors(...legs).multiplyScalar(0.5).addScaledVector(forward, hipY * HUG.front);
+  for (const side of HAND_SIDES) {
+    const [upper, lower] = ['UpperArm', 'LowerArm'].map((part) => rig[side + part]?.bone);
+    const hand = rig[`${side}Hand`];
+    if (!upper || !lower || !hand) continue;
+    const sign = side === 'left' ? 1 : -1;
+    lap.out.set(sign, 0, 0).applyQuaternion(lap.body);
+    lap.target.copy(center).addScaledVector(lap.out, hipY * HUG.apart);
+    lap.target.y += sign * hipY * HUG.step / 2; // 左右の手が重ならないようにずらす
+    lap.bend.set(0, -0.6, -0.2).applyQuaternion(lap.body).addScaledVector(lap.out, 1.6);
+    if (!reachHand(upper, lower, hand, lap.target, weight, lap.bend)) continue;
+    const palm = forward.clone().negate().applyQuaternion(lap.body.clone().invert());
+    twistToPalm(lower, hand, rig[`${side}Palm`], palm.toArray(), weight, actor);
+    const finger = rig[`${side}Fingers`]?.find(({ finger: name }) => name === 'middle')?.bone;
+    if (finger) aimBoneWorld(hand, finger, lap.out.clone().negate(), weight);
+  }
+}
+
 // phase: 歩行の位相（ラジアン）。walkAmt・runAmt・sprintAmt・sitAmt: 各姿勢の混ぜ具合（0〜1）。
 // context は次の値を持つ。
 //   root: アバターの表示（上下動と傾きを入れる）/ actor: 体の向きを持つ親 / rig: ボーン
@@ -646,9 +690,10 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
 
   const mix = (walk, sit) => THREE.MathUtils.lerp(walk * walkAmt, sit, sitAmt);
   const sitHeight = context.floor ? FLOOR_SIT_HEIGHT : context.sitHeight;
-  const chair = sitAmt > 0 && sitHeight > 0 && root ? chairFit(rig, context.hipY ?? 0.8, sitHeight) : null;
+  const chair = !context.floor && sitAmt > 0 && sitHeight > 0 && root ? chairFit(rig, context.hipY ?? 0.8, sitHeight) : null;
+  const share = legShare(rig, context.hipY ?? 0.8);
   const sit = { ...SIT_POSE[context.floor ? 'floor' : 'chair'],
-    ...chairLegs(sitHeight, legShare(rig, context.hipY ?? 0.8), chair?.offset) };
+    ...(context.floor ? floorLegs(share) : chairLegs(sitHeight, share, chair?.offset)) };
   // エモートでしゃがむときは、股関節と膝を曲げて腰を落とす
   const body = emoteBody(emote);
   // Cosmetic posture only; do not move the collision body or override an interaction.
@@ -741,7 +786,7 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   // 背骨と胸のボーンに分けて背中を丸め、体全体は少しだけ傾ける。ボーンがなければ体全体を傾ける
   const runLean = THREE.MathUtils.lerp(5, 20, sprintAmt) * DEG * runAmt * walkAmt * (1 - sitAmt);
   const gaitLean = (Number(gaitMod?.lean) || 0) * gaitWeight;
-  // 床に座ったときは、手を膝に置くように上体を少し前へ傾ける
+  // 床に座ったときは、膝を抱えるように上体を前へ傾ける
   const lean = (runLean + gaitLean + (sit.lean || 0) * sitAmt + body.lean) * (1 - proneAmt) * (1 - recline);
   const spineShare = rig.chest ? 0.45 : 0.8;
   // 背骨は脚と回転の向きが逆で、正の回転で前へ曲がる
@@ -764,7 +809,8 @@ export function applyBodyPose(phase, walkAmt, runAmt, sprintAmt, sitAmt, dt, con
   root.position.x = 0;
   root.position.z = hipY * (Math.sin(standingTilt) * (1 - proneAmt) * (1 - recline) - Math.sin(tilt));
   if (proneAmt > 0 && !recline) layArms(rig, root, context.floorY, hipY, Math.PI / 2 - PRONE_TILT + arch, proneAmt, crawlSwing, arms);
-  if (sitAmt > 0 && !proneAmt && !recline) restHands(rig, actor, hipY, sitAmt * (1 - (emote?.id ? emote.blend ?? 1 : 0)));
+  if (sitAmt > 0 && !proneAmt && !recline)
+    (context.floor ? hugKnees : restHands)(rig, actor, hipY, sitAmt * (1 - (emote?.id ? emote.blend ?? 1 : 0)));
   // 関節ごとの回転で指定したエモート。歩いているときと座っているときは、脚を動かさない
   if (!proneAmt && !recline) applyJointPose(rig, root, emote, hipY, (1 - walkAmt) * (1 - sitAmt));
   // エモートの腕は、上体の傾きなどを反映したあとの姿勢から向きを合わせる
