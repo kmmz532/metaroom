@@ -1,6 +1,7 @@
 // Pure grid layout and conveyor routing helpers for Fambia Factory.
 export const FACTORY_GRID_SIZE = 1;
 export const FACTORY_GRID_LIMIT = 64;
+const MAX_FOOTPRINT_SIZE = FACTORY_GRID_LIMIT * 2 + 1;
 const keyOf = ({ x, z }) => `${x},${z}`;
 const validCell = cell => Boolean(cell && Number.isInteger(cell.x) && Number.isInteger(cell.z) &&
   Math.abs(cell.x) <= FACTORY_GRID_LIMIT && Math.abs(cell.z) <= FACTORY_GRID_LIMIT);
@@ -10,7 +11,9 @@ export function createFactoryLayout() { return { machines: {}, occupied: {}, con
 export function placeFactoryMachine(layout, id, machineType, cell, footprint = { width: 1, depth: 1 }) {
   if (!layout || !id || !machineType || !validCell(cell) || !footprint ||
       !Number.isInteger(footprint.width) || !Number.isInteger(footprint.depth) ||
-      footprint.width < 1 || footprint.depth < 1 || layout.machines[id]) return false;
+      footprint.width < 1 || footprint.depth < 1 ||
+      footprint.width > MAX_FOOTPRINT_SIZE || footprint.depth > MAX_FOOTPRINT_SIZE ||
+      layout.machines[id]) return false;
   const cells = [], left = cell.x - Math.floor(footprint.width / 2), top = cell.z - Math.floor(footprint.depth / 2);
   for (let x = left; x < left + footprint.width; x++) for (let z = top; z < top + footprint.depth; z++) {
     const key = keyOf({ x, z });
