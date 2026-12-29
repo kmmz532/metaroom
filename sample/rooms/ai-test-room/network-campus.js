@@ -1,4 +1,5 @@
 import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
+import { drawAiTestMap } from './map.js';
 import * as THREE from 'three';
 import { createGardenMaterials } from '../garden/materials.js';
 import { bench, createKit, flowerBed, lamp, shrub, tree } from '../garden/kit.js';
@@ -254,20 +255,7 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   directoryCanvas.width = 768;
   directoryCanvas.height = 384;
   const directoryCtx = directoryCanvas.getContext('2d', { willReadFrequently: true });
-  directoryCtx.fillStyle = '#172630';
-  directoryCtx.fillRect(0, 0, 768, 384);
-  directoryCtx.strokeStyle = '#d3b276';
-  directoryCtx.lineWidth = 10;
-  directoryCtx.strokeRect(12, 12, 744, 360);
-  directoryCtx.textAlign = 'center';
-  directoryCtx.fillStyle = '#f3e8cf';
-  directoryCtx.font = 'bold 58px sans-serif';
-  directoryCtx.fillText('WEST WING', 384, 88);
-  directoryCtx.fillStyle = '#9ee2dc';
-  directoryCtx.font = 'bold 34px sans-serif';
-  directoryCtx.fillText('NETWORK LAB  /  NORTH', 384, 190);
-  directoryCtx.fillStyle = '#f2c67b';
-  directoryCtx.fillText('GOLDEN HALL  /  SOUTH', 384, 284);
+  drawAiTestMap(directoryCtx, directoryCanvas.width, directoryCanvas.height, { x: -13, z: -29.18 });
   const directoryTexture = staticCanvasTexture(directoryCanvas);
   directoryTexture.colorSpace = THREE.SRGBColorSpace;
   const directory = new THREE.Mesh(
@@ -276,10 +264,12 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   );
   // Keep the directory outside the promenade and garden approach, between the two routes.
   // Each face sits just outside the 0.22 m post.
+  directory.name = 'ai-test-room-map-front';
   directory.position.set(x - 13.0, 2.05, z - 29.18);
   group.add(directory);
   const directoryBack = new THREE.Mesh(directory.geometry, directory.material);
   directory.material.side = THREE.FrontSide;
+  directoryBack.name = 'ai-test-room-map-back';
   directoryBack.position.copy(directory.position);
   directoryBack.rotation.y = Math.PI;
   directoryBack.position.z -= 0.24;
