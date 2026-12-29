@@ -25,27 +25,27 @@ export const AI_TEST_MAP_PLACES = [
   {
     id: 'network-lab', label: 'LAB', title: 'ネットワークラボ',
     x: -41, z: -18, destination: { x: -28.4, z: -18 },
-    yaw: -Math.PI / 2, hitWidth: 58, hitHeight: 30
+    yaw: -Math.PI / 2, hitWidth: 76, hitHeight: 30
   },
   {
     id: 'casino', label: 'CASINO', title: 'カジノ',
     x: -18, z: -53, destination: { x: -9, z: -53 },
-    yaw: -Math.PI / 2, hitWidth: 106, hitHeight: 30
+    yaw: -Math.PI / 2, hitWidth: 116, hitHeight: 30
   },
   {
     id: 'mob-arena', label: 'MOB', title: 'Mob Arena',
     x: -18, z: -83.1, destination: { x: -18, z: -70.2 },
-    yaw: Math.PI, hitWidth: 58, hitHeight: 30
+    yaw: Math.PI, hitWidth: 70, hitHeight: 30
   },
   {
     id: 'courtyard', label: '広場', title: '中央広場',
     x: -21.5, z: -38, destination: { x: -16, z: -32 },
-    yaw: Math.PI, hitWidth: 48, hitHeight: 28
+    yaw: Math.PI, hitWidth: 68, hitHeight: 28
   },
   {
     id: 'woodland', label: '林', title: '散策エリア',
     x: -43, z: -57, destination: { x: -40, z: -53.5 },
-    yaw: Math.PI, hitWidth: 38, hitHeight: 28
+    yaw: Math.PI, hitWidth: 58, hitHeight: 28
   }
 ];
 
@@ -133,7 +133,6 @@ export function drawAiTestMap(ctx, width, height, here = null, { labels = true }
   line([[-29, -32.5], [-29, -41], [-40, -41], [-40, -47.5],
     [-37, -47.5], [-37, -57], [-40, -57]], '#b6d5c5', 0.85);
   line([[-29, -32.5], [-21.5, -38], [-21.5, -43]], '#b6d5c5', 0.85);
-  line([[-8.4, -48], [-11, -53], [-18, -57]], '#b6d5c5', 0.75);
 
   // Real building footprints. The casino has a -35 m installer offset.
   rectangle(-52.25, -27.25, -29.75, -8.75, '#263f4d', '#d3b276', 2);
@@ -167,6 +166,23 @@ export function drawAiTestMap(ctx, width, height, here = null, { labels = true }
     rectangle(room.x - 6, room.z - 6, room.x + 6, room.z + 6,
       roomColors[row], '#b7c9c9', 1.5);
   }
+
+  // Door openings are drawn over the partition lines at their actual offsets.
+  const doorway = (points, widthMetres = 0.18) => line(points, '#263d47', widthMetres);
+  for (let row = 0; row < 4; row++) {
+    const centreZ = -12 * row + (row < 2 ? 3.8 : 0);
+    for (const boundaryX of [6, 18]) {
+      doorway([[boundaryX, centreZ - 1.5], [boundaryX, centreZ + 1.5]]);
+    }
+  }
+  for (const boundaryZ of [-6, -18, -30]) {
+    for (const centreX of [0, 12, 24]) {
+      const half = centreX === 0 && boundaryZ === -6 ? 1.8 : 2.5;
+      doorway([[centreX - half, boundaryZ], [centreX + half, boundaryZ]]);
+    }
+  }
+  // Room B opens west into the campus promenade.
+  doorway([[-6, -13.8], [-6, -10.2]]);
 
   const targets = [];
   for (const place of AI_TEST_MAP_PLACES) {
