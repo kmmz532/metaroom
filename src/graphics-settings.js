@@ -3,10 +3,9 @@
 import { loadPref, savePref } from './prefs.js';
 import { RENDER_QUALITY_LEVELS } from './render-quality.js';
 
-export function createGraphicsSettings({ renderer, camera, quality, hooks, t, onChange }) {
+export function createGraphicsSettings({ renderer, camera, quality, hooks, t, onChange, viewDistance = 30 }) {
   // 描画距離（カメラから何 m 先まで描くか）。部屋の標準の距離に、設定（render-distance に保存する）の倍率を掛ける
   const RENDER_DISTANCES = { near: 0.5, standard: 1, far: 2, max: 4 };
-  const STANDARD_DISTANCE = 30;
   const renderDistance = {
     value: loadPref('render-distance', 'standard', (v) => Object.hasOwn(RENDER_DISTANCES, v), { share: 'render-distance' }),
     set(v) {
@@ -15,8 +14,8 @@ export function createGraphicsSettings({ renderer, camera, quality, hooks, t, on
       savePref('render-distance', v);
       this.apply();
     },
-    // 今いる部屋の標準の距離。省略すると既定に戻す
-    standard: STANDARD_DISTANCE,
+    // 今いる部屋の標準の距離。部屋に指定がなければ、アプリの標準（viewDistance）を使う
+    standard: viewDistance,
     apply(standard = this.standard) {
       this.standard = standard;
       const far = standard * RENDER_DISTANCES[this.value];
@@ -25,7 +24,7 @@ export function createGraphicsSettings({ renderer, camera, quality, hooks, t, on
       camera.updateProjectionMatrix();
     },
     useRoom(room) {
-      this.apply(room?.viewDistance ?? STANDARD_DISTANCE);
+      this.apply(room?.viewDistance ?? viewDistance);
     }
   };
   renderDistance.apply();

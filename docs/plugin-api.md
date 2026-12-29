@@ -265,7 +265,7 @@ context.entities.place('crate', crate, { position: [6, 0, 1], view: new CrateVie
 | `avatarCollision` | 省略可。身体（AvatarEntity）の当たり判定の部屋ごとの既定。`'soft'`（柔らかい、既定）・`'hard'`・`'none'`・`false`。個体の `collider` 指定が勝つ |
 | `supports()` | 省略可。この部屋にいる間の乗れる箱の配列 |
 | `cameraCutaway` | 省略可。三人称のカメラとアバターの間にある壁と天井は、指定がなくても隠す（箱と平面で作った、厚さ0.6 m以下の物と、標準の扉）。部品を組み合わせた扉や壁は、`Group` の `userData.panel` に `{ width, height, depth }`（m、中心が原点）を書くと、1枚の面として隠す。`false` で隠さない。壁と飾りをまとめて隠す場合や低い壁を残す場合は `{ parts: [{ object, lower?, bounds: { min, max } }], roof?: { object, cameraHeight } }` を指定する |
-| `viewDistance` | 省略可。描画距離の設定が `standard` のときに描く距離（m）。既定は30。遠くの建物まで見せる屋外などで指定する |
+| `viewDistance` | 省略可。描画距離の設定が `standard` のときに描く距離（m）。省略すると `createMetaroom` の `viewDistance`（既定30）を使う。遠くの建物まで見せる屋外などで指定する |
 | `group` | 省略可。この部屋の three.js のグループ。今いる部屋と、出入口を通って移る先の部屋だけを表示する。ほかの部屋も見せるときは、フック `room:visible`（書き換え。表示するかと部屋の ID）で `true` を返す |
 | `build()` | 省略可。中身を組み立てるジェネレーターを返す。createPlayer が起動後のフレームに分けて進め、終わる前にその部屋へ入った場合は残りを一度に済ませる。当たり判定などの配列は、組み立てに合わせて要素を追加する |
 | `prepare()` | 省略可。表示する前に読み込む素材があれば、読み込んで Promise を返す。下記の先行準備の最初に呼ぶ。失敗した場合はコンソールに理由を出し、素材のないまま部屋を表示する。応答がない場合も、2秒で表示を始める |

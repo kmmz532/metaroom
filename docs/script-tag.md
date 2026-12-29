@@ -24,6 +24,7 @@
 （`createMetaroom({ lighting: false })` で切り、`app.lights` で調整できる）。
 照明を自分で置く暗い場所では、`lighting: 0.15` のように明るさの倍率を指定する。`false` では、照明の届かない面が完全な黒になる。
 壁や空のない方向には背景色が見える。背景色は `createMetaroom({ background: 0x101418 })` で指定する。既定は明るい灰色、`lighting` が `false` か0.5未満では黒に近い色とする。
+描くのはカメラから30 m先までとする。街並みなど遠くまで見せる作品では、`createMetaroom({ viewDistance: 120 })` のように距離（m）を指定する。
 
 JSは2種類ある。公開API・CSS（`metaroom.min.css` 共通）は同じで、
 違いは既定プラグインの組（下の「既定プラグイン」）を含むかどうかだけ。

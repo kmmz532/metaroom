@@ -7,6 +7,7 @@
 //     container: 描画先の要素の id か要素（既定 'canvas-container'。既定の要素がなければ作る）
 //     renderer: WebGLRenderer の追加の設定 / background: 背景色（既定は明るい灰色。lighting が false か0.5未満では黒に近い色）
 //     lighting: 既定の照明。false で切り、0.2 などの数で明るさの倍率を指定する
+//     viewDistance: 何 m 先まで描くか（既定 30）。広い屋外を見せる作品で大きくする。部屋（registries.room）の viewDistance があれば、そちらを使う
 //     menu: { label, canOpen(), onOpen(), onClose(relock), isMovementKey(code) }（createRadialMenu に渡す）。
 //       既定では、開くときにポインターロックを外し、閉じるときにフック menu:relock で戻すよう知らせる。
 //       開けるかどうかはフック menu:open（判定）、移動のキーかどうかはフック menu:movement-key（書き換え。false とキーのコード）で決める
@@ -76,8 +77,10 @@ export function createMetaroom({
   plugins: pluginOptions = [],
   // 既定の明るさ（半球光＋平行光）。部屋側で照明を持つ場合は false
   lighting = true,
+  viewDistance = 30,
   maxDelta = 0.05
 } = {}) {
+  if (!(Number.isFinite(viewDistance) && viewDistance > 0)) throw new TypeError('createMetaroom: viewDistance は0より大きい数（m）で指定してください');
   const lifecycleListeners = [];
   const listen = (target, type, handler, options) => {
     target.addEventListener(type, handler, options);
@@ -176,7 +179,7 @@ export function createMetaroom({
   // シェーダーのエラーの確認は、初めて使うたびに GPU の返事を待って描画が止まるため、開発中だけ行う
   renderer.debug.checkShaderErrors = Boolean(import.meta.env?.DEV);
   const quality = createRenderQuality(renderer);
-  const graphics = createGraphicsSettings({ renderer, camera, quality, hooks, t, onChange: () => loop?.wake() });
+  const graphics = createGraphicsSettings({ renderer, camera, quality, hooks, t, viewDistance, onChange: () => loop?.wake() });
   canvasContainer.element.append(renderer.domElement);
   const fitWindow = () => {
     if (renderer.xr.isPresenting) return;
