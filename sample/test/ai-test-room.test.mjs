@@ -719,6 +719,7 @@ test('every exhibit can be operated and has its text in both languages', (t) => 
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     append(...nodes) { this.children.push(...nodes); },
     appendChild(node) { this.children.push(node); return node; },
+    replaceChildren(...nodes) { this.children = [...nodes]; },
     addEventListener() {}, removeEventListener() {},
     setAttribute(key, value) { this.attributes[key] = value; },
     getAttribute(key) { return this.attributes[key] ?? null; },
