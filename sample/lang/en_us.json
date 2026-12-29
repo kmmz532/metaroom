@@ -340,6 +340,7 @@
   "sample.aiTest.flock.hintGather": "Spread wide: gather to harvest",
   "sample.aiTest.flock.gain": "Stardust +{points}!",
   "sample.aiTest.flock.cleared": "Sky cleared! A new round begins",
+  "sample.aiTest.map.close": "Close",
   "sample.aiTest.mob.title": "Mob Arena",
   "sample.aiTest.mob.start": "Launch",
   "sample.aiTest.mob.retry": "Retry",
