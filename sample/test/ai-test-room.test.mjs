@@ -20,7 +20,9 @@ import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } 
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
 import { mosaicPattern, applyMosaicAction, gardenTarget, applyGardenAction,
-  theatreActs, theatreTarget, theatrePhase, applyTheatreAction } from '../rooms/ai-test-room/workshop-exhibits.js';
+  theatreActs, theatreTarget, theatrePhase, applyTheatreAction,
+  MEMORY_MAX_SEQUENCE, memoryPhase, memoryShownTile, applyMemoryAction } from '../rooms/ai-test-room/workshop-exhibits.js';
+import { harmonographTarget, harmonographPhase, applyHarmonographAction } from '../rooms/ai-test-room/science-exhibits.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -124,6 +126,35 @@ test('mosaic pattern quest clears, laps and gets more colours', () => {
   assert.equal(state.tiles[0], 1);
 });
 
+test('harmonograph quest clears when ratio and held phase match the target', () => {
+  // Early targets use quarter phases; later rounds ask for finer ones,
+  // and a target never repeats the previous round.
+  assert.equal(harmonographTarget(0).phaseStep % 4, 0);
+  assert.equal(harmonographTarget(3).phaseStep % 2, 0);
+  for (let round = 1; round < 12; round++)
+    assert.notDeepEqual(harmonographTarget(round), harmonographTarget(round - 1));
+  const target = harmonographTarget(0);
+  const state = { ratio: target.ratio, phaseStep: (target.phaseStep + 15) % 16,
+    held: true, anchorAt: 0, round: 0, clears: 0, celebrateUntil: 0 };
+  // Stepping the held phase onto the target clears exactly once.
+  assert.equal(applyHarmonographAction(state, 'stepPhase', 2), true);
+  assert.deepEqual([state.round, state.clears], [1, 1]);
+  assert.ok(state.celebrateUntil > 2);
+  // Ratio only cycles while moving; phase only steps while held.
+  assert.equal(applyHarmonographAction(state, 'ratio', 3), false);
+  applyHarmonographAction(state, 'hold', 3);
+  const before = state.phaseStep;
+  assert.equal(applyHarmonographAction(state, 'stepPhase', 3), false);
+  assert.equal(state.phaseStep, before);
+  // Holding snaps the moving phase to the nearest sixteenth, and the
+  // moving phase itself comes from the shared anchor, not local frames.
+  state.phaseStep = 0; state.anchorAt = 10;
+  assert.ok(Math.abs(harmonographPhase(state, 11) - 0.35) < 1e-9);
+  applyHarmonographAction(state, 'hold', 11);
+  assert.equal(state.phaseStep, 1);
+  assert.equal(harmonographPhase(state, 99), Math.PI / 8);
+});
+
 test('stone garden quest clears, laps and asks for more ripples', () => {
   const state = { direction: 0, ripples: [0, 0, 0], round: 0, clears: 0, celebrateUntil: 0 };
   const target = gardenTarget(0);
@@ -186,6 +217,54 @@ test('theatre show quest clears, laps and asks for more acts', () => {
   assert.equal(theatrePhase(dancing, 9), 5);
   assert.equal(applyTheatreAction(dancing, 'bogus', 9), false);
   assert.equal(dancing.tempo, 1);
+});
+
+test('memory game is shared, grows, and clears at the full length', () => {
+  const fresh = () => ({ sequence: [], entered: 0, phase: 'idle', best: 0,
+    clears: 0, showAt: 0, lastPressed: -1, pressedAt: -10, celebrateUntil: 0 });
+  const state = fresh();
+  // A fixed draw makes the sequence [0, 1, 2, 0, ...] for the test.
+  let draw = 0;
+  const rng = () => (draw++ % 3) / 3;
+  // Starting flashes length 3; presses during the flash are ignored,
+  // and the lit tile comes from the shared showAt anchor alone.
+  applyMemoryAction(state, 0, 10, rng);
+  assert.deepEqual(state.sequence, [0, 1, 2]);
+  assert.equal(memoryPhase(state, 10), 'show');
+  assert.equal(memoryShownTile(state, 10.1), 0);
+  assert.equal(memoryShownTile(state, 10.9), 1);
+  applyMemoryAction(state, 0, 10.5, rng);
+  assert.equal(state.entered, 0);
+  // After the flash the phase is answering without any action, a
+  // wrong tile loses, and the next press restarts at length 3.
+  assert.equal(memoryPhase(state, 13), 'input');
+  applyMemoryAction(state, 1, 13, rng);
+  assert.equal(state.phase, 'lost');
+  applyMemoryAction(state, 0, 14, rng);
+  assert.deepEqual(state.sequence, [0, 1, 2]);
+  // Answering correctly wins, records the best, and the next press
+  // grows the same sequence by one instead of drawing a new one.
+  for (const tile of [0, 1, 2]) applyMemoryAction(state, tile, 17, rng);
+  assert.deepEqual([state.phase, state.best], ['won', 3]);
+  applyMemoryAction(state, 0, 18, rng);
+  assert.deepEqual(state.sequence, [0, 1, 2, 0]);
+  // Replay flashes the current sequence again from the top.
+  applyMemoryAction(state, 'replay', 30, rng);
+  assert.deepEqual([state.phase, state.entered, state.showAt], ['show', 0, 30]);
+  // Completing the full length clears exactly once and celebrates;
+  // the next press starts over, keeping best and clears.
+  const full = Object.assign(fresh(), {
+    sequence: Array(MEMORY_MAX_SEQUENCE).fill(1), phase: 'input', entered: 11, best: 11
+  });
+  assert.equal(applyMemoryAction(full, 1, 40, rng), true);
+  assert.deepEqual([full.phase, full.best, full.clears], ['won', 12, 1]);
+  assert.ok(full.celebrateUntil > 40);
+  applyMemoryAction(full, 0, 50, rng);
+  assert.equal(full.sequence.length, 3);
+  assert.deepEqual([full.best, full.clears], [12, 1]);
+  // Unknown actions change nothing.
+  assert.equal(applyMemoryAction(full, 'bogus', 51, rng), false);
+  assert.equal(applyMemoryAction(full, 3, 51, rng), false);
 });
 
 test('globe facing rotation turns each city toward the room', () => {

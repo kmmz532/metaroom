@@ -247,6 +247,111 @@ export class TheatreQuest extends EntityObject {
   lighting() { applyTheatreAction(this.state, 'lighting', this.world.time); }
 }
 
+// Shared memory game: the tiles flash a sequence and every visitor
+// answers on the same table together. A correct run grows the
+// sequence by one (keeping the part already learned); reaching the
+// full length clears the game with a gold celebration and the next
+// press starts again from the short sequence. Sequence, progress,
+// best length and clears are this entity, shared by everyone. The
+// flashing is derived from the shared showAt anchor instead of local
+// frame accumulation, so a late joiner (or a tab returning from the
+// background) sees the same tile lit as everyone else.
+export const MEMORY_START_LENGTH = 3;
+export const MEMORY_MAX_SEQUENCE = 12;
+export const MEMORY_CELEBRATE_SECONDS = 8;
+
+// Seconds each tile stays in the flashing sequence; longer sequences
+// flash a little faster, as before.
+export function memoryInterval(length) {
+  return Math.max(0.48, 0.8 - (length - MEMORY_START_LENGTH) * 0.035);
+}
+
+// The phase a visitor sees at a moment: a finished flash is already
+// the answering phase, even before anyone presses a tile.
+export function memoryPhase(state, now) {
+  if (state.phase === 'show' &&
+    now - state.showAt >= state.sequence.length * memoryInterval(state.sequence.length)) {
+    return 'input';
+  }
+  return state.phase;
+}
+
+// The tile lit by the flashing sequence at a moment, or -1 between
+// flashes and outside the showing phase.
+export function memoryShownTile(state, now) {
+  if (memoryPhase(state, now) !== 'show') return -1;
+  const interval = memoryInterval(state.sequence.length);
+  const elapsed = now - state.showAt;
+  const step = Math.floor(elapsed / interval);
+  if (step >= state.sequence.length) return -1;
+  return elapsed % interval < interval * 0.625 ? state.sequence[step] : -1;
+}
+
+function startMemoryShow(state, now) {
+  state.entered = 0;
+  state.phase = 'show';
+  state.showAt = now;
+  state.lastPressed = -1;
+}
+
+// One shared memory operation: a tile index 0-2, or 'replay' to flash
+// the current sequence again. Returns true only when the full-length
+// sequence is completed, so callers can celebrate exactly once.
+export function applyMemoryAction(state, action, now, rng) {
+  const draw = () => Math.floor(rng() * 3);
+  if (action === 'replay') {
+    if (state.sequence.length === 0) {
+      state.sequence = Array.from({ length: MEMORY_START_LENGTH }, draw);
+    }
+    startMemoryShow(state, now);
+    return false;
+  }
+  if (!Number.isInteger(action) || action < 0 || action >= 3) return false;
+  const phase = memoryPhase(state, now);
+  if (phase === 'show') return false;
+  if (phase === 'won' && state.sequence.length < MEMORY_MAX_SEQUENCE) {
+    // Replace the sequence instead of mutating it, so the shared
+    // state diff actually carries the longer sequence to others.
+    state.sequence = [...state.sequence, draw()];
+    startMemoryShow(state, now);
+    return false;
+  }
+  if (phase !== 'input') {
+    state.sequence = Array.from({ length: MEMORY_START_LENGTH }, draw);
+    startMemoryShow(state, now);
+    return false;
+  }
+  state.phase = 'input';
+  state.lastPressed = action;
+  state.pressedAt = now;
+  if (state.sequence[state.entered] !== action) {
+    state.phase = 'lost';
+    return false;
+  }
+  state.entered++;
+  if (state.entered < state.sequence.length) return false;
+  state.phase = 'won';
+  state.best = Math.max(state.best, state.sequence.length);
+  if (state.sequence.length < MEMORY_MAX_SEQUENCE) return false;
+  state.clears++;
+  state.celebrateUntil = now + MEMORY_CELEBRATE_SECONDS;
+  return true;
+}
+
+export class MemoryQuest extends EntityObject {
+  static state = { sequence: [], entered: 0, phase: 'idle', best: 0,
+    clears: 0, showAt: 0, lastPressed: -1, pressedAt: -10, celebrateUntil: 0 };
+  static actions = {
+    press: {
+      accepts: tile => Number.isInteger(tile) && tile >= 0 && tile < 3,
+      reach: Infinity
+    },
+    replay: { reach: Infinity }
+  };
+  press(_player, tile) { applyMemoryAction(this.state, tile, this.world.time, () => this.world.random()); }
+  replay() { applyMemoryAction(this.state, 'replay', this.world.time, () => this.world.random()); }
+}
+
 export function installWorkshopExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wood, frame, colliders, seats, credit, entities }) {
   // H: a visitor-composed mosaic, tucked into the north-east corner.
   // Keep both central doorways and their approach paths clear.
@@ -565,7 +670,9 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       }
     }));
   }
-  // F: a small memory game on a tabletop, away from both door axes.
+  // F: a shared memory game on a tabletop, away from both door axes.
+  // The board above the table shows the length, best and clears; the
+  // sequence flashes from the shared anchor and anyone may answer.
   {
     const table = roomPoint('F', 3.5, -3.5);
     box(table.x, 0.36, table.z, 2.6, 0.72, 1.4, wood);
@@ -585,35 +692,109 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
       return symbol;
     });
     const indicator = box(table.x, 0.8, table.z - 0.53, 1.8, 0.12, 0.15, material(0x718096));
-    let sequence = [], entered = 0, elapsed = 0, phase = 'idle';
-    const maxSequence = 12;
-    let best = 0;
-    const bestFaces = Array.from({ length: maxSequence + 1 }, (_, score) =>
-      new THREE.MeshBasicMaterial({ map: canvasTexture(256, 128, (ctx, w, h) => {
-        ctx.fillStyle = '#20313b'; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 48px sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('BEST ' + score, w / 2, h / 2);
-      }) }));
-    const bestSign = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.4), bestFaces[0]);
-    bestSign.position.set(x + table.x, 1.14, z + table.z - 0.53);
-    group.add(bestSign);
     // Physical progress markers remain readable without relying on tile colours.
-    const markers = Array.from({ length: maxSequence }, (_, i) =>
+    const markers = Array.from({ length: MEMORY_MAX_SEQUENCE }, (_, i) =>
       box(table.x + (i - 5.5) * 0.14, 0.89, table.z - 0.53, 0.09, 0.045, 0.09, material(0x34465b)));
-    const updateMarkers = () => markers.forEach((marker, i) => {
-      marker.visible = i < sequence.length;
-      marker.material.color.setHex(i < entered ? 0x76c98b : 0x34465b);
-    });
-    updateMarkers();
-    const show = () => {
-      phase = 'show'; elapsed = 0; entered = 0;
-      updateMarkers();
-      indicator.material.color.setHex(0xf4bd68);
+    // Board on the north edge, facing the players on the south side:
+    // what to do now, the sequence length, best and clear count.
+    const boardCanvas = document.createElement('canvas');
+    boardCanvas.width = 1024;
+    boardCanvas.height = 320;
+    const bctx = boardCanvas.getContext('2d', { willReadFrequently: true });
+    const boardTexture = new THREE.CanvasTexture(boardCanvas);
+    boardTexture.colorSpace = THREE.SRGBColorSpace;
+    const quest = new MemoryQuest();
+    const localQuest = { sequence: [], entered: 0, phase: 'idle', best: 0,
+      clears: 0, showAt: 0, lastPressed: -1, pressedAt: -10, celebrateUntil: 0 };
+    let placed = false;
+    const questState = () => placed ? quest.state : localQuest;
+    const worldNow = () => placed ? quest.world.time : performance.now() / 1000;
+    const celebrating = () => worldNow() < questState().celebrateUntil;
+    const drawBoard = () => {
+      const state = questState();
+      const phase = memoryPhase(state, worldNow());
+      bctx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+      bctx.fillRect(0, 0, 1024, 320);
+      bctx.strokeStyle = celebrating() ? '#ffd95e' : '#e8a65b';
+      bctx.lineWidth = 6;
+      bctx.strokeRect(8, 8, 1008, 304);
+      bctx.textAlign = 'center';
+      bctx.fillStyle = celebrating() ? '#ffd95e' : '#ffffff';
+      bctx.font = 'bold 52px sans-serif';
+      bctx.fillText(text('memoryBoard.title'), 512, 78, 980);
+      bctx.font = 'bold 48px sans-serif';
+      bctx.fillStyle = '#ffe0b2';
+      const status = celebrating() ? text('memoryBoard.cleared')
+        : phase === 'won' && state.sequence.length >= MEMORY_MAX_SEQUENCE
+          ? text('memoryBoard.idle')
+          : text('memoryBoard.' + phase, {
+            entered: state.entered, count: state.sequence.length,
+            next: state.sequence.length + 1
+          });
+      bctx.fillText(status, 512, 168, 980);
+      bctx.font = '42px sans-serif';
+      bctx.fillStyle = '#cdd8f5';
+      bctx.fillText(text('memoryBoard.progress', {
+        count: state.sequence.length, best: state.best, clears: state.clears
+      }), 512, 252, 980);
+      boardTexture.needsUpdate = true;
     };
-    const reset = () => {
-      sequence = Array.from({ length: 3 }, () => Math.floor(Math.random() * 3));
-      show();
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.625),
+      new THREE.MeshBasicMaterial({ map: boardTexture }));
+    board.position.set(x + table.x, 1.42, z + table.z - 0.53);
+    group.add(board);
+    box(table.x - 0.85, 0.92, table.z - 0.56, 0.08, 0.4, 0.08, wood);
+    box(table.x + 0.85, 0.92, table.z - 0.56, 0.08, 0.4, 0.08, wood);
+    // Keep each tile identifiable even when the sequence is not flashing.
+    let paintedTile = null;
+    let paintedGold = false;
+    const paint = active => {
+      const gold = celebrating();
+      if (paintedTile === active && paintedGold === gold) return;
+      paintedTile = active;
+      paintedGold = gold;
+      tiles.forEach((tile, i) => {
+        if (gold) {
+          tile.material.color.setHex(0xffd95e);
+          tile.material.emissive.setHex(0xffd95e);
+          tile.material.emissiveIntensity = 0.35;
+        } else {
+          tile.material.color.setHex(colors[i]).multiplyScalar(i === active ? 1 : 0.32);
+          tile.material.emissive.setHex(colors[i]);
+          tile.material.emissiveIntensity = i === active ? 0.45 : 0;
+        }
+        // Raise the active tile as a second cue independent of colour.
+        tile.position.y = i === active && !gold ? 0.91 : 0.79;
+        memorySymbols[i].position.y = tile.position.y + 0.075;
+      });
+    };
+    let shownCelebrating = false;
+    let shownPhase = 'idle';
+    const applyQuest = () => {
+      const state = questState();
+      markers.forEach((marker, i) => {
+        marker.visible = i < state.sequence.length;
+        marker.material.color.setHex(i < state.entered ? 0x76c98b : 0x34465b);
+      });
+      shownPhase = memoryPhase(state, worldNow());
+      indicator.material.color.setHex(celebrating() ? 0xffd95e
+        : { idle: 0x718096, show: 0xf4bd68, input: 0x75d9e8,
+          won: 0x76c98b, lost: 0xe57373 }[shownPhase]);
+      shownCelebrating = celebrating();
+      paintedTile = null;
+      drawBoard();
+    };
+    if (entities) {
+      entities.place('ai-test-room.memory-quest', quest, {
+        position: { x: x + table.x, y: 0, z: z + table.z }, prompts: false, onChange: applyQuest
+      });
+      placed = true;
+    }
+    applyQuest();
+    paint(-1);
+    const operate = (action, tile) => () => {
+      if (placed) entities.perform(quest, action, tile);
+      else { applyMemoryAction(localQuest, action === 'press' ? tile : 'replay', worldNow(), () => Math.random()); applyQuest(); }
     };
     // Replay the current challenge without discarding progress in difficulty.
     // The separate control also gives visitors a way to recover from a missed cue.
@@ -631,75 +812,38 @@ export function installWorkshopExhibits({ x, z, group, box, material, canvasText
     exhibit('ai-test-memory-replay', () => ({
       target: { x: x + table.x, z: z + table.z + 1.75 },
       reach: 0.35,
-      name: text('memory.' + phase, { entered, count: sequence.length }),
+      name: text('memory.' + memoryPhase(questState(), worldNow()),
+        { entered: questState().entered, count: questState().sequence.length }),
       verb: '↻',
-      run: () => {
-        if (sequence.length === 0) reset();
-        else show();
-        paint(-1);
-      }
+      run: operate('replay')
     }));
-    // Keep each tile identifiable even when the sequence is not flashing.
-    let paintedTile = null;
-    const paint = active => {
-      if (paintedTile === active) return;
-      paintedTile = active;
-      tiles.forEach((tile, i) => {
-        tile.material.color.setHex(colors[i]).multiplyScalar(i === active ? 1 : 0.32);
-        tile.material.emissive.setHex(colors[i]);
-        tile.material.emissiveIntensity = i === active ? 0.45 : 0;
-        // Raise the active tile as a second cue independent of colour.
-        tile.position.y = i === active ? 0.91 : 0.79;
-        memorySymbols[i].position.y = tile.position.y + 0.075;
-      });
-    };
-    paint(-1);
-    hooks.on('frame', rawDt => {
-      const dt = Math.min(rawDt, 0.05);
+    // The lit tile comes from the shared anchors, never from local
+    // frame accumulation, so every screen flashes in step. The board
+    // and indicator follow the show-to-input turn and the end of the
+    // gold celebration, which no action announces.
+    hooks.on('frame', () => {
       if (!group.visible) return;
-      if (phase === 'input') {
-        elapsed += dt;
-        if (elapsed >= 0.18) paint(-1);
-        return;
-      }
-      if (phase !== 'show') return;
-      elapsed += dt;
-      const interval = Math.max(0.48, 0.8 - (sequence.length - 3) * 0.035);
-      const step = Math.floor(elapsed / interval);
-      if (step >= sequence.length) {
-        phase = 'input'; elapsed = 0; paint(-1);
-        indicator.material.color.setHex(0x75d9e8);
-      } else paint(elapsed % interval < interval * 0.625 ? sequence[step] : -1);
+      const state = questState();
+      const now = worldNow();
+      if (shownCelebrating !== celebrating() ||
+        shownPhase !== memoryPhase(state, now)) applyQuest();
+      if (celebrating()) { paint(-1); return; }
+      const shown = memoryShownTile(state, now);
+      if (shown >= 0 || memoryPhase(state, now) === 'show') { paint(shown); return; }
+      paint(now - state.pressedAt < 0.18 ? state.lastPressed : -1);
     }, { active: () => group.visible });
     for (let i = 0; i < tiles.length; i++) {
-      exhibit('ai-test-memory-' + i, () => ({
-        target: { x: x + table.x + (i - 1) * 0.75, z: z + table.z + 1.05 },
-        reach: 0.48,
-        name: text('memory.' + phase, { entered, count: sequence.length }),
-        verb: text(phase === 'input' ? 'memory.color.' + (i + 1) : phase === 'show' ? 'memory.watch' : 'memory.start'),
-        run: () => {
-          if (phase === 'show') return;
-          if (phase === 'won' && sequence.length < maxSequence) {
-            sequence.push(Math.floor(Math.random() * tiles.length));
-            show(); return;
-          }
-          if (phase !== 'input') { reset(); return; }
-          if (sequence[entered] !== i) {
-            phase = 'lost'; indicator.material.color.setHex(0xe57373); paint(-1); return;
-          }
-          entered++;
-          updateMarkers();
-          paint(i);
-          elapsed = 0;
-          if (entered === sequence.length) {
-            phase = 'won'; indicator.material.color.setHex(0x76c98b); paint(-1);
-            if (sequence.length > best) {
-              best = sequence.length;
-              bestSign.material = bestFaces[best];
-            }
-          }
-        }
-      }));
+      exhibit('ai-test-memory-' + i, () => {
+        const state = questState();
+        const phase = memoryPhase(state, worldNow());
+        return {
+          target: { x: x + table.x + (i - 1) * 0.75, z: z + table.z + 1.05 },
+          reach: 0.48,
+          name: text('memory.' + phase, { entered: state.entered, count: state.sequence.length }),
+          verb: text(phase === 'input' ? 'memory.color.' + (i + 1) : phase === 'show' ? 'memory.watch' : 'memory.start'),
+          run: operate('press', i)
+        };
+      });
     }
   }
   // E: a miniature theatre staged to the marquee's production quest.

@@ -1,6 +1,99 @@
 import * as THREE from 'three';
+import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 
-export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared, isNearby = () => true }) {
+// Harmonograph quest: the board beside the drawing shows a target
+// curve (frequency ratio plus phase). Visitors cycle the ratio while
+// it moves, hold the drawing, then step the phase until both match
+// the target; that clears the round with a gold line and the next
+// target asks for a finer phase. Ratio, phase, hold and progress
+// are this entity, shared by everyone. The moving phase is derived
+// from the shared anchor instead of local frame accumulation, so a
+// late joiner sees the same curve as everyone else, and stepping
+// the phase while held reaches every screen (it used to be local).
+export const HARMONOGRAPH_RATIOS = [[1, 1], [2, 3], [3, 4], [5, 4]];
+export const HARMONOGRAPH_PHASE_STEPS = 16;
+export const HARMONOGRAPH_CELEBRATE_SECONDS = 8;
+const HARMONOGRAPH_SPEED = 0.35; // radians of phase per second
+
+// Deterministic target for a round. Early rounds only ask for
+// quarter phases, later rounds for eighths, then any sixteenth.
+// A target never repeats the previous round's combination, so a
+// clear cannot instantly clear the next round too.
+export function harmonographTarget(round) {
+  let seed = (round + 1) * 2246822519 % 4294967296;
+  const next = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  const ratio = Math.floor(next() * HARMONOGRAPH_RATIOS.length);
+  const grain = round < 2 ? 4 : round < 5 ? 2 : 1;
+  let phaseStep = Math.floor(next() * (HARMONOGRAPH_PHASE_STEPS / grain)) * grain;
+  if (round > 0) {
+    const previous = harmonographTarget(round - 1);
+    if (previous.ratio === ratio && previous.phaseStep === phaseStep)
+      phaseStep = (phaseStep + 5) % HARMONOGRAPH_PHASE_STEPS;
+  }
+  return { ratio, phaseStep };
+}
+
+export function harmonographPhase(state, now) {
+  const base = state.phaseStep * Math.PI * 2 / HARMONOGRAPH_PHASE_STEPS;
+  if (state.held) return base;
+  return base + Math.max(0, now - state.anchorAt) * HARMONOGRAPH_SPEED;
+}
+
+export function harmonographMatches(state) {
+  const target = harmonographTarget(state.round);
+  return state.held && state.ratio === target.ratio &&
+    state.phaseStep === target.phaseStep;
+}
+
+// One shared harmonograph operation: 'ratio' cycles the frequency
+// ratio (only while moving), 'phase' steps the held phase by one
+// sixteenth, 'hold' freezes/resumes. Returns true only on a clear.
+export function applyHarmonographAction(state, action, now) {
+  if (action === 'ratio') {
+    if (state.held) return false;
+    state.ratio = (state.ratio + 1) % HARMONOGRAPH_RATIOS.length;
+    state.phaseStep = 0;
+    state.anchorAt = now;
+  } else if (action === 'stepPhase') {
+    if (!state.held) return false;
+    state.phaseStep = (state.phaseStep + 1) % HARMONOGRAPH_PHASE_STEPS;
+  } else if (action === 'hold') {
+    if (state.held) {
+      state.held = false;
+      state.anchorAt = now;
+    } else {
+      // Snap the moving phase to the nearest sixteenth so the held
+      // curve is exactly the shared phaseStep on every screen.
+      const step = Math.PI * 2 / HARMONOGRAPH_PHASE_STEPS;
+      state.phaseStep = Math.round(harmonographPhase(state, now) / step) %
+        HARMONOGRAPH_PHASE_STEPS;
+      state.held = true;
+    }
+  } else return false;
+  if (!harmonographMatches(state)) return false;
+  state.clears++;
+  state.round++;
+  state.celebrateUntil = now + HARMONOGRAPH_CELEBRATE_SECONDS;
+  return true;
+}
+
+export class HarmonographQuest extends EntityObject {
+  static state = { ratio: 0, phaseStep: 0, held: false, anchorAt: 0,
+    round: 0, clears: 0, celebrateUntil: 0 };
+  static actions = {
+    ratio: { reach: Infinity },
+    stepPhase: { reach: Infinity },
+    hold: { reach: Infinity }
+  };
+  ratio() { applyHarmonographAction(this.state, 'ratio', this.world.time); }
+  stepPhase() { applyHarmonographAction(this.state, 'phase', this.world.time); }
+  hold() { applyHarmonographAction(this.state, 'hold', this.world.time); }
+}
+
+export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared, entities, isNearby = () => true }) {
   // A passive diffraction wall: overlapping coloured shadows suggest an optical bench.
   // All pieces are fixed against the north wall, outside the circulation area.
   const spectrum = [0x627cff, 0x60caff, 0x6de4b2, 0xf5dc75, 0xf49b69, 0xe47ab8];
@@ -177,48 +270,124 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   }, { active: waveActive });
   // A mechanical drawing exhibit traces two perpendicular oscillations.
   // Mounted on the west wall, it does not occupy the walking surface.
+  // The board beside it shows the quest target curve to copy.
   const drawingZ = 0;
   box(-5.84, 1.65, drawingZ, 0.12, 1.8, 2.1, frame);
   const drawingPoints = new Float32Array(257 * 3);
   const drawingGeometry = new THREE.BufferGeometry();
   drawingGeometry.setAttribute('position', new THREE.BufferAttribute(drawingPoints, 3));
-  const drawing = new THREE.Line(drawingGeometry, new THREE.LineBasicMaterial({ color: 0xf5dc75 }));
+  const drawingMaterial = new THREE.LineBasicMaterial({ color: 0xf5dc75 });
+  const drawing = new THREE.Line(drawingGeometry, drawingMaterial);
   drawing.position.set(x - 5.75, 1.65, z + drawingZ);
   drawing.frustumCulled = false;
   group.add(drawing);
-  const ratios = [[1, 1], [2, 3], [3, 4], [5, 4]];
-  let drawingMode = 0, drawingPhase = 0;
-  const updateDrawing = () => {
-    const [a, b] = ratios[drawingMode];
+  const ratios = HARMONOGRAPH_RATIOS;
+  const quest = new HarmonographQuest();
+  const localQuest = { ratio: 0, phaseStep: 0, held: false, anchorAt: 0,
+    round: 0, clears: 0, celebrateUntil: 0 };
+  let questPlaced = false;
+  const questState = () => questPlaced ? quest.state : localQuest;
+  const worldNow = () => questPlaced ? quest.world.time : performance.now() / 1000;
+  const celebrating = () => worldNow() < questState().celebrateUntil;
+  const boardCanvas = document.createElement('canvas');
+  boardCanvas.width = 384;
+  boardCanvas.height = 512;
+  const bctx = boardCanvas.getContext('2d', { willReadFrequently: true });
+  const boardTexture = new THREE.CanvasTexture(boardCanvas);
+  boardTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawBoard = () => {
+    const state = questState();
+    const target = harmonographTarget(state.round);
+    const [ta, tb] = ratios[target.ratio];
+    const targetPhase = target.phaseStep * Math.PI * 2 / HARMONOGRAPH_PHASE_STEPS;
+    bctx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+    bctx.fillRect(0, 0, 384, 512);
+    bctx.strokeStyle = celebrating() ? '#ffd95e' : '#f5dc75';
+    bctx.lineWidth = 6;
+    bctx.strokeRect(8, 8, 368, 496);
+    bctx.textAlign = 'center';
+    bctx.fillStyle = '#ffffff';
+    bctx.font = 'bold 30px sans-serif';
+    bctx.fillText(text('harmonographBoard.title'), 192, 48, 350);
+    // The target curve itself, drawn the same way as the big line:
+    // horizontal follows one oscillation, vertical the other.
+    bctx.strokeStyle = celebrating() ? '#ffd95e' : '#f5dc75';
+    bctx.lineWidth = 3;
+    bctx.beginPath();
     for (let i = 0; i <= 256; i++) {
       const angle = i / 256 * Math.PI * 2;
-      drawingPoints[i * 3 + 1] = 0.72 * Math.sin(a * angle + drawingPhase);
+      const px = 192 + 130 * Math.sin(tb * angle);
+      const py = 210 - 105 * Math.sin(ta * angle + targetPhase);
+      if (i === 0) bctx.moveTo(px, py); else bctx.lineTo(px, py);
+    }
+    bctx.stroke();
+    const ratioOk = state.ratio === target.ratio;
+    const phaseOk = state.held && state.phaseStep === target.phaseStep;
+    bctx.font = '26px sans-serif';
+    bctx.fillStyle = '#ffe0b2';
+    bctx.fillText(text('harmonographBoard.target', {
+      ratio: ratios[target.ratio].join(':'), phase: target.phaseStep }), 192, 356, 350);
+    bctx.fillStyle = '#cdd8f5';
+    bctx.fillText(text('harmonographBoard.current', {
+      ratio: ratios[state.ratio].join(':') + (ratioOk ? ' \u2713' : ''),
+      phase: state.held ? state.phaseStep + (phaseOk ? ' \u2713' : '') : '-' }), 192, 396, 350);
+    bctx.fillText(text('harmonographBoard.progress',
+      { round: state.round + 1, clears: state.clears }), 192, 436, 350);
+    bctx.font = 'bold 25px sans-serif';
+    bctx.fillStyle = celebrating() ? '#ffd95e' : '#ffe0b2';
+    bctx.fillText(celebrating() ? text('harmonographBoard.cleared')
+      : text('harmonographBoard.hint'), 192, 482, 350);
+    boardTexture.needsUpdate = true;
+  };
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.4),
+    new THREE.MeshBasicMaterial({ map: boardTexture }));
+  board.position.set(x - 5.76, 1.65, z + drawingZ - 1.72);
+  board.rotation.y = Math.PI / 2;
+  group.add(board);
+  box(-5.84, 1.65, drawingZ - 1.72, 0.12, 1.5, 1.15, frame);
+  let shownCelebrating = false;
+  const phaseLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
+  const updateDrawing = () => {
+    const state = questState();
+    const [a, b] = ratios[state.ratio];
+    const phase = harmonographPhase(state, worldNow());
+    for (let i = 0; i <= 256; i++) {
+      const angle = i / 256 * Math.PI * 2;
+      drawingPoints[i * 3 + 1] = 0.72 * Math.sin(a * angle + phase);
       drawingPoints[i * 3 + 2] = 0.9 * Math.sin(b * angle);
     }
     drawingGeometry.attributes.position.needsUpdate = true;
   };
-  updateDrawing();
+  const applyQuest = () => {
+    shownCelebrating = celebrating();
+    drawingMaterial.color.setHex(shownCelebrating ? 0xffd95e : 0xf5dc75);
+    phaseLamp.color.setHex(questState().held ? 0xf5bd68 : 0x75d9e8);
+    updateDrawing();
+    drawBoard();
+  };
+  const performQuest = action => {
+    if (questPlaced) { entities.perform(quest, action); return; }
+    applyHarmonographAction(localQuest, action, worldNow());
+    applyQuest();
+  };
+  if (entities) {
+    entities.place('ai-test-room.harmonograph-quest', quest, {
+      prompts: false, onChange: applyQuest
+    });
+    questPlaced = true;
+  }
   exhibit('ai-test-harmonograph', () => ({
     target: { x: x - 4.65, z: z + drawingZ }, reach: 1.1,
-    name: text('harmonograph', { ratio: ratios[drawingMode].join(':') }), verb: text(drawingHeld ? 'harmonograph.phase' : 'harmonograph.ratio'),
-    run: () => {
-      if (drawingHeld) {
-        drawingPhase = (drawingPhase + Math.PI / 8) % (Math.PI * 2);
-        updateDrawing();
-        return;
-      }
-      if (shared) { shared.cycle('science', 'harmonograph'); return; }
-      drawingMode = (drawingMode + 1) % ratios.length;
-      drawingPhase = 0;
-      updateDrawing();
-    }
+    name: text('harmonograph', { ratio: ratios[questState().ratio].join(':') }),
+    verb: text(questState().held ? 'harmonograph.phase' : 'harmonograph.ratio'),
+    run: () => performQuest(questState().held ? 'stepPhase' : 'ratio')
   }));
   const drawingPosition = { x: x - 5.75, z: z + drawingZ };
-  const drawingActive = () => group.visible && !drawingHeld && isNearby(drawingPosition);
-  hooks.on('frame', rawDt => {
-    const dt = Math.min(rawDt, 0.05);
+  const drawingActive = () => group.visible && isNearby(drawingPosition) &&
+    (!questState().held || celebrating() !== shownCelebrating);
+  hooks.on('frame', () => {
     if (!drawingActive()) return;
-    drawingPhase = (drawingPhase + dt * 0.35) % (Math.PI * 2);
+    if (celebrating() !== shownCelebrating) { applyQuest(); return; }
     updateDrawing();
   }, { active: drawingActive });
   // A moire artwork lets visitors rotate one grating against another.
@@ -331,27 +500,21 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   }));
   // A phase portrait turns the existing harmonograph into a visitor-controlled
   // drawing: freeze the motion and advance its phase in deliberate steps.
-  let drawingHeld = false;
   const phaseControlZ = drawingZ + 1.45;
-  const phaseLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
   box(-5.84, 1.25, phaseControlZ, 0.12, 0.38, 0.48, frame);
   box(-5.75, 1.25, phaseControlZ, 0.06, 0.22, 0.32, phaseLamp);
-  const applyDrawingHeld = held => {
-    drawingHeld = held;
-    phaseLamp.color.setHex(drawingHeld ? 0xf5bd68 : 0x75d9e8);
-  };
   shared?.bind('science', state => {
     applyOptics(state.optics);
     fieldReversed = state.fieldReversed; updateField();
     applyRelief(state.relief);
-    applyDrawingHeld(state.drawingHeld);
   });
   exhibit('ai-test-drawing-hold', () => ({
     target: { x: x - 4.65, z: z + phaseControlZ }, reach: 0.65,
-    name: text(drawingHeld ? 'drawing.held' : 'drawing.moving'),
-    verb: text(drawingHeld ? 'drawing.resume' : 'drawing.hold'),
-    run: () => shared ? shared.toggle('science', 'drawingHeld') : applyDrawingHeld(!drawingHeld)
+    name: text(questState().held ? 'drawing.held' : 'drawing.moving'),
+    verb: text(questState().held ? 'drawing.resume' : 'drawing.hold'),
+    run: () => performQuest('hold')
   }));
+  applyQuest();
   // A discrete-time motion sculpture: equally spaced samples of a rotating
   // wheel can appear to move forwards, stand still, or move backwards.
   // No flashing lights: only the orientation of the sampled wheel changes.
@@ -519,11 +682,6 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     if (wavePaused !== state.wavePaused) {
       wavePaused = state.wavePaused;
       observationLamp.color.setHex(wavePaused ? 0xf5bd68 : 0x75d9e8);
-    }
-    if (drawingMode !== state.harmonograph) {
-      drawingMode = state.harmonograph;
-      drawingPhase = 0;
-      updateDrawing();
     }
     if (gratingMode !== state.moire) {
       gratingMode = state.moire;
