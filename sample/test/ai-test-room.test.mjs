@@ -904,7 +904,7 @@ test('every exhibit can be operated and has its text in both languages', (t) => 
           // The rewind is offered only while an echo is replaying.
           if (offered === null && ['ai-test-shadow-relay-rewind', 'ai-test-shadow-relay-speed'].includes(id)) break;
           // An empty memory cannot be loaded.
-          if (offered === null && /^ai-test-resonance-memory-\\d+-load$/.test(id)) break;
+          if (offered === null && /^ai-test-resonance-memory-\d+-load$/.test(id)) break;
           break;
         }
         for (const { target, name, verb, run } of actions) {
