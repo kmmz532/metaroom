@@ -62,8 +62,7 @@ export { createHologram } from './plugins/hologram/index.js';
 export { default as portalPlugin } from './plugins/portal/index.js';
 export { Door, DoorView } from './plugins/objects/door.js';
 export { Keypad, KeypadView } from './plugins/objects/keypad.js';
-export { Holdable } from './plugins/objects/holdable.js';
-export { Carrier } from './plugins/objects/carrier.js';
+export { Carrier, Holdable } from './plugins/objects/holdable.js';
 export { Rolling } from './plugins/objects/rolling.js';
 export { DEFAULT_PLUGIN_IDS };
 

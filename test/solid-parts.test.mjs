@@ -3,8 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { InteractionReach } from '../src/interaction/interaction-reach.js';
 import { createHooks, createRegistries } from '../src/plugins.js';
-import { Carrier } from '../src/plugins/objects/carrier.js';
-import { Holdable } from '../src/plugins/objects/holdable.js';
+import { Carrier, Holdable } from '../src/plugins/objects/holdable.js';
 import { EntityObject } from '../src/world/entity/entity-object.js';
 import { createEntityService } from '../src/world/entity/entity-service.js';
 import { EntityWorld } from '../src/world/entity/entity-world.js';
@@ -96,6 +95,15 @@ test('Carrier の範囲に置いた物は一緒に動き、持ち上げると外
   assert.equal(key.parent, null);
   act('key', 'putDown', 5);
   assert.equal(key.parent, cart);
+  // 範囲の外に立っていても、置く操作で範囲の中へ載る
+  act('key', 'pickUp', 5);
+  assert.ok(world.offers('me', 'cart', 'place'));
+  world.join('me', { ...at(6.2), points: { rightHand: { x: 6.2, y: 1, z: 0 } } });
+  assert.deepEqual(world.perform('me', { id: 'cart', name: 'place' }), { ok: true });
+  assert.deepEqual([key.parent, key.position.y, cart.components.cargo.contains(key.position)], [cart, 0.5, true]);
+  assert.equal(world.offers('me', 'cart', 'place'), false, '持っていない間は出さない');
+  act('key', 'pickUp', 5);
+  act('key', 'putDown', 5);
   act('cart', 'drop', 5);
   assert.deepEqual([key.parent, +key.position.x.toFixed(3)], [null, 5]);
 });
