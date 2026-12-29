@@ -210,9 +210,12 @@ test('mob arena simulation is deterministic and the best gates clear stage 1', (
   assert.deepEqual(
     a.state.blue.map(u => [u.u, u.v]),
     b.state.blue.map(u => [u.u, u.v]));
-  // The trap lane (generous x4 first, halves later) loses the base instead,
-  // and units never leave the lane they spawned in.
-  assert.equal(run(MOB_LANES[2]).state.phase, 'lost');
+  // Parking on one lane stops working in later stages; units never leave
+  // the lane they spawned in.
+  const late = startMobStage(createMobState(8));
+  let lt = 0;
+  while (late.phase === 'playing' && lt < 120) { simulateMobStep(late, 1 / 30, MOB_LANES[0]); lt += 1 / 30; }
+  assert.equal(late.phase, 'lost');
   assert.ok(a.state.blue.every(u => Math.abs(u.u - MOB_LANES[u.l]) <= 1.35));
   // A division gate thins the crowd instead of wiping it out.
   const state = startMobStage(createMobState(1));
@@ -239,6 +242,19 @@ test('mob arena cannon panels add parallel cannons once', () => {
     return st.blue.length;
   };
   assert.ok(count(3) > count(1) * 1.8, 'three cannons out-fire one');
+});
+
+test('mob arena upgrade panels work without coins', () => {
+  const ops = mobStageConfig(1).gates.flat().map(g => g.op);
+  for (const op of ['rate', 'speed', 'size']) assert.ok(ops.includes(op), op);
+  const state = startMobStage(createMobState(1));
+  assert.equal('coins' in state, false);
+  let guard = 0;
+  while (state.phase === 'playing' && guard++ < 30 * 30)
+    simulateMobStep(state, 1 / 30, MOB_LANES[guard % 90 < 45 ? 1 : 2]);
+  assert.ok(state.rateMul > 1 || state.speedMul > 1 || state.sizeMul > 1,
+    'an upgrade panel was taken during the run');
+  assert.ok(state.rateMul <= 2.2 && state.speedMul <= 1.6 && state.sizeMul <= 1.8, 'caps hold');
 });
 
 test('mob arena is only the ad game: crowd, gates, red crowd, boss', () => {
