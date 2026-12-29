@@ -131,7 +131,7 @@ function buildShape(api, geometry, options, defaultPosition, defaultCollider = t
     const material = surface === undefined
       ? new THREE.MeshStandardMaterial({ color: color ?? 0x9ca3af, roughness: 0.8, metalness: 0, ...look })
       : surfaceMaterial(surface, { ...(color !== undefined && { color }), ...look });
-    if (surface !== undefined) surfaceUV(geometry, material);
+    if (surface !== undefined) surfaceUV(geometry, material, rotationY ? null : position);
     const mesh = new THREE.Mesh(geometry, material);
     if (name !== undefined) mesh.name = String(name);
     mesh.position.set(...position);

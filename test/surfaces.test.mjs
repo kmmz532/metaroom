@@ -59,3 +59,15 @@ test('知らない質感と、質感のない材質は理由を付けて断る',
   assert.throws(() => surfaceMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()), /surfaceMaterial/);
   assert.throws(() => surfaceMesh(new THREE.BoxGeometry(), surfaceMaterial('tile'), { color: 1 }), /材質に指定/);
 }));
+
+test('並べた箱の模様は、継ぎ目でつながる', () => {
+  const material = surfaceMaterial('floorTile');
+  const [size] = material.userData.surface.tile;
+  const uAt = (width, x, edge) => { // 上の面で、x = edge の辺の u
+    const { attributes: { position, normal, uv } } = surfaceUV(new THREE.BoxGeometry(width, 0.2, 3), material, [x, 0, 0]);
+    for (let i = 0; i < uv.count; i++) if (normal.getY(i) === 1 && Math.abs(position.getX(i) + x - edge) < 1e-6) return uv.getX(i);
+  };
+  const left = uAt(3.1, 0, 1.55), right = uAt(1.7, 1.55 + 0.85, 1.55);
+  assert.ok(Math.abs(left - right) < 1e-5);
+  assert.ok(Math.abs(left - 1.55 / size) < 1e-5);
+});

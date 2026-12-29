@@ -414,8 +414,12 @@ export function surfaceMesh(geometry, kind, options = {}) {
   return mesh;
 }
 
+// The directions in which u and v grow on the faces of a box: +x, -x, +y, -y, +z, -z.
+const BOX_AXES = [[[2, -1], [1, 1]], [[2, 1], [1, 1]], [[0, 1], [2, -1]], [[0, 1], [2, 1]], [[0, 1], [1, 1]], [[0, -1], [1, 1]]];
+
 // Changes the geometry: give it one of its own, or one shared only by parts with the same surface.
-export function surfaceUV(geometry, material) {
+// at: where a box that is not turned stands. Tiles and other patterns without grain then run on from one box to the next.
+export function surfaceUV(geometry, material, at = null) {
   const { tile, grain } = material.userData.surface;
   const { uv, position } = geometry.attributes;
   const { width, height, depth } = geometry.parameters ?? {};
@@ -430,6 +434,9 @@ export function surfaceUV(geometry, material) {
     for (let i = 0; i < 24; i++) {
       const face = Math.floor(i / 4);
       set(i, uv.getX(i) - 0.5 + start, uv.getY(i) - 0.5 + start, face < 2 ? depth : width, face === 2 || face === 3 ? depth : height);
+      if (!at || grain) continue;
+      const [across, along] = BOX_AXES[face].map(([axis, sign]) => at[axis] * sign);
+      uv.setXY(i, uv.getX(i) + across / tile[0], uv.getY(i) + along / tile[1]);
     }
   } else if (width && height && position.count === 4) {
     for (let i = 0; i < 4; i++) set(i, uv.getX(i), uv.getY(i), width, height);
