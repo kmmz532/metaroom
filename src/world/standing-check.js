@@ -1,6 +1,7 @@
 // 床との位置関係の間違いを探す。
 //   findSunken(scene): 半分が床に埋まった物。箱と円柱の位置は中心のため、床の高さを指定すると半分埋まる
 //   findBlockedDoors(scene, colliders): 前後を物にふさがれて、歩いて通れない扉
+//   findMisfitDoors(scene): 壁の開口部と位置か大きさが合わない扉
 import * as THREE from 'three';
 import { colliderTop, coversXZ, overlapsBoxXZ } from '../physics/collision.js';
 import { partLabel } from './part-label.js';
@@ -40,15 +41,21 @@ const GRID = 0.1;
 const REACH = 1.2; // 扉からこの距離まで離れられるかを調べる（m）
 const SIDE = 1.5; // 扉の幅より外側へ回り込める範囲（m）
 
-// 扉の見た目は userData.passage = { width } を持つ（原点は開口部の床の中央、正面は +Z）
-export function findBlockedDoors(scene, colliders, { skip } = {}) {
+// 見えている物のうち、条件に合う物
+function visibleObjects(scene, skip, test) {
   scene.updateMatrixWorld(true);
-  const doors = [];
+  const found = [];
   (function walk(object) {
     if (!object.visible || object === skip) return;
-    if (object.userData.passage) doors.push(object);
+    if (test(object)) found.push(object);
     object.children.forEach(walk);
   })(scene);
+  return found;
+}
+
+// 扉の見た目は userData.passage = { width, height } を持つ（原点は開口部の床の中央、正面は +Z）
+export function findBlockedDoors(scene, colliders, { skip } = {}) {
+  const doors = visibleObjects(scene, skip, ({ userData }) => userData.passage);
   const solid = colliders.filter(({ mode }) => mode !== 'soft' && mode !== 'none');
   return doors.flatMap((door) => {
     const { width } = door.userData.passage;
@@ -85,5 +92,32 @@ export function findBlockedDoors(scene, colliders, { skip } = {}) {
     }
     if (open[1] && open[-1]) return [];
     return [{ kind: 'door', at: centre.toArray().map(round), size: width, what: [door.name || '扉'] }];
+  });
+}
+
+const FIT = 0.015; // 開口部と扉の端の差の許容（m）
+
+// 壁は userData.panel と、床に接する出入口を含む userData.openings（left・right は壁の左端からの距離）を持つ
+export function findMisfitDoors(scene, { skip } = {}) {
+  const doors = visibleObjects(scene, skip, ({ userData }) => userData.passage?.height);
+  const walls = visibleObjects(scene, skip, ({ userData }) => userData.openings?.length);
+  const [centre, edge] = [new THREE.Vector3(), new THREE.Vector3()];
+  return doors.flatMap((door) => {
+    const { width, height } = door.userData.passage;
+    let best = null;
+    for (const wall of walls) {
+      const { panel, openings } = wall.userData;
+      wall.worldToLocal(door.getWorldPosition(centre));
+      wall.worldToLocal(door.localToWorld(edge.set(width / 2, 0, 0)));
+      if (Math.abs(centre.z) > panel.depth / 2 + 0.05 || Math.abs(edge.z - centre.z) > 0.05) continue; // 別の壁か、壁と平行でない
+      const [left, right] = [centre.x - width / 2, centre.x + width / 2].map((x) => x + panel.width / 2);
+      for (const opening of openings) {
+        const shared = Math.min(right, opening.right) - Math.max(left, opening.left);
+        if (opening.bottom > 0 || shared <= 0 || shared <= (best?.shared ?? 0)) continue;
+        best = { shared, gap: Math.max(Math.abs(left - opening.left), Math.abs(right - opening.right), Math.abs(centre.y + height - opening.top)) };
+      }
+    }
+    if (!best || best.gap <= FIT) return [];
+    return [{ kind: 'fit', at: door.getWorldPosition(new THREE.Vector3()).toArray().map(round), size: round(best.gap), what: [door.name || '扉'] }];
   });
 }

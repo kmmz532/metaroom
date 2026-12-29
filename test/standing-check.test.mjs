@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { findBlockedDoors, findSunken } from '../src/world/standing-check.js';
+import { findBlockedDoors, findMisfitDoors, findSunken } from '../src/world/standing-check.js';
 
 const mesh = (geometry, position) => {
   const object = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial());
@@ -41,4 +41,25 @@ test('前後を物にふさがれた扉だけを報告する', () => {
   assert.deepEqual(issues([...walls, ...sides, ...stairs(0.4)]), ['gate']);
   door.rotation.y = Math.PI / 2;
   assert.deepEqual(issues([]), []);
+});
+
+test('壁の開口部と位置か大きさが合わない扉を、向きによらず報告する', () => {
+  const wall = new THREE.Group();
+  wall.userData = { panel: { width: 6, height: 3, depth: 0.2 }, openings: [{ left: 2.2, right: 3.8, bottom: 0, top: 2.2 }] };
+  const door = new THREE.Group();
+  const scene = new THREE.Group().add(wall, door);
+  const gap = (x, z, width = 1.6, height = 2.2) => {
+    door.position.set(x, 0, z);
+    door.userData.passage = { width, height };
+    return findMisfitDoors(scene).map(({ kind, size }) => [kind, size]);
+  };
+  assert.deepEqual(gap(0, 0), []);
+  assert.deepEqual(gap(0.1, 0), [['fit', 0.1]]); // 横にずれた扉
+  assert.deepEqual(gap(0, 0, 1.4), [['fit', 0.1]]); // 狭い扉
+  assert.deepEqual(gap(0, 0, 1.6, 2), [['fit', 0.2]]); // 低い扉
+  assert.deepEqual(gap(0.1, 1), []); // 壁から離れた扉
+  wall.rotation.y = -Math.PI / 2;
+  door.rotation.y = Math.PI / 2;
+  assert.deepEqual(gap(0, 0), []);
+  assert.deepEqual(gap(0, 0.1), [['fit', 0.1]]);
 });

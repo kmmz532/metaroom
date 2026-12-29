@@ -64,7 +64,7 @@ import { checkKeys, positive } from './world/options.js';
 import { fitModel, loadModel } from './world/model.js';
 import { findFloating } from './world/floating-check.js';
 import { findOverlaps } from './world/overlap-check.js';
-import { findBlockedDoors, findSunken } from './world/standing-check.js';
+import { findBlockedDoors, findMisfitDoors, findSunken } from './world/standing-check.js';
 import { drawPaper } from './world/paper.js';
 import { besideRoom, openingsOf, roomLayout, SIDES, solidParts, wallGeometry } from './world/walls.js';
 import { attachToFloor, attachToWall, measureSeat } from './world/shape-probe.js';
@@ -693,6 +693,7 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
     const wall = new THREE.Mesh(geometry, material);
     wall.castShadow = wall.receiveShadow = true;
     wall.userData.panel = { width: length, height, depth: thickness };
+    wall.userData.openings = spans; // 扉の寸法と位置が合っているかの検査（standing-check.js）
     if (name !== undefined) wall.name = String(name);
     wall.position.set((from[0] + to[0]) / 2, y, (from[1] + to[1]) / 2);
     wall.rotation.y = -Math.atan2(dz, dx);
@@ -761,12 +762,12 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
     return parts;
   }
 
-  // 置き間違い（ちらつく面の重なり・遮られた看板・宙に浮いた物・床に埋まった物・ふさがれた扉）を調べ、Console に示して一覧を返す
-  const PROBLEMS = { face: '同じ面で重なり、ちらつきます', sign: '物に遮られています', float: '何にも触れず宙に浮いています', sunk: '半分が床に埋まっています（箱と円柱の position は中心の位置です）', door: '前後を物にふさがれ、歩いて通れません' };
+  // 置き間違い（ちらつく面の重なり・遮られた看板・宙に浮いた物・床に埋まった物・ふさがれた扉・開口部に合わない扉）を調べ、Console に示して一覧を返す
+  const PROBLEMS = { face: '同じ面で重なり、ちらつきます', sign: '物に遮られています', float: '何にも触れず宙に浮いています', sunk: '半分が床に埋まっています（箱と円柱の position は中心の位置です）', door: '前後を物にふさがれ、歩いて通れません', fit: '壁の開口部と位置か大きさが合わず、隙間が空くか壁に埋まります（addRoom の doorways の position・yaw・width・height を使ってください）' };
   function inspect() {
     const options = { skip: avatar() };
     const issues = [...findOverlaps(scene, options), ...findFloating(scene, options), ...findSunken(scene, options),
-      ...findBlockedDoors(scene, hooks.applyFilters('player:colliders', []), options)];
+      ...findBlockedDoors(scene, hooks.applyFilters('player:colliders', []), options), ...findMisfitDoors(scene, options)];
     for (const { kind, at, what } of issues) console.warn(`[metaroom] 配置: ${what.join(' と ')} が [${at.join(', ')}] で${PROBLEMS[kind]}`);
     return issues;
   }
