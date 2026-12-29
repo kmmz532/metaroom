@@ -16,6 +16,7 @@ import { createScreen } from '../../test/support/entity-room.mjs';
 import { interactionDistance } from '../../src/interaction/interaction-reach.js';
 import { CASINO_STAIR_STEPS, CASINO_STAIR_TREAD, CASINO_STAIR_WIDTH, CASINO_STAIR_RISE, CASINO_UPPER_FLOOR_Y, createCasinoCollisionBoxes, createCasinoVerticalSupports, liftCasinoCollider, tryStartCasinoSlotSpin } from '../rooms/ai-test-room/casino-layout.js';
 import { FLOCK_GOALS, flockHarvestPoints, flockLevel } from '../rooms/ai-test-room/flock-lantern.js';
+import { MOB_BLUE_CAP, applyGate, createMobState, mobStageConfig, simulateMobStep, startMobStage } from '../rooms/ai-test-room/mob-control.js';
 import { AQUARIUM_GOALS, applyAquariumMeal, aquariumLevel, aquariumMealPoints } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WEATHER_QUEST, applyWeatherQuest, domeParticleCeiling, domeParticleMaxRadius } from '../rooms/ai-test-room/weather-dome.js';
 import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-test-room/globe-browser.js';
@@ -124,6 +125,43 @@ test('mosaic pattern quest clears, laps and gets more colours', () => {
   assert.equal(state.tiles[2], 1);
   applyMosaicAction(state, 'mirror', 3);
   assert.equal(state.tiles[0], 1);
+});
+
+test('mob arena gates multiply the crowd and stages escalate', () => {
+  assert.equal(applyGate(10, { op: 'mul', value: 3 }), 30);
+  assert.equal(applyGate(10, { op: 'div', value: 2 }), 5);
+  assert.equal(applyGate(3, { op: 'sub', value: 10 }), 0);
+  assert.equal(applyGate(100, { op: 'mul', value: 100 }), MOB_BLUE_CAP);
+  assert.equal(applyGate(Number.NaN, { op: 'mul', value: 3 }), 0);
+  const first = mobStageConfig(1), later = mobStageConfig(5);
+  assert.ok(later.bossHp > first.bossHp);
+  assert.ok(later.enemyRate > first.enemyRate);
+  assert.ok(later.gates[3][0].value > first.gates[3][0].value);
+  assert.equal(mobStageConfig(99).gates[3][0].value, 100);
+});
+
+test('mob arena simulation is deterministic and the best gates clear stage 1', () => {
+  const run = aim => {
+    const state = startMobStage(createMobState(1));
+    let t = 0;
+    while (state.phase === 'playing' && t < 120) { simulateMobStep(state, 1 / 30, aim); t += 1 / 30; }
+    return { state, t };
+  };
+  // Aiming through the big-multiplier side clears; the same inputs replay
+  // to the identical outcome, crowd included.
+  const a = run(-2.5), b = run(-2.5);
+  assert.equal(a.state.phase, 'cleared');
+  assert.equal(a.state.bossHp, 0);
+  assert.ok(a.state.coins > 0 && a.state.clears === 1);
+  assert.deepEqual(
+    a.state.blue.map(u => [u.u, u.v]),
+    b.state.blue.map(u => [u.u, u.v]));
+  // The wrong side feeds the division gates and loses the base instead.
+  assert.equal(run(2.5).state.phase, 'lost');
+  // A division gate thins the crowd instead of wiping it out.
+  const state = startMobStage(createMobState(1));
+  for (let i = 0; i < 30 * 6; i++) simulateMobStep(state, 1 / 30, -2.5);
+  assert.ok(state.blue.some(u => u.v > 12.5), 'crowd survives past the division gate');
 });
 
 test('harmonograph quest clears when ratio and held phase match the target', () => {

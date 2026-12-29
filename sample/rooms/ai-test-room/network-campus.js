@@ -68,7 +68,9 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
 
   // A dark stone border makes the property read as one coherent campus rather than loose props.
   box(-55, 0.16, -36, 0.34, 0.32, 66.34, border);
-  box(-29.25, 0.16, -69, 51.16, 0.32, 0.34, border);
+  // South border with a six-metre entrance gap (x -21..-15) to the mob arena.
+  box(-38, 0.16, -69, 34, 0.32, 0.34, border);
+  box(-9.25, 0.16, -69, 11.5, 0.32, 0.34, border);
   box(-30.515, 0.16, -3, 48.63, 0.32, 0.34, border);
   box(-3.5, 0.16, -63.585, 0.34, 0.32, 11.17, border);
   box(-3.5, 0.16, -44.79, 0.34, 0.32, 5.42, border);
@@ -79,7 +81,8 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
     minZ: z + minZ, maxZ: z + maxZ, topY
   });
   solid(-55.18, -69.18, -54.82, -2.82);
-  solid(-55.15, -69.18, -3.35, -68.82);
+  solid(-55.15, -69.18, -21, -68.82);
+  solid(-15, -69.18, -3.35, -68.82);
   solid(-55.05, -3.18, -6.15, -2.82);
   solid(-3.68, -69.0, -3.32, -58.0);
   solid(-3.68, -47.5, -3.32, -42.0);
@@ -294,10 +297,10 @@ export function installNetworkCampus({ x, z, group, box, material, canvasTexture
   const kit = createKit(decorRoot, { x, z }, garden);
   flowerBed(kit, garden, -44, -5.6, { width: 13, depth: 1.2, columns: 7, rows: 1 });
   flowerBed(kit, garden, -46, -66.1, { width: 13, depth: 1.15, columns: 7, rows: 1, offset: 2 });
-  flowerBed(kit, garden, -21, -65.2, { width: 12, depth: 1.15, columns: 7, rows: 1, offset: 1 });
+  flowerBed(kit, garden, -8.5, -65.2, { width: 7, depth: 1.15, columns: 5, rows: 1, offset: 1 });
   for (const [dx, dz, variant] of [
     [-53.2, -12, 0], [-53.2, -25, 1], [-53.2, -47, 2],
-    [-39, -5.5, 1], [-27, -66.0, 2], [-16, -66.0, 0]
+    [-39, -5.5, 1], [-27, -66.0, 2], [-12.8, -66.5, 0]
   ]) shrub(kit, garden, dx, dz, variant);
   for (const [dx, dz] of [
     [-53.3, -5.5], [-53.3, -36], [-53.3, -65],

@@ -16,6 +16,7 @@ import { installDreamAquarium } from './dream-aquarium.js';
 import { installMeteorStrike } from './meteor-strike.js';
 import { installReactionTable } from './reaction-table.js';
 import { installFlockLantern } from './flock-lantern.js';
+import { installMobControl } from './mob-control.js';
 import { installPegDrop } from './peg-drop.js';
 import { installModularSandbox } from './modular-sandbox.js';
 import { installTidalOrrery } from './tidal-orrery.js';
@@ -35,7 +36,7 @@ const GATE = GATE_SITES['ai-test'], OUTSIDE = sitePoint(GATE, 0, 1.2);
 export const AI_TEST_GATE = { x: GARDEN.x + GATE.x, z: GARDEN.z + GATE.z };
 export const AI_TEST_BOUNDS = {
   minX: AI_TEST_ORIGIN.x - 56, maxX: AI_TEST_ORIGIN.x + 30,
-  minZ: AI_TEST_ORIGIN.z - 70, maxZ: AI_TEST_ORIGIN.z + 6
+  minZ: AI_TEST_ORIGIN.z - 96, maxZ: AI_TEST_ORIGIN.z + 6
 };
 
 export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = null, avatarModels = []) {
@@ -303,6 +304,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installNewYearTree(context);
   installSpiQuiz(context);
   installNetworkCampus(context);
+  installMobControl(context);
   const casinoShift = -35;
   const casinoContext = {
     ...context,
