@@ -49,12 +49,12 @@ const GATE_ROWS = [4.5, 8.5, 12.5, 16.5];
 // (row, lane, time) so host, guests and tests agree on panel positions.
 export function mobGatePanelU(row, lane, time) {
   const t = (Number.isFinite(time) ? time : 0) + row * 1.37;
-  const segment = Math.floor(t / 3.2);
-  const frac = t / 3.2 - segment;
+  const segment = Math.floor(t / 4.4);
+  const frac = t / 4.4 - segment;
   const dir = row % 2 === 0 ? 1 : -1;
   const from = ((lane + dir * segment) % 3 + 3) % 3;
   const to = ((from + dir) % 3 + 3) % 3;
-  const k0 = Math.min(1, Math.max(0, (frac - 0.55) / 0.45));
+  const k0 = Math.min(1, Math.max(0, (frac - 0.72) / 0.28)); // long readable hold, quick glide
   const k = k0 * k0 * (3 - 2 * k0); // smoothstep glide, then hold
   return MOB_LANES[from] + (MOB_LANES[to] - MOB_LANES[from]) * k;
 }
@@ -1143,6 +1143,8 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       if (!panel) return;
       const spent = (state.usedPanels ?? 0) & (1 << (row * 3 + lane));
       panel.material.opacity = spent ? 0.08 : 0.38;
+      const mover = gateMovers[row]?.[lane];
+      if (mover) mover.label.material.opacity = spent ? 0.22 : 1;
     }));
     if (gateFlash && clock - gateFlash.at < 0.45) {
       const panel = gatePanels[gateFlash.row]?.[gateFlash.lane];
