@@ -98,6 +98,9 @@ export function mobStageConfig(stage) {
     blueRate: Math.min(10, 4 + (s - 1) * 0.5),
     enemyRate: Math.min(18, 7.2 + (s - 1) * 0.7),
     gates, laneWeights,
+    // A barricade with HP blocks the richest lane before the last gate row:
+    // the crowd has to chew through it one body at a time, like the ads.
+    barrier: { lane: laneWeights.indexOf(Math.max(...laneWeights)), hp: 120 + 90 * (s - 1), v: 14.5 },
   };
 }
 
@@ -117,7 +120,7 @@ export function createMobState(stage = 1) {
   const config = mobStageConfig(stage);
   return {
     stage: config.stage, phase: 'ready', time: 0,
-    bossHp: config.bossHp, baseHp: config.baseHp,
+    bossHp: config.bossHp, baseHp: config.baseHp, barrierHp: config.barrier.hp,
     blue: [], red: [], events: [], cannons: 1, usedPanels: 0, spawnCount: 0,
     rateMul: 1, speedMul: 1, sizeMul: 1, enemyCannonLane: 1, enemyCannonAt: 0,
     emitAcc: 0, enemyAcc: 0, rng: (config.stage * 2654435761) >>> 0,
@@ -235,6 +238,12 @@ export function simulateMobStep(state, dt, cannonU = 0) {
       }
     }
     if (!alive) continue;
+    if (state.barrierHp > 0 && unit.l === config.barrier.lane &&
+        prevV < config.barrier.v && unit.v >= config.barrier.v) {
+      state.barrierHp = Math.max(0, state.barrierHp - ((state.sizeMul ?? 1) >= 1.2 ? 2 : 1));
+      if (state.barrierHp === 0) state.events.push({ type: 'barrierBroken', u: unit.u, v: unit.v });
+      continue;
+    }
     if (unit.v >= MOB_LANE_LENGTH - 0.7) {
       state.bossHp = Math.max(0, state.bossHp - ((state.sizeMul ?? 1) >= 1.2 ? 2 : 1));
       continue;
@@ -680,6 +689,44 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     });
   };
 
+  // Barricade wall across the richest lane with an HP plate.
+  const barrierWall = new THREE.Group();
+  const wallMesh = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.5, 0.35), material(0x8d6e63));
+  wallMesh.position.y = 0.75;
+  barrierWall.add(wallMesh);
+  for (let i = -1; i <= 1; i++) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.7, 0.1), wood);
+    plank.position.set(i * 1.1, 0.85, 0.22);
+    plank.rotation.z = i * 0.18;
+    barrierWall.add(plank);
+  }
+  const barrierCanvas = document.createElement('canvas');
+  barrierCanvas.width = 384; barrierCanvas.height = 160;
+  const bctx2 = barrierCanvas.getContext('2d', { willReadFrequently: true });
+  const barrierTexture = new THREE.CanvasTexture(barrierCanvas);
+  barrierTexture.colorSpace = THREE.SRGBColorSpace;
+  const barrierLabel = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.8),
+    new THREE.MeshBasicMaterial({ map: barrierTexture, transparent: true, side: THREE.DoubleSide }));
+  barrierLabel.position.set(0, 1.95, 0);
+  barrierWall.add(barrierLabel);
+  group.add(barrierWall);
+  const drawBarrier = () => {
+    const config = mobStageConfig(state.stage);
+    barrierWall.position.set(laneX(MOB_LANES[config.barrier.lane]), 0, laneZ(config.barrier.v));
+    barrierWall.visible = (state.barrierHp ?? 0) > 0;
+    if (!barrierWall.visible) return;
+    bctx2.clearRect(0, 0, 384, 160);
+    bctx2.fillStyle = 'rgba(40,26,18,0.9)'; bctx2.fillRect(52, 18, 280, 124);
+    bctx2.strokeStyle = '#ffb74d'; bctx2.lineWidth = 6; bctx2.strokeRect(52, 18, 280, 124);
+    bctx2.fillStyle = '#ffffff'; bctx2.font = 'bold 72px sans-serif';
+    bctx2.textAlign = 'center'; bctx2.textBaseline = 'middle';
+    bctx2.fillText(String(state.barrierHp), 192, 84);
+    barrierTexture.needsUpdate = true;
+    const frac = Math.max(0.25, state.barrierHp / config.barrier.hp);
+    wallMesh.scale.y = frac;
+    wallMesh.position.y = 0.75 * frac;
+  };
+
   // Stage board and start pedestal flanking the entrance, facing the campus.
   const boardCanvas = document.createElement('canvas');
   boardCanvas.width = 640; boardCanvas.height = 500;
@@ -719,6 +766,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     bctx.fillText(text('mob.howto'), 320, 356, 600);
     boardTexture.needsUpdate = true;
     drawHp();
+    drawBarrier();
   };
   const board = new THREE.Mesh(
     new THREE.PlaneGeometry(1.9, 1.48),
@@ -857,6 +905,9 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       burst(event.u, event.v, 0x54a8e8, 26, 1.3);
       tone(440, 0.07, 0.2, 'triangle');
       setTimeout(() => tone(880, 0.07, 0.25, 'triangle'), 90);
+    } else if (event.type === 'barrierBroken') {
+      burst(event.u, event.v, 0xffb74d, 34, 1.5);
+      tone(196, 0.09, 0.4, 'square');
     } else if (event.type === 'baseHit') {
       burst(event.u, 0.3, 0xe84a4a, 8, 0.8);
       tone(140, 0.05, 0.15, 'square');
@@ -895,7 +946,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
     if (!connected() || !isHost()) return;
     hooks.emit('multiplayer:send', 'mob:state', {
       stage: state.stage, phase: state.phase, bossHp: state.bossHp, baseHp: state.baseHp,
-      cannonU, time: state.time, cannons: state.cannons, usedPanels: state.usedPanels, rateMul: state.rateMul, speedMul: state.speedMul, sizeMul: state.sizeMul, enemyCannonLane: state.enemyCannonLane, ev: pendingEvents.splice(0),
+      cannonU, time: state.time, cannons: state.cannons, usedPanels: state.usedPanels, rateMul: state.rateMul, speedMul: state.speedMul, sizeMul: state.sizeMul, enemyCannonLane: state.enemyCannonLane, barrierHp: state.barrierHp, ev: pendingEvents.splice(0),
       blue: pack(state.blue), red: packRed(state.red),
     });
   };
@@ -942,7 +993,7 @@ export function installMobControl({ host, x, z, group, box, material, wood, exhi
       state = {
         ...state,
         stage: data.stage, phase: data.phase, bossHp: data.bossHp, baseHp: data.baseHp,
-        time: data.time ?? state.time, cannons: data.cannons ?? state.cannons, usedPanels: data.usedPanels ?? 0, rateMul: data.rateMul ?? 1, speedMul: data.speedMul ?? 1, sizeMul: data.sizeMul ?? 1, enemyCannonLane: data.enemyCannonLane ?? 1,
+        time: data.time ?? state.time, cannons: data.cannons ?? state.cannons, usedPanels: data.usedPanels ?? 0, rateMul: data.rateMul ?? 1, speedMul: data.speedMul ?? 1, sizeMul: data.sizeMul ?? 1, enemyCannonLane: data.enemyCannonLane ?? 1, barrierHp: data.barrierHp ?? state.barrierHp,
       };
       guestTimeBase = state.time; guestClockBase = clock;
       for (const event of data.ev ?? []) handleEvent(event);

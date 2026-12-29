@@ -265,6 +265,21 @@ test('mob arena enemy cannon tracks the player lane', () => {
   assert.equal(state.enemyCannonLane, 0, 'and back to the left');
 });
 
+test('mob arena barricade blocks the rich lane until chewed through', () => {
+  const config = mobStageConfig(1);
+  assert.ok(config.barrier.hp > 0);
+  const state = startMobStage(createMobState(1));
+  state.blue = [{ u: MOB_LANES[config.barrier.lane], v: config.barrier.v - 0.05, w: 0, g: 15, t: 0, hp: 1, l: config.barrier.lane }];
+  const before = state.barrierHp;
+  simulateMobStep(state, 1 / 30, 4.2);
+  assert.equal(state.barrierHp, before - 1, 'one body, one damage');
+  assert.equal(state.blue.length, 0, 'the unit is spent on the wall');
+  state.barrierHp = 0;
+  state.blue = [{ u: MOB_LANES[config.barrier.lane], v: config.barrier.v - 0.05, w: 0, g: 15, t: 0, hp: 1, l: config.barrier.lane }];
+  simulateMobStep(state, 1 / 30, 4.2);
+  assert.ok(state.blue.some(u => u.v > config.barrier.v), 'broken wall lets the crowd through');
+});
+
 test('mob arena is only the ad game: crowd, gates, red crowd, boss', () => {
   // No coins, upgrades or meta state on the game state at all.
   const state = startMobStage(createMobState(1));
