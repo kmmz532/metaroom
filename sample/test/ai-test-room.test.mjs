@@ -5,6 +5,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { AI_TEST_ROOM, AI_TEST_BOUNDS, AI_TEST_ORIGIN, installAiTestRoom } from '../rooms/ai-test-room/index.js';
 import { ROOMS, roomPoint, buildLayout } from '../rooms/ai-test-room/layout.js';
+import { AI_TEST_MAP_PLACES, drawAiTestMap } from '../rooms/ai-test-room/map.js';
 import {
   isNpcWithinRange, npcFacingYaw,
   npcExpressionsForGesture, npcGesturesForExpression
@@ -30,6 +31,24 @@ const context2d = () => new Proxy({}, {
   get: (_, key) => (key === 'createRadialGradient' || key === 'createLinearGradient' ? () => ({ addColorStop() {} })
     : key === 'getImageData' || key === 'createImageData' ? () => ({ data: new Uint8ClampedArray(512 * 512 * 4) }) : () => {}),
   set: () => true
+});
+
+test('AI test room guide map covers A-L and the main campus destinations', () => {
+  assert.deepEqual(AI_TEST_MAP_PLACES.slice(0, 12).map(place => place.id), [...'ABCDEFGHIJKL']);
+  assert.deepEqual(AI_TEST_MAP_PLACES.slice(12).map(place => place.id),
+    ['network-lab', 'casino', 'courtyard', 'woodland']);
+  const targets = drawAiTestMap(context2d(), 768, 384, { x: -13, z: -29 });
+  assert.deepEqual(targets.map(target => target.id), AI_TEST_MAP_PLACES.map(place => place.id));
+  assert.ok(targets.every(target =>
+    target.x >= 0 && target.y >= 0 &&
+    target.x + target.width <= 768 && target.y + target.height <= 384),
+  'map destination buttons must stay inside the board');
+  for (const place of AI_TEST_MAP_PLACES) {
+    const x = AI_TEST_ORIGIN.x + place.destination.x;
+    const z = AI_TEST_ORIGIN.z + place.destination.z;
+    assert.ok(x > AI_TEST_BOUNDS.minX && x < AI_TEST_BOUNDS.maxX, place.id);
+    assert.ok(z > AI_TEST_BOUNDS.minZ && z < AI_TEST_BOUNDS.maxZ, place.id);
+  }
 });
 
 test('flock lantern harvest pays more for a wider spread and a longer combo', () => {
