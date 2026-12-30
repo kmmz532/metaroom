@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 
-export function installResonanceInstrument({ host, group, x, z, exhibit, hooks, localPlayer, invalidate, text }) {
+export function installResonanceInstrument({ host, group, x, z, exhibit, hooks, localPlayer, isNearby, invalidate, text }) {
   // Logic & Gravity Sandbox: a standalone instrument in the open centre of room G.
   // Keep it inside this room group so it follows the gallery's visibility lifecycle.
   const resonanceText = key => text('resonance.' + key);
