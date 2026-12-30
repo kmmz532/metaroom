@@ -1,4 +1,5 @@
 import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
+import { createResonanceNodes } from './resonance-nodes.js';
 
 export function installResonanceExhibit({ THREE, group, exhibit, hooks, isNearby, localPlayer, invalidate, x, z, text, host }) {
   // Logic & Gravity Sandbox: a standalone instrument in the open centre of room G.
