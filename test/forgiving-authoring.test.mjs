@@ -4,6 +4,8 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { EntityObject } from '../src/world/entity/entity-object.js';
 import { ObjectView } from '../src/world/entity/object-view.js';
+import { findFloating } from '../src/world/floating-check.js';
+import { findOverlaps } from '../src/world/overlap-check.js';
 import { findBuried } from '../src/world/standing-check.js';
 import { createScreen } from './support/entity-room.mjs';
 
@@ -97,4 +99,29 @@ test('台に埋まったボタンと、壁の中の絵を報告する', () => {
   const wall = new THREE.Group().add(cube([4, 3, 0.2], [5, 1.5, 0]), picture);
   scene.add(view, wall);
   assert.deepEqual(findBuried(scene).map(({ what }) => what[0]).sort(), ['desk/押す部品', '地図'].sort());
+});
+
+test('隠している区域の地面に載った物は、浮いた物として報告しない', () => {
+  const scene = new THREE.Scene(), ground = cube([10, 0.2, 10], [50, -0.1, 0]);
+  scene.add(cube([20, 0.2, 20], [0, -0.1, 0]), ground, cube([1, 1, 1], [50, 0.5, 0]));
+  ground.visible = false;
+  assert.deepEqual(findFloating(scene), []);
+  scene.add(cube([1, 1, 1], [50, 5, 0]));
+  assert.equal(findFloating(scene).length, 1);
+});
+
+test('裏だけが壁を向いた札は報告せず、表も裏も隠れた札は報告する', () => {
+  const scene = new THREE.Scene(), card = new THREE.Group();
+  const face = (z, yaw) => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ map: new THREE.Texture() }));
+    mesh.position.z = z;
+    mesh.rotation.y = yaw;
+    return mesh;
+  };
+  card.add(face(0.01, 0), face(-0.01, Math.PI));
+  card.position.set(0, 1, 0.2);
+  scene.add(cube([4, 3, 0.2], [0, 1.5, 0]), card);
+  assert.deepEqual(findOverlaps(scene), []);
+  scene.add(cube([1, 1, 0.1], [0, 1, 0.4]));
+  assert.equal(findOverlaps(scene).length, 2);
 });

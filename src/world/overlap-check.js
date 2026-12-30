@@ -166,6 +166,7 @@ const round = (value) => +value.toFixed(3);
 
 export function findOverlaps(scene, { skip } = {}) {
   const SIGN_VIEW = 0.5; // 看板の正面のこの範囲にある物を調べる（m）
+  const TWO_SIDED = 0.08; // 表と裏の面とみなす、面の中央どうしの距離（m）
   const SIGN_HIDDEN = 0.2; // 看板のこの割合を超えて隠れたら報告する
   scene.updateMatrixWorld(true);
   const items = [];
@@ -198,6 +199,7 @@ export function findOverlaps(scene, { skip } = {}) {
   const curved = meshes.filter((object) => !boxed.has(object) && !(object.material.transparent && object.material.opacity < 0.6))
     .map((object) => ({ object, label: labelOf(object), bounds: object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld) }));
   const ray = createMeshRay();
+  const judged = []; // { issue（隠れていなければ null）, center, face }
   for (const sign of signs) {
     // 水平に置いた紙のように、形そのものを回した看板もあるため、向きと位置は頂点から求める。
     // PlaneGeometry の頂点は、左上・右上・左下・右下の順に並ぶ
@@ -241,12 +243,15 @@ export function findOverlaps(scene, { skip } = {}) {
         blockers.set(blocker.label, (blockers.get(blocker.label) ?? 0) + 1);
       }
     const share = hidden / (COLUMNS * ROWS);
-    if (share <= SIGN_HIDDEN) continue;
-    found.push({
+    const issue = share <= SIGN_HIDDEN ? null : {
       kind: 'sign', at: sign.object.getWorldPosition(new THREE.Vector3()).toArray().map(round), size: round(share),
       what: [sign.label, ...[...blockers].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([label]) => label)]
-    });
+    };
+    judged.push({ issue, face, center: topLeft.clone().addScaledVector(right, 0.5).addScaledVector(down, 0.5) });
   }
+  // 表と裏に面のある札や本は、どちらか一方が見えていればよい
+  for (const { issue, face, center } of judged)
+    if (issue && !judged.some((other) => !other.issue && other.face.dot(face) < -0.99 && other.center.distanceTo(center) < TWO_SIDED)) found.push(issue);
   return found.sort((a, b) => b.size - a.size);
 }
 
