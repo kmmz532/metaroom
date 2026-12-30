@@ -463,6 +463,12 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     }
   }, { active: needsFrame });
 
+  // 乗っている物が別の部屋へ移ったら、自分も同じ部屋へ移る。位置は変えないため、つながった空間なら途切れずに見える
+  hooks.on('player:before-update', () => {
+    const player = getPlayer(), ride = rideOf(player), room = ride && world.object(ride.id)?.room;
+    if (room && room !== currentRoom() && roomRegistry()?.get(room)) player.rooms?.enter?.(room);
+  });
+
   // 右手に物を持つ間は、腕を前へ出して握る
   let holding = 0;
   const holdsItem = () => {

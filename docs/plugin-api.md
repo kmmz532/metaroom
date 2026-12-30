@@ -1412,6 +1412,7 @@ class TrainView extends ObjectView {
 - `物.riders` は、その物と、その物に付いた物に乗っている参加者の配列とする。全員が乗ってから発車する規則などに使用する。ほかの参加者の位置と同じく、`Host` の画面でだけ全員が揃う。画面の表示に使用する場合は、規則の中で人数を `state` に書く。
 - 部屋の範囲の外へ出る足場では、部屋の範囲による移動の制限が外れる。落下を防ぐため、囲いを `solid` で作る。
 - 屋根と壁のある乗り物では、`this.interior({ size: [幅, 高さ, 奥行き], at })` で中の範囲を指定する。`at` は範囲の床の中央とし、物の位置と向きを基準とする。参加者の頭が範囲の中にある間、2人称と3人称のカメラを範囲の中に収める。
+- 物の `room` を規則の中で変えると、乗っている参加者も同じ部屋へ移る。2つの部屋を続いた座標に作り、トンネルなど外の見えない所で切り替えると、暗転も移動の演出もなく別の部屋へ着く。
 - 動く物は、前に立つ参加者を押さない。
 
 ### 物のまとまり
@@ -1546,7 +1547,7 @@ host.use(portal({
 | `prepare(dt, info)` / `finish(dt, info)` | 通る前と後の演出。終了時に `true` を返す |
 | `canUse()` / `waypoint(from, position, destination)` | 使用できる条件。`false` の間は案内せず、通れない / 途中で向かう位置 |
 
-最初の部屋は `room` で指定する（省略すると最初に登録した部屋）。登録後の追加は `host.plugins.get('portal').add(出入口)`、プラグインの中からは `requires: ['portal']` を書いて `context.plugin('portal').add(出入口)` とする（`portal` を先に登録する）。現在地は `room()` / `setRoom(id)` とする。到着地点が決まらない場合や演出が例外を出した場合はその場に留まり、利用者へ通知して `portal:failed` で理由を渡す。
+最初の部屋は `room` で指定する（省略すると最初に登録した部屋）。登録後の追加は `host.plugins.get('portal').add(出入口)`、プラグインの中からは `requires: ['portal']` を書いて `context.plugin('portal').add(出入口)` とする（`portal` を先に登録する）。現在地は `room()` / `setRoom(id)` とする。`portal` の有無によらず、`player.rooms.currentId()` と `player.rooms.enter(id)` も使用できる。到着地点が決まらない場合や演出が例外を出した場合はその場に留まり、利用者へ通知して `portal:failed` で理由を渡す。
 
 ### 物体表面の画面（screen / monitor）
 

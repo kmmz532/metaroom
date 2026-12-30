@@ -22,18 +22,20 @@
 //   preview(): 省略可。入るまで中身を作らない部屋で、先にシェーダーを作るための見本を返す（world/area-warmup.js）
 //
 // 今いる部屋は current() で決める（portal プラグインがあれば、その部屋）。
+// enter(id) は、出入口を通らずに、今いる部屋を変える（乗り物で移る・保存した場所から始めるなど）。change(id) で行う
 // 移る途中の部屋は next() で決める（カメラの範囲を先に移すため。既定は current と同じ）
 import * as THREE from 'three';
 import { buildRoom } from './area-build.js';
 
 const EVERYWHERE = { minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity };
 
-export function createRooms(host, { current, next = current } = {}) {
+export function createRooms(host, { current, next = current, change } = {}) {
   const { registries, hooks } = host;
   if (!registries.has('room')) registries.define('room');
   const rooms = registries.of('room');
+  let entered = null;
   // current を省略すると、最初に登録した部屋にいるものとする
-  const currentId = () => current?.() ?? rooms.entries()[0]?.[0];
+  const currentId = () => current?.() ?? entered ?? rooms.entries()[0]?.[0];
   const get = (id) => (id == null ? null : (rooms.get(id) ?? null));
   // 今いる部屋は、組み立てが途中でも、ここで終わらせてから使う
   const here = () => {
@@ -94,8 +96,14 @@ export function createRooms(host, { current, next = current } = {}) {
     }
   }
 
+  function enter(id) {
+    if (!rooms.get(id)) throw new Error(`部屋 ${id} は登録されていません`);
+    if (change?.(id) !== true) entered = id;
+  }
+
   return {
     updateVisibility,
+    enter,
     current: here,
     currentId,
     get,

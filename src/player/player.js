@@ -140,7 +140,12 @@ export function createPlayer(
   const portal = () => host.plugins.get('portal');
   const rooms = createRooms(host, {
     current: () => portal()?.room(),
-    next: () => portal()?.current()?.to ?? portal()?.room()
+    next: () => portal()?.current()?.to ?? portal()?.room(),
+    change(id) {
+      if (!portal()) return false;
+      portal().setRoom(id);
+      return true;
+    }
   });
   const roomCameraCutaway = createRoomCameraCutaway();
   // アバターの復元・初期化中は、別部屋の先行準備を重ねない。
