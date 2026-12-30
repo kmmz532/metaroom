@@ -7,7 +7,7 @@
 // フック: 通知 daylight:change（{ night, dusk, hour }）値が変わったとき
 // 戻り値の API
 //   state(): 今の { night, dusk, hour }
-//   createSky({ radius, stars }): 空と星の Group を返す。中心に置き、BackSide で内側から見る
+//   createSky({ radius, stars }): 空と星の Group を返す。カメラを中心に描くため、置く位置は問わない
 import * as THREE from 'three';
 
 export function daylightAt(hour, { dawn = [5, 7], dusk: evening = [17, 19] } = {}) {
@@ -18,7 +18,8 @@ export function daylightAt(hour, { dawn = [5, 7], dusk: evening = [17, 19] } = {
   return { night, dusk, hour };
 }
 
-const SKY_VERTEX = 'varying vec3 direction; void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_Position.z=gl_Position.w*0.99999;}';
+// 空と星は、カメラを中心に描く。どこへ移動しても、空の端や外側は見えない
+const SKY_VERTEX = 'varying vec3 direction; void main(){direction=position;gl_Position=projectionMatrix*vec4((modelViewMatrix*vec4(position,0.0)).xyz,1.0);gl_Position.z=gl_Position.w*0.99999;}';
 const SKY_FRAGMENT = `varying vec3 direction; uniform float night; uniform float dusk;
   void main(){
     float h=normalize(direction).y;
@@ -65,7 +66,7 @@ export default function daylight({ now = () => new Date(), ...range } = {}) {
         );
         stars.frustumCulled = false;
         stars.material.onBeforeCompile = shader => {
-          shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position.z = gl_Position.w * 0.99998;');
+          shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition = vec4((modelViewMatrix * vec4(transformed, 0.0)).xyz, 1.0);\n gl_Position = projectionMatrix * mvPosition;\n gl_Position.z = gl_Position.w * 0.99998;');
         };
         group.add(stars);
         const sky = {
