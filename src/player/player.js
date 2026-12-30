@@ -435,6 +435,21 @@ export function createPlayer(
     prefKey: pref('face-preview')
   });
 
+  // 初期位置に移動する。行き先は、フック player:respawn で変えられる
+  const home = { position: [...spawn], yaw: group.rotation.y, room: null };
+  const stopHome = hooks.on('room:enter', ({ id }) => { home.room ??= id; stopHome(); }); // 最初に入った部屋
+  hookDisposers.push(stopHome);
+  function respawn() {
+    const { position, yaw, room } = hooks.applyFilters('player:respawn', { ...home });
+    stopEmote(emote);
+    sitting.reset();
+    movement.resetPosture();
+    if (room !== null && rooms.get(room) && room !== rooms.currentId()) rooms.enter(room);
+    group.position.set(...position);
+    group.rotation.y = yaw;
+    app.invalidate?.();
+  }
+
   if (menu)
     disposePlayerMenu = registerPlayerMenu({
       host,
@@ -458,7 +473,8 @@ export function createPlayer(
       sitState,
       sitting,
       keyboardLock,
-      toggleFullscreen
+      toggleFullscreen,
+      respawn
     });
 
   // ---- 設定画面 ----
@@ -676,6 +692,7 @@ export function createPlayer(
     resolveEmote,
     isSharedEmote,
     playEmote,
+    respawn, // 初期位置に移動する
     startSwing,
     isFirstPersonSwing,
     inputModes,

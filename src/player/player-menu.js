@@ -36,7 +36,8 @@ export function registerPlayerMenu({
   sitState,
   sitting,
   keyboardLock,
-  toggleFullscreen
+  toggleFullscreen,
+  respawn
 }) {
   const label = (key) => t(`metaroom.player.menu.${key}`);
   const disposers = [];
@@ -193,6 +194,7 @@ export function registerPlayerMenu({
       order: 10,
       run: () => (sitState.active ? sitting.standUp() : sitting.sitOnFloor())
     },
+    { label: label('respawn'), icon: 'rotate-left', order: 70, run: () => respawn() },
     {
       label: label(keyboardLock.state.locked ? 'fullscreenExit' : 'fullscreen'),
       icon: keyboardLock.state.locked ? 'compress' : 'expand',

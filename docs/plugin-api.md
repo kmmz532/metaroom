@@ -436,6 +436,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `gamepad:connect` | 通知 | `{ connected, pad }`。コントローラーをつないだとき・外したとき |
 | `vr:change` | 通知 | `{ active }`。VR に入ったとき・出たとき |
 | `keys:change` | 通知 | キーの割り当て。createMetaroom のキー操作の割り当てが変わったとき |
+| `player:respawn` | 書き換え | 「初期位置に移動」の行き先 `{ position, yaw, room }` |
 | `menu:items` | 書き換え | アクションメニューの項目の配列 |
 | `top-bar:buttons` | 書き換え | 上部バー（topbar）のボタンの宣言の配列。宣言は `frame.addButton` と同じ形（`area`・`id`・`label`・`icon`・`className`・`shortcut`・`shortcutLabel`・`onClick`）。除けば消え、差し替えれば書き換わり、新しい宣言を足せば増える。配列の順が並び順。フックの登録・解除と `addButton` のときに即座に反映する。足す・書き換えるボタンには `id` が必要で、重複した `id`・不明な項目・`toolbar`/`toolbarEnd` 以外の `area`・配列でない戻り値は理由付きエラー（表示は変わらず、フックも登録されない）。右下のボタン列は対象外 |
 | `settings:sections` | 書き換え | 設定画面の節の配列。開くたびに呼ばれる。節を除けば消え、`label`・`order`・`items`・`build` を差し替えれば書き換わる（`order` の変更は並び直しに効く）。配列でない戻り値・`id` の無い節・重複した `id` は理由付きエラー |
@@ -1052,7 +1053,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 | `settings` | `false` のとき、設定画面に「表示」「アバター」を加えない |
 | `input` | `false` のとき、キー・Esc・右クリック・タッチのボタン（`btn-touch-jump`・`btn-touch-sit`・`btn-touch-prone`・`btn-touch-crouch`）・照準を扱わない。`{ crosshair: false, touchButtons: { id: 要素の ID } }` で変えられる（要素の ID に `null` を渡すとそのボタンを扱わない）。`viewButton`（既定 `btn-view`）は、押すと視点を切り替え、今の視点を表示するボタン。要素が無ければ右下のボタン列（frame の `view` 領域）へ自動で足され、既にあればそれを使う。`null` で出さない。`photoButton`（既定 `btn-photo`）の要素は、押すと写真モードを切り替える。2本指のピンチでズームし、クリックで腕を振る |
 | `interaction` | `false` のとき、近くの操作を扱わない。既定では、登録先 `interactable` から届く距離（`reach`。既定 1.5 m。座っている間は `seatedReach`）の操作を選んで `button`（要素の `id`。既定 `btn-action`）に案内する。要素がなければ作成し、`null` を指定すると案内を出さない。案内のボタン・右クリック・操作 `interact` で実行する。`interact` のキーは既定でEとし、`createPlayer` の `keys: { interact: 'KeyF' }` で変更する。`approachRange`（既定 2.5 m）以内なら、届かない操作も案内し、実行するとアバターが対象へ自動接近してから操作する。移動入力を行うと接近を中止する。案内する対象の高さは、足元から上下 1.75 m までとする（別の階の物を案内しないため）。座っている間は `seatedOk` の操作だけを選び、`standButton`（既定 `btn-sit-sub`）に「立つ」を出す。`seats` の椅子に座る操作も登録する（`seats: false` で登録しない） |
-| `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」を含む）とする。「アバター」では、標準アバター（`avatar.defaultModels` に指定したモデル `{ id, name, url, height }` の配列。`name` は省略できる）、レガシーアバター（箱を組み合わせたもの）、ファイルの読み込みと、パーツの表示を選ぶ。プラグインはグループ `avatar`・`tools` に項目を加えられる |
+| `menu` | `false` のとき、アクションメニューに標準の項目を加えない。標準の項目は「表情」「エモート」「速度」「視点」「アバター」「ツール」（グループ `tools`。「座る」と、`spawn` へ戻る「初期位置に移動」を含む。後者は `player.respawn()` でも実行でき、行き先 `{ position, yaw, room }` はフック `player:respawn` で変えられる）とする。「アバター」では、標準アバター（`avatar.defaultModels` に指定したモデル `{ id, name, url, height }` の配列。`name` は省略できる）、レガシーアバター（箱を組み合わせたもの）、ファイルの読み込みと、パーツの表示を選ぶ。プラグインはグループ `avatar`・`tools` に項目を加えられる |
 | `avatar`・`movement`・`sitting`・`view`・`look`・`keyboard`・`photo`・`faceTracking` | 各部品のオプションの上書き |
 | `view` | 上記に加え、`hideAvatar()`（アバターを隠す間は `true`）・`override(dt)`（`true` を返すとカメラを置かない）・`showArms()`（`false` の間は1人称の腕を重ねない） |
 | `pose` | `footstep(run, side)`（足音）・`context()`（姿勢の計算に加える状態）・`apply(...)`（姿勢を当てる処理の置き換え）・`lookAt()`（首を向ける位置。`null` ならカメラの方） |

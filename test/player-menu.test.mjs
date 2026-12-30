@@ -89,3 +89,11 @@ test('標準のモデルがないときはレガシーを分けず、パーツ�
   );
   assert.equal(parts.children()[0].label, '帽子');
 });
+
+test('ツールの「初期位置に移動」は、respawn を呼ぶ', () => {
+  const host = createPluginHost();
+  let calls = 0;
+  registerPlayerMenu({ host, t: (key) => key.split('.').pop(), emotes: () => null, sitState: {}, facePreview: { state: {} }, keyboardLock: { state: {} }, respawn: () => { calls += 1; } });
+  menuItems(host.menu, 'tools').find((item) => item.label === 'respawn').run();
+  assert.equal(calls, 1);
+});
