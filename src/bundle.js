@@ -51,6 +51,7 @@ import stairs from './plugins/stairs/index.js';
 import vr from './plugins/vr/index.js';
 import * as avatarCustomize from './plugins/avatar-customize/index.js';
 import * as avatarCustomizeDialog from './plugins/avatar-customize/dialog.js';
+import * as avatarPicker from './plugins/avatar-picker/index.js';
 import * as emoteCustomize from './plugins/emote-customize/index.js';
 import * as expressionCustomize from './plugins/expression-customize/index.js';
 
@@ -72,6 +73,7 @@ const modules = Object.freeze({
   ...coreModules,
   'metaroom/plugins/avatar-customize': avatarCustomize,
   'metaroom/plugins/avatar-customize/dialog.js': avatarCustomizeDialog,
+  'metaroom/plugins/avatar-picker': avatarPicker,
   'metaroom/plugins/emote-customize': emoteCustomize,
   'metaroom/plugins/expression-customize': expressionCustomize
 });

@@ -67,13 +67,13 @@ export function createDialog({ t = (key) => key, hooks, parent = document.body }
   const isDialogOpen = (which) => dialog.open && (which === undefined || kind === which);
 
   // confirm を渡すと「キャンセル」と並べて置く。開けなかったときは false を返す
-  // onDrag(dx, dy) を渡すと、背景を押しても閉じず、背景のドラッグを知らせる
-  function openDialog(which, heading, body, confirm, { onDrag: drag = null } = {}) {
+  // onDrag(dx, dy) を渡すと、背景を押しても閉じず、背景のドラッグを知らせる。closeLabel は閉じるボタンの文言
+  function openDialog(which, heading, body, confirm, { onDrag: drag = null, closeLabel = null } = {}) {
     if (dialog.open || (hooks && !hooks.check('dialog:open', which))) return false;
     kind = which;
     onDrag = drag;
     dialog.dataset.kind = which;
-    closeButton.textContent = t(confirm ? 'metaroom.dialog.cancel' : 'metaroom.dialog.close');
+    closeButton.textContent = closeLabel ?? t(confirm ? 'metaroom.dialog.cancel' : 'metaroom.dialog.close');
     actions.replaceChildren(closeButton, ...(confirm ? [confirm] : []));
     title.textContent = heading;
     content.replaceChildren(body);

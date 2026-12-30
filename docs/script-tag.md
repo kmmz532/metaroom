@@ -121,7 +121,7 @@ const { wrapAngle } = Metaroom.modules['metaroom/util.js'];
 const { default: emoteCustomize } = Metaroom.modules['metaroom/plugins/emote-customize'];
 ```
 
-- 部品の一覧は `src/bundle-modules.js` にある。全部入り版には、`player` を渡して登録する標準プラグイン（`avatar-customize`、`emote-customize`、`expression-customize`）も含まれる。
+- 部品の一覧は `src/bundle-modules.js` にある。全部入り版には、`player` を渡して登録する標準プラグイン（`avatar-picker`、`avatar-customize`、`emote-customize`、`expression-customize`）も含まれる。
 - `metaroom` のソースを別途読み込んではならない。表情などの状態が本体と分離する。
 - ES Modulesで書いたプラグインは、`three` と `metaroom/…` のimportを `Metaroom.modules` の参照に置き換えて1つのファイルにまとめると、npm版と同じソースをscript版でも利用できる。例: [nighthotelの `scripts/build.mjs`](https://github.com/kmmz532/nighthotel/blob/main/scripts/build.mjs)
 

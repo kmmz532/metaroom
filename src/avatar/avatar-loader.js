@@ -141,12 +141,18 @@ export function createAvatarLoader({
     defaultModels.length > 0 && (id === 'legacy' || defaultModels.some((m) => m.id === id))
       ? id
       : (defaultModels[0]?.id ?? 'legacy');
-  let selected = validChoice(loadPref(choiceKey, ''));
+  const savedChoice = loadPref(choiceKey, '');
+  let selected = validChoice(savedChoice);
   const select = (id) => {
     selected = validChoice(id);
+    chosen = true;
     if (defaultModels.length > 0) savePref(choiceKey, selected);
   };
   const isDefaultChoice = (id) => defaultModels.length > 0 && validChoice(id) === id;
+  let chosen = isDefaultChoice(savedChoice); // 使う標準アバターを、これまでに選んだか
+  let shownId = null; // 表示中の標準のモデルの id（読み込みを待つ間は、選んだ id と異なる）
+  let tellNeedsChoice;
+  const needsChoice = new Promise((resolve) => { tellNeedsChoice = resolve; });
   // ほかのワールドから引き継いだ標準アバター。同じ id のモデルがあればそれを選び、
   // なければ出発したワールドのファイルを取得する（そのサーバーが CORS を許可している場合）
   const carried = carryValue('avatar', () => {
@@ -162,6 +168,7 @@ export function createAvatarLoader({
     const entries = sources.get(state.root)?.entries;
     return entries ? { entries: entries.map(({ path, name, guid, blob }) => ({ path, name, guid, blob })), parts: serializeParts() } : undefined;
   });
+  let received = carried !== undefined; // ほかのワールドから、アバターの指定を受け取ったか（読み込めなかったときも含む）
   const carriedChoice = typeof carried?.id === 'string' && isDefaultChoice(carried.id);
   const carriedUrl = !carriedChoice && isCarriedUrl(carried?.url) ? carried.url : null;
   if (carriedChoice) select(carried.id);
@@ -544,6 +551,7 @@ export function createAvatarLoader({
     if (mountCount === mountBefore) return;
     sources.set(state.root, { entries: fileEntries });
     defaultRoot = loadingDefault ? state.root : null;
+    shownId = loadingDefault ? selected : null;
     notify();
     // 表示できたアバターだけを保管する（復元時は保管済みのため不要）
     if (!restoring) avatarSession?.save(fileEntries, serializeParts()).catch((e) => console.warn(e));
@@ -648,7 +656,9 @@ export function createAvatarLoader({
     if (await loadCarriedFiles() || disposed) return;
     if (carriedChoice) avatarSession?.clear();
     else if (!(await loadCarried()) && !disposed) await restoreSession();
-    if (disposed || sources.has(state.root)) return;
+    const restored = disposed || sources.has(state.root);
+    tellNeedsChoice(!restored && !chosen && !received && defaultModels.length > 0);
+    if (restored) return;
     if (defaultModel()) await loadDefault();
     else notify();
   }
@@ -656,6 +666,7 @@ export function createAvatarLoader({
   async function loadCarriedFiles() {
     if (disposed) return false;
     const value = await carriedFiles;
+    if (value !== undefined) received = true;
     if (disposed) return false;
     const entries = validEntries(value?.entries);
     if (!entries || loading) return false;
@@ -715,6 +726,39 @@ export function createAvatarLoader({
     showToast(t('metaroom.avatar.reset', { name: defaultName() }));
     loadDefault();
     return true;
+  }
+
+  // 標準アバターを選ぶ。reset と異なり、次のモデルが揃うまで今のアバターを表示し、読み込み中に呼ばれた場合は最後に選んだものへ替える。
+  // 表示まで終わると、選んだアバターになったかを返す
+  let wanted = null;
+  let choosing = null;
+  function choose(id) {
+    if (disposed || !isDefaultChoice(id)) return Promise.resolve(false);
+    wanted = id;
+    choosing ??= applyWanted().finally(() => { choosing = null; });
+    return choosing.then(() => !disposed && choice() === id && (id === 'legacy' || shownId === id));
+  }
+  async function applyWanted() {
+    while (!disposed && wanted !== null) {
+      if (loading) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        continue;
+      }
+      const id = wanted;
+      wanted = null;
+      const shown = state.root === defaultRoot ? shownId : sources.has(state.root) ? 'custom' : 'legacy';
+      select(id);
+      if (shown === id) continue;
+      avatarSession?.clear();
+      const before = mountCount;
+      if (defaultModel()) await loadDefault();
+      // レガシーアバターを選んだときと、読み込めなかったとき
+      if (disposed || mountCount !== before || shown === 'legacy') continue;
+      textures.retire();
+      clear();
+      showDefault();
+      notify();
+    }
   }
 
   // 衣装テクスチャを、材質ごとのカラーバリエーションの中で順に切り替える
@@ -819,7 +863,7 @@ export function createAvatarLoader({
     defaultName: (id) => defaultModels.find((m) => m.id === id)?.name ?? modelLabel(id),
     // 表示中の標準のモデルの id（読み込んだアバターとレガシーアバターでは null）
     get modelId() {
-      return state.root && state.root === defaultRoot ? selected : null;
+      return state.root && state.root === defaultRoot ? shownId : null;
     },
     // 表示中の標準のモデルのカスタマイズ { definition, value, set(value) }。対応していないアバターでは null
     get customization() {
@@ -835,6 +879,9 @@ export function createAvatarLoader({
     loadEntries,
     restore,
     reset,
+    choose,
+    // 初めて訪れ、使うアバターをまだ選んでいないか（Promise）。保管・引き継ぎの確認を終えると決まる
+    needsChoice,
     cycleClothTexture,
     togglePart,
     hasSource: (root = state.root) => sources.has(root),
@@ -851,6 +898,7 @@ export function createAvatarLoader({
     dispose() {
       if (disposed) return false;
       disposed = true;
+      tellNeedsChoice(false);
       loading = loadingDefault = false;
       pendingPartSettings = null;
       pendingBlendShapeDefaults = null;

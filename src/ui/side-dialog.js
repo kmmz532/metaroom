@@ -106,8 +106,8 @@ function bindViewControls(element, { view, rotate, claimPointer = null }) {
   };
 }
 
-// part: 最初に見る部分（view-camera.js の BODY_PARTS）
-export function openBesideAvatar({ dialog, t, title, body, view, rotate, part = 'full', target = null, claimPointer = null }) {
+// part: 最初に見る部分（view-camera.js の BODY_PARTS）/ closeLabel: 閉じるボタンの文言（省略可）
+export function openBesideAvatar({ dialog, t, title, body, view, rotate, part = 'full', target = null, claimPointer = null, closeLabel = null }) {
   const { mode, yaw, pitch } = view.state;
   const text = (key) => t(`metaroom.bodyView.${key}`);
   const parts = el('div', 'side-dialog-parts');
@@ -122,7 +122,7 @@ export function openBesideAvatar({ dialog, t, title, body, view, rotate, part = 
   row.append(el('span', '', { textContent: text('title') }), parts, el('small', '', { textContent: text('help') }));
   body.prepend(row);
   // onDrag を渡し、背景を押しても閉じないようにする。操作は bindViewControls が扱う
-  if (!dialog.openDialog('side-dialog', title, body, null, { onDrag() {} })) return false;
+  if (!dialog.openDialog('side-dialog', title, body, null, { onDrag() {}, closeLabel })) return false;
   if (mode !== VIEW.SECOND) view.setMode(VIEW.SECOND);
   if (target) view.setBodyTarget(target);
   // この画面に隠れない範囲に写す

@@ -1,0 +1,9 @@
+{
+  "avatarPicker.menu": "見ながら選ぶ",
+  "avatarPicker.title": "アバターを選ぶ",
+  "avatarPicker.choices": "アバター",
+  "avatarPicker.loading": "{name}を読み込み中",
+  "avatarPicker.failed": "{name}を読み込めませんでした",
+  "avatarPicker.later": "アバターは、メニューの「アバター」から後で変更できます。",
+  "avatarPicker.start": "このアバターで始める"
+}

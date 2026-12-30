@@ -1,0 +1,9 @@
+{
+  "avatarPicker.menu": "Choose with preview",
+  "avatarPicker.title": "Choose an avatar",
+  "avatarPicker.choices": "Avatar",
+  "avatarPicker.loading": "Loading {name}",
+  "avatarPicker.failed": "Could not load {name}",
+  "avatarPicker.later": "You can change your avatar later from Avatar in the menu.",
+  "avatarPicker.start": "Start with this avatar"
+}

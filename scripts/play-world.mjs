@@ -273,6 +273,8 @@ try {
     const READY = "typeof app !== 'undefined' && typeof player !== 'undefined' && !app.isPreparing()";
     await everyone('起動', READY);
     await wait(1500);
+    // 初回のアバター選択の画面（avatar-picker）を閉じる
+    for (let i = 0; i < people; i++) await run("app.host.plugins.get('avatar-picker')?.skip()", i);
     for (let i = 0; i < people; i++) await run(`(${install})()`, i);
     if (people > 1) {
       const CODE = "document.querySelector('.multiplayer-row input')";
