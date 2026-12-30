@@ -4,12 +4,12 @@
 //   親が動く・隠れる: その親の中だけでまとめ直し、まとめた物も親に従わせる
 //   材質の値が変わる: 色の違う材質とは分け、同じ材質の物だけでまとめ直す
 // update(camera) にカメラを渡すと、near（m）より遠いまとまりは8フレームに1度だけ調べる（変化の反映が最大8フレーム遅れる）。
-// 画像を持たない材質は、色を頂点に書き込み、色だけが違う物どうしも1つにする。
+// 材質の色は頂点に書き込み、色だけが違う物どうしも1つにする。画像を持つ材質は、同じ画像の物どうしに限る。
 //   root: 対象の入れ物 / cell: まとめる範囲の1辺（m）。画面の外の範囲を描かないよう、範囲ごとに分ける
 //   near: 毎フレーム調べる距離（m）
 //   deferred: true なら、作った時点ではまとめない。steps() を最後まで進めてまとめる（数千個を一度にまとめると描画が止まるため、フレームに分ける）
 //   exclude: まとめないメッシュ（頻繁に出し入れすることが分かっている物）
-// まとめたメッシュは layers から外れるため、Raycaster で個々のメッシュを直接調べる物には使わない
+// 元のメッシュは layer を移すため、Raycaster で個々のメッシュを調べる場合は、BATCHED_LAYER も対象に加える
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -18,6 +18,9 @@ const world = new THREE.Vector3();
 const toScope = new THREE.Matrix4();
 const local = new THREE.Matrix4();
 const eye = new THREE.Vector3();
+// まとめた元のメッシュを移す layer。カメラには写らない。元の形を調べる Raycaster は、layers.enable(BATCHED_LAYER) とする
+export const BATCHED_LAYER = 31;
+const BATCHED = 1 << BATCHED_LAYER;
 const FAR_INTERVAL = 8;
 const STEP_MESHES = 100; // 1回で調べるメッシュの数
 
@@ -41,11 +44,14 @@ function bakeKey(material) {
   if (!BAKED_TYPES.has(material.type) || material.vertexColors || Object.hasOwn(material, 'onBeforeCompile')) return null;
   const values = [];
   for (const [name, value] of Object.entries(material)) {
-    if (value?.isTexture) return null;
+    if (value?.isTexture) { values.push(name, value.uuid); continue; }
     if (!IDENTITY.has(name)) values.push(name, value);
   }
   return JSON.stringify(values);
 }
+
+const texturesOf = (material) => Object.values(material).filter((value) => value?.isTexture);
+const isTextured = (material) => texturesOf(material).length > 0;
 
 // 毎フレーム比べる材質の値。色を書き込んだ後や、まとめた後に変わると見た目が合わなくなるもの
 const NUMBERS = ['version', 'opacity', 'roughness', 'metalness', 'emissiveIntensity', 'side', 'transparent', 'visible', 'wireframe', 'map', 'emissiveMap'];
@@ -119,7 +125,7 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
   }
   const ownOk = (source) => {
     const { mesh, geometry } = source;
-    return mesh.layers.mask === 0 && mesh.material === source.material && mesh.geometry === geometry &&
+    return mesh.layers.mask === BATCHED && mesh.material === source.material && mesh.geometry === geometry &&
       geometry.attributes.position.version === source.version && source.place.same(mesh) &&
       mesh.castShadow === source.castShadow && mesh.receiveShadow === source.receiveShadow && mesh.renderOrder === 0 &&
       (source.baked || !source.material.transparent);
@@ -131,9 +137,9 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
     return true;
   }
 
-  // 位置と法線と色だけの、番号付きの形に揃える
-  function bake(geometry, { r, g, b }) {
-    for (const name of Object.keys(geometry.attributes)) if (name !== 'position' && name !== 'normal') geometry.deleteAttribute(name);
+  // 位置と法線と色（画像を使う材質は、画像の位置も）だけの、番号付きの形に揃える
+  function bake(geometry, { r, g, b }, textured) {
+    for (const name of Object.keys(geometry.attributes)) if (name !== 'position' && name !== 'normal' && !(textured && name === 'uv')) geometry.deleteAttribute(name);
     const { count } = geometry.attributes.position;
     if (!geometry.attributes.normal) geometry.computeVertexNormals();
     if (!geometry.index) geometry.setIndex(Array.from({ length: count }, (_, i) => i));
@@ -141,6 +147,8 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
     for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   }
+  // uv を2組使う材質や、uv のない形は、色を書き込まずにまとめる
+  const bakes = ({ material, geometry }) => !isTextured(material) || (geometry.attributes.uv && texturesOf(material).every(({ channel }) => channel === 0));
   function bakedMaterial(key, material) {
     if (!bakedMaterials.has(key)) {
       const copy = material.clone();
@@ -162,7 +170,7 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
       if (!found) continue;
       const { material } = mesh;
       if (!bakeKeys.has(material)) bakeKeys.set(material, changing.has(material) ? null : bakeKey(material));
-      const color = bakeKeys.get(material);
+      const color = bakes(mesh) ? bakeKeys.get(material) : null;
       world.setFromMatrixPosition(mesh.matrixWorld);
       const key = [
         found.scope.uuid, color ?? material.uuid + attributeKey(mesh.geometry), mesh.castShadow, mesh.receiveShadow,
@@ -194,7 +202,7 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
       // clone() は元の形（BoxGeometry など）を作り直してから写すため、BufferGeometry へ直接写す
       const part = new THREE.BufferGeometry().copy(found.mesh.geometry);
       part.clearGroups();
-      if (color) bake(part, found.mesh.material.color);
+      if (color) bake(part, found.mesh.material.color, isTextured(material));
       parts.push(part.applyMatrix4(local));
       sources.push(remember(found, Boolean(color)));
     }
@@ -204,7 +212,7 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
     Object.assign(mesh, { castShadow, receiveShadow, matrixAutoUpdate: false });
     mesh.userData.liveBatch = true;
     for (const source of sources) {
-      source.mesh.layers.mask = 0;
+      source.mesh.layers.mask = BATCHED;
       source.mesh.matrixAutoUpdate = false;
     }
     scope.add(mesh);

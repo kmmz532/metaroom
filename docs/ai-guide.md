@@ -229,6 +229,7 @@ function pluginGame() {
 | モデルの扉・蓋を動かす | `Metaroom.detachParts(model, (center, size) => 名前か null)`。`await model.ready` の後に呼ぶ |
 | 質感 | `surface` か `surfaceMesh(geometry, 名前, { color })`。`wall`・`tile`・`brick`・`plaster`・`panel`・`ceiling`・`floorTile`・`concrete`・`asphalt`・`gravel`・`metal`・`steel`・`rust`・`brass`・`wood`・`cloth`・`velvet`・`paper` など |
 | 音 | `'audio/click'`・`'audio/switch'`・`'audio/success'`・`'audio/error'`・`'audio/unlock'`・`'audio/door'`・`'audio/chime'`・`'audio/clack'`・`'audio/hiss'`。鳴り続ける音は `'audio/rumble'`・`'audio/motor:9'`。旋律は `'audio/notes:C4 E4 - G4'` |
+| 描画が重い | `plugins` に `Metaroom.lightweightPlugin()` を加える（点光源の数の制限と、まとめ描き） |
 | 屋外・空 | `Metaroom.daylightPlugin()` と `context.plugin('daylight').createSky()` |
 | 保存と再開 | `entities.save()`・`entities.load(data)` |
 | 複数人での参加 | 画面上部の「マルチ」。実装は不要 |

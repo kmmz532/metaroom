@@ -782,6 +782,18 @@ objects.addFloor({ size: [80, 80], surface: 'asphalt' });
 
 建物の中から外へ出る場合は、出口の先に階段と地面を続け、外から見える建物を周りに置く。
 
+## lightweight プラグイン
+
+`lightweight` は、部屋の作り方を変えずに描画の負荷を減らす（script版では `Metaroom.lightweightPlugin`）。部品や照明の多い部屋で、`plugins` に `Metaroom.lightweightPlugin()` を加える。
+
+| オプション | 内容 |
+|---|---|
+| `lights` | 同時に計算する点光源の数（既定8）。光の届く範囲が画面に入る物から、近い順に選ぶ。同じ所から見える点光源がこの数を超えると、遠い物の光が消える |
+| `batch` | 動いていない部品をまとめて描くか（既定 `true`）。動いた部品・色の変わった部品は自動で外れる |
+| `delay` | 起動からまとめ始めるまでの秒数（既定3） |
+
+`stats()` は、点光源の数と、まとめた数（`batches`）・まとめられた部品の数（`sources`）を返す。まとめられた部品は layer を移すため、`THREE.Raycaster` で直接調べる場合は `raycaster.layers.enable(31)` とする（`metaroom/live-batch.js` の `BATCHED_LAYER`）。
+
 ## water プラグイン
 
 `water` は池や噴水の水面を作る（script版では `Metaroom.waterPlugin`）。`create({ radius, color })` は、中心を原点として上を向いた円い水面の `THREE.Group` を返す。画質（`auto`・`low`・`high`）は設定画面で選び、すぐに反映する。`high`（`auto` ではマウスの端末）は周りを映して揺らぎ、`low` は法線マップを流すだけの軽い面にする。映り込みと屈折はそれぞれ場面をもう一度描くため、別のフレームに分け、水面が画面に占める範囲だけを描く。近くでは `interval`（既定2）フレーム、`distance`（既定 18 m）より離れた水面は12フレームで両方を一巡する。遅い端末では、映し直しにかかる時間に応じて間隔を最長0.25秒まで延ばす。波は毎フレーム流れる。
@@ -1076,7 +1088,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 | `createMovement(context)` | プレイヤーの移動・姿勢・当たり判定。部屋の範囲や当たり判定、入力は引数で渡す（`src/player/movement.js` の先頭に一覧がある） |
 | `renderToCanvas(renderer, scene, camera, { width, height })` | 場面を画面外で描き、背景が透明な canvas を Promise で返す（`metaroom/offscreen-image.js`）。持ち物の画像などに使用する。レンダラーを追加で作成せず、シェーダーの完成を待つ間も画面の描画を止めない。`renderToImageUrl` は同じ引数で、PNG画像のURLを返す |
 | `createRedrawBudget({ share, longest })` | 映り込みなど、1フレームの中で場面を再度描く処理の頻度を調整する（`metaroom/redraw-budget.js`）。`run(draw, minimum)` は、描画にかかった時間（CPU）の割合が `share`（既定0.12）に収まるよう間隔を空けて `draw` を呼び、呼んだ場合に `true` を返す。間隔の上限は `longest`（既定 250 ms） |
-| `createLiveBatches({ root, cell, near, exclude, deferred })` | `root` の中の動いていないメッシュをまとめて描き、描画呼び出しを減らす（`metaroom/live-batch.js`）。描画の直前（フック `render:frame`）に `update(camera)` を呼ぶ。元のメッシュ・親・材質が変化すると、まとめから外して元のとおりに描く。`near`（既定 16 m）より遠い物の変化は、最大8フレーム遅れて反映する。まとめたメッシュは `Raycaster` で個別に調べられない。数千個をまとめる場合は `deferred: true` を渡し、部屋の `build()` で `yield* batches.steps()` としてフレームに分ける |
+| `createLiveBatches({ root, cell, near, exclude, deferred })` | `root` の中の動いていないメッシュをまとめて描き、描画呼び出しを減らす（`metaroom/live-batch.js`）。描画の直前（フック `render:frame`）に `update(camera)` を呼ぶ。元のメッシュ・親・材質が変化すると、まとめから外して元のとおりに描く。`near`（既定 16 m）より遠い物の変化は、最大8フレーム遅れて反映する。まとめられたメッシュを `Raycaster` で個別に調べる場合は、`layers.enable(BATCHED_LAYER)` とする。数千個をまとめる場合は `deferred: true` を渡し、部屋の `build()` で `yield* batches.steps()` としてフレームに分ける |
 | `createActions({ registries, distanceTo, reach, approachRange, accept, hooks, canAct, onChange })` | 登録先 `interactable` から操作を選ぶ。`approachRange` を指定すると、届く距離より遠い操作もその範囲内なら候補にする（既定 0。プレイヤー操作では 2.5 m）。`update()` を毎フレーム呼び、選んだ操作が変わると `onChange` を呼ぶ。`run()` で実行する。`accept(action)` で候補を絞る |
 | `createSurfaceView({ camera, modal, hooks, id, label, closeLabel, className })` | 3Dの面（モニター・看板など）の正面へカメラを寄せ、面に重ねたHTMLを操作する画面（`metaroom/ui/surface-view.js`）。`open({ object, center, size }, element)` で開く。面は `object` のローカル座標で+Zを向くものとする。`close({ instant })` で元の視点へ戻る。動きを減らす設定では移動を省く。開いている間は `body` に `surface-view-open` を付ける |
 | `createSurfaceCamera({ camera, hooks, barHeight, onSettle, onClosed })` | `createSurfaceView` のカメラの部分（`metaroom/ui/surface-camera.js`）。面に重ねる要素を自前で用意する場合に使用する（clubroomのモニターなど）。`rect()` は面が画面に占める長方形（px）を返す |

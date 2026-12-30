@@ -1,6 +1,7 @@
 // 見た目の部品を直接押す操作。ObjectView の button() で結び付けた部品を、クリック・タップ・VR の光線で狙って実行する。
 // 狙いの位置は、フック input:hover と input:primary-start（src/player/pointer-hover.js）で受け取る。
 import * as THREE from 'three';
+import { BATCHED_LAYER } from '../../live-batch.js';
 import { aimRay, pointerAt } from '../../input/pointer-aim.js';
 
 const BODY_HEIGHT = 1.6; // 届く距離を測るときの体の高さ（m）
@@ -25,6 +26,7 @@ export function bodyDistance(body, point) {
 // clear(view, point): 途中に遮る物がないか / press(view, button, point) / tooFar() / invalidate()
 export function createViewButtons({ hooks, camera, views, reachOf, clear = () => true, press, tooFar = () => {}, invalidate = () => {} }) {
   const ray = new THREE.Raycaster();
+  ray.layers.enable(BATCHED_LAYER);
   let hovered = null; // { view, button, point, marks }
 
   // 狙っている部品。{ view, button, point, near } か null。部品の手前に、同じ見た目のほかの部分があれば押せない

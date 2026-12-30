@@ -40,6 +40,7 @@ export { createPlayer } from './player/player.js';
 export { default as playerControlPlugin } from './plugins/player-control/index.js';
 export { default as stairsPlugin, createStairs, createLStairs, createRailing, planStairs } from './plugins/stairs/index.js';
 export { default as daylightPlugin } from './plugins/daylight/index.js';
+export { default as lightweightPlugin } from './plugins/lightweight/index.js';
 export { default as waterPlugin } from './plugins/water/index.js';
 export { default as midiPlugin, parseMidiMessage, connectMidiInput } from './plugins/midi/index.js';
 export { default as pianoPlugin, createGrandPiano } from './plugins/piano/index.js';

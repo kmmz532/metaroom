@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BATCHED_LAYER } from '../live-batch.js';
 
 const TARGET_HEIGHT = 0.72;
 const LOWER_HEIGHT = 0.32;
@@ -72,6 +73,9 @@ function findPanels(root) {
   return found;
 }
 
+// root の中の、カメラとの間に入ると隠す壁と天井のメッシュ
+export const panelMeshes = (root) => findPanels(root).flatMap(({ meshes }) => meshes);
+
 // 面の向きで、壁と天井を見分ける。thin: 厚みの軸
 function isWallOrCeiling({ min, max }, matrix, thin, headY) {
   const [x, y, z] = [max.x - min.x, max.y - min.y, max.z - min.z];
@@ -130,7 +134,7 @@ export function createRoomCameraCutaway() {
       const cut = isWallOrCeiling(panelBounds, object.matrixWorld, thin, headY) && crosses(object, bounds, points);
       for (const mesh of meshes) {
         // ほかの仕組み（live-batch.js）が隠している物は変えない
-        if (cut === cutLayers.has(mesh) || (cut && mesh.layers.mask === 0)) continue;
+        if (cut === cutLayers.has(mesh) || (cut && mesh.layers.isEnabled(BATCHED_LAYER))) continue;
         if (!cut) { reveal(mesh); continue; }
         cutLayers.set(mesh, mesh.layers.mask);
         mesh.layers.mask = 0;
