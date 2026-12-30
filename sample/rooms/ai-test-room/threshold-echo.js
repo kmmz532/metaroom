@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export function installThresholdEcho({ group, hooks, localPlayer, box }) {
+export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
   // Threshold echoes: walking through the learning wing leaves a fading light
   // in the architectural lintels. Local artwork, not shared gameplay state.
   const echoLamps = [];
