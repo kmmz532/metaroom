@@ -552,5 +552,16 @@ export function buildLayout({ x, z, box, material }) {
       2 * radius * Math.tan(Math.PI / 16) - 0.12, courtPaving);
     paving.rotation.y = -angle;
   }
+  // Stone Court: a second, broken ring forms a compass-like pavement.
+  // Four gaps align with the cardinal routes; no raised geometry or colliders.
+  for (let i = 0; i < 16; i++) {
+    if (i % 4 === 0) continue;
+    const angle = 2 * Math.PI * i / 16;
+    const radius = 4.18;
+    const joint = box(stoneCourt.x + radius * Math.cos(angle), 0.003,
+      stoneCourt.z + radius * Math.sin(angle), 0.10, 0.006, 0.42,
+      i % 4 === 2 ? brass : courtInlay);
+    joint.rotation.y = -angle;
+  }
   return { partitions, cameraCutaways };
 }
