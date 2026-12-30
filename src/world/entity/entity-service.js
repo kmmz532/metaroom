@@ -248,7 +248,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
 
   // 物の表示を始める。取り除く関数を返す
   function show(id, object, { view = null, parent, label = '', prompts = true, onChange = null, type } = {}) {
-    const entry = { object, view, mount: null, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
+    const entry = { object, view, mount: null, motion: new Motion(object.position), matrix: new THREE.Matrix4(), label, prompts, dirty: true, onChange, type,
       reads: new Set(), // 前回の update で状態を読んだ物の id
       offCollider: null, offSolids: null, offInteriors: null, offSeats: null, held: null, // 自分の手にある間の表示位置
       seen: onChange && type === undefined ? stateText(object) : null };
@@ -472,6 +472,12 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       else if (entry.held) position = motion.continueFrom(entry.held, position);
       entry.held = held ? position : null;
       placeView(entry, position, yaw);
+      // 部品の位置も今の位置に合わせる。合わせないと、次の描画の前に行う押す部品の判定が、1フレーム前の場所を調べる
+      view.updateMatrix();
+      if (!view.matrix.equals(entry.matrix)) {
+        entry.matrix.copy(view.matrix);
+        view.updateMatrixWorld();
+      }
       entry.reads.clear();
       // 物が動いている間は、変化を調べなくても次のフレームで呼ばれる
       const checks = view.animating === ObjectView.prototype.animating && !motion.moving && !following;

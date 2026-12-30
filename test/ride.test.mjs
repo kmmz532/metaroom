@@ -229,3 +229,16 @@ test('走る物の上で持っている物は、描く時点の手の位置に�
     hooks.emit('frame', 1 / 60, null);
   }
 });
+
+test('物が動いたら、描画を待たずに、部品も動いた先の位置で判定できる', () => {
+  const { hooks, service, view } = setup();
+  const [floor] = view.children;
+  view.updateMatrixWorld(true);
+  const before = floor.matrixWorld.elements[12];
+  const saved = service.save();
+  saved.objects.train.position = { x: 40, y: 0, z: 0 };
+  saved.moved = ['train'];
+  service.load(saved);
+  hooks.emit('frame', 1 / 60, null);
+  near([floor.matrixWorld.elements[12]], [before + 40]);
+});
