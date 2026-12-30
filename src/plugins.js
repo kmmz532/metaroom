@@ -67,6 +67,7 @@ function createOrderedList() {
 // フック。3種類ある
 // - on / emit: 通知。戻り値は使わない（frame など）
 // - filter / applyFilters: 値を順に渡して書き換える（移動速度・メニューの項目など）
+//   append は、一覧（配列）を渡す filter に物を足す専用の登録。登録が多くても、呼ぶたびに写す配列は1つで済む
 // - guard / check: 処理の前に呼び、どれか1つでも false を返せば取りやめる（着席・家具の移動など）
 export function createHooks() {
   const kinds = { on: new Map(), filter: new Map(), guard: new Map() };
@@ -303,6 +304,21 @@ export function createHooks() {
       }
       return off;
     },
+    // 一覧に足す物を登録する。items は配列か、足す物の配列を返す関数（applyFilters の value に続く引数を受け取る。足す物がなければ何も返さない）
+    append(name, items, { priority = 0 } = {}) {
+      const added = typeof items === 'function' ? items : Array.isArray(items) ? () => items : null;
+      if (!added) throw new TypeError('hooks.append には配列か、配列を返す関数が必要です');
+      warnUnknown(name);
+      if (disposed) return noop;
+      const off = tracked('filter', name, listOf('filter', name).add((list, ...args) => [...list, ...(added(...args) ?? [])], priority, { added }));
+      try {
+        notifyChange('filter', name, 'add');
+      } catch (error) {
+        try { off(); } catch { /* 元のエラーを優先する */ }
+        throw error;
+      }
+      return off;
+    },
     // フックの登録・解除を知らせる。fn({ kind, name, action })。取り消す関数を返す
     onChange(fn) {
       if (typeof fn !== 'function') throw new TypeError('hooks.onChange には関数が必要です');
@@ -313,7 +329,19 @@ export function createHooks() {
     applyFilters(name, value, ...args) {
       if (disposed) return value;
       let result = value;
-      for (const { fn } of items('filter', name)) result = fn(result, ...args);
+      let copied = false; // result が、ここで写した配列か。渡された配列と、filter が返した配列は書き換えない
+      for (const { fn, added } of items('filter', name)) {
+        if (!added) {
+          result = fn(result, ...args);
+          copied = false;
+          continue;
+        }
+        const more = added(...args);
+        if (!more?.length) continue;
+        if (!copied) result = [...result];
+        copied = true;
+        for (const item of more) result.push(item);
+      }
       return result;
     },
     guard(name, fn, { priority = 0 } = {}) {
@@ -500,6 +528,7 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
         on: track(timed(hooks.on)),
         emit: hooks.emit,
         filter: track(timed(hooks.filter)),
+        append: track(hooks.append),
         applyFilters: hooks.applyFilters,
         guard: track(timed(hooks.guard)),
         check: hooks.check,

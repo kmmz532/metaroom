@@ -372,13 +372,16 @@ setup(context) {
 
 ## フック
 
-フックは次の3種類とする。いずれも登録時に `{ priority }` を指定でき、値が小さいものから呼ぶ。同じ優先度は登録順とする。
+フックは次の種類がある。いずれも登録時に `{ priority }` を指定でき、値が小さいものから呼ぶ。同じ優先度は登録順とする。
 
 | 種類 | 登録 | 呼び出し | 用途 |
 |---|---|---|---|
 | 通知 | `on(name, fn, { once })` | `emit(name, ...args)` | 起きたことを知らせる。戻り値は使用しない |
 | 書き換え | `filter(name, fn)` | `applyFilters(name, value, ...args)` | 値を順に渡して書き換える |
+| 一覧への追加 | `append(name, items)` | `applyFilters(name, 配列, ...args)` | 一覧に物を足す。`items` は配列か、`(...args)` を受け取って配列を返す関数（足す物がなければ何も返さない） |
 | 判定 | `guard(name, fn)` | `check(name, ...args)` | 1つでも `false` を返せば、処理を取りやめる |
+
+当たり判定（`player:colliders`）・乗れる面（`player:supports`）・座席（`player:seats`）のように、多くの物を足す一覧には `append` を使用する。`filter` で `[...list, item]` を返すと、登録の数だけ配列全体を写すため、物の数の2乗に比例して重くなる。
 
 ### フック名の宣言
 

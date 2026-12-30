@@ -3,7 +3,7 @@
 //   const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
 //   box.position.set(0, 0.5, -3);
 //   app.scene.add(box);
-//   app.hooks.filter('player:colliders', (list) => [...list, colliderFromObject(box)]);
+//   app.hooks.append('player:colliders', [colliderFromObject(box)]);
 //
 // 底面の形は、真上から見た外形に合わせて選ばれる（ワールド座標）。
 //   軸に沿った箱         → 箱

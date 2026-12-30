@@ -532,7 +532,7 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
     },
     registerCollider(mesh, spec) {
       const collider = colliderFromObject(mesh, spec);
-      const off = hooks.filter('player:colliders', (list) => [...list, collider]);
+      const off = hooks.append('player:colliders', [collider]);
       let removed = false;
       return {
         collider,

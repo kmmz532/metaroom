@@ -35,7 +35,16 @@ export function createPlayerInteraction(
   };
   const pointA = new THREE.Vector3();
   const pointB = new THREE.Vector3();
-  const reachQuery = new InteractionReach({ position: () => group.position, reachHeight, colliders });
+  // 操作の候補を選ぶ間は、当たり判定の一覧を1度だけ集める（候補ごとに集め直すと、物の多い部屋で重い）
+  let gathered = null;
+  const holdColliders = (choose) => {
+    const outer = gathered;
+    gathered = outer ?? {};
+    try { return choose(); } finally { gathered = outer; }
+  };
+  const reachQuery = new InteractionReach({
+    position: () => group.position, reachHeight, colliders: () => (gathered ? (gathered.list ??= colliders()) : colliders())
+  });
   const finitePlayerPosition = () => finitePoint(group.position);
   const distanceTo = (target, action) => reachQuery.distanceTo(target, action);
   const icon = () =>
@@ -61,6 +70,7 @@ export function createPlayerInteraction(
   const eligible = (action) =>
     action.available?.() !== false && hooks.check('action:find') && acceptAction(action);
   const finder = createActions({
+    during: holdColliders,
     facing,
     registries: host.registries,
     hooks,

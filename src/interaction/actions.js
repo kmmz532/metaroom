@@ -24,12 +24,13 @@
 //   reach: 既定の届く距離。関数でもよい（座っている間は短くするなど）
 //   accept(action): 候補にするかを返す（省略可）。座っている間に使えない操作を除くなど
 //   facing(target): 省略可。向いている方向と target の方向がなす角の余弦（-1〜1）。距離が同じくらいなら、向いている方の操作を選ぶ
+//   during(choose): 省略可。候補を選ぶ処理 choose を包んで呼び、その結果を返す。選ぶ間だけ使う値の準備に使用する
 //   hooks: 省略可。判定のフック action:find が false を返すと操作を選ばない。
 //   prefer(choices): 省略可。1つの物に操作が複数あるとき、選んでいる操作を返す（なければ、先に書いたもの）
 //          書き換えのフック action:select（選んだ操作, 届く操作の一覧）で、選んだ操作を差し替えられる
 const FACING_PENALTY = 1.5;
 
-export function createActionFinder({ registries, distanceTo, reach = 1, approachRange = 0, accept = () => true, facing, hooks, prefer }) {
+export function createActionFinder({ registries, distanceTo, reach = 1, approachRange = 0, accept = () => true, facing, hooks, prefer, during = (choose) => choose() }) {
   const reachOf = () => (typeof reach === 'function' ? reach() : reach);
   // 直接操作・自動接近の候補を [登録, 操作, 距離] の組で返す。
   // 毎フレーム呼ぶため、使えるかの判定（フックを含む）より先に、距離で絞る
@@ -59,7 +60,8 @@ export function createActionFinder({ registries, distanceTo, reach = 1, approach
     }
     return list;
   }
-  function findSelection() {
+  const findSelection = () => during(select);
+  function select() {
     if (hooks && !hooks.check('action:find')) return null;
     const defaultReach = reachOf();
     const registry = registries.of('interactable');

@@ -118,16 +118,17 @@ export class ColliderQuery {
     const delta = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
     if (Math.hypot(delta.x, delta.y, delta.z) <= EPSILON) return null;
     for (const box of this.#colliders() ?? []) {
+      if (!box) continue;
+      // 線の範囲に触れない物を先に除く。部屋の物をすべて調べるため、軽い比較から行う
+      if (Math.max(from.x, to.x) <= box.minX || Math.min(from.x, to.x) >= box.maxX ||
+          Math.max(from.z, to.z) <= box.minZ || Math.min(from.z, to.z) >= box.maxZ ||
+          Math.max(from.y, to.y) <= colliderBottom(box) || Math.min(from.y, to.y) >= colliderTop(box)) continue;
       // 柔らかい判定（身体など）は操作を遮らない
       if (!validCollider(box) || box.blocksInteraction === false || box.mode === 'soft' || ignore?.(box)) continue;
       if (box.minX === box.maxX || box.minZ === box.maxZ || colliderBottom(box) === colliderTop(box)) {
         if (crossesSheet(from, delta, box)) return box;
         continue;
       }
-      // Fast broad phase before allocating interval data.
-      if (Math.max(from.x, to.x) <= box.minX || Math.min(from.x, to.x) >= box.maxX ||
-          Math.max(from.z, to.z) <= box.minZ || Math.min(from.z, to.z) >= box.maxZ ||
-          Math.max(from.y, to.y) <= colliderBottom(box) || Math.min(from.y, to.y) >= colliderTop(box)) continue;
       for (const [start, end] of solidIntervals(from, delta, box)) {
         if (end - start <= EPSILON) continue;
         // Point anchors may sit inside a piece of furniture. Only the final

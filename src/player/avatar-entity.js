@@ -177,11 +177,11 @@ export class AvatarEntity extends EntityObject {
   // 解除は remove() / dispose() / 戻り値の関数
   registerBodyCollider(hooks, { roomCollision = () => undefined } = {}) {
     if (this._offBodyCollider) return this._offBodyCollider;
-    if (!hooks?.filter) throw new Error('AvatarEntity: 身体の当たり判定の登録先（hooks）が必要です');
-    const off = hooks.filter('player:colliders', (list, context) => {
+    if (!hooks?.append) throw new Error('AvatarEntity: 身体の当たり判定の登録先（hooks）が必要です');
+    const off = hooks.append('player:colliders', (context) => {
       const room = roomCollision(context?.room);
-      if (this.colliderSpecFor(room).mode === 'none') return list;
-      return [...list, this.bodyCollider(room, context?.resolveAvatarPush)];
+      if (this.colliderSpecFor(room).mode === 'none') return null;
+      return [this.bodyCollider(room, context?.resolveAvatarPush)];
     });
     let removed = false;
     this._offBodyCollider = () => {

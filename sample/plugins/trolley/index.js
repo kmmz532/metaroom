@@ -173,7 +173,7 @@ export default function trolleyPlugin({ group }) {
       });
       view.seats.forEach((seat, i) => context.register('seat', `trolley-${i}`, { seat }));
       // 車体の当たり判定（動く箱）
-      context.hooks.filter('player:colliders', colliders => [...colliders, {
+      context.hooks.append('player:colliders', () => [{
         minX: view.position.x - 0.8, maxX: view.position.x + 0.8,
         minZ: TRACK_Z - 0.55, maxZ: TRACK_Z + 0.55, height: 0.95
       }]);

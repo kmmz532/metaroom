@@ -167,10 +167,10 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       }
     };
     object.bind(shape);
-    return hooks.filter('player:colliders', (list, context = {}) => {
+    const shapes = [shape];
+    return hooks.append('player:colliders', (context = {}) => {
       const room = Object.hasOwn(context, 'room') ? context.room : currentRoom();
-      if (!roomMatches(object, room) || spec().mode === 'none') return list;
-      return [...list, shape];
+      return roomMatches(object, room) && spec().mode !== 'none' ? shapes : null;
     });
   }
 
@@ -181,10 +181,9 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       return { part, collider: object.addCollider(colliderFromObject(part, { top, follow: true })) };
     });
     if (!solids.length) return () => {};
-    const off = hooks.filter('player:colliders', (list, context = {}) => {
+    const off = hooks.append('player:colliders', (context = {}) => {
       const room = Object.hasOwn(context, 'room') ? context.room : currentRoom();
-      if (!roomMatches(object, room)) return list;
-      return [...list, ...solids.filter(({ part }) => shownIn(part, view)).map(({ collider }) => collider)];
+      return roomMatches(object, room) ? solids.filter(({ part }) => shownIn(part, view)).map(({ collider }) => collider) : null;
     });
     return () => {
       off();
