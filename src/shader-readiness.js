@@ -120,6 +120,7 @@ const bundle = (objects) => ({
 const QUEUE_STEP_MS = 3; // 先行準備に、1フレームで続けて使う時間の目安
 
 // 見せる前の物のシェーダーを、描画を続けながら用意する。prepare(objects) は { ready } を返し、用意が済むと ready が true になり、Promise の done が完了する。
+// background: 急がない物。ほかに頼まれた物がすべて済んでから用意する
 // step(camera) は、描く直前に、実際と同じ描画先・影の設定で毎フレーム呼ぶ
 export function createShaderQueue({ renderer, scene, now = () => performance.now() }) {
   let queue = [];
@@ -143,12 +144,15 @@ export function createShaderQueue({ renderer, scene, now = () => performance.now
   }
   return {
     get busy() { return running !== null || queue.length > 0; },
-    prepare(objects) {
+    prepare(objects, { background = false } = {}) {
       const ticket = { ready: false };
       ticket.done = new Promise((done) => {
         ticket.finish = () => { ticket.ready = true; done(); };
       });
-      queue.push({ objects: [...objects], ticket });
+      const entry = { objects: [...objects], ticket, background };
+      const at = background ? -1 : queue.findIndex((each) => each.background);
+      if (at < 0) queue.push(entry);
+      else queue.splice(at, 0, entry);
       return ticket;
     },
     step(camera) {
@@ -215,7 +219,7 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
     const left = new Set(others());
     const seen = new Set(shaderSamples(scene));
     const hidden = shaderSamples(scene, (object) => left.has(object)).filter((object) => !seen.has(object));
-    for (let i = 0; i < hidden.length; i += BATCH) ahead.prepare(hidden.slice(i, i + BATCH));
+    for (let i = 0; i < hidden.length; i += BATCH) ahead.prepare(hidden.slice(i, i + BATCH), { background: true });
   }
   // 揃ったら true。長い処理のため、フレームに分ける
   function ready(camera) {

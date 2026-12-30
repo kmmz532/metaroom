@@ -291,7 +291,9 @@ export function createPlayer(
   }, { passive: true });
   hookDisposers.push(hooks.on('look:rotate', ({ dx, dy }) => rotateView(dx, dy)));
   const { display, toggleBrowOverlay, toggleHeadLook, setArms } = createDisplaySettings({ t, showToast, pref, showArms });
-  const renderArms = createFirstPersonArms(avatar);
+  const firstPersonArms = createFirstPersonArms(avatar);
+  // 1人称に切り替えた瞬間に止まらないよう、腕のシェーダーを先に用意する
+  hookDisposers.push(hooks.on('avatar:change', () => { app.prepareShaders?.(firstPersonArms.samples()); }));
 
   // ---- アバターの動き（歩行・エモート・動作・首の向き・手の追跡） ----
   const headLook = { yaw: 0, pitch: 0 };
@@ -574,7 +576,7 @@ export function createPlayer(
       renderCamera === camera &&
       viewOptions.showArms?.() !== false &&
       hooks.check('view:arms');
-    if (arms) return renderArms(draw, shownHands);
+    if (arms) return firstPersonArms.render(draw, shownHands);
     return draw();
   }
 

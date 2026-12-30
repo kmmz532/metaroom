@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { createHitchLog } from '../src/hitch-log.js';
-import { createShaderReadiness, shaderSamples } from '../src/shader-readiness.js';
+import { createShaderQueue, createShaderReadiness, shaderSamples } from '../src/shader-readiness.js';
 
 const mesh = (material) => new THREE.Mesh(new THREE.BoxGeometry(), material);
 
@@ -241,4 +241,22 @@ test('待つのを終えたことを1度だけ知らせる（押し続けてい�
   frame();
   frame();
   assert.equal(state.finished, 1);
+});
+
+test('頼まれた物は、急がない物より先に用意する', () => {
+  const order = [];
+  const renderer = {
+    info: { programs: [] }, shadowMap: { enabled: false },
+    getRenderTarget: () => null, setRenderTarget() {}, initTexture() {},
+    render() {},
+    compile: (objects) => objects.traverse?.((object) => { if (object.name) order.push(object.name); })
+  };
+  const named = (name) => Object.assign(mesh(new THREE.MeshBasicMaterial()), { name });
+  const queue = createShaderQueue({ renderer, scene: new THREE.Scene() });
+  queue.prepare([named('裏1')], { background: true });
+  queue.prepare([named('裏2')], { background: true });
+  queue.prepare([named('先1')]);
+  queue.prepare([named('先2')]);
+  for (let i = 0; i < 20 && queue.busy; i++) queue.step(new THREE.Camera());
+  assert.deepEqual(order, ['先1', '先2', '裏1', '裏2']);
 });

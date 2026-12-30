@@ -3,6 +3,7 @@
 //
 //   createFirstPersonArms(avatar): avatar は { root, vrm, bones, defaultParts }（createAvatarLoader の戻り値と同じ形）
 //   戻り値の render(draw, sides) は、sides（'left'・'right'）の腕だけを表示した状態で draw() を呼ぶ
+//   samples() は、腕を描くときと同じ形・材質の物を返す（シェーダーを先に用意するため。シーンには入れない）
 import * as THREE from 'three';
 
 // VRM のポーズは正規化ボーンで動かすが、頂点のウェイトは元のボーンを参照する。
@@ -190,7 +191,21 @@ function prepareArms(state, avatar, root, sides) {
 // 一人称の描画中だけ、アバターの腕を元の骨・材質のまま表示する。
 export function createFirstPersonArms(avatar) {
   const state = { preparedRoot: null, armViews: new Map() };
-  return (render, sides) => renderArms(state, avatar, render, sides);
+  return {
+    render: (draw, sides) => renderArms(state, avatar, draw, sides),
+    samples: () => (avatar.root ? armSamples(prepareArms(state, avatar, avatar.root, ['right'])) : new THREE.Group())
+  };
+}
+function armSamples(meshViews) {
+  const group = new THREE.Group();
+  for (const { mesh, geometry, material } of meshViews) {
+    if (!geometry) continue;
+    const sample = mesh.isSkinnedMesh ? new THREE.SkinnedMesh(geometry, material) : new THREE.Mesh(geometry, material);
+    if (mesh.isSkinnedMesh) sample.bind(mesh.skeleton, mesh.bindMatrix);
+    sample.receiveShadow = mesh.receiveShadow;
+    group.add(sample);
+  }
+  return group;
 }
 function renderArms(state, avatar, render, sides) {
   const root = avatar.root;
