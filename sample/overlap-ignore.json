@@ -5,6 +5,7 @@
   {"room":"garden","kind":"sign","at":[3,2.48,-63.522],"reason":"ポータルの看板の裏面。背板に面している"},
   {"room":"garden","kind":"sign","at":[-16.622,2.48,-40],"reason":"ポータルの看板の裏面。背板に面している"},
   {"room":"ai-test-room","kind":"sign","at":[62,1.098,-92.5],"reason":"ルーレットの盤面。中央に回転盤が載っている"},
+  {"room":"ai-test-room","kind":"sign","at":[76.4,1.5,-56.235],"reason":"流星の的当ての背景の絵。前に輪・惑星・星を重ねている"},
   {"room":"ai-test-room","kind":"sign","at":[83.6,1.4,-56.23],"reason":"水槽の背景の絵。前を魚と水草が覆う"},
   {"room":"ai-test-room","kind":"sign","min":[54,1,-99.7],"max":[69.5,2,-99],"reason":"スロットのリールと盤面。窓から見える絵柄だけを見せる"},
   {"room":"ai-test-room","kind":"sign","at":[83.6,1.98,-55.6],"reason":"水槽の水面。ふたの下にある"},
