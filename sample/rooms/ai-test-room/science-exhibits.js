@@ -178,6 +178,101 @@ export class PendulumQuest extends EntityObject {
   press() { applyPendulumAction(this.state, 'press', this.world.time); }
 }
 
+// Standing-wave quest: the board west of the wave asks for a
+// harmonic and a shape (fullest swell or flat line). Cycle the
+// harmonic on the wave (or the resonance sculpture), then freeze
+// the wave with the observation lamp at the moment it takes that
+// shape; that clears the round with a gold wave and the next
+// round accepts a narrower moment. Harmonic, frozen phase, round
+// and progress are this entity, shared by everyone: the phase is
+// derived from the shared anchor instead of local frame
+// accumulation, so a frozen shape is the same shape on every
+// screen (it used to freeze at a different moment per visitor).
+export const WAVE_CELEBRATE_SECONDS = 8;
+// A freeze in the first moments after cycling or resuming only
+// observes: cycling resets the phase to a full swell, so judging
+// at once would clear a peak round before any wave was watched.
+export const WAVE_MIN_RUN_SECONDS = 0.5;
+
+// Deterministic target for a round. The harmonic steps by two
+// each round, so it always changes, and the shape alternates
+// between swell and flat; a clear cannot instantly clear the
+// next round too.
+export function waveTarget(round) {
+  return { harmonic: (round * 2 + 1) % 3, flat: round % 2 === 1 };
+}
+
+// How full the swell must be at the freeze, as |amplitude|.
+// Early rounds forgive a wide moment; later rounds ask for a
+// tighter one. The flat limit keeps the same angular window.
+export function wavePeakThreshold(round) {
+  return Math.min(0.92, 0.75 + round * 0.03);
+}
+
+export function waveTime(state, now) {
+  if (state.paused) return state.phaseBase;
+  return state.phaseBase + Math.max(0, now - state.anchorAt);
+}
+
+export function waveAmplitude(state, now) {
+  return Math.cos(2 * (state.harmonic + 1) * waveTime(state, now));
+}
+
+export function waveMatches(state, now) {
+  const target = waveTarget(state.round);
+  if (state.harmonic !== target.harmonic) return false;
+  const amplitude = Math.abs(waveAmplitude(state, now));
+  const threshold = wavePeakThreshold(state.round);
+  return target.flat
+    ? amplitude <= Math.sqrt(1 - threshold * threshold)
+    : amplitude >= threshold;
+}
+
+// One shared standing-wave operation: 'harmonic' cycles the
+// harmonic and restarts the wave moving, 'observe' freezes the
+// wave (judging the shape) or resumes it. Returns true only on
+// a clear.
+export function applyWaveAction(state, action, now) {
+  if (action === 'harmonic') {
+    state.harmonic = (state.harmonic + 1) % 3;
+    state.paused = false;
+    state.phaseBase = 0;
+    state.anchorAt = now;
+  } else if (action === 'observe') {
+    if (state.paused) {
+      state.paused = false;
+      state.anchorAt = now;
+      return false;
+    }
+    const watched = now - state.anchorAt >= WAVE_MIN_RUN_SECONDS;
+    const cleared = watched && waveMatches(state, now);
+    state.phaseBase = waveTime(state, now);
+    state.paused = true;
+    if (!watched) return false;
+    if (!cleared) {
+      state.misses++;
+      state.lastMissAt = now;
+      return false;
+    }
+    state.clears++;
+    state.round++;
+    state.celebrateUntil = now + WAVE_CELEBRATE_SECONDS;
+    return true;
+  } else return false;
+  return false;
+}
+
+export class WaveQuest extends EntityObject {
+  static state = { harmonic: 0, paused: false, phaseBase: 0, anchorAt: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  static actions = {
+    harmonic: { reach: Infinity },
+    observe: { reach: Infinity }
+  };
+  harmonic() { applyWaveAction(this.state, 'harmonic', this.world.time); }
+  observe() { applyWaveAction(this.state, 'observe', this.world.time); }
+}
+
 export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared, entities, isNearby = () => true }) {
   // A passive diffraction wall: overlapping coloured shadows suggest an optical bench.
   // All pieces are fixed against the north wall, outside the circulation area.
@@ -366,7 +461,8 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     updatePendulums();
   }, { active: pendulumActive });
   applyPendulum();
-  // A wall-mounted standing-wave exhibit compares the first three harmonics.
+  // A wall-mounted standing-wave exhibit compares the first three
+  // harmonics, and is a quest: match the board's harmonic and shape.
   const waveX = 4.4, waveZ = 5.78;
   box(waveX, 1.65, waveZ, 2.5, 1.45, 0.12, frame);
   const wavePoints = new Float32Array(65 * 3);
@@ -376,8 +472,19 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   wave.position.set(x + waveX, 1.65, z + waveZ - 0.08);
   wave.frustumCulled = false;
   group.add(wave);
-  let harmonic = 1, waveTime = 0;
-  let wavePaused = false;
+  const waveQuest = new WaveQuest();
+  const localWave = { harmonic: 0, paused: false, phaseBase: 0,
+    anchorAt: performance.now() / 1000, round: 0, clears: 0, misses: 0,
+    lastMissAt: -999, celebrateUntil: 0 };
+  let wavePlaced = false;
+  const waveState = () => wavePlaced ? waveQuest.state : localWave;
+  const waveNow = () => wavePlaced ? waveQuest.world.time
+    : performance.now() / 1000;
+  const waveCelebrating = () => waveNow() < waveState().celebrateUntil;
+  const waveMissed = () => waveNow() - waveState().lastMissAt < 1.2;
+  // The resonance sculpture shares the harmonic; it registers its
+  // colour sync here once its rings exist, further down.
+  let resonanceSync = () => {};
   // Fixed nodes remain visible even when the entire string crosses equilibrium.
   const nodeGeometry = new THREE.SphereGeometry(0.035, 12, 8);
   const nodeMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -387,35 +494,87 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     wave.add(marker);
     return marker;
   });
-  const updateWaveNodes = () => {
+  const updateWave = () => {
+    const harmonic = waveState().harmonic + 1;
+    const amplitude = waveAmplitude(waveState(), waveNow());
     waveNodes.forEach((marker, i) => {
       marker.visible = i <= harmonic;
       if (marker.visible) marker.position.x = (i / harmonic - 0.5) * 2.2;
     });
-  };
-  const updateWave = () => {
     for (let i = 0; i <= 64; i++) {
       const u = i / 64;
       wavePoints[i * 3] = (u - 0.5) * 2.2;
-      wavePoints[i * 3 + 1] = 0.48 * Math.sin(Math.PI * harmonic * u) * Math.cos(harmonic * waveTime * 2);
+      wavePoints[i * 3 + 1] = 0.48 * Math.sin(Math.PI * harmonic * u) * amplitude;
     }
     waveGeometry.attributes.position.needsUpdate = true;
   };
-  updateWave();
-  updateWaveNodes();
-  exhibit('ai-test-standing-wave', () => ({
-    target: { x: x + waveX, z: z + 4.6 }, reach: 1.2,
-    name: text('wave', { harmonic }), verb: text('wave.verb'),
-    run: () => {
-      if (shared) { shared.cycle('science', 'harmonic'); return; }
-      harmonic = harmonic % 3 + 1;
-      mode = harmonic - 1;
-      waveTime = 0;
-      updateWave();
-      updateWaveNodes();
-      applyResonance();
+  // Quest board on the south wall west of the observation lamp,
+  // facing the visitors who stand north of the wave.
+  const waveBoardCanvas = document.createElement('canvas');
+  waveBoardCanvas.width = 384;
+  waveBoardCanvas.height = 512;
+  const wctx = waveBoardCanvas.getContext('2d', { willReadFrequently: true });
+  const waveBoardTexture = new THREE.CanvasTexture(waveBoardCanvas);
+  waveBoardTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawWaveBoard = () => {
+    const state = waveState();
+    const target = waveTarget(state.round);
+    wctx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+    wctx.fillRect(0, 0, 384, 512);
+    wctx.strokeStyle = waveCelebrating() ? '#ffd95e' : '#75d9e8';
+    wctx.lineWidth = 6;
+    wctx.strokeRect(8, 8, 368, 496);
+    wctx.textAlign = 'center';
+    wctx.fillStyle = '#ffffff';
+    wctx.font = 'bold 30px sans-serif';
+    wctx.fillText(text('waveBoard.title'), 192, 52, 350);
+    // The target shape itself: the asked harmonic at full swell,
+    // or the same string flat with its nodes still showing.
+    const harmonic = target.harmonic + 1;
+    wctx.strokeStyle = waveCelebrating() ? '#ffd95e' : '#75d9e8';
+    wctx.lineWidth = 4;
+    wctx.beginPath();
+    for (let i = 0; i <= 64; i++) {
+      const u = i / 64;
+      const px = 52 + u * 280;
+      const py = 170 - (target.flat ? 0
+        : 62 * Math.sin(Math.PI * harmonic * u));
+      if (i === 0) wctx.moveTo(px, py); else wctx.lineTo(px, py);
     }
-  }));
+    wctx.stroke();
+    wctx.fillStyle = '#ffffff';
+    for (let i = 0; i <= harmonic; i++) {
+      wctx.beginPath();
+      wctx.arc(52 + i / harmonic * 280, 170, 6, 0, Math.PI * 2);
+      wctx.fill();
+    }
+    wctx.font = '26px sans-serif';
+    wctx.fillStyle = '#ffe0b2';
+    wctx.fillText(text('waveBoard.target', {
+      harmonic, shape: text('waveShape.' + (target.flat ? 'flat' : 'peak')) }),
+      192, 272, 350);
+    wctx.fillStyle = '#cdd8f5';
+    wctx.fillText(text('waveBoard.current', {
+      harmonic: state.harmonic + 1,
+      state: text(state.paused ? 'waveBoard.frozen' : 'waveBoard.running') +
+        (state.harmonic === target.harmonic ? ' \u2713' : '') }), 192, 316, 350);
+    wctx.fillText(text('waveBoard.progress',
+      { round: state.round + 1, clears: state.clears }), 192, 360, 350);
+    wctx.font = 'bold 24px sans-serif';
+    wctx.fillStyle = waveCelebrating() ? '#ffd95e'
+      : waveMissed() ? '#ff9a8a' : '#ffe0b2';
+    wctx.fillText(waveCelebrating() ? text('waveBoard.cleared')
+      : waveMissed() ? text('waveBoard.missed')
+        : text('waveBoard.hint'), 192, 430, 350);
+    waveBoardTexture.needsUpdate = true;
+  };
+  const waveBoardX = waveX - 2.85;
+  box(waveBoardX, 1.5, waveZ, 1.02, 1.36, 0.08, frame);
+  const waveBoard = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.27),
+    new THREE.MeshBasicMaterial({ map: waveBoardTexture }));
+  waveBoard.position.set(x + waveBoardX, 1.5, z + waveZ - 0.05);
+  waveBoard.rotation.y = Math.PI;
+  group.add(waveBoard);
   // A visible wall-side control makes the observation action discoverable.
   const observationX = waveX - 1.7;
   const observationLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
@@ -424,23 +583,52 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   for (const offset of [-0.055, 0.055]) {
     box(observationX + offset, 1.25, waveZ - 0.12, 0.045, 0.13, 0.025, frame);
   }
+  let shownWaveCelebrating = false;
+  let shownWaveMissed = false;
+  const applyWave = () => {
+    shownWaveCelebrating = waveCelebrating();
+    shownWaveMissed = waveMissed();
+    observationLamp.color.setHex(shownWaveCelebrating ? 0xffd95e
+      : shownWaveMissed ? 0xe03a2f
+        : waveState().paused ? 0xf5bd68 : 0x75d9e8);
+    updateWave();
+    drawWaveBoard();
+    resonanceSync();
+  };
+  const performWave = action => {
+    if (wavePlaced) { entities.perform(waveQuest, action); return; }
+    applyWaveAction(localWave, action, waveNow());
+    applyWave();
+  };
+  if (entities) {
+    entities.place('ai-test-room.wave-quest', waveQuest, {
+      prompts: false, onChange: applyWave
+    });
+    wavePlaced = true;
+  }
+  exhibit('ai-test-standing-wave', () => ({
+    target: { x: x + waveX, z: z + 4.6 }, reach: 1.2,
+    name: text('wave', { harmonic: waveState().harmonic + 1 }),
+    verb: text('wave.verb'),
+    run: () => performWave('harmonic')
+  }));
   exhibit('ai-test-wave-observation', () => ({
     target: { x: x + observationX, z: z + 4.6 }, reach: 0.9,
-    name: text(wavePaused ? 'waveView.frozen' : 'waveView.running'), verb: text(wavePaused ? 'waveView.resume' : 'waveView.freeze'),
-    run: () => {
-      if (shared) { shared.toggle('science', 'wavePaused'); return; }
-      wavePaused = !wavePaused;
-      observationLamp.color.setHex(wavePaused ? 0xf5bd68 : 0x75d9e8);
-    }
+    name: text(waveState().paused ? 'waveView.frozen' : 'waveView.running'),
+    verb: text(waveState().paused ? 'waveView.resume' : 'waveView.freeze'),
+    run: () => performWave('observe')
   }));
   const wavePosition = { x: x + waveX, z: z + waveZ };
-  const waveActive = () => group.visible && !wavePaused && isNearby(wavePosition);
-  hooks.on('frame', rawDt => {
-    const dt = Math.min(rawDt, 0.05);
+  const waveActive = () => group.visible && isNearby(wavePosition) &&
+    (!waveState().paused || waveCelebrating() !== shownWaveCelebrating ||
+      waveMissed() !== shownWaveMissed);
+  hooks.on('frame', () => {
     if (!waveActive()) return;
-    waveTime = (waveTime + dt) % Math.PI;
+    if (waveCelebrating() !== shownWaveCelebrating ||
+        waveMissed() !== shownWaveMissed) { applyWave(); return; }
     updateWave();
   }, { active: waveActive });
+  applyWave();
   // A mechanical drawing exhibit traces two perpendicular oscillations.
   // Mounted on the west wall, it does not occupy the walking surface.
   // The board beside it shows the quest target curve to copy.
@@ -811,22 +999,20 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     ringMaterial.color.setHex(color);
     display.color.setHex(color);
     sculpture.material.color.setHex(color);
-    wave.material.color.setHex(color);
+    wave.material.color.setHex(waveCelebrating() ? 0xffd95e : color);
   };
   const target = { x, z: z + 1.15 };
   exhibit('ai-test-resonance', () => ({
-    target, reach: 1.5, name: text('resonance', { harmonic }), verb: text('resonance.verb'),
-    run: () => {
-      if (shared) { shared.cycle('science', 'harmonic'); return; }
-      mode = (mode + 1) % modes.length;
-      harmonic = mode + 1;
-      waveTime = 0;
-      updateWave();
-      updateWaveNodes();
-      applyResonance();
-    }
+    target, reach: 1.5,
+    name: text('resonance', { harmonic: waveState().harmonic + 1 }),
+    verb: text('resonance.verb'),
+    run: () => performWave('harmonic')
   }));
-  applyResonance();
+  resonanceSync = () => {
+    mode = waveState().harmonic;
+    applyResonance();
+  };
+  resonanceSync();
   const orbitPosition = { x: sculpture.position.x, z: sculpture.position.z };
   const orbitActive = () => group.visible && isNearby(orbitPosition);
   hooks.on('frame', rawDt => {
@@ -838,18 +1024,6 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   // Remaining simple science state, applied only when it actually changes so
   // unrelated shared updates do not restart animations.
   shared?.bind('science', state => {
-    if (mode !== state.harmonic) {
-      mode = state.harmonic;
-      harmonic = mode + 1;
-      waveTime = 0;
-      updateWave();
-      updateWaveNodes();
-      applyResonance();
-    }
-    if (wavePaused !== state.wavePaused) {
-      wavePaused = state.wavePaused;
-      observationLamp.color.setHex(wavePaused ? 0xf5bd68 : 0x75d9e8);
-    }
     if (gratingMode !== state.moire) {
       gratingMode = state.moire;
       rotatingGrating.rotation.x = gratingAngles[gratingMode] * Math.PI / 180;

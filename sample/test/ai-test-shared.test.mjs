@@ -6,7 +6,7 @@ import { NpcChoice } from '../rooms/ai-test-room/npc.js';
 import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
 import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
-import { HarmonographQuest, PendulumQuest } from '../rooms/ai-test-room/science-exhibits.js';
+import { HarmonographQuest, PendulumQuest, WaveQuest, applyWaveAction, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
 
 test('おみくじは参加者の画面でもHostの結果だけを示し、開いている間は引き直せない', () => {
   const shown = { host: [], a: [] };
@@ -158,4 +158,38 @@ test('振り子は放す操作とクリアが全員に届き、途中参加に�
     const { mode, releasedMode, round, clears, misses } = one.state('pendulum');
     assert.deepEqual([mode, releasedMode, round, clears, misses], [1, 1, 1, 1, 0]);
   }
+});
+
+test('定常波はお題の倍音と形で止めるとクリアし、全員と途中参加に届く', () => {
+  const { screens, run, join } = createRoom((place) => place('wave', new WaveQuest(), { prompts: false }));
+  // Round 1 asks for harmonic 2 at its fullest swell. Cycling to it
+  // restarts the phase, so the next swell peaks about 1.57s later;
+  // a guest freezes there.
+  assert.deepEqual(waveTarget(0), { harmonic: 1, flat: false });
+  screens.host.service.perform('wave', 'harmonic');
+  run(47);
+  screens.a.service.perform('wave', 'observe');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { harmonic, paused, round, clears, misses } = one.state('wave');
+    assert.deepEqual([harmonic, paused, round, clears, misses], [1, true, 1, 1, 0]);
+  }
+});
+
+test('定常波は切り替えた直後の凍結ではクリアせず、形が違う凍結はミスになる', () => {
+  const state = { harmonic: 0, paused: false, phaseBase: 0, anchorAt: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  // Cycling resets the phase to a full swell; freezing at once
+  // only observes, even though the shape already matches.
+  applyWaveAction(state, 'harmonic', 10);
+  assert.equal(applyWaveAction(state, 'observe', 10.1), false);
+  assert.deepEqual([state.clears, state.misses, state.paused], [0, 0, true]);
+  // Resume and freeze while the string is flat: a miss, and the
+  // wave stays frozen so the wrong shape can be looked at.
+  applyWaveAction(state, 'observe', 11);
+  const flatAt = 11 + 3 * Math.PI / 8 - 0.1; // harmonic 2 crosses flat here
+  assert.equal(applyWaveAction(state, 'observe', flatAt), false);
+  assert.deepEqual([state.clears, state.misses, state.paused], [0, 1, true]);
 });
