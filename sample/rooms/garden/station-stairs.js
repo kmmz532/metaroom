@@ -21,7 +21,7 @@ export function stationStairs(kit, at, { steel, green }) {
     return made;
   };
   const tile = glowing(0xe9e4d6, 'tile', 0.16), granite = glowing(0x9c978c, 'concrete', 0.08), paved = glowing(0xb3ada0, 'floorTile', 0.12);
-  const board = glowing(0xe2ddd2, 'ceiling', 0.24), dark = material(0x2b2a2d), yellow = glowing(0xf0c22e, null, 0.2), tactile = glowing(0xe3b21c, 'tactileDots', 0.18);
+  const board = glowing(0xe2ddd2, 'plaster', 0.24), dark = material(0x2b2a2d), yellow = glowing(0xf0c22e, null, 0.2), tactile = glowing(0xe3b21c, 'tactileDots', 0.18);
   const lamp = material(0xfff6e2, { emissive: 0xfff0d2, emissiveIntensity: 1.1 });
   const wide = half * 2;
 
@@ -158,5 +158,5 @@ export function stationStairs(kit, at, { steel, green }) {
   const doors = easedDoor(0.9, share => {
     for (const leaf of leaves) leaf.position.x = leaf.userData.side * (OPENING / 2 + share * (OPENING - 0.03));
   });
-  return { door: doors, night: share => { for (const [mat, glow] of lit) mat.emissiveIntensity = glow * (1 + share * 1.6); } };
+  return { door: doors, night: share => { for (const [mat, glow] of lit) mat.emissiveIntensity = glow * (1.9 + share * 0.7); } };
 }
