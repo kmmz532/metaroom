@@ -543,6 +543,7 @@ export function createMultiplayer({
       mesh.rotation.y = p[3];
       scene.add(mesh);
       const character = createCharacter({
+        locate: ({ position, heading, action }) => hooks.applyFilters('multiplayer:locate', { position, heading }, action),
         onStep(run, side) {
           // 表示していない部屋にいる参加者の足音は鳴らさない
           if (added.shown === false || mutedMembers.has(id)) return;

@@ -10,6 +10,7 @@ export function createPlayerCamera({
   // カメラは、今いる部屋の範囲（camera.margin だけ外まで）に収める。部屋がなければ bounds の少し内側
   let cameraDt = 0;
   const defaultClamp = (pos) => {
+    if (movement.leavesRoom()) return;
     if (rooms.current()) {
       const b = rooms.cameraBounds(cameraDt);
       pos.x = THREE.MathUtils.clamp(pos.x, b.minX, b.maxX);

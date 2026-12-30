@@ -18,7 +18,10 @@ const POSE_STEP = 0.25; // 位置を送り直す移動の量（m）
 
 const finite = (v) => v && ['x', 'y', 'z'].every((axis) => Number.isFinite(v[axis]) && Math.abs(v[axis]) < 1e5);
 const validRoom = (room) => room === null || (typeof room === 'string' && room.length > 0 && room.length <= 256);
+export const validRide = (ride) => finite(ride?.position) && Number.isFinite(ride.yaw) &&
+  typeof ride.id === 'string' && ride.id.length > 0 && ride.id.length <= 256;
 const validPose = (pose) => finite(pose?.position) && Number.isFinite(pose.yaw) &&
+  (pose.ride === undefined || validRide(pose.ride)) &&
   (pose.room === undefined || validRoom(pose.room)) &&
   pose.points && typeof pose.points === 'object' && Object.keys(pose.points).length <= 16 &&
   Object.values(pose.points).every(finite);
@@ -240,7 +243,7 @@ export class EntityClient {
     const input = { type: 'input', seq: ++this.#seq, pose, actions };
     this.#pending.push(input);
     this.#sincePose = 0;
-    this.#sentPose = pose?.position ? { ...pose.position, room: pose.room } : null;
+    this.#sentPose = pose?.position ? { ...pose.position, room: pose.room, ride: pose.ride?.id } : null;
     this.send(input);
     return world.step([{ player: this.id, pose, actions }]).map((result, index) => !result.deferred ? result : {
       ...result, later: new Promise((resolve) => { this.#deferred.push({ seq: input.seq, index, resolve }); })
@@ -250,9 +253,9 @@ export class EntityClient {
   #sendPose(pose) {
     if (this.#sincePose < POSE_EVERY || !pose?.position) return;
     const { x, y, z } = pose.position, last = this.#sentPose;
-    if (last && last.room === pose.room && Math.hypot(x - last.x, y - last.y, z - last.z) < POSE_STEP) return;
+    if (last && last.room === pose.room && last.ride === pose.ride?.id && Math.hypot(x - last.x, y - last.y, z - last.z) < POSE_STEP) return;
     this.#sincePose = 0;
-    this.#sentPose = { x, y, z, room: pose.room };
+    this.#sentPose = { x, y, z, room: pose.room, ride: pose.ride?.id };
     this.send({ type: 'pose', pose: { ...pose, points: {} } });
   }
 

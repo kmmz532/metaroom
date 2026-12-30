@@ -172,6 +172,8 @@ export class EntityObject extends WorldObject {
   attachTo(parent) { this.#home.setParent(this, parent); }
   get parent() { return this.#home.parentOf(this); }
   get children() { return this.#home.childrenOf(this); }
+  // この物か、この物に付いた物の上に立つ・座る参加者（player の配列）
+  get riders() { return this.#home.ridersOf(this); }
 
   // 参加者の体の点（player.point(名前)）に付いて動く。null で解除する。
   // offset は参加者の向きを基準にしたずれ { right?, up?, forward? }（m）

@@ -44,6 +44,7 @@ export function createLocalCharacter({
       showProne: (active) => showProneButton(active, t),
       ...movementInput
     },
+    onTurn: (turn) => view.setYaw(view.state.yaw + turn), // 乗っている物が回ったら、視点も回す
     playFootstep: emitFootstep,
     showToast,
     t,

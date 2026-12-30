@@ -9,6 +9,7 @@ import { createControllerFactory } from '../../avatar/avatar-controller.js';
 import { clampHeldAim } from '../../avatar/held.js';
 import { trackedHandsMessage } from '../../avatar/pose.js';
 import { clampAvatarHeightScale } from '../../avatar/avatar-height.js';
+import { validRide } from '../../world/entity/entity-session.js';
 
 export function playerOptions(player) {
   return {
@@ -82,6 +83,23 @@ export function connectPlayer(context, player, multiplayer) {
     ...action,
     room: typeof raw.room === 'string' && rooms.get(raw.room) ? raw.room : null
   }));
+  // 電車など動く物に乗っている間は、その物から見た位置も送る。通信の遅れで、乗っている物から離れて見えないようにする
+  const millimeters = (v) => Math.round(v * 1000) / 1000;
+  hooks.filter('multiplayer:action', (action) => {
+    const ride = context.entities?.ride?.();
+    if (!ride) return action;
+    const { id, yaw, position: { x, y, z } } = ride;
+    return { ...action, ride: { id, yaw: millimeters(yaw), position: { x: millimeters(x), y: millimeters(y), z: millimeters(z) } } };
+  });
+  hooks.filter('multiplayer:receive-action', (action, raw) => {
+    if (!validRide(raw.ride)) return action;
+    const { id, yaw, position: { x, y, z } } = raw.ride;
+    return { ...action, ride: { id, yaw, position: { x, y, z } } };
+  });
+  hooks.filter('multiplayer:locate', (place, action) => {
+    const at = action?.ride && context.entities?.locate?.(action.ride);
+    return at ? { position: at.position, heading: at.yaw } : place;
+  });
   // 物を持つ腕の上げ具合（held）と向きを送り、参加者のアバターに当てる
   hooks.filter('multiplayer:action', (action) => {
     const { heldRight, heldAim, manualArm } = player.poseContext?.() ?? {};

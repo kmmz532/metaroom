@@ -1,17 +1,21 @@
 import * as THREE from 'three';
+import { FEATURES } from '../features.js';
 
 // 物の見た目。this.object の状態を読んで描くだけで、状態は変えられない。
 //   update(dt): 物の状態か位置が変わったフレームで呼ばれる。前回の update で状態を読んだ、ほかの物が変わったときも呼ばれる
 //   animating(): 状態が変わらなくても毎フレーム update が必要な間、true を返す
 //   playSound(sound, { range }): この物の位置で音を鳴らす。update で状態の変化を見つけたときに呼ぶ
 //   button(part, action, value, { label, sound }): 部品（this の中のメッシュかグループ）を直接押せるようにする
-//   solid(part, { top }): 部品を通り抜けられないようにする。台や棚など。この物の操作は遮らない
+//   solid(part, { top }): 部品を通り抜けられないようにする。台や棚など。この物の操作は遮らない。
+//     物が動くと、上に立つ人も一緒に動く（電車・昇降機・回る台）
+//   seat(part, { yaw, count }): 部品に座れるようにする。物が動くと、座った人も一緒に動く
 export class ObjectView extends THREE.Group {
   constructor(object) {
     super();
     this.object = object;
     this.buttons = new Map(); // 部品 → { part, action, value, label, sound }
     this.solids = new Map(); // 部品 → { top }
+    this.seatParts = new Map(); // 部品 → 座席の指定（features.js の seat）
   }
   /**
    * 部品を直接押せるようにする。クリック・タップ・VRの光線で押すと、物の操作を実行する。
@@ -32,6 +36,7 @@ export class ObjectView extends THREE.Group {
   }
   /**
    * 部品を通り抜けられないようにする。物と一緒に動き、隠した部品は通り抜けられる。この物の操作への見通しは遮らない。
+   * 物か部品が動くと、上に立つ参加者も一緒に動く。
    * @template {THREE.Object3D} T
    * @param {T} part この見た目の中のメッシュかグループ
    * @param {{ top?: boolean }} [options] top: 上に乗れるか。既定は true
@@ -42,6 +47,19 @@ export class ObjectView extends THREE.Group {
     if (names.length) throw new Error(`ObjectView.solid: 知らない項目 ${names.join('・')} があります`);
     if (!part?.isObject3D) throw new TypeError('ObjectView.solid: 部品は Mesh か Group にしてください');
     this.solids.set(part, { top });
+    return part;
+  }
+  /**
+   * 部品に座れるようにする。座面の高さと向きは形から決まる。物が動くと、座った参加者も一緒に動く。
+   * @template {THREE.Object3D} T
+   * @param {T} part この見た目の中のメッシュかグループ
+   * @param {{ yaw?: number, height?: number, offset?: [number, number], count?: number } | true} [options]
+   *   yaw: 座る向き / height: 座面の高さ / offset: 部品の中心からのずれ [x, z]。どれも物の位置と向きを基準にする / count: 並んで座れる人数
+   * @returns {T} part
+   */
+  seat(part, options = true) {
+    if (!part?.isObject3D) throw new TypeError('ObjectView.seat: 部品は Mesh か Group にしてください');
+    this.seatParts.set(part, FEATURES.seat.parse(options));
     return part;
   }
   // node を含む部品

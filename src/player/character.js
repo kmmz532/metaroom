@@ -49,6 +49,8 @@ export function createCharacter({
   body,
   resolveEmote = () => null,
   onStep = noop,
+  // 届いた状態の表示位置を決める。動く物に乗っている人を、その物の今の位置に合わせるときに渡す
+  locate = ({ position, heading }) => ({ position, heading }),
   movement: movementOptions = {},
   sitting: sittingOptions = {},
   now = () => performance.now()
@@ -140,6 +142,8 @@ export function createCharacter({
     if (first) show(received, received, 0, 0);
   }
   function show(from, to, mix, age) {
+    from = { ...from, ...locate(from) };
+    to = { ...to, ...locate(to) };
     const { x, y, z } = to.position;
     // 部屋の移動などで離れた場所へ移ったときは、壁を抜けて滑らないよう、着いた時刻にすぐ移す
     const jump = Math.hypot(x - from.position.x, y - from.position.y, z - from.position.z) > TELEPORT_DISTANCE;

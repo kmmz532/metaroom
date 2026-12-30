@@ -60,6 +60,14 @@ export function toLocal(parent, { position, yaw }) {
   return { position: { x: cos * dx - sin * dz, y: position.y - parent.position.y, z: sin * dx + cos * dz }, yaw: yaw - parent.yaw };
 }
 
+// 動く物に乗る参加者の姿勢を、その物の今の位置と向きに合わせ直す。
+// pose.ride は、乗っている物から見た位置と向き。送った後に物が動いた分のずれをなくす
+export function rideAlong(pose, vehicle) {
+  const now = toWorld(vehicle, pose.ride), was = { position: pose.position, yaw: pose.yaw };
+  const move = (position) => toWorld(now, toLocal(was, { position, yaw: 0 })).position;
+  return { ...pose, ...now, points: Object.fromEntries(Object.entries(pose.points).map(([name, point]) => [name, move(point)])) };
+}
+
 export class Player {
   constructor(id, pose = null) {
     this.id = id;
@@ -510,6 +518,13 @@ export class EntityWorld {
     return this.#ordered().filter(([child]) => this.#data.get(child).parent === id).map(([child]) => child);
   }
   childrenOf(object) { return this.#childIds(object.id).map((id) => this.object(id)); }
+  ridersOf(object) {
+    const aboard = (id) => {
+      for (let at = this.object(id); at; at = at.parent) if (at === object) return true;
+      return false;
+    };
+    return this.players.filter(({ pose }) => pose?.ride && aboard(pose.ride.id));
+  }
   parentOf(object) { return this.object(this.#data.get(object.id).parent) ?? null; }
   // 親から外し、見えている位置に残す
   #release(id) {
@@ -698,7 +713,7 @@ export class EntityWorld {
   join(id, pose = null) {
     if (!this.#players.has(id)) this.#players.set(id, new Player(id));
     const player = this.#players.get(id);
-    if (pose) player.pose = pose;
+    if (pose) player.pose = pose.ride && pose.position && this.#data.has(pose.ride.id) ? rideAlong(pose, this.#pose(pose.ride.id)) : pose;
     return player;
   }
   leave(id) {

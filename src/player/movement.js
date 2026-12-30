@@ -14,10 +14,12 @@
 //   sitting: { state, standUp() }  state は { active, phase, seat, seatPos, front }
 //   canChangePosture(): 姿勢を変えられるか / canLieDown(): うつ伏せになれるか
 //   canStandFromProne(): 省略可。ジャンプのキーでうつ伏せから起きられるか
+//   onTurn(yaw): 省略可。乗っている足場が回った角度（視点を合わせるため）
 //   advanceGait(dt, speed, slope) / playFootstep(volume, side) / showToast(text) / t(key, values)
 //   hooks: フック（player:speed） / controllers: movement の登録先（移動を引き受ける動き）
 import * as THREE from 'three';
 import { resolveColliderXZ } from '../physics/collision.js';
+import { createRide } from './ride.js';
 import { createSpatialQuery } from './spatial.js';
 import { wrapAngle, dampHeading } from '../util.js';
 
@@ -43,6 +45,7 @@ export function createMovement(ctx) {
   const { player, radius, world, view, input, sitting, hooks, controllers, t } = ctx;
   const spatial = ctx.spatial ?? createSpatialQuery({ actor: player, supports: () => world.supports() });
   const sitState = sitting.state;
+  const ride = createRide({ actor: player, sitState, onTurn: ctx.onTurn });
   const tmpForward = new THREE.Vector3();
   const tmpRight = new THREE.Vector3();
   const tmpMove = new THREE.Vector3();
@@ -79,12 +82,20 @@ export function createMovement(ctx) {
     return hooks.applyFilters('player:speed', SPEEDS[level], { dt, sprint: input.sprintHeld(), level });
   }
 
+  // 乗っている足場が、部屋の範囲の外へ出ているか
+  const roomProbe = new THREE.Vector3();
+  const inRoom = (x, z) => {
+    world.clampToRoom(roomProbe.set(x, 0, z), 0);
+    return Math.abs(roomProbe.x - x) < 1e-6 && Math.abs(roomProbe.z - z) < 1e-6;
+  };
+  const leavesRoom = () => ride.leaves(inRoom);
+
   // 範囲の外と、壁・家具にめり込んだ位置を、めり込みの最も浅い方向へ押し戻す
   // step: 上れる段の高さ
   // colliders: 続けて何か所も調べるときに、一度求めた一覧を渡す（省略すると、そのつど求める）
   function resolveCollisions(pos, footY = 0, colliders = null, crawling = false, seated = false, step = 0) {
     const r = radius;
-    if (!world.clampToRoom(pos, r)) return;
+    if (!leavesRoom() && !world.clampToRoom(pos, r)) return;
     for (const c of colliders ?? world.colliders()) {
       // Cheap AABB broad phase: most stairs/furniture are nowhere near the
       // player. Avoid vertical checks and polygon/circle narrow-phase work.
@@ -121,6 +132,7 @@ export function createMovement(ctx) {
 
   // Teleports / new attempts must not retain a previous movement pose.
   function resetPosture() {
+    ride.set(null);
     prone=false;deepCrouch=false;crouching=false;wasCrouchKeyHeld=false;steppedHorizontally=false;
     Object.assign(state,{crouchBlend:0,deepCrouchBlend:0,proneBlend:0});
     Object.assign(jump,{active:false,vy:0,t:0});
@@ -174,11 +186,12 @@ export function createMovement(ctx) {
     input.showCrouch(deepCrouch);
   }
 
-  function supportHeight(pos, step = 0) {
+  function supportAt(pos, step = 0) {
     // A foot can contact the next tread before the actor's centre passes its edge.
     // Keep ordinary floor/seat queries exact, and do not expand airborne contacts.
-    return spatial.getSupportHeight(pos, step, step > 0 ? Math.min(radius, STEP_REACH) : 0);
+    return spatial.getSupportAt(pos, { maxRise: step, contactRadius: step > 0 ? Math.min(radius, STEP_REACH) : 0 });
   }
+  const supportHeight = (pos, step) => supportAt(pos, step)?.y ?? 0;
 
   // 段の上へ体を上げ下げする。horizontalSpeed は今の横移動の速さ（m/s）で、
   // 歩く・走る速さに比例して持ち上げるので、階段で横移動が止まらない。
@@ -209,6 +222,8 @@ export function createMovement(ctx) {
 
   // 姿勢の変化と、ジャンプ・落下。busy は、ドアをくぐるなど高さを変えない間（真のとき）
   function updateCrouchJump(dt, busy = false) {
+    if (busy) ride.set(null);
+    else ride.carry();
     const transition = dt / 0.48;
     state.proneBlend += THREE.MathUtils.clamp(Number(prone) - state.proneBlend, -transition, transition);
 
@@ -232,11 +247,14 @@ export function createMovement(ctx) {
       state.crouchBlend = THREE.MathUtils.damp(state.crouchBlend, crouching ? 1 : 0, 12, dt);
     }
     if (crouching || isProne()) input.setSprintHeld(false);
+    if (sitState.phase === 'seated') ride.sitOn(sitState.seat);
     if (sitState.active || busy) return;
     const pos = player.position;
-    const floorY = supportHeight(pos, jump.active ? 0 : STEP_HEIGHT);
+    const ground = supportAt(pos, jump.active ? 0 : STEP_HEIGHT);
+    const floorY = ground?.y ?? 0;
     if (!jump.active) {
       if (Math.abs(pos.y - floorY) <= STEP_HEIGHT + 1e-6) {
+        ride.set(ground?.support);
         // 横移動の直後に段の上げ下げを済ませたフレームでは、ここでは繰り返さない
         if (!steppedHorizontally) applyStepLift(dt);
         steppedHorizontally = false;
@@ -256,7 +274,9 @@ export function createMovement(ctx) {
       pos.y = ceilingY;
       jump.vy = 0;
     } else if (nextY <= floorY && jump.vy <= 0) {
+      // 跳んでいる間は、離れた足場の動きを保つ
       jump.active = false;
+      ride.set(ground?.support);
       pos.y = floorY;
       ctx.playFootstep(1, -1);
       ctx.playFootstep(1, 1);
@@ -355,6 +375,8 @@ export function createMovement(ctx) {
     WALK_SPEED,
     setSpeedLevel,
     resolveCollisions,
+    leavesRoom,
+    ridePart: () => ride.part, // 乗っている物（THREE.Object3D）。なければ null
     getSupportHeight: (pos = player.position, step = STEP_HEIGHT) => supportHeight(pos, step),
     isProne,
     leaveProne,

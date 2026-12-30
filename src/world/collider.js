@@ -64,6 +64,8 @@ export function followingShape(object, local, measure, extra = []) {
   };
   current();
   const collider = {};
+  // 動く足場。上に立つ人は、この物と一緒に動く（player/ride.js）
+  Object.defineProperty(collider, 'carries', { value: object });
   for (const key of ['minX', 'maxX', 'minZ', 'maxZ', 'round', 'polygon', ...extra])
     Object.defineProperty(collider, key, { enumerable: true, get: () => current()[key] });
   return collider;

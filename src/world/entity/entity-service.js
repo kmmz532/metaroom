@@ -7,8 +7,12 @@ import { DEFAULT_REACH, EntityWorld, followPosition, isPlain, TICK, toLocal, toW
 import { EntityClient, EntityHost } from './entity-session.js';
 import { Motion } from './motion.js';
 import { spatialSound } from '../../avatar/footsteps.js';
+import { ObjectView } from './object-view.js';
 import { createViewButtons } from './view-buttons.js';
 import { colliderFromObject } from '../collider.js';
+import { seatsOf } from '../seats-of.js';
+import { worldYaw } from '../shape-probe.js';
+import { attachSeat } from '../world-object.js';
 
 const LOCAL = 'local';
 const MAX_STEPS = 33;
@@ -56,7 +60,25 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       const at = read();
       if (at) own[name] = { x: at.x, y: at.y, z: at.z };
     }
-    return { position: { x, y, z }, yaw, points: own, room: player.rooms?.currentId?.() ?? null };
+    const ride = rideOf(player);
+    return { position: { x, y, z }, yaw, points: own, room: player.rooms?.currentId?.() ?? null, ...(ride && { ride }) };
+  }
+
+  // 表示している物の位置と向き。参加者は、見えている物の上に立つ
+  const shownPose = (view) => {
+    view.updateWorldMatrix(true, false);
+    const { x, y, z } = new THREE.Vector3().setFromMatrixPosition(view.matrixWorld);
+    return { position: { x, y, z }, yaw: worldYaw(view) };
+  };
+  // 乗っている物と、その物から見た自分の位置 { id, position, yaw }。乗っていなければ null
+  function rideOf(player) {
+    for (let at = player?.movement?.ridePart?.(); at; at = at.parent) {
+      const entry = at instanceof ObjectView && placed.get(at.object.id);
+      if (!entry || entry.view !== at) continue;
+      const { position: { x, y, z }, rotation } = player.group;
+      return { id: at.object.id, ...toLocal(shownPose(at), { position: { x, y, z }, yaw: rotation.y }) };
+    }
+    return null;
   }
 
   const roomRegistry = () => registries.has('room') ? registries.of('room') : null;
@@ -167,6 +189,32 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       for (const { collider } of solids) object.colliders.splice(object.colliders.indexOf(collider), 1);
     };
   }
+  // 見た目の seat() で指定した部品の座席。部品に付いて動く
+  function viewSeats(id, object, view) {
+    const offs = [];
+    for (const part of view?.seatParts?.keys() ?? [])
+      if (!insideRoomGroup(part, view)) throw new Error(`${view.name}: seat の部品が見た目の中にありません。add で加えてください`);
+    for (const [part, { facing, top, offset, ...spec }] of view?.seatParts ?? []) {
+      const base = shownPose(view), [sin, cos] = [Math.sin(base.yaw), Math.cos(base.yaw)];
+      const seats = seatsOf(part, {
+        ...spec, offset: [cos * offset[0] + sin * offset[1], cos * offset[1] - sin * offset[0]],
+        facing: facing === undefined ? undefined : facing + base.yaw, top: top === undefined ? undefined : top + base.position.y,
+        ...(spec.approachYaw !== undefined && { approachYaw: spec.approachYaw + base.yaw })
+      });
+      const partYaw = worldYaw(part);
+      for (const { x, wz, seatY, faceYaw, approachYaw = faceYaw } of seats) {
+        const seat = attachSeat({
+          anchor: part, local: part.worldToLocal(new THREE.Vector3(x, seatY, wz)),
+          localYaw: faceYaw - partYaw, localApproachYaw: approachYaw - faceYaw
+        });
+        Object.defineProperty(seat, 'room', { enumerable: true, get: () => object.room ?? undefined });
+        offs.push(registries.register('seat', `${id}-seat-${offs.length + 1}`, { seat: object.bind(seat) }));
+        object.seats.push(seat);
+        offs.push(() => object.seats.splice(object.seats.indexOf(seat), 1));
+      }
+    }
+    return () => { for (const off of offs) off(); };
+  }
   // 部品から見た目までの間で、隠されていないか
   const shownIn = (part, view) => {
     for (let at = part; at; at = at.parent) {
@@ -180,7 +228,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
   function show(id, object, { view = null, parent, label = '', prompts = true, onChange = null, type } = {}) {
     const entry = { object, view, mount: null, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
       reads: new Set(), // 前回の update で状態を読んだ物の id
-      offCollider: null, offSolids: null, held: null, // 自分の手にある間の表示位置
+      offCollider: null, offSolids: null, offSeats: null, held: null, // 自分の手にある間の表示位置
       seen: onChange && type === undefined ? stateText(object) : null };
     for (const { action, value, label: name } of view?.buttons?.values() ?? []) {
       const entry = world.actionOf(id, action), button = `entities.place('${id}'): button${name && `（${name}）`}`;
@@ -222,10 +270,12 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       }
       entry.offCollider = entityCollider(object);
       entry.offSolids = solidColliders(object, view);
+      entry.offSeats = viewSeats(id, object, view);
       placed.set(id, entry);
     } catch (error) {
       entry.offCollider?.();
       entry.offSolids?.();
+      entry.offSeats?.();
       entry.mount?.removeFromParent?.();
       view?.removeFromParent?.();
       throw error;
@@ -243,6 +293,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     };
     attempt(() => entry.offCollider?.());
     attempt(() => entry.offSolids?.());
+    attempt(() => entry.offSeats?.());
     attempt(() => entry.mount?.removeFromParent());
     attempt(() => entry.view && buttons.forget(entry.view));
     attempt(() => entry.view?.removeFromParent());
@@ -573,6 +624,13 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       return () => points.delete(name);
     },
     get: (id) => world.object(id),
+    // 参加者の表示に使う。自分が乗っている物と、その物から見た位置 { id, position, yaw }。乗っていなければ null
+    ride: () => rideOf(getPlayer()),
+    // 物から見た位置 ride を、表示している物に合わせた世界座標 { position, yaw } にする。物がなければ null
+    locate(ride) {
+      const view = placed.get(ride?.id)?.view;
+      return view ? toWorld(shownPose(view), ride) : null;
+    },
     // 自分の参加者 id。持ち主の判定に使う
     get selfId() { return selfId; },
     // 通信路をつなぐ。{ isConnected, isHost, selfId, hostId, members, send(to | null, message) }。
