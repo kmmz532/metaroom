@@ -117,3 +117,13 @@ test('曲げた箱は、囲む範囲に看板があっても、手前に重な�
   sign.position.set(6, -6.4, 2.8);
   assert.deepEqual(findOverlaps(scene).map(({ kind }) => kind), ['sign']);
 });
+
+test('壁の中に隠れた面の重なりは報告せず、開口部にかかる重なりは報告する', () => {
+  const wall = mesh(new THREE.ExtrudeGeometry(new THREE.Shape([[-3, 0], [3, 0], [3, 3], [-3, 3]].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.2, bevelEnabled: false }), 0xffffff);
+  wall.userData = { panel: { width: 6, height: 3, depth: 0.2 }, openings: [{ left: 0.5, right: 2, bottom: 0, top: 2.2 }] };
+  // 部屋の側（-Z）から壁へ 5 mm 入れた、奥の面がそろう2つの部材
+  const trims = (x) => [[0.03, 0xff0000], [0.05, 0x00ff00]].map(([depth, color]) => mesh(new THREE.BoxGeometry(0.6, 0.6, depth), color, [x, 1, 0.005 - depth / 2]));
+  const back = (x) => findOverlaps(new THREE.Scene().add(wall.clone(), ...trims(x))).filter(({ at }) => at[2] > 0);
+  assert.deepEqual(back(1.5), []);
+  assert.equal(back(-1.7).length, 1);
+});

@@ -109,6 +109,19 @@ function looksSame(a, b, point) {
 
 const heightOn = ({ n, d, axis, u, v }, [x, y]) => (d - n[u] * x - n[v] * y) / n[axis];
 
+// 面の重なりが、addWall の壁の開口部にかかっているか。かかっていれば、壁の中でも見える
+function crossesOpening({ userData: { panel, openings }, matrixWorld }, { axis, u, v }, { min, max }, height) {
+  if (!panel || !openings?.length) return false;
+  const inverse = matrixWorld.clone().invert();
+  const area = new THREE.Box3().setFromPoints([min, max].map((corner) => {
+    const point = new THREE.Vector3().setComponent(axis, height).setComponent(u, corner[0]).setComponent(v, corner[1]);
+    return point.applyMatrix4(inverse);
+  }));
+  const half = panel.width / 2;
+  return openings.some(({ left, right, bottom, top }) =>
+    area.max.x > left - half && area.min.x < right - half && area.max.y > bottom && area.min.y < top);
+}
+
 function faceOverlaps(meshes, boxes) {
   const planes = new Map();
   for (const object of meshes) facesOf(object, planes);
@@ -147,7 +160,7 @@ function faceOverlaps(meshes, boxes) {
           const front = height + Math.sign(n[axis]) * 0.004;
           if (boxes.some((box) => box.object !== a.object && box.object !== b.object &&
             box.min[axis] < front && box.max[axis] > front && [u, v].every((k, side) =>
-            box.min[k] <= overlap.min[side] + 0.01 && box.max[k] >= overlap.max[side] - 0.01))) continue;
+            box.min[k] <= overlap.min[side] + 0.01 && box.max[k] >= overlap.max[side] - 0.01) && !crossesOpening(box.object, a, overlap, front))) continue;
           const ids = [a.object.id, b.object.id].sort((x, y) => x - y);
           const key = [...ids, axis, Math.round(a.d * 100)].join();
           const issue = found.get(key) ?? { size: 0, sum: [0, 0, 0], what: [labelOf(a.object), labelOf(b.object)] };
@@ -171,6 +184,7 @@ export function findOverlaps(scene, { skip } = {}) {
   const SIGN_HIDDEN = 0.2; // 看板のこの割合を超えて隠れたら報告する
   scene.updateMatrixWorld(true);
   const items = [];
+  const walls = []; // addWall の壁。開口部のほかは中が詰まっている
   const signs = [];
   const meshes = [];
   (function walk(object) {
@@ -188,13 +202,14 @@ export function findOverlaps(scene, { skip } = {}) {
       const item = { object, material, box: [...min.toArray(), ...max.toArray()], min: min.toArray(), max: max.toArray(), label: labelOf(object) };
       meshes.push(object);
       if (aligned && (flat || isSolidBox(geometry))) items.push(item);
+      else if (aligned && object.userData.panel) walls.push(item);
       const { width, height } = geometry.parameters ?? {};
       // 模様を繰り返す面は、壁紙や床であり看板ではない
       if (flat && material.map && material.map.wrapS !== THREE.RepeatWrapping && width * height > 0.004 && width < 12) signs.push(item);
     }
     object.children.forEach(walk);
   })(scene);
-  const found = faceOverlaps(meshes, items.filter(({ material }) => !material.transparent));
+  const found = faceOverlaps(meshes, [...items, ...walls].filter(({ material }) => !material.transparent));
   const [COLUMNS, ROWS] = [9, 5];
   const boxed = new Set(items.map(({ object }) => object));
   const curved = meshes.filter((object) => !boxed.has(object) && !(object.material.transparent && object.material.opacity < 0.6))
