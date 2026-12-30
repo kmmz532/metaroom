@@ -6,7 +6,7 @@ import { FEATURES } from '../features.js';
 //   animating(): 毎フレーム update が必要な間、true を返す。省略すると、update で部品が変化し続ける間だけ自動で続ける
 //   playSound(sound, { range }): この物の位置で音を鳴らす。update で状態の変化を見つけたときに呼ぶ
 //   loopSound(sound, { volume, rate, range }): 音を鳴らし続ける。動く間、update で音量と高さを変える（モーター・走行音）
-//   button(part, action, value, { label, sound }): 部品（this の中のメッシュかグループ）を直接押せるようにする
+//   button(part, action, value, { label, sound, wheel }): 部品（this の中のメッシュかグループ）を直接押せるようにする
 //   solid(part, { top }): 部品を通り抜けられないようにする。台や棚など。この物の操作は遮らない。
 //     物が動くと、上に立つ人も一緒に動く（電車・昇降機・回る台）
 //   seat(part, { yaw, count }): 部品に座れるようにする。物が動くと、座った人も一緒に動く
@@ -15,7 +15,7 @@ export class ObjectView extends THREE.Group {
   constructor(object) {
     super();
     this.object = object;
-    this.buttons = new Map(); // 部品 → { part, action, value, label, sound }
+    this.buttons = new Map(); // 部品 → { part, action, value, label, sound, wheel }
     this.solids = new Map(); // 部品 → { top }
     this.seatParts = new Map(); // 部品 → 座席の指定（features.js の seat）
     this.interiors = []; // { size, at }
@@ -27,15 +27,18 @@ export class ObjectView extends THREE.Group {
    * @param {T} part この見た目の中のメッシュかグループ
    * @param {string} action 物の static actions にある操作の名前
    * @param {*} [value] 操作に渡す値。押した時に値を返す関数でもよい
-   * @param {{ label?: string, sound?: string | false }} [options] label: 案内に出す部品の名前 / sound: 押したときの音の名前か URL。false で鳴らさない
+   * @param {{ label?: string, sound?: string | false, wheel?: string | true }} [options] label: 案内に出す部品の名前 / sound: 押したときの音の名前か URL。false で鳴らさない
+   *   wheel: 部品を見ながらホイールを回したときの操作。操作の名前なら、下へ回すと 1、上へ回すと -1 を値として渡す。true なら、押したときと同じ操作を実行する。
+   *     省略すると、ホイールは視点の拡大・縮小に使用する
    * @returns {T} part
    */
-  button(part, action, value = null, { label = '', sound = 'audio/click', ...unknown } = {}) {
+  button(part, action, value = null, { label = '', sound = 'audio/click', wheel, ...unknown } = {}) {
     const names = Object.keys(unknown);
     if (names.length) throw new Error(`ObjectView.button: 知らない項目 ${names.join('・')} があります`);
     if (!part?.isObject3D) throw new TypeError('ObjectView.button: 部品は Mesh か Group にしてください');
     if (typeof action !== 'string' || !action) throw new TypeError('ObjectView.button: 操作の名前を指定してください');
-    this.buttons.set(part, { part, action, value, label, sound });
+    if (wheel !== undefined && wheel !== true && (typeof wheel !== 'string' || !wheel)) throw new TypeError('ObjectView.button: wheel には操作の名前か true を指定してください');
+    this.buttons.set(part, { part, action, value, label, sound, wheel });
     return part;
   }
   /**

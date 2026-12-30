@@ -190,6 +190,7 @@ function pluginGame() {
 | 時間で変わる規則 | `tick(dt)`。動いている間だけ `awake()` で `true` を返す |
 | 案内を出す条件 | 操作の `when: (part, player) => …`、または `place` の `prompts: () => …` |
 | 部品を押せるようにする | 見た目の中で `this.button(部品, '操作名', 値, { label })`。値がない操作は `null` を渡す |
+| つまみなどを、見ながらホイールで選べるようにする | `this.button(部品, 'turn', null, { label, wheel: 'turnBy' })`。`turnBy` は `accepts` を付け、`1` か `-1` を受け取る。押したときと同じ操作でよければ `wheel: true` |
 | 状態に見た目を合わせる | `update(dt)`。状態が変わったときに呼ばれる |
 | 動く見た目 | `update(dt)` で少しずつ動かす。部品が変化している間は、自動で毎フレーム呼ばれる。見た目の外の物（部屋の光源など）だけを動かす場合、間を置いて動かす場合、`loopSound` を使用する場合は、その間 `animating()` で `true` を返す |
 | 人が近づくと始まる規則 | `tick()` で `this.world.players.some(({ position }) => position && 条件)`。待つ間は `awake()` で `true` を返す |

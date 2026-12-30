@@ -1,10 +1,13 @@
 // 見た目の部品を直接押す操作。ObjectView の button() で結び付けた部品を、クリック・タップ・VR の光線で狙って実行する。
 // 狙いの位置は、フック input:hover と input:primary-start（src/player/pointer-hover.js）で受け取る。
+// 狙っている間のホイールは、フック input:wheel で受け取り、部品の wheel の操作を実行する。
 import * as THREE from 'three';
 import { aimRay, pointerAt } from '../../input/pointer-aim.js';
 import { createMeshRay } from '../../mesh-ray.js';
 
 const BODY_HEIGHT = 1.6; // 届く距離を測るときの体の高さ（m）
+const WHEEL_STEP = 60; // ホイールの量がこれだけたまるごとに1つ進める。多くのマウスは1目盛りが100
+const WHEEL_WAIT = 90; // 続けて進めるときの間隔（ミリ秒）。タッチパッドの慣性で進みすぎないようにする
 const NOTICE_RANGE = 3; // 届く距離の何倍までなら、離れすぎていることを知らせるか
 const HIGHLIGHT = new THREE.MeshBasicMaterial({
   color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false, fog: false,
@@ -23,8 +26,8 @@ export function bodyDistance(body, point) {
 }
 
 // views(): 狙える見た目 [view] を返す / reachOf(view, button): 使えるなら届く距離、使えなければ null
-// clear(view, point): 途中に遮る物がないか / press(view, button, point) / tooFar() / invalidate()
-export function createViewButtons({ hooks, camera, views, reachOf, clear = () => true, press, tooFar = () => {}, invalidate = () => {} }) {
+// clear(view, point): 途中に遮る物がないか / press(view, button, point) / tooFar() / invalidate() / now(): 時刻（ミリ秒）
+export function createViewButtons({ hooks, camera, views, reachOf, clear = () => true, press, tooFar = () => {}, invalidate = () => {}, now = () => performance.now() }) {
   const ray = createMeshRay();
   let hovered = null; // { view, button, point, marks }
 
@@ -80,10 +83,24 @@ export function createViewButtons({ hooks, camera, views, reachOf, clear = () =>
     else tooFar();
     return true;
   });
+  let turned = 0, turnedAt = -Infinity, turnedPart = null; // たまったホイールの量と、最後に進めた時刻、回している部品
+  const offWheel = hooks.filter('input:wheel', (handled, amount) => {
+    const { view, button, point } = hovered ?? {};
+    if (handled || !button?.wheel) return handled;
+    if (turnedPart !== button.part || Math.sign(amount) !== Math.sign(turned)) turned = 0;
+    turnedPart = button.part;
+    turned += amount;
+    if (Math.abs(turned) >= WHEEL_STEP && now() - turnedAt >= WHEEL_WAIT) {
+      press(view, button.wheel === true ? button : { ...button, action: button.wheel, value: Math.sign(turned) }, point.clone());
+      turned = 0;
+      turnedAt = now();
+    }
+    return true;
+  });
   return {
     get hovered() { return hovered; },
     // 取り除く見た目を狙っていれば、強調をやめる
     forget(view) { if (hovered?.view === view) hover(null); },
-    dispose() { hover(null); offHover(); offPress(); }
+    dispose() { hover(null); offHover(); offPress(); offWheel(); }
   };
 }

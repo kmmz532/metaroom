@@ -253,10 +253,12 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       reads: new Set(), // 前回の update で状態を読んだ物の id
       offCollider: null, offSolids: null, offInteriors: null, offSeats: null, held: null, // 自分の手にある間の表示位置
       seen: onChange && type === undefined ? stateText(object) : null };
-    for (const { action, value, label: name } of view?.buttons?.values() ?? []) {
+    for (const { action, value, label: name, wheel } of view?.buttons?.values() ?? []) {
       const entry = world.actionOf(id, action), button = `entities.place('${id}'): button${name && `（${name}）`}`;
       if (!entry) throw new Error(`${button} の操作 ${action} が static actions にありません`);
       const { accepts } = entry.spec;
+      if (typeof wheel === 'string' && ![1, -1].every((step) => world.actionOf(id, wheel)?.spec.accepts?.(step)))
+        throw new Error(`${button} の wheel の操作 ${wheel} は、static actions に置き、accepts で 1 と -1 を受け付けてください`);
       // 押しても必ず断られる組み合わせは、置くときに知らせる。関数で決まる値は、押すまで分からない
       if (typeof value === 'function') continue;
       if (!accepts && value !== null) throw new Error(`${button} は値 ${JSON.stringify(value)} を渡しますが、操作 ${action} に accepts がありません`);
@@ -534,7 +536,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     const view = placed.get(id)?.view;
     if (!view?.buttons?.size) return 0;
     const origin = view.getWorldPosition(new THREE.Vector3());
-    return Math.max(0, ...[...view.buttons.values()].filter(({ action }) => action === name).map(({ part }) => partCenter(part).distanceTo(origin)));
+    return Math.max(0, ...[...view.buttons.values()].filter(({ action, wheel }) => action === name || wheel === name).map(({ part }) => partCenter(part).distanceTo(origin)));
   };
   const buttons = createViewButtons({
     hooks, camera, invalidate,
@@ -559,9 +561,10 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       const { view, button, point } = hovered;
       const { part, spec } = world.actionOf(view.object.id, button.action);
       const label = button.label || entryOf(view)?.label;
+      const wheel = button.wheel && globalThis.matchMedia?.('(pointer: fine)').matches ? ` ${t('object.wheel')}` : '';
       return {
         group: 'button', key: `${view.object.id} ${button.action} ${label}`, worldObject: view.object, target: point,
-        verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? button.action), name: label ? t(label) : '',
+        verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? button.action), name: `${label ? t(label) : ''}${wheel}`,
         reach: spec.reach, approach: false, run: () => pressButton(view, button, point.clone())
       };
     }

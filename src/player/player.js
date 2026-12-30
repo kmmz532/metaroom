@@ -284,7 +284,11 @@ export function createPlayer(
       !renderer.xr?.isPresenting && hooks.check('look:enabled')
   });
   const touchUi = createTouchUi();
-  listen(renderer.domElement, 'wheel', (e) => view.zoom(Math.exp(e.deltaY * 0.0012)), { passive: true });
+  listen(renderer.domElement, 'wheel', (e) => {
+    // 量は画素の単位にそろえる（deltaMode 1 は行、2 はページ）
+    const amount = e.deltaY * [1, 33, 400][e.deltaMode];
+    if (!hooks.applyFilters('input:wheel', false, amount)) view.zoom(Math.exp(amount * 0.0012));
+  }, { passive: true });
   hookDisposers.push(hooks.on('look:rotate', ({ dx, dy }) => rotateView(dx, dy)));
   const { display, toggleBrowOverlay, toggleHeadLook, setArms } = createDisplaySettings({ t, showToast, pref, showArms });
   const renderArms = createFirstPersonArms(avatar);

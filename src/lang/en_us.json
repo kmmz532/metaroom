@@ -274,6 +274,7 @@
   "object.open": "Open",
   "object.close": "Close",
   "object.press": "Press",
+  "object.wheel": " (scroll to select)",
   "object.clear": "Clear",
   "object.locked": "It is locked",
   "object.held": "Someone else is holding it",

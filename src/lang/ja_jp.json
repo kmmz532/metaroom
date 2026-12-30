@@ -274,6 +274,7 @@
   "object.open": "開ける",
   "object.close": "閉める",
   "object.press": "押す",
+  "object.wheel": "（ホイールで選択）",
   "object.clear": "消す",
   "object.locked": "鍵がかかっています",
   "object.held": "ほかの人が持っています",

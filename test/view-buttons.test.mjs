@@ -160,3 +160,53 @@ test('操作した部品の位置を知らせる', async () => {
   await press(-0.3);
   assert.deepEqual(used, [['press', '-0.3', 'right']]);
 });
+
+test('部品を狙っている間のホイールは、1目盛りごとに1つ、回した向きへ選ぶ。狙っていなければ使わない', async () => {
+  class Dial extends EntityObject {
+    static state = { at: 0, pressed: 0 };
+    static actions = { turn: { label: '回す' }, turnBy: { accepts: (step) => step === 1 || step === -1 } };
+    turn() { this.state.pressed += 1; }
+    turnBy(_player, step) { this.state.at += step; }
+  }
+  const { hooks, service, scene, view: other, group, at } = setup();
+  const make = (id, x, options) => {
+    const dial = new Dial(), view = new ObjectView(dial);
+    view.add(view.button(box(0), 'turn', null, options));
+    service.place(id, dial, { position: [x, 1.4, 0], view });
+    return dial;
+  };
+  const dial = make('dial', -0.7, { wheel: 'turnBy' }), same = make('same', 0.7, { wheel: true });
+  scene.updateMatrixWorld(true);
+  const hover = (x) => hooks.applyFilters('input:hover', false, at(x), group.position);
+  const wheel = async (amount) => {
+    const used = hooks.applyFilters('input:wheel', false, amount);
+    hooks.emit('simulation:tick', 1 / 30);
+    await new Promise((done) => setTimeout(done, 100)); // 続けて回せる間隔を空ける
+    return used;
+  };
+  assert.equal(await wheel(100), false, '何も狙っていない');
+  hover(-0.3);
+  assert.equal(await wheel(100), false, 'wheel のない部品');
+  assert.equal(other.object.state.input, '');
+  hover(-0.7);
+  assert.equal(await wheel(100), true);
+  await wheel(100);
+  await wheel(-100);
+  assert.equal(dial.state.at, 1);
+  await wheel(30);
+  assert.equal(dial.state.at, 1, '少しだけ回した分は、ためておく');
+  await wheel(30);
+  assert.equal(dial.state.at, 2);
+  hover(0.7);
+  await wheel(-100);
+  assert.equal(same.state.pressed, 1);
+});
+
+test('wheel の操作が値を受け取らなければ、置く時点で知らせる', () => {
+  const { service } = setup();
+  class Knob extends EntityObject { static actions = { turn: { label: '回す' } }; turn() {} }
+  const knob = new Knob(), view = new ObjectView(knob);
+  view.add(view.button(box(0), 'turn', null, { wheel: 'turn' }));
+  assert.throws(() => service.place('knob', knob, { view }), /wheel/);
+  assert.throws(() => view.button(box(0), 'turn', null, { wheel: 3 }), /wheel/);
+});

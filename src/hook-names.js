@@ -31,6 +31,7 @@ export const KNOWN_HOOKS = new Set([
   'input:move',
   'input:primary-end',
   'input:primary-start',
+  'input:wheel',
   'input:sprint',
   'keys:change',
   'look:enabled',
