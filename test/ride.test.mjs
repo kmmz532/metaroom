@@ -205,3 +205,27 @@ test('保存した内容を復元した物は、次の描画から、その位�
   hooks.emit('frame', 1 / 240, null);
   near(at(view), [40, 0, 0]);
 });
+
+test('走る物の上で持っている物は、描く時点の手の位置にあり、遅れない', () => {
+  const { hooks, service, view, step, actor } = setup();
+  class Key extends EntityObject {
+    static actions = { take: { label: '持つ', reach: 3 } };
+    take(player) { this.follow({ player: player.id, point: 'rightHand' }); }
+  }
+  const key = new Key(), shown = new ObjectView(key);
+  service.place('key', key, { position: [1, 0.4, 0.5], view: shown });
+  service.perform('key', 'take');
+  hooks.emit('simulation:tick', 1 / 20);
+  assert.ok(key.following);
+  hooks.emit('frame', 1 / 60, null);
+  const hand = () => shown.position.clone().sub(actor.position).toArray();
+  hooks.emit('player:render', null);
+  const held = hand();
+  for (let k = 1; k < 4; k += 1) {
+    view.position.x = k * 0.5;
+    step();
+    hooks.emit('player:render', null);
+    near(hand(), held);
+    hooks.emit('frame', 1 / 60, null);
+  }
+});
