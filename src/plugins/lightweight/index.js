@@ -15,6 +15,7 @@ import { panelMeshes } from '../../world/camera-cutaway.js';
 import { ObjectView } from '../../world/entity/object-view.js';
 
 const RESCAN = 60; // 光源を探し直す間隔（フレーム）
+const STEP_MS = 3; // まとめる処理に、1フレームで使う時間の目安
 const VIEW_MESHES = 8; // これより部品の少ない物は、まとめない
 
 // 点光源を選ぶ。計算する数を一定に保つと、シェーダーを作り直さずに済む
@@ -60,7 +61,7 @@ export default function lightweight({ lights = 8, batch = true, delay = 3 } = {}
   return {
     id: 'lightweight',
     setup(context) {
-      const { scene, camera: mainCamera } = context.render;
+      const { scene, camera: mainCamera, prepareShaders } = context.render;
       const budget = lights === Infinity ? null : createLightBudget({ scene, max: lights });
       const groups = []; // { root, batches, steps }
       const started = new Set();
@@ -83,7 +84,7 @@ export default function lightweight({ lights = 8, batch = true, delay = 3 } = {}
         };
         keep(root);
         for (const target of [root, ...views]) {
-          const batches = createLiveBatches({ root: target, exclude: target === root ? exclude : panelMeshes(target), deferred: true });
+          const batches = createLiveBatches({ root: target, exclude: target === root ? exclude : panelMeshes(target), deferred: true, prepare: prepareShaders });
           groups.push({ root: target, batches, steps: batches.steps() });
         }
       }
@@ -100,9 +101,14 @@ export default function lightweight({ lights = 8, batch = true, delay = 3 } = {}
         if (batch && clock > delay) {
           if (!started.has(scene)) start(scene);
           for (const group of roomGroups()) if (group.visible && !started.has(group)) start(group);
-          // 組み立ては1フレームに1区切りずつ進める
+          // 組み立ては、1フレームに STEP_MS を目安に進める
           const pending = groups.find(({ root, steps }) => steps && shown(root));
-          if (pending && pending.steps.next().done) pending.steps = null;
+          const until = now + STEP_MS;
+          while (pending?.steps && performance.now() < until) {
+            const { done, value } = pending.steps.next();
+            if (done) pending.steps = null;
+            if (value === 'wait') break;
+          }
           for (const { root, batches, steps } of groups) if (!steps && shown(root)) batches.update(view);
         }
         return draw();

@@ -8,6 +8,8 @@
 //   root: 対象の入れ物 / cell: まとめる範囲の1辺（m）。画面の外の範囲を描かないよう、範囲ごとに分ける
 //   near: 毎フレーム調べる距離（m）
 //   deferred: true なら、作った時点ではまとめない。steps() を最後まで進めてまとめる（数千個を一度にまとめると描画が止まるため、フレームに分ける）
+//   prepare(mesh): 省略可。まとめた物を描く材質の見本を渡すと、{ ready } を返す関数（context.render.prepareShaders）。
+//     steps() は、ready になるまでその組をまとめずに待つ（材質のシェーダーが変わるため、すぐ描くと画面が止まる）
 //   exclude: まとめないメッシュ（頻繁に出し入れすることが分かっている物）
 // 元のメッシュは layer を移す。光線で部品を調べる場合は、mesh-ray.js の createMeshRay を使う
 import * as THREE from 'three';
@@ -80,7 +82,7 @@ class Place {
   }
 }
 
-export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], deferred = false }) {
+export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], deferred = false, prepare = null }) {
   const batches = new Set(); // { sources, mesh, nodes（途中の親）, materials（色を書き込んだ材質） }
   const excluded = new Set(exclude);
   const moving = new Set(); // 動いたことのある親。まとめる単位の境界にする
@@ -158,8 +160,20 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
     return bakedMaterials.get(key);
   }
 
-  // root の行列は更新済みとする
-  function* buildSteps(meshes) {
+  // 色を頂点から読む材質の見本を用意に出す。材質ごとに { ready } を返す
+  const tickets = new Map(); // bakeKey → { ready }
+  function request(key, { material, castShadow, receiveShadow }) {
+    if (tickets.has(key)) return;
+    const shape = new THREE.BufferGeometry();
+    const names = ['position', 'normal', ...(isTextured(material) ? ['uv'] : []), 'color'];
+    for (const name of names) shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(name === 'uv' ? 6 : 9), name === 'uv' ? 2 : 3));
+    const sample = new THREE.Mesh(shape, bakedMaterial(key, material));
+    Object.assign(sample, { castShadow, receiveShadow });
+    tickets.set(key, prepare(sample));
+  }
+
+  // root の行列は更新済みとする。waits なら、材質の用意を待つ
+  function* buildSteps(meshes, waits = false) {
     const buckets = new Map();
     const bakeKeys = new Map();
     let count = 0;
@@ -178,8 +192,10 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
       if (!buckets.has(key)) buckets.set(key, { color, list: [] });
       buckets.get(key).list.push(found);
     }
-    for (const { color, list } of buckets.values()) {
-      if (list.length < 2) continue;
+    const groups = [...buckets.values()].filter(({ list }) => list.length > 1);
+    if (waits && prepare) for (const { color, list } of groups) if (color) request(color, list[0].mesh);
+    for (const { color, list } of groups) {
+      if (waits) while (color && tickets.get(color)?.ready === false) yield 'wait';
       join(color, list);
       yield;
     }
@@ -243,12 +259,12 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
     root.traverse((mesh) => {
       if (!excluded.has(mesh) && canBatch(mesh)) candidates.push(mesh);
     });
-    yield* buildSteps(candidates);
+    yield* buildSteps(candidates, true);
   }
   if (!deferred) for (const _ of steps());
 
   return {
-    // deferred のときに1度だけ使う。少しずつまとめるジェネレーターを返す。終わる前に update() を呼ばない
+    // deferred のときに1度だけ使う。少しずつまとめるジェネレーターを返す。材質の用意を待つ間は 'wait' を yield する。終わる前に update() を呼ばない
     steps,
     // 描画の直前に呼ぶ
     update(camera = null) {

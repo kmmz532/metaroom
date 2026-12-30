@@ -156,7 +156,7 @@ const { id, api } = await app.loadPlugin('https://example.com/other.js', { /* op
 | `addCollider(mesh, { top, margin, follow })` | 自分で作った物に当たり判定を付ける直下の関数形（`objects.addCollider` と同じ）。戻り値の `remove()` で外せる。クラス形は `new Collider(mesh)` を作って `objects.add(...)` |
 | `player` | playerプラグイン（または createPlayer）が提供する担当API。提供前は `undefined` のため、setup の中ではなく、毎フレームの処理などで参照する。視点・移動はアバター由来なのでPlugin側に置き、Coreはプラグイン0個でもカメラだけで動く |
 | `ui` | UI担当API（`ui.dialog`・`ui.modal`・`ui.showToast`・`ui.frame`）。使用方法は「[画面の部品](#画面の部品)」を参照 |
-| `render` | 描画担当API（`render.scene`・`render.camera`・`render.renderer`・`render.lights`・`render.performance`・`render.rendering`）。`rendering` はLoop稼働状態、描画要求、Lease / 予約描画の理由を読む診断用API |
+| `render` | 描画担当API（`render.scene`・`render.camera`・`render.renderer`・`render.lights`・`render.performance`・`render.rendering`・`render.prepareShaders`）。`rendering` はLoop稼働状態、描画要求、Lease / 予約描画の理由を読む診断用API |
 | `input` | 入力担当API（`input.controls`） |
 | そのほか | `t`・`addLang`・`assets`・`shaders`・`version`・`debug.setActive`。アプリは createMetaroom の戻り値の `provide(name, value)` で項目を追加できる。既存項目の上書きは例外とし、`null` で取り下げる |
 

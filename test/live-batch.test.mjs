@@ -194,3 +194,18 @@ test('動いている間に少しずつまとめても、部品の位置がず�
   }
   batches.dispose();
 });
+
+test('材質のシェーダーの用意が済むまで、元の物を描き続ける', () => {
+  const { root } = setup();
+  const samples = [], ticket = { ready: false };
+  const batches = createLiveBatches({ root, deferred: true, prepare: (sample) => { samples.push(sample); return ticket; } });
+  const steps = batches.steps();
+  for (let i = 0; i < 5; i++) assert.equal(steps.next().value, 'wait');
+  assert.equal(drawnBounds(root).length, 4);
+  assert.equal(samples.length, 1);
+  assert.equal(samples[0].material.vertexColors, true);
+  ticket.ready = true;
+  while (!steps.next().done);
+  assert.equal(drawnBounds(root).length, 1);
+  assert.equal(root.children.find(({ userData }) => userData.liveBatch).material, samples[0].material);
+});

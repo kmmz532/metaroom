@@ -9,7 +9,7 @@ import { poseBlocker } from '../world/placement.js';
 import { keyCapIcon, mouseRightIcon, renderActionChoices, renderActionPrompt } from '../ui/action-prompt.js';
 
 export function createPlayerInteraction(
-  { host, hooks, t, bindings, group, sitState, sitting, seats, spatial = null, colliders = () => [], reachHeight = () => 1, radius = 0.35, isBlocked, camera, view, firstPerson, secondPerson, addButton },
+  { host, hooks, t, bindings, group, sitState, sitting, seats, spatial = null, colliders = () => [], during, reachHeight = () => 1, radius = 0.35, isBlocked, camera, view, firstPerson, secondPerson, addButton },
   { button = 'btn-action', standButton = 'btn-sit-sub', reach = 1.5, seatedReach = 0.9, approachRange = 2.5, seats: seatActions = true } = {}
 ) {
   // 案内のボタン。同じ id の要素がなければ作る。null を指定すると出さない
@@ -35,16 +35,7 @@ export function createPlayerInteraction(
   };
   const pointA = new THREE.Vector3();
   const pointB = new THREE.Vector3();
-  // 操作の候補を選ぶ間は、当たり判定の一覧を1度だけ集める（候補ごとに集め直すと、物の多い部屋で重い）
-  let gathered = null;
-  const holdColliders = (choose) => {
-    const outer = gathered;
-    gathered = outer ?? {};
-    try { return choose(); } finally { gathered = outer; }
-  };
-  const reachQuery = new InteractionReach({
-    position: () => group.position, reachHeight, colliders: () => (gathered ? (gathered.list ??= colliders()) : colliders())
-  });
+  const reachQuery = new InteractionReach({ position: () => group.position, reachHeight, colliders });
   const finitePlayerPosition = () => finitePoint(group.position);
   const distanceTo = (target, action) => reachQuery.distanceTo(target, action);
   const icon = () =>
@@ -70,7 +61,7 @@ export function createPlayerInteraction(
   const eligible = (action) =>
     action.available?.() !== false && hooks.check('action:find') && acceptAction(action);
   const finder = createActions({
-    during: holdColliders,
+    during,
     facing,
     registries: host.registries,
     hooks,

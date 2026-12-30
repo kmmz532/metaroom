@@ -336,7 +336,7 @@ export function createPlayer(
 
   // ---- 移動・座る ----
   const hipY = () => rigHipY(avatar.bones || avatar.defaultParts, avatar.height);
-  const { colliders, supports, currentSeats } = createSurroundings({ host, hooks, rooms, world, seats });
+  const { colliders, supports, currentSeats, during } = createSurroundings({ host, hooks, rooms, world, seats });
   const spatial = createSpatialQuery({ actor: group, supports });
   const { character, collisions } = createLocalCharacter({
     app, actor: group, avatar, radius, rooms, world, ceilingAt, colliders, supports, currentSeats, spatial, hipY, resolveEmote,
@@ -418,6 +418,7 @@ export function createPlayer(
             addButton: app.frame?.addButton,
             secondPerson: () => view.state.mode === VIEW.SECOND,
             colliders: collisions,
+            during,
             radius,
             reachHeight: () => avatar.height * (movement.isProne() ? 0.15 : 0.65 - 0.25 * movement.state.crouchBlend)
           },
@@ -585,7 +586,7 @@ export function createPlayer(
     const busy = !hooks.check('player:height');
     const aside = movesCamera();
     if (aside) photo.move(move.forward, move.right, dt);
-    return character.step(dt, aside ? null : move, busy);
+    return during(() => character.step(dt, aside ? null : move, busy));
   }
 
   // 移動・ポーズ・カメラ・描画をまとめて行う。app.start((dt) => player.update(dt)) で使う

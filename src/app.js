@@ -274,9 +274,15 @@ export function createMetaroom({
           .join()
       ),
     loading: () => shownRooms().some(([, room]) => !prepareRoom(room)),
+    others: () => (host.registries.has('room') ? host.registries.of('room').values() : []).map(({ group }) => group).filter((group) => group && !group.visible),
     // 待つ間は移動の入力を受け付けない。押し続けているキーで動き出せるよう、次のフレームへ進める
     onReady: () => loop.invalidate()
   });
+  function prepareShaders(object) {
+    const ticket = readiness.prepare(object);
+    loop?.invalidate();
+    return ticket;
+  }
   // 影などの効果の内側、鏡の描画の外側で待つ
   hooks.filter('render:frame', readiness.wrap, { priority: -50 });
   hooks.on('player:render', readiness.arm, { priority: 100, active: () => readiness.waiting() });
@@ -331,7 +337,7 @@ export function createMetaroom({
     entities,
     // 実体は担当ごとにまとめる。context直下には契約（登録・購読・言語など）だけを置く
     ui: { dialog, modal, showToast, frame },
-    render: { scene, lights, camera, renderer, performance: monitor, rendering },
+    render: { scene, lights, camera, renderer, performance: monitor, rendering, prepareShaders },
     input: { controls },
     debug: { setActive: (value) => { debugActive = Boolean(value); monitor.setDetailedEnabled(debugActive); monitor.skip(); } },
     invalidate,
@@ -398,6 +404,8 @@ export function createMetaroom({
     setDebugActive(value) { debugActive = Boolean(value); monitor.setDetailedEnabled(debugActive); monitor.skip(); },
     // シェーダーなどが揃うのを待って、前の画面のままにしているか
     isPreparing: readiness.waiting,
+    // 物を見せる前に、シェーダーを裏で用意する。{ ready, done }（done は Promise）を返す
+    prepareShaders,
     start: loop.start,
     onUpdate: loop.onUpdate,
     stop() {

@@ -1,4 +1,6 @@
 // 見えている物のシェーダーが揃うまで描画を待ち、揃ってから描く。
+// 画面を止めずに、見せる前の物のシェーダーを用意する場合は prepare(objects) を使う（描画の合間に少しずつ進める）。
+// 部屋が揃った後は、その部屋の隠れている物（開くと見える扉の奥など）も同じ方法で用意する。
 // 描いた瞬間に作ると、1つずつ完成を待つため画面が固まる。先にまとめて作り始めると GPU が並列に進め、その間も操作を受け付ける。
 // 待つ間は前の画面が残る。包んだ関数は、描かなかったときに false を返す（レンダーターゲットに描いて画面へ写す効果は、false なら写さない）。
 // createMetaroom が組み込み、起動時と、表示する部屋（登録先 room の group）が変わったときに働く。
@@ -115,8 +117,68 @@ const bundle = (objects) => ({
   traverseVisible: (visit) => objects.forEach(visit)
 });
 
+const QUEUE_STEP_MS = 3; // 先行準備に、1フレームで続けて使う時間の目安
+
+// 見せる前の物のシェーダーを、描画を続けながら用意する。prepare(objects) は { ready } を返し、用意が済むと ready が true になり、Promise の done が完了する。
+// step(camera) は、描く直前に、実際と同じ描画先・影の設定で毎フレーム呼ぶ
+export function createShaderQueue({ renderer, scene, now = () => performance.now() }) {
+  let queue = [];
+  let running = null; // { ticket, steps }
+  const shadows = []; // 影の素材の見本。消すとシェーダーも消えるため、物が見えるまで残す
+
+  function* run({ objects, ticket }) {
+    const known = new Set(renderer.info.programs);
+    const camera = yield;
+    if (renderer.shadowMap.enabled) shadows.push(compileShadows(renderer, scene, camera, bundle(objects)));
+    compileObjects(renderer, scene, camera, objects);
+    resetLights(renderer, scene, camera);
+    yield 'wait';
+    const programs = renderer.info.programs.filter((program) => !known.has(program));
+    const until = now() + WAIT_SECONDS * 1000;
+    for (const step of settleSteps(renderer, programs, objects)) {
+      if (step === 'wait' && now() > until) break;
+      yield step;
+    }
+    ticket.finish();
+  }
+  return {
+    get busy() { return running !== null || queue.length > 0; },
+    prepare(objects) {
+      const ticket = { ready: false };
+      ticket.done = new Promise((done) => {
+        ticket.finish = () => { ticket.ready = true; done(); };
+      });
+      queue.push({ objects: [...objects], ticket });
+      return ticket;
+    },
+    step(camera) {
+      const start = now();
+      while (running || queue.length) {
+        if (!running) {
+          const [next] = queue.splice(0, 1);
+          running = { ticket: next.ticket, steps: run(next) };
+          running.steps.next();
+        }
+        const { done, value } = running.steps.next(camera);
+        if (done) running = null;
+        if (value === 'wait' || now() - start > QUEUE_STEP_MS) return;
+      }
+    },
+    // Context の復帰後に呼ぶ。作りかけのシェーダーは失われるため、待っている物は用意が済んだことにする（描くときに作り直される）
+    clear() {
+      const left = [running, ...queue];
+      queue = [];
+      running = null;
+      for (const each of left) each?.ticket.finish();
+      for (const sample of shadows.splice(0)) sample.dispose();
+    }
+  };
+}
+
+// others(): ほかの部屋のグループ（隠れている物の用意から除く。world/area-warmup.js が用意する）
 // key(): 表示している内容の印。変わったら調べ直す / loading(): 表示している物の素材を読み込んでいる途中か / onReady(): 待つのを終えた
-export function createShaderReadiness({ renderer, scene, key = () => '', loading = () => false, onReady = () => {}, now = () => performance.now() }) {
+export function createShaderReadiness({ renderer, scene, key = () => '', loading = () => false, others = () => [], onReady = () => {}, now = () => performance.now() }) {
+  const ahead = createShaderQueue({ renderer, scene, now });
   let checked = null;
   let steps = null;
   let shadows = null;
@@ -148,6 +210,13 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
       yield* settleSteps(renderer, [...renderer.info.programs], samples);
     }
   }
+  // 隠れている物は待たずに描き始め、続けて用意する。見える瞬間に作ると画面が止まる
+  function prepareHidden() {
+    const left = new Set(others());
+    const seen = new Set(shaderSamples(scene));
+    const hidden = shaderSamples(scene, (object) => left.has(object)).filter((object) => !seen.has(object));
+    for (let i = 0; i < hidden.length; i += BATCH) ahead.prepare(hidden.slice(i, i + BATCH));
+  }
   // 揃ったら true。長い処理のため、フレームに分ける
   function ready(camera) {
     if (!steps) return true;
@@ -158,6 +227,7 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
     resetLights(renderer, scene, camera);
     if (!step.done && now() < deadline) return false;
     steps = null;
+    prepareHidden();
     onReady();
     return true;
   }
@@ -168,7 +238,11 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
       armed = true;
     },
     waiting: () => steps !== null,
+    // 物（three.js のオブジェクトか、その配列）を見せる前に、シェーダーを用意する。シーンに入れる前の物でもよい
+    prepare: (object) => ahead.prepare([].concat(object).flatMap((each) => shaderSamples(each, () => false))),
+    preparing: () => ahead.busy,
     invalidate() {
+      ahead.clear();
       steps = null;
       checked = null;
       shadows?.dispose();
@@ -182,6 +256,7 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
         // VR は、1フレームでも抜けると乱れるため待たせない
         if (renderer.xr.isPresenting) {
           steps = null;
+          ahead.step(camera);
           return draw();
         }
         const current = key();
@@ -192,6 +267,7 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
           steps = prepare();
         }
         if (!ready(camera)) return false;
+        ahead.step(camera);
         const result = draw();
         // 影を1度描けば、影の素材の見本は要らない
         shadows?.dispose();

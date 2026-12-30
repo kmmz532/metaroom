@@ -27,7 +27,8 @@ function setup() {
       });
     }
   };
-  const readiness = createShaderReadiness({ renderer, scene, key: () => state.area, loading: () => state.loading, onReady: () => state.finished++, now: () => state.time });
+  const others = [];
+  const readiness = createShaderReadiness({ renderer, scene, key: () => state.area, loading: () => state.loading, onReady: () => state.finished++, others: () => others, now: () => state.time });
   let drawn = 0;
   const frame = ({ arm = true } = {}) => {
     const before = drawn;
@@ -35,7 +36,7 @@ function setup() {
     readiness.wrap(() => drawn++, null)();
     return drawn > before;
   };
-  return { scene, renderer, state, frame, readiness };
+  return { scene, renderer, state, frame, readiness, others };
 }
 
 test('samples one object per material and skips hidden subtrees', () => {
@@ -61,7 +62,43 @@ test('視点によって出し入れする物は、隠れていてもシェー�
   state.ready = true;
   for (let i = 0; i < 20 && !frame(); i++);
   assert.ok(state.made.has(`${wall.children[0].material.uuid}false`));
-  assert.ok(!state.made.has(`${unused.material.uuid}false`), '印のない子は、隠れている間は準備しない');
+});
+
+test('隠れている物は、待たずに描き始めた後に用意する。ほかの部屋の物は除く', () => {
+  const { scene, state, frame, readiness, others } = setup();
+  const [hidden, room] = [mesh(new THREE.MeshBasicMaterial()), mesh(new THREE.MeshBasicMaterial())];
+  hidden.visible = room.visible = false;
+  others.push(room);
+  scene.add(hidden, room);
+  assert.equal(frame(), false);
+  assert.ok(!state.made.has(`${hidden.material.uuid}false`), '描き始めるまでは用意しない');
+  state.ready = true;
+  while (!frame());
+  state.ready = false;
+  for (let i = 0; i < 5; i++) assert.equal(frame(), true, '用意の間も描き続ける');
+  assert.ok(state.made.has(`${hidden.material.uuid}false`));
+  assert.ok(!state.made.has(`${room.material.uuid}false`));
+  state.ready = true;
+  for (let i = 0; i < 5; i++) frame();
+  assert.equal(readiness.preparing(), false);
+});
+
+test('prepare は、描画を続けながら用意し、済むと ready になる', async () => {
+  const { state, frame, readiness } = setup();
+  state.ready = true;
+  while (!frame());
+  state.ready = false;
+  const ticket = readiness.prepare(mesh(new THREE.MeshBasicMaterial()));
+  assert.equal(readiness.preparing(), true);
+  for (let i = 0; i < 3; i++) assert.equal(frame(), true);
+  assert.equal(ticket.ready, false);
+  state.ready = true;
+  frame();
+  assert.equal(ticket.ready, true);
+  await ticket.done;
+  const lost = readiness.prepare(mesh(new THREE.MeshBasicMaterial()));
+  readiness.invalidate();
+  assert.equal(lost.ready, true, 'Context を失っても、待ち続けない');
 });
 
 test('holds the picture until shaders are ready, then again only when the area changes', () => {

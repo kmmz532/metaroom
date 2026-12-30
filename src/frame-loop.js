@@ -170,6 +170,7 @@ export function createFrameLoop({
   function shouldContinueRendering() {
     return renderScheduler.needsFrame ||
       readiness.waiting() ||
+      readiness.preparing() ||
       waitingNotice.visible() || // 表示を消すフレームまで続ける
       !graphics.onDemandRendering.value ||
       renderer.xr.isPresenting ||
