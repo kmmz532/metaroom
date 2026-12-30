@@ -17,8 +17,6 @@ const at = ({ position: { x, y, z } }) => [x, y, z];
 // 床が 0.4 m の高さにある乗り物と、その上に立つ人
 function setup({ bounds = null, seat = false } = {}) {
   const hooks = createHooks(), registries = createRegistries(hooks), scene = new THREE.Scene(), actor = new THREE.Group();
-  registries.define('seat');
-  registries.define('interactable');
   const colliders = () => hooks.applyFilters('player:colliders', []);
   const turns = [];
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));

@@ -22,6 +22,7 @@ export default function multiplayer(options = {}) {
       'multiplayer:event',
       'multiplayer:footstep',
       'multiplayer:leave',
+      'multiplayer:locate',
       'multiplayer:member-join',
       'multiplayer:member-leave',
       'multiplayer:names',

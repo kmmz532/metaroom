@@ -219,7 +219,8 @@ function pluginGame() {
 | 扉 | `Door`・`DoorView`。`style` は `'swing'`（開き戸）・`'slide'`（引き戸）・`'double'`（両開きの引き戸）・`'shutter'`。場所に合わせて選ぶ |
 | 番号盤 | `Keypad`・`KeypadView` |
 | 持ち運べる物 | `Holdable` |
-| 上に置いた物を一緒に運ぶ物（電車・台車・盆） | `components = { cargo: new Carrier({ size: [幅, 高さ, 奥行き] }) }`。参加者は運ばない |
+| 上に置いた物を一緒に運ぶ物（電車・台車・盆） | `components = { cargo: new Carrier({ size: [幅, 高さ, 奥行き] }) }` |
+| 人が乗れる物（電車・昇降機・回る台） | 見た目の床を `this.add(this.solid(床))` とし、`tick(dt)` で `position` か `yaw` を変える。上に立つ人は自動で一緒に動く。囲いも `solid` で作る。座席は `this.add(this.seat(this.solid(椅子), { yaw }))`。乗っている参加者は、規則の中で `this.riders` から得る |
 | 座れる物 | `seat: true`（`addBox`・`addModel`） |
 | 看板・紙 | `objects.addText`。`paper: true` で紙、`wall: true` で近くの壁に付く |
 | 手に取って読む物・調べる物 | `interact: { verb: '読む', name: '手紙', examine: true }` |

@@ -62,7 +62,7 @@ export class Holdable extends Component {
 //   size: 物を受け取る範囲の [幅, 高さ, 奥行き]（m）
 //   at  : 範囲の床の中央の [x, y, z]。運ぶ物の位置と向きを基準にする
 // 物を持って近くに立つと、置く操作が出る。範囲の中で手から離した Holdable も載る。持ち上げると外れる。
-// 参加者は運ばない。
+// 参加者は、見た目の solid() の床に立つと、Carrier がなくても一緒に動く。
 const SLACK = 0.05; // 床の高さのずれの許容（m）
 
 export class Carrier extends Component {

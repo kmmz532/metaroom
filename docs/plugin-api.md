@@ -489,6 +489,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `multiplayer:action` | 書き換え | 送る自分の動作。プラグインが項目を足す |
 | `multiplayer:send-action` | 書き換え | 自分とホストが動かす人物の、送る直前の動作・元の値・人物の ID。検証で落ちる値を項目として加える |
 | `multiplayer:receive-action` | 書き換え | 届いた動作の検証済みの値・届いた値・送り主の ID |
+| `multiplayer:locate` | 書き換え | 参加者を表示する位置と向き `{ position, heading }`・届いた動作。動く物に乗る参加者を、その物の現在の位置に合わせる |
 | `multiplayer:remotes` | 通知 | 参加者の一覧（`{ id, entity, position, heading, action, actionAt, overrides }`。`entity` は遠隔の身体 `AvatarEntity`）と `dt` |
 | `multiplayer:remote-visible` | 判定 | 参加者（`multiplayer:remotes` の一覧の 1 件）を表示するか。`false` で隠す |
 | `multiplayer:leave` | 通知 | 部屋を離れたとき |
@@ -1332,7 +1333,7 @@ class WateringCan extends EntityObject {
 |---|---|
 | `metaroom/plugins/objects/holdable.js` の `Holdable({ throwSpeed, throwLift, offset, surface, arm })` | 持つ・置く・投げる。操作名は `pickUp`・`putDown`・`throw`。持っている参加者は `state.heldBy`。持てる物は1つで、別の物を持つと前の物はその場に置く。持っている物の操作は、近くに操作できる物がないときに案内する。持つ間は腕を前へ出して握る姿勢になる。物の中心が手のひらに合うため、大きい物は `offset: { right?, up?, forward? }`（m）でずらす。`arm: false` で姿勢を変えない。置いた物は足元の高さになる。棚などに置く場合は `surface: (position) => 高さ` を指定する。`null` で手を離した高さのままとする |
 | `metaroom/plugins/objects/rolling.js` の `Rolling({ radius, bounce, friction, colliders, bounds })` | 落下し、弾んで転がる |
-| `metaroom/plugins/objects/holdable.js` の `Carrier({ size, at })` | 載せた `Holdable` の物を、一緒に運ぶ。物を持って近づくと置く操作（`place`）が案内され、範囲の中で手から離した物も載る。`size` は範囲の `[幅, 高さ, 奥行き]`、`at` は範囲の床の中央（物の位置と向きが基準）。運んでいる物は `items`。規則の中で `unload()` を呼ぶと、その場に残して外す。参加者は運ばない |
+| `metaroom/plugins/objects/holdable.js` の `Carrier({ size, at })` | 載せた `Holdable` の物を、一緒に運ぶ。物を持って近づくと置く操作（`place`）が案内され、範囲の中で手から離した物も載る。`size` は範囲の `[幅, 高さ, 奥行き]`、`at` は範囲の床の中央（物の位置と向きが基準）。運んでいる物は `items`。規則の中で `unload()` を呼ぶと、その場に残して外す。参加者は、物の見た目の [`solid`](#動く物に乗る) の床に立つことで一緒に動く |
 
 ### 規則のテスト
 
@@ -1382,6 +1383,33 @@ class Dispenser extends EntityObject {
 - `place` で置いた物は、`remove` の対象としない。
 
 ### 物のまとまり
+
+### 動く物に乗る
+
+見た目の `solid(部品)` で床を作ると、その上に立つ参加者は、物の移動・昇降・回転に合わせて一緒に動く。電車・昇降機・回る台のいずれも同じ書き方とする。
+
+```js
+class TrainView extends ObjectView {
+  constructor(train) {
+    super(train);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(6, 0.1, 2.4), material);
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, 0.5), material);
+    floor.position.y = 0.05;
+    bench.position.set(-1.5, 0.325, -0.85);
+    this.add(this.solid(floor), this.seat(this.solid(bench), { yaw: 0 }));
+  }
+}
+```
+
+- 乗っている間も、歩く・跳ぶ・座る・物を操作することができる。跳んでいる間は、離れた足場の動きを保つ。
+- 物が回ると、参加者の向きと視点も回る。
+- 物の中の部品だけを動かした場合も、その部品に立つ参加者は一緒に動く。
+- `seat(部品, { yaw, height, offset, count })` は、部品に座席を付ける。座面の高さと向きは形から決まり、`yaw`・`height`・`offset` は物の位置と向きを基準とする。
+- `物.riders` は、その物と、その物に付いた物に乗っている参加者の配列とする。全員が乗ってから発車する規則などに使用する。ほかの参加者の位置と同じく、`Host` の画面でだけ全員が揃う。画面の表示に使用する場合は、規則の中で人数を `state` に書く。
+- 部屋の範囲の外へ出る足場では、部屋の範囲による移動の制限が外れる。落下を防ぐため、囲いを `solid` で作る。
+- 動く物は、前に立つ参加者を押さない。
+
+### 物をまとめて動かす
 
 規則の中で `物.attachTo(別の物)` とすると、別の物に付いて一緒に動く。`attachTo(null)` で外す。付け外しで見た目の位置は変わらない。付いている先は `parent`、付いている物は `children` で取得する。`position` と `yaw` は、付いている間も世界座標とする。付いている先を取り除くと、付いていた物はその場に残る。
 

@@ -24,6 +24,7 @@
 //   multiplayer:action（書き換え）: 送る自分の動作。プラグインが項目を足す（持ち運んでいる物など）
 //   multiplayer:send-action（書き換え）: 自分と、ホストが動かす人物の、送る直前の動作（clean, raw, id）。検証で落ちる値を項目として足す
 //   multiplayer:receive-action（書き換え）: 届いた動作の検証済みの値（clean, raw, id）。足した項目を検証して加える
+//   multiplayer:locate（書き換え）: 参加者を表示する位置と向き（{ position, heading }, action）。動く物に乗る人を、その物に合わせる
 //   multiplayer:remotes（通知）: 毎フレーム、参加者の一覧（[{ id, position, heading, action, actionAt, overrides }]）と dt。
 //                              overrides に入れた項目は、アバターの姿勢を付けるときの動作に重ねる
 //   multiplayer:remote-visible（判定）: 毎フレーム、参加者（multiplayer:remotes の一覧の 1 件）を表示するか。false で隠す
