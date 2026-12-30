@@ -15,6 +15,7 @@
 //   look:north:-20  1人称にして向く（north=-Z・south・east=+X・west、または角度）。2つ目は上下の角度（下がマイナス）
 //   third           3人称に戻す
 //   wait:1000       待つ（ミリ秒）
+//   perf:4:名前     その場で4秒かけて視点を1周させ、重さを測る。フレームの間隔・CPU・GPU・描画回数と、重い処理の順を出す。名前は省略できる
 //   save:a.json     物の状態と今の位置を保存する。load:a.json で、そこから始める（作る途中の確認用。通しの確認では使わない）
 //   at:0,0,-3       位置を直接変える。通しの確認では使わない（使った回数を最後に示す）
 // ページでは、const app = …（createMetaroom）と const player = …（createPlayer）を、script の直下に書いておく。
@@ -189,6 +190,36 @@ function install() {
     for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > 200 && pixels[i + 1] < 60 && pixels[i + 2] > 200) count++;
     return count / (pixels.length / 4);
   };
+  // 視点を1周させて重さを測る。測るのは本体の計測（app.performance）で、1周の前のシェーダーの準備は含めない
+  play.perf = async (seconds) => {
+    app.setDebugActive(true);
+    player.view.setMode(1);
+    player.view.setPitch(0);
+    const from = player.view.state.yaw;
+    const turn = async (time) => {
+      const start = performance.now();
+      for (let gone = 0; gone < time; gone = performance.now() - start) {
+        player.view.setYaw(from + Math.PI * 2 * gone / time);
+        app.invalidate();
+        await new Promise(requestAnimationFrame);
+      }
+    };
+    await turn(1500);
+    app.performance.reset();
+    const seen = app.hitches().at(-1)?.at ?? 0;
+    await turn(seconds * 1000);
+    const { places, plugins } = app.performance.data();
+    app.setDebugActive(false);
+    const [busiest] = Object.values(places).sort((a, b) => b.frames - a.frames);
+    const cell = (value, unit = ' ms') => (value ? `${value.p50}/${value.p95}/${value.max}${unit}` : '計測不可');
+    const hitches = app.hitches().filter(({ at }) => at > seen);
+    return [
+      `間隔 ${cell(busiest.interval)}`, `CPU ${cell(busiest.cpu)}`, `うち描画 ${cell(busiest.render)}`, `GPU ${cell(busiest.gpu)}`, `描画回数 ${cell(busiest.calls, '')}`,
+      `三角形 ${Math.round(busiest.triangles.p50 / 1000)}/${Math.round(busiest.triangles.max / 1000)}千`, `画素比 ${app.renderer.getPixelRatio().toFixed(2)}`,
+      `停止 ${hitches.length}回${hitches.length ? `（最長 ${Math.max(...hitches.map(({ gap, work }) => Math.max(gap, work)))} ms）` : ''}`,
+      `処理 ${plugins.slice(0, 5).map(({ id, perFrame }) => `${id} ${perFrame}`).join('、')}`
+    ].join(' | ');
+  };
   play.look = (yaw, pitch) => { player.view.setMode(1); player.view.setYaw(yaw); player.view.setPitch(pitch); app.invalidate(); };
 }
 
@@ -352,6 +383,7 @@ try {
         });
       },
       look: (text) => { const [side, pitch] = text.split(':'); return look(side, Number(pitch ?? 0)); },
+      perf: (text) => run(`__play.perf(${Number(text.split(':')[0]) || 4})`),
       third: () => run('player.view.setMode(3); player.view.setPitch(0.15); app.invalidate(); undefined'),
       wait: (ms) => wait(Number(ms)),
       at: (text) => run(`__play.at(${text.split(',').map(Number)})`)
