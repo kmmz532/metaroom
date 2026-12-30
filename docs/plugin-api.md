@@ -473,6 +473,7 @@ off(); // 元に戻す。プラグインを外すときも自動で戻る
 | `player:update` | 通知 | 経過時間（秒）と歩いているか。createPlayer の `update` で、移動の後に呼ぶ |
 | `player:walking` | 書き換え | 歩行のポーズにするか（`true`・`false`）と経過時間。自前で歩かせる動作（PC の前へ歩くなど）が加える |
 | `player:height` | 判定 | なし。`false` を返す間は、しゃがみ・ジャンプで高さを変えない（ドアをくぐる間など） |
+| `camera:clamp` | 書き換え | カメラの位置と頭の位置（どちらも世界座標の `THREE.Vector3`）。部屋より狭い範囲に収めるときに、カメラの位置を変更して返す。乗り物の中では `ObjectView` の `interior()` を使用する |
 | `camera:update` | 判定 | なし。`false` を返す間は、createPlayer がカメラを置かない（VR など） |
 | `render:camera` | 書き換え | 描画に使うカメラ。作業台を映すときなどに差し替える |
 | `render:frame` | 書き換え | 1フレームを描画する関数と、描画に使うカメラ。包んだ関数を返す（画面全体の効果など）。撮影の描画にも適用する。シェーダーの完成を待つ間、元の関数は描画せずに `false` を返す。レンダーターゲットを経由する効果は、`false` の場合に画面へ描画せず、`false` を返す |
@@ -624,7 +625,7 @@ context.hooks.filter('object:material', (material, { def }) =>
 
 ## audio プラグイン
 
-`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。効果音の名前は素材の名前とし、音声の素材は最初にまとめて読み込む。`effects`（`{ 名前: { gain, url } }`）で既定の音量や、素材にない音の URL を指定できる。`footsteps` を省略すると素材 `audio/footstep-<番号>` と、床の種類ごとの `audio/footstep-<種類>-<番号>` を使用する。その種類の素材がなければ前者を鳴らす。着席の音は `audio/sit-<座面の素材>`（既定は `cushion`、床は `floor`）とする。音の入口はこのプラグインに一本化し、Core には別入口を置かない。戻り値の API は `playSfx(name, { volume, shared, at, rate, pan, delay, loop, spatial })`・`caption(name, { gain, pan })`・`playLoop(name, { volume, pan, fade })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`playLoop` は環境音や音楽を繰り返し再生し、`{ set({ gain, pan }), stop(fade) }` を返す（`fade` は秒。参加者には送らない）。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。音量を変えたときは `testSound`（既定 `audio/click`）を鳴らす。`playSfx` の `name` は素材の名前か音声ファイルのURLとする。`volume` は音量（既定 1。`gain` は同じ意味の旧名で、食い違う指定は理由付きエラー）。`shared: true` でマルチプレイの参加者にも鳴らす。`at`（`[x, y, z]` か `{ x, y, z }`）を渡すとその位置の音として聞こえ、既定で参加者にも送る（`shared: false` で送らない。`share` は `shared` の旧名）。`rate` は再生速度、`pan` は左右（-1〜1）、`delay` は遅らせる秒数、`loop: true` は繰り返し再生で自分の画面だけ（`shared` とは併用できない）。戻り値の `stop()` で止められる。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。script版の全部入り版では `audio` は既定プラグインとして入り（`exclude: ['audio']` で外せる）、`app.host.plugins.get('audio').playSfx(...)` と呼ぶ。プラグインの中では `context.plugin('audio', { optional: true })?.playSfx(...)` と取る。
+`audio` は効果音と足音を鳴らす。`player:footstep` と `multiplayer:footstep` を受けて足音を鳴らす。オプションは `createAudio` と同じ（`effects`・`footsteps`・`volumeKey`）。効果音の名前は素材の名前とし、音声の素材は最初にまとめて読み込む。`effects`（`{ 名前: { gain, url } }`）で既定の音量や、素材にない音の URL を指定できる。`footsteps` を省略すると素材 `audio/footstep-<番号>` と、床の種類ごとの `audio/footstep-<種類>-<番号>` を使用する。その種類の素材がなければ前者を鳴らす。着席の音は `audio/sit-<座面の素材>`（既定は `cushion`、床は `floor`）とする。音の入口はこのプラグインに一本化し、Core には別入口を置かない。戻り値の API は `playSfx(name, { volume, shared, at, rate, pan, delay, loop, spatial })`・`caption(name, { gain, pan })`・`playLoop(name, { volume, pan, rate, fade })`・`playFootstep(run, side, { gain, pan })`・`volume()`・`setVolume(value)` とする。`playLoop` は環境音や音楽を繰り返し再生し、`{ set({ gain, pan, rate }), stop(fade) }` を返す（`fade` は秒。参加者には送らない）。`settings: false` を指定しない限り、設定画面に「サウンド」（音量）を加える。音量を変えたときは `testSound`（既定 `audio/click`）を鳴らす。`playSfx` の `name` は素材の名前か音声ファイルのURLとする。`volume` は音量（既定 1。`gain` は同じ意味の旧名で、食い違う指定は理由付きエラー）。`shared: true` でマルチプレイの参加者にも鳴らす。`at`（`[x, y, z]` か `{ x, y, z }`）を渡すとその位置の音として聞こえ、既定で参加者にも送る（`shared: false` で送らない。`share` は `shared` の旧名）。`rate` は再生速度、`pan` は左右（-1〜1）、`delay` は遅らせる秒数、`loop: true` は繰り返し再生で自分の画面だけ（`shared` とは併用できない）。戻り値の `stop()` で止められる。`spatial`（`{ gain, pan }`）は自分の画面で鳴らす音量と左右とする。script版の全部入り版では `audio` は既定プラグインとして入り（`exclude: ['audio']` で外せる）、`app.host.plugins.get('audio').playSfx(...)` と呼ぶ。プラグインの中では `context.plugin('audio', { optional: true })?.playSfx(...)` と取る。
 
 内蔵の効果音は次のとおりとする。素材を用意せずに、名前だけで使用できる。
 
@@ -635,6 +636,9 @@ context.hooks.filter('object:material', (material, { def }) =>
 | `audio/success`・`audio/error` | 正解・間違い |
 | `audio/unlock`・`audio/door` | 解錠・重い扉やシャッター |
 | `audio/chime` | 呼び鈴・放送の合図 |
+| `audio/clack`・`audio/hiss` | レールの継ぎ目・空気の抜ける音 |
+| `audio/rumble` | 走行・風・機械の低い響き。つなぎ目なく繰り返せる |
+| `audio/motor:9` | インバーター（VVVF）で回すモーター。つなぎ目なく繰り返せる。数は1周期のパルスの数（3〜45の奇数）。`rate` 1で50 Hzの電気に当たる |
 | `audio/notes:C4 E4 - G4` | 旋律。音名と高さ（`C2`〜`B7`。`C#4` も可）を空白で区切り、0.45秒ごとに鳴らす。`-` は1つ休む。32個まで |
 
 物の状態に合わせて鳴らす場合は、`ObjectView` の `update()` か `onChange` で、前の状態と比べて変わったときに `playSfx(名前, { at, shared: false })` を呼ぶ。全員の画面で動くため、送る必要はない。
@@ -1272,6 +1276,7 @@ entities.place('door', door, { position: [0, 0, -3], view: new DoorView(door, { 
 - `keys` には、`[['春', '夏'], ['秋', '冬'], ['clear']]` のように文字や記号も並べられる。`code` は `['夏', '春']` のように配列でも指定できる。
 - 動作を変える場合は継承する。見た目だけを変える場合は、`Door` に独自の `ObjectView` を組み合わせる。
 - 音は `ObjectView` の `playSound(名前, { range })` で鳴らす。独自の見た目でも、`update()` で状態の変化を見つけたときに使用できる。離れるほど小さくなり、`range`（m。既定20）で聞こえなくなる。構内放送など、どこでも聞こえる音は `range: Infinity` とする。
+- 鳴り続ける音は `loopSound(名前, { volume, rate, range })` で鳴らす。`update()` で毎フレーム呼び、動きに合わせて音量と高さ（`rate`）を変える。`volume: 0` で止まる。物を取り除いたときも止まる。
 
 ### 状態で変わる当たり判定
 
@@ -1406,6 +1411,7 @@ class TrainView extends ObjectView {
 - `seat(部品, { yaw, height, offset, count })` は、部品に座席を付ける。座面の高さと向きは形から決まり、`yaw`・`height`・`offset` は物の位置と向きを基準とする。
 - `物.riders` は、その物と、その物に付いた物に乗っている参加者の配列とする。全員が乗ってから発車する規則などに使用する。ほかの参加者の位置と同じく、`Host` の画面でだけ全員が揃う。画面の表示に使用する場合は、規則の中で人数を `state` に書く。
 - 部屋の範囲の外へ出る足場では、部屋の範囲による移動の制限が外れる。落下を防ぐため、囲いを `solid` で作る。
+- 屋根と壁のある乗り物では、`this.interior({ size: [幅, 高さ, 奥行き], at })` で中の範囲を指定する。`at` は範囲の床の中央とし、物の位置と向きを基準とする。参加者の頭が範囲の中にある間、2人称と3人称のカメラを範囲の中に収める。
 - 動く物は、前に立つ参加者を押さない。
 
 ### 物のまとまり

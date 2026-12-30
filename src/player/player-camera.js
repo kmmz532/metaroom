@@ -23,6 +23,11 @@ export function createPlayerCamera({
     pos.z = THREE.MathUtils.clamp(pos.z, b.minZ + 0.1, b.maxZ - 0.1);
     pos.y = THREE.MathUtils.clamp(pos.y, 0.1, ceiling - 0.1);
   };
+  // フック camera:clamp（書き換え）: 部屋より狭い範囲（乗り物の中など）に収める
+  const clamp = (pos) => {
+    (clampCamera ?? defaultClamp)(pos);
+    hooks.applyFilters('camera:clamp', pos, eye);
+  };
   const eye = new THREE.Vector3();
   // 体の部分の位置。顔（目の高さ）は、頭のボーン（首の付け根の近く）より少し上とする
   const partPosition = (part) => avatarPartPosition(rig(), avatar.height, part);
@@ -77,7 +82,7 @@ export function createPlayerCamera({
       height: avatar.height,
       partPosition,
       focus: target ? { target, weight: emote.blend * (emote.def.viewWeight?.(emote.t) ?? 1) } : null,
-      clamp: clampCamera ?? defaultClamp
+      clamp
     });
   }
   return { updateCamera };

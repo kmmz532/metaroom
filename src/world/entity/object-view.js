@@ -5,10 +5,12 @@ import { FEATURES } from '../features.js';
 //   update(dt): 物の状態か位置が変わったフレームで呼ばれる。前回の update で状態を読んだ、ほかの物が変わったときも呼ばれる
 //   animating(): 状態が変わらなくても毎フレーム update が必要な間、true を返す
 //   playSound(sound, { range }): この物の位置で音を鳴らす。update で状態の変化を見つけたときに呼ぶ
+//   loopSound(sound, { volume, rate, range }): 音を鳴らし続ける。動く間、update で音量と高さを変える（モーター・走行音）
 //   button(part, action, value, { label, sound }): 部品（this の中のメッシュかグループ）を直接押せるようにする
 //   solid(part, { top }): 部品を通り抜けられないようにする。台や棚など。この物の操作は遮らない。
 //     物が動くと、上に立つ人も一緒に動く（電車・昇降機・回る台）
 //   seat(part, { yaw, count }): 部品に座れるようにする。物が動くと、座った人も一緒に動く
+//   interior({ size, at }): 人が入る中の範囲。中にいる間、3人称のカメラを範囲の外へ出さない（車内・かごの中）
 export class ObjectView extends THREE.Group {
   constructor(object) {
     super();
@@ -16,6 +18,8 @@ export class ObjectView extends THREE.Group {
     this.buttons = new Map(); // 部品 → { part, action, value, label, sound }
     this.solids = new Map(); // 部品 → { top }
     this.seatParts = new Map(); // 部品 → 座席の指定（features.js の seat）
+    this.interiors = []; // { size, at }
+    this.loops = new Set(); // 鳴らし続けている音の名前
   }
   /**
    * 部品を直接押せるようにする。クリック・タップ・VRの光線で押すと、物の操作を実行する。
@@ -62,6 +66,21 @@ export class ObjectView extends THREE.Group {
     this.seatParts.set(part, FEATURES.seat.parse(options));
     return part;
   }
+  /**
+   * 人が入る中の範囲を決める。頭がこの中にある間、2人称と3人称のカメラを範囲の中に収める。物が動いても回っても従う。
+   * @param {object} options
+   * @param {[number, number, number]} options.size 内側の [幅, 高さ, 奥行き]（m）
+   * @param {[number, number, number]} [options.at] 範囲の床の中央。物の位置と向きを基準にする
+   */
+  interior({ size, at = [0, 0, 0], ...unknown } = {}) {
+    const names = Object.keys(unknown);
+    if (names.length) throw new Error(`ObjectView.interior: 知らない項目 ${names.join('・')} があります`);
+    if (!Array.isArray(size) || size.length !== 3 || !size.every((v) => v > 0 && Number.isFinite(v)))
+      throw new TypeError('ObjectView.interior: size は [幅, 高さ, 奥行き] を正の数で指定してください');
+    if (!Array.isArray(at) || at.length !== 3 || !at.every(Number.isFinite))
+      throw new TypeError('ObjectView.interior: at は [x, y, z] の数で指定してください');
+    this.interiors.push({ size: [...size], at: [...at] });
+  }
   // node を含む部品
   buttonOf(node) {
     for (let at = node; at && at !== this; at = at.parent) if (this.buttons.has(at)) return this.buttons.get(at);
@@ -75,6 +94,19 @@ export class ObjectView extends THREE.Group {
   playSound(sound, { range = 20, ...unknown } = {}) {
     if (Object.keys(unknown).length || !(range > 2)) throw new Error('ObjectView.playSound: 指定できるのは range（2より大きい距離）だけです');
     this.soundOutput?.(sound, range);
+  }
+  /**
+   * この物の位置で音を鳴らし続ける。同じ名前で呼び直すと、鳴らしたまま音量と高さを変える。volume 0 で止める。
+   * 聞く人との距離も呼んだときに計算するため、鳴らす間は毎フレーム呼ぶ（animating() で true を返す）。
+   * @param {string} sound 音の名前か URL。'audio/rumble'・'audio/motor:9' は、つなぎ目なく続く
+   * @param {{ volume?: number, rate?: number, range?: number }} [options] rate: 再生の速さ。2で1オクターブ高くなる / range: 聞こえる距離（m）
+   */
+  loopSound(sound, { volume = 1, rate = 1, range = 20, ...unknown } = {}) {
+    if (Object.keys(unknown).length || !(volume >= 0 && volume <= 4) || !(rate > 0 && Number.isFinite(rate)) || !(range > 2))
+      throw new Error('ObjectView.loopSound: 指定できるのは volume（0〜4）・rate（正の数）・range（2より大きい距離）だけです');
+    if (!this.soundOutput || (volume === 0 && !this.loops.has(sound))) return;
+    if (volume > 0) this.loops.add(sound); else this.loops.delete(sound);
+    this.soundOutput(sound, range, { volume, rate });
   }
   /** 状態か位置が変わったとき、前回の update で読んだほかの物が変わったとき、または animating() が true の間は毎フレーム呼ばれる */
   update() {}

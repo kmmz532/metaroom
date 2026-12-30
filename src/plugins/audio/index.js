@@ -12,7 +12,7 @@
 //     share は shared の旧名）。rate は再生速度、pan は左右（-1〜1）、delay は遅らせる秒数。
 //     loop: true は繰り返し再生で自分の画面だけ（shared とは併用できない）。spatial（{ gain, pan }）は
 //     自分の画面での音量と左右。戻り値の stop(fade) で止められる（fade は消えるまでの秒数。省略するとその場で止める）
-//   playLoop(name, { volume, pan, fade }): 繰り返し再生する（自分の画面のみ）。戻り値は { set({ gain, pan }), stop(fade) }
+//   playLoop(name, { volume, pan, rate, fade }): 繰り返し再生する（自分の画面のみ）。戻り値は { set({ gain, pan, rate }), stop(fade) }
 //   playFootstep(run, side, { gain, pan, surface })・volume()・setVolume(value)
 //   caption(name, { gain, pan }): 字幕に音の説明（言語ファイルの subtitle.<name>）を出す。直接鳴らした音に使う
 import { createAudio } from '../../audio.js';
@@ -93,7 +93,21 @@ export default function audio({
       // 見た目の部品を押した音（ObjectView の button）
       hooks.on('object:press', ({ sound, at }) => playIfAvailable(sound, { at }));
       // 見た目の update で鳴らした音。全員の画面で鳴るため、参加者には送らない
-      hooks.on('object:sound', ({ sound, spatial }) => playIfAvailable(sound, { spatial, shared: false }));
+      // loop のある音は、同じ物の同じ音を1つだけ鳴らし続け、音量か距離で聞こえなくなれば止める
+      const objectLoops = new Map(); // 物 → Map(音の名前 → playLoop の戻り値)
+      hooks.on('object:sound', ({ object, sound, spatial, loop }) => {
+        if (!loop) return playIfAvailable(sound, { spatial, shared: false });
+        const loops = objectLoops.get(object) ?? new Map(), playing = loops.get(sound);
+        const level = { gain: loop.volume * spatial.gain, pan: spatial.pan, rate: loop.rate };
+        if (level.gain > 0) {
+          if (playing) return playing.set(level);
+          objectLoops.set(object, loops.set(sound, playLoop(sound, { ...level, fade: 0.15 })));
+        } else if (playing) {
+          playing.stop(0.2);
+          loops.delete(sound);
+          if (!loops.size) objectLoops.delete(object);
+        }
+      });
       hooks.on('multiplayer:footstep', (run, side, spatial, surface) => {
         base.playFootstep(run, side, { ...spatial, surface });
         caption('footstep', spatial);

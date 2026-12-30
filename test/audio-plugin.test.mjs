@@ -184,3 +184,24 @@ test('物の見た目が鳴らす音は、距離に応じた音量で鳴り、�
     assert.ok(Math.abs(levels.at(-1).gain.value - near * 4) < 1e-6);
   } finally { cleanup(); }
 });
+
+test('物が鳴らし続ける音は、1つだけ鳴らしたまま音量と高さを変え、聞こえなくなると止める', async () => {
+  const { hooks, sources, levels, settle, cleanup } = await setupAudio();
+  try {
+    const object = {}, count = sources.length, spatial = { gain: 0.5, pan: 0 };
+    const sound = (volume, rate) => hooks.emit('object:sound', { object, sound: 'audio/motor:9', spatial, loop: { volume, rate } });
+    sound(1, 0.5);
+    await settle();
+    const [source] = sources.slice(count);
+    source.playbackRate.setTargetAtTime = (v) => { source.playbackRate.value = v; };
+    assert.deepEqual([source.loop, source.playbackRate.value, levels.at(-1).gain.value], [true, 0.5, 0.5]);
+    sound(0.4, 1.5);
+    await settle();
+    assert.deepEqual([sources.length - count, source.playbackRate.value, levels.at(-1).gain.value], [1, 1.5, 0.2]);
+    sound(0, 1);
+    assert.equal(source.stopped, 1);
+    sound(1, 1);
+    await settle();
+    assert.equal(sources.length - count, 2);
+  } finally { cleanup(); }
+});

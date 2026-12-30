@@ -4,7 +4,7 @@
 //     effects: { 名前: { url, gain } }（playSfx(名前) で鳴らす）
 //     footsteps: 足音の URL の配列（順に変えながら鳴らす）。床ごとに分ける場合は { default: [...], grass: [...] }
 //     volumeKey: 全体の音量を保存する名前（prefs.js）
-//   playLoop(name, { gain, pan, fade }): 繰り返し再生する。戻り値の set({ gain, pan }) で変更し、stop(fade) で止める（fade は秒）
+//   playLoop(name, { gain, pan, rate, fade }): 繰り返し再生する。rate は再生の速さ（高さも変わる）。戻り値の set({ gain, pan, rate }) で変更し、stop(fade) で止める（fade は秒）
 //   addEffect(name, { url, data, gain }): 効果音を後から加える（同じ名前があれば何もしない）。data は音声ファイルの中身（ArrayBuffer）
 //   dispose(): 鳴っている音を止め、操作の監視と AudioContext を解放する
 import { loadPref, savePref } from './prefs.js';
@@ -151,8 +151,8 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
     return handle;
   }
 
-  function playLoop(name, { gain = 1, pan = 0, fade = 0.5 } = {}) {
-    const wanted = { gain, pan };
+  function playLoop(name, { gain = 1, pan = 0, rate = 1, fade = 0.5 } = {}) {
+    const wanted = { gain, pan, rate };
     let source = null;
     let level = null;
     let panner = null;
@@ -172,6 +172,7 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
         source = context.createBufferSource();
         source.buffer = buffer;
         source.loop = true;
+        if (wanted.rate !== 1) source.playbackRate.value = wanted.rate;
         level = context.createGain();
         level.gain.value = 0;
         source.connect(level);
@@ -187,7 +188,9 @@ export function createAudio({ effects = {}, footsteps = [], volumeKey = 'volume'
       set(next) {
         if (stopped) return;
         const changed = (next.gain ?? wanted.gain) !== wanted.gain || (next.pan ?? wanted.pan) !== wanted.pan;
+        const turned = (next.rate ?? wanted.rate) !== wanted.rate;
         Object.assign(wanted, next);
+        if (turned) source?.playbackRate.setTargetAtTime(wanted.rate, context.currentTime, 0.04);
         begin();
         if (changed) apply(0.12);
       },

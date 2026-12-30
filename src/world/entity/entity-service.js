@@ -17,6 +17,7 @@ import { attachSeat } from '../world-object.js';
 const LOCAL = 'local';
 const MAX_STEPS = 33;
 const HAND_ITEM = 'entity'; // 手に物を持っていることを、ほかの持ち物（player.handItems）へ示す名前
+const CAMERA_GAP = 0.1; // interior() の壁からカメラまで空ける距離（m）
 const GRIP_DEPTH = 0.025; // 手のひらの面から、握った物の中心まで（m）
 
 function checkOptions(api, unknown) {
@@ -189,6 +190,27 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       for (const { collider } of solids) object.colliders.splice(object.colliders.indexOf(collider), 1);
     };
   }
+  // 見た目の interior() の中に頭がある間、カメラをその中に収める
+  function viewInteriors(object, view) {
+    if (!view?.interiors?.length) return () => {};
+    const inside = new THREE.Vector3(), local = new THREE.Vector3();
+    return hooks.filter('camera:clamp', (camera, head) => {
+      if (!roomMatches(object) || !shownIn(view, view)) return camera;
+      view.updateWorldMatrix(true, false);
+      view.worldToLocal(inside.copy(head));
+      const found = view.interiors.find(({ size: [w, h, d], at: [x, y, z] }) =>
+        Math.abs(inside.x - x) <= w / 2 && Math.abs(inside.z - z) <= d / 2 && inside.y >= y && inside.y <= y + h);
+      if (!found) return camera;
+      const { size: [w, h, d], at: [x, y, z] } = found;
+      const keep = (value, low, length) => {
+        const gap = Math.min(CAMERA_GAP, length / 2);
+        return THREE.MathUtils.clamp(value, low + gap, low + length - gap);
+      };
+      view.worldToLocal(local.copy(camera));
+      local.set(keep(local.x, x - w / 2, w), keep(local.y, y, h), keep(local.z, z - d / 2, d));
+      return camera.copy(view.localToWorld(local));
+    });
+  }
   // 見た目の seat() で指定した部品の座席。部品に付いて動く
   function viewSeats(id, object, view) {
     const offs = [];
@@ -228,7 +250,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
   function show(id, object, { view = null, parent, label = '', prompts = true, onChange = null, type } = {}) {
     const entry = { object, view, mount: null, motion: new Motion(object.position), label, prompts, dirty: true, onChange, type,
       reads: new Set(), // 前回の update で状態を読んだ物の id
-      offCollider: null, offSolids: null, offSeats: null, held: null, // 自分の手にある間の表示位置
+      offCollider: null, offSolids: null, offInteriors: null, offSeats: null, held: null, // 自分の手にある間の表示位置
       seen: onChange && type === undefined ? stateText(object) : null };
     for (const { action, value, label: name } of view?.buttons?.values() ?? []) {
       const entry = world.actionOf(id, action), button = `entities.place('${id}'): button${name && `（${name}）`}`;
@@ -257,11 +279,11 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
           throw new Error("entities.place('" + id + "'): view の parent は THREE の Group / Scene にしてください");
         view.name ||= id; // 配置の検査などで、どの物かを示す
         viewParent.add(view);
-        view.soundOutput = (sound, range) => {
+        view.soundOutput = (sound, range, loop) => {
           const at = view.getWorldPosition(new THREE.Vector3()), eye = camera(), ear = getPlayer()?.group?.position;
           eye?.updateWorldMatrix(true, false);
           const spatial = eye && ear ? spatialSound(at, ear, new THREE.Vector3().setFromMatrixColumn(eye.matrixWorld, 0), { range }) : { gain: 1, pan: 0 };
-          hooks.emit('object:sound', { object, sound, at, spatial });
+          hooks.emit('object:sound', { object, sound, at, spatial, ...(loop && { loop }) });
         };
         view.position.copy(object.position);
         viewParent.worldToLocal(view.position);
@@ -270,11 +292,13 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       }
       entry.offCollider = entityCollider(object);
       entry.offSolids = solidColliders(object, view);
+      entry.offInteriors = viewInteriors(object, view);
       entry.offSeats = viewSeats(id, object, view);
       placed.set(id, entry);
     } catch (error) {
       entry.offCollider?.();
       entry.offSolids?.();
+      entry.offInteriors?.();
       entry.offSeats?.();
       entry.mount?.removeFromParent?.();
       view?.removeFromParent?.();
@@ -291,8 +315,10 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     const attempt = (cleanup) => {
       try { cleanup(); } catch (error) { failures.push(error); }
     };
+    attempt(() => { for (const sound of entry.view?.loops ?? []) entry.view.loopSound(sound, { volume: 0 }); });
     attempt(() => entry.offCollider?.());
     attempt(() => entry.offSolids?.());
+    attempt(() => entry.offInteriors?.());
     attempt(() => entry.offSeats?.());
     attempt(() => entry.mount?.removeFromParent());
     attempt(() => entry.view && buttons.forget(entry.view));

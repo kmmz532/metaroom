@@ -14,6 +14,7 @@ export const KNOWN_HOOKS = new Set([
   'avatar:change',
   'avatar:custom',
   'avatar:customize',
+  'camera:clamp',
   'camera:update',
   'dialog:close',
   'dialog:open',

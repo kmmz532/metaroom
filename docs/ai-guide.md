@@ -193,7 +193,7 @@ function pluginGame() {
 | 状態に見た目を合わせる | `update(dt)`。状態が変わったときに呼ばれる |
 | 動き続ける見た目 | `animating()` で `true` を返す。その間 `update(dt)` が毎フレーム呼ばれる |
 | 人が近づくと始まる規則 | `tick()` で `this.world.players.some(({ position }) => position && 条件)`。待つ間は `awake()` で `true` を返す |
-| 音 | `update()` で変化を見つけて `this.playSound('audio/success')`。どこでも聞こえる音は `{ range: Infinity }` |
+| 音 | `update()` で変化を見つけて `this.playSound('audio/success')`。どこでも聞こえる音は `{ range: Infinity }`。走行音など鳴り続ける音は、`animating()` が true の間に `this.loopSound('audio/rumble', { volume, rate })` を毎回呼び、`volume: 0` で止める |
 
 - `id` は全員の画面で同じ値にする。`state`・`position`・`parent`・`world` は、メソッドや欄の名前に使用できない。
 - 音は状態が**変わったとき**だけ鳴らす。最初の `update()` で鳴らすと、途中から参加した人にも鳴る（見本の `this.power === false` を参照）。
@@ -220,7 +220,7 @@ function pluginGame() {
 | 番号盤 | `Keypad`・`KeypadView` |
 | 持ち運べる物 | `Holdable` |
 | 上に置いた物を一緒に運ぶ物（電車・台車・盆） | `components = { cargo: new Carrier({ size: [幅, 高さ, 奥行き] }) }` |
-| 人が乗れる物（電車・昇降機・回る台） | 見た目の床を `this.add(this.solid(床))` とし、`tick(dt)` で `position` か `yaw` を変える。上に立つ人は自動で一緒に動く。囲いも `solid` で作る。座席は `this.add(this.seat(this.solid(椅子), { yaw }))`。乗っている参加者は、規則の中で `this.riders` から得る |
+| 人が乗れる物（電車・昇降機・回る台） | 見た目の床を `this.add(this.solid(床))` とし、`tick(dt)` で `position` か `yaw` を変える。上に立つ人は自動で一緒に動く。囲いも `solid` で作る。屋根と壁のある乗り物は、`this.interior({ size: [幅, 高さ, 奥行き], at: [0, 床の高さ, 0] })` でカメラを中に収める。座席は `this.add(this.seat(this.solid(椅子), { yaw }))`。乗っている参加者は、規則の中で `this.riders` から得る |
 | 座れる物 | `seat: true`（`addBox`・`addModel`） |
 | 看板・紙 | `objects.addText`。`paper: true` で紙、`wall: true` で近くの壁に付く |
 | 手に取って読む物・調べる物 | `interact: { verb: '読む', name: '手紙', examine: true }` |
@@ -228,7 +228,7 @@ function pluginGame() {
 | 配布されているモデル | `objects.addModel('./chair.glb', { height: 0.9, position })`。`file://` では素材の変換が必要 |
 | モデルの扉・蓋を動かす | `Metaroom.detachParts(model, (center, size) => 名前か null)`。`await model.ready` の後に呼ぶ |
 | 質感 | `surface` か `surfaceMesh(geometry, 名前, { color })`。`wall`・`tile`・`brick`・`plaster`・`panel`・`ceiling`・`floorTile`・`concrete`・`asphalt`・`gravel`・`metal`・`steel`・`rust`・`brass`・`wood`・`cloth`・`velvet`・`paper` など |
-| 音 | `'audio/click'`・`'audio/switch'`・`'audio/success'`・`'audio/error'`・`'audio/unlock'`・`'audio/door'`・`'audio/chime'`。旋律は `'audio/notes:C4 E4 - G4'` |
+| 音 | `'audio/click'`・`'audio/switch'`・`'audio/success'`・`'audio/error'`・`'audio/unlock'`・`'audio/door'`・`'audio/chime'`・`'audio/clack'`・`'audio/hiss'`。鳴り続ける音は `'audio/rumble'`・`'audio/motor:9'`。旋律は `'audio/notes:C4 E4 - G4'` |
 | 屋外・空 | `Metaroom.daylightPlugin()` と `context.plugin('daylight').createSky()` |
 | 保存と再開 | `entities.save()`・`entities.load(data)` |
 | 複数人での参加 | 画面上部の「マルチ」。実装は不要 |
