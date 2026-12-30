@@ -41,7 +41,7 @@ export function station(kit, m) {
   }
   at.box(0, 3.02, front + 0.08, width - 0.44, 0.16, 0.16, steel);
   // The end wall stands on the ground that covers the landing.
-  at.box(0, (low + 0.1) / 2, front - depth - 0.06, width - 0.1, low - 0.1, 0.16, stone);
+  at.box(0, (low + 0.1) / 2, front - depth - 0.06, width - 0.16, low - 0.1, 0.16, stone);
   at.solid(0, front - depth - 0.06, width, 0.16, { minY: 0 });
   // The roof overhangs the entrance.
   const slope = Math.atan2(rise, depth), reach = 0.75, length = Math.hypot(rise, depth) + reach + 0.2;

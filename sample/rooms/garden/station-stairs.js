@@ -110,7 +110,7 @@ export function stationStairs(kit, at, { steel, green }) {
     at.box(x, (floor - slab) / 2, door, span, -slab - floor, 0.12, tile);
     at.box(x, floor + 0.09, door + 0.065, span, 0.18, 0.02, dark);
     at.box(x, floor + 0.71, door + 0.064, span, 0.5, 0.012, green);
-    at.box(s * (OPENING + 0.03), floor + LINTEL / 2, door, 0.06, LINTEL, 0.18, steel);
+    at.box(s * (OPENING + 0.02), floor + LINTEL / 2, door, 0.06, LINTEL, 0.18, steel);
     at.solid(x, door, span, 0.18, { height: -0.05 });
   }
   const over = floor + LINTEL;
