@@ -426,6 +426,26 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     while (object.parent) object = object.parent;
     return object.following;
   };
+  function placeView(entry, position, yaw) {
+    const { object, view } = entry, turn = object.following?.turn;
+    view.position.copy(position);
+    view.parent?.worldToLocal(view.position);
+    view.rotation.y = yaw;
+    if (turn) view.rotation.set(turn[0], yaw + turn[1], turn[2], 'YXZ');
+    else if (entry.turned) view.rotation.set(0, yaw, 0);
+    entry.turned = Boolean(turn);
+  }
+  // frame は描画の後に呼ばれる。歩く間や乗り物の上で、持っている物が手から遅れないよう、描く直前の手の位置へ合わせる
+  hooks.on('player:render', () => {
+    for (const entry of placed.values()) {
+      const { object, view } = entry;
+      if (!view || rootFollowing(object)?.player !== selfId || !roomMatches(object) || !visibleInTree(view.parent)) continue;
+      const held = heldPose(object);
+      if (!held) continue;
+      placeView(entry, held.position, held.yaw);
+      entry.held = held.position;
+    }
+  }, { active: () => false });
   // 見た目を持たない物（ゲームの進行など）は、描画を必要としない
   const needsFrame = () => {
     for (const { object, motion, view, dirty } of placed.values())
@@ -451,13 +471,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       if (held) ({ position, yaw } = held);
       else if (entry.held) position = motion.continueFrom(entry.held, position);
       entry.held = held ? position : null;
-      view.position.copy(position);
-      view.parent?.worldToLocal(view.position);
-      view.rotation.y = yaw;
-      const turn = object.following?.turn;
-      if (turn) view.rotation.set(turn[0], yaw + turn[1], turn[2], 'YXZ');
-      else if (entry.turned) view.rotation.set(0, yaw, 0);
-      entry.turned = Boolean(turn);
+      placeView(entry, position, yaw);
       entry.reads.clear();
       // 物が動いている間は、変化を調べなくても次のフレームで呼ばれる
       const checks = view.animating === ObjectView.prototype.animating && !motion.moving && !following;
