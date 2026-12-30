@@ -34,7 +34,7 @@
 ## 移行時の注意点
 
 - 乱数は `world.random()` を使用する。参加者の画面で先に仮の結果を見せたくない場合は `world.secretRandom()` を使用し、Hostの結果を待たせる。
-- `reveal`・`tick`・`awake`・`playerLeft` は仕組みが呼び出すため、別の意味のメソッド名に使用しない。
+- `reveal`・`tick`・`awake`・`playerLeft`・`restored` は仕組みが呼び出すため、別の意味のメソッド名に使用しない。
 - 制限時間は残り秒数ではなく終了時刻（`world.time` 基準）を `state` に置く。
 - 音や演出は、`onChange` で前の値と比較し、変更時刻が新しい場合だけ再生する。途中参加時にも `onChange` が呼ばれるためである。
 - `state` は書き換えを検出するための包みであり、`structuredClone` で複製できない。前の値は必要な項目だけを控える。

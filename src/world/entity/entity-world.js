@@ -734,6 +734,16 @@ export class EntityWorld {
     if (![...this.#records.keys(), ...this.#waiting.keys()].some((key) => key.endsWith(`@${id}`))) this.#counts.delete(id);
   }
 
+  // 保存から復元したことを、物と部品へ知らせる
+  restored() {
+    for (const [id, record] of this.#ordered()) {
+      if (this.#records.get(id) !== record || !record.parts.some(([, part]) => part.restored)) continue;
+      this.#guarded(id, () => {
+        for (const [, part] of record.parts) if (this.#slots.has(part)) part.restored?.();
+      });
+    }
+  }
+
   // 1つの物の失敗で、ほかの物を止めない。失敗は物ごとに一度だけ知らせる
   #guarded(id, rule) {
     try {

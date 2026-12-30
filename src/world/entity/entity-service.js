@@ -667,6 +667,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       world.load({ ...saved, objects, players: { ...Object.fromEntries(absent.map((id) => [id, null])), ...players } });
       // 保存した時にいて今はいない参加者は、退出したものとして扱う（持っていた物は手を離れる）
       for (const id of absent) world.leave(id);
+      world.restored();
       world.settle();
       syncSpawned();
       // 復元した位置から表示する。前の位置から動かすと、上に立つ人の足場が一瞬なくなる

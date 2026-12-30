@@ -1146,7 +1146,8 @@ context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(
 - `static actions` に書いたメソッドだけを、参加者が実行できる。`label`（案内の動詞。`place` の `label` と並べて「切り替える ランプ」と表示する。1つの物に案内できる操作が複数ある場合は一覧で表示し、操作 `interactNext`（既定はQキー）かタップで選択する）、値を受け取る操作のメソッドは `press(player, value)` のように、1つ目に操作した参加者、2つ目に値を受け取る。`reach`（操作を実行できる距離、既定 1.6 m。`Infinity` は距離制限なし。操作案内の表示可否とは独立）、`when(part, player)`（案内を出す条件）、`accepts(value)`（値を受け取る操作に必須の検証）を指定する。
 - 操作を断る場合は `return this.refuse('理由')` とする。理由は操作した参加者へ通知される。断る前に状態を変更していた場合、その変更は残る。
 - 時間で変化する物は `tick(dt)` に書く。静止中に処理を止めるため、必要な間だけ `true` を返す `awake()` を併せて書く。
-- 状態と位置を変更できるのは、操作・`tick`・`playerLeft(player)` の中だけである。外から変更するとエラーになる。
+- 状態と位置を変更できるのは、操作・`tick`・`playerLeft(player)`・`restored()` の中だけである。外から変更するとエラーになる。
+- `restored()` は、保存から復元した直後にHostで1回呼ばれる。保存した値より今の定義を優先する項目を、ここで設定し直す。`Holdable` の `offset`・`turn`・`arm` は自動で今の指定に従う。
 - 規則の中では `Math.random()` と現在時刻を使用せず、`this.world.random()` と `this.world.time`（秒）を使用する。Three.jsとDOMにも依存しない。規則の中で例外が発生すると、変更は取り消される。
 - `state`・`position`・`parent` など、本体が使う名前は、操作・メソッド・欄の名前に使用できない。置く時点でエラーになる。
 - 継承した `state` と `actions` は親の分と合わさる。複数の種類の物に付ける動作は[部品](#部品を付ける)にする。
@@ -1437,7 +1438,7 @@ class CardTableView extends ObjectView {
 }
 ```
 
-- `secret` は、操作・`tick`・`playerLeft`・`reveal` の中だけで読める。`when`・`awake`・見た目からは読めない。全員へ見せる場合は `state` へ移す。
+- `secret` は、操作・`tick`・`playerLeft`・`restored`・`reveal` の中だけで読める。`when`・`awake`・見た目からは読めない。全員へ見せる場合は `state` へ移す。
 - 自分に見せられた内容は `revealed` で読む。届くまでは `null` とする。画面ごとに異なるため、規則の中では使用できない。
 - `reveal` は、その物（部品の場合は付いている物を含む）の `state` と `secret` だけから決める。状態が変わった場合に呼び直す。
 - `secret` を使用する操作は、参加者の画面では先に反映せず、Hostの結果を待つ。`perform()` もHostの結果を返す。判定は自動で行う。

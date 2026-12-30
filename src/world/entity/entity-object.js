@@ -26,6 +26,7 @@ import { WorldObject } from '../world-object.js';
 //   tick(dt)          : 1刻みごとの処理
 //   awake()           : tick が必要な間だけ true を返す。省略すると常に tick を呼ぶ
 //   playerLeft(player): 参加者が離れたとき
+//   restored()        : 保存から復元した直後。保存した値より今の定義を優先するものを、ここで当て直す。Host だけで呼ばれる
 //   reveal(player)    : その参加者だけに見せる内容を返す。本人の画面で this.revealed になる。この物の state と secret だけから決める
 //
 // 状態・位置・速度を変えられるのは、これらのメソッドの中だけ。
@@ -81,7 +82,7 @@ export function colliderSpecOf(part, override) {
 }
 
 // 本体の名前を隠すと、状態や保存が黙って壊れる。置くときに知らせる
-const HOOKS = ['tick', 'awake', 'playerLeft', 'reveal'];
+const HOOKS = ['tick', 'awake', 'playerLeft', 'restored', 'reveal'];
 const LIFECYCLE = ['constructor', 'attach', 'detach', 'activate', 'deactivate', 'dispose'];
 const namesOf = new Map();
 // 基底クラスが使う名前。{ own: インスタンスの欄, all: 操作の名前に使えないもの }

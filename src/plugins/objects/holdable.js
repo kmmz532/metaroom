@@ -27,7 +27,12 @@ export class Holdable extends Component {
     this.world.components(Holdable).find((part) => part.state.heldBy === player.id)?.putDown(player);
     this.state.heldBy = player.id;
     this.object.velocity = { x: 0, y: 0, z: 0 };
-    this.object.follow(player.point('rightHand'), { ...this.offset, turn: this.turn, arm: this.arm });
+    this.#grip(player.point('rightHand'));
+  }
+  #grip(point) { this.object.follow(point, { ...this.offset, turn: this.turn, arm: this.arm }); }
+  // 持ち方は保存した値でなく、今の指定に従う
+  restored() {
+    if (this.state.heldBy && this.object.following) this.#grip(this.object.following);
   }
   putDown(player) {
     if (this.state.heldBy !== player.id) return this.refuse('object.notHeld');

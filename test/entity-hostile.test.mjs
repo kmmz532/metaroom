@@ -149,3 +149,26 @@ test('いない参加者が持ったままの保存内容を復元すると、�
   room.run(20);
   assert.equal(host.service.get('can').following.player, 'a');
 });
+
+test('持ったまま保存した物を復元すると、持ち方は今の指定に従い、参加者にも届く', async () => {
+  const { Holdable } = await import('../src/plugins/objects/holdable.js');
+  const { createRoom } = await import('./support/entity-room.mjs');
+  const roomWith = (grip) => createRoom((place) => {
+    class Can extends EntityObject { components = { holdable: new Holdable(grip) }; }
+    place('can', new Can(), { position: { x: 1, y: 0, z: 0 } });
+  });
+  const before = roomWith({ offset: { up: 0.3 }, turn: [1, 0, 0] });
+  before.screens.a.service.perform('can', 'pickUp');
+  before.run(20);
+  const saved = JSON.parse(JSON.stringify(before.host.service.save()));
+  assert.deepEqual(saved.objects.can.following.turn, [1, 0, 0]);
+
+  const after = roomWith({ offset: { up: -0.05 }, turn: [0, 0, 2] });
+  after.run(5);
+  after.host.service.load(saved);
+  after.run(20);
+  for (const { service } of [after.host, after.screens.a]) {
+    const { player, up, turn } = service.get('can').following;
+    assert.deepEqual({ player, up, turn }, { player: 'a', up: -0.05, turn: [0, 0, 2] });
+  }
+});
