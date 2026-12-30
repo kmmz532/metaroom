@@ -639,7 +639,7 @@ context.hooks.filter('object:material', (material, { def }) =>
 | `audio/clack`・`audio/hiss` | レールの継ぎ目・空気の抜ける音 |
 | `audio/rumble` | 走行・風・機械の低い響き。つなぎ目なく繰り返せる |
 | `audio/motor:9` | インバーター（VVVF）で回すモーター。つなぎ目なく繰り返せる。数は1周期のパルスの数（3〜45の奇数）。`rate` 1で50 Hzの電気に当たる |
-| `audio/notes:C4 E4 - G4` | 旋律。音名と高さ（`C2`〜`B7`。`C#4` も可）を空白で区切り、0.45秒ごとに鳴らす。`-` は1つ休む。32個まで |
+| `audio/notes:C4 E4 - G4` | 旋律。音名と高さ（`C2`〜`B7`。`C#4` も可）を空白で区切り、0.45秒ごとに鳴らす。`-` は1つ休む。32個まで。`audio/notes@0.2:G5 E5` のように、間隔（0.05〜2秒）も指定できる |
 
 物の状態に合わせて鳴らす場合は、`ObjectView` の `update()` か `onChange` で、前の状態と比べて変わったときに `playSfx(名前, { at, shared: false })` を呼ぶ。全員の画面で動くため、送る必要はない。
 

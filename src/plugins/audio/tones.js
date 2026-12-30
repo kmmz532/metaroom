@@ -21,15 +21,19 @@ const TONES = {
   'audio/hiss': [{ length: 1.1, from: 9000, to: 5000, gain: 0.35, shape: 'noise' }]
 };
 
-// 'audio/notes:C4 E4 - G4' のように、鳴らす高さを順に書いた名前。音名と数字（A4 が440 Hz）で書き、- は1つ休む
-const NOTES = /^audio\/notes:((?:[A-G]#?[2-7]|-)(?: (?:[A-G]#?[2-7]|-)){0,31})$/;
+// 'audio/notes:C4 E4 - G4' のように、鳴らす高さを順に書いた名前。音名と数字（A4 が440 Hz）で書き、- は1つ休む。
+// 'audio/notes@0.2:G5 E5' のように、音の間隔（0.05〜2秒。既定0.45）も指定できる
+const NOTES = /^audio\/notes(?:@(\d(?:\.\d+)?))?:((?:[A-G]#?[2-7]|-)(?: (?:[A-G]#?[2-7]|-)){0,31})$/;
 const STEP = 0.45; // 音の間隔（秒）
 const SEMITONES = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
 const pitchOf = (note) => 440 * 2 ** ((SEMITONES[note[0]] + (note.includes('#') ? 1 : 0)) / 12 + Number(note.at(-1)) - 4);
 function partsOf(name) {
   if (Object.hasOwn(TONES, name)) return TONES[name];
-  return NOTES.exec(name)?.[1].split(' ').flatMap((note, i) => (note === '-' ? [] : [
-    { at: i * STEP, length: 1.1, from: pitchOf(note), gain: 0.3 }, { at: i * STEP, length: 0.5, from: pitchOf(note) * 2, gain: 0.08 }
+  const [, step = STEP, notes] = NOTES.exec(name) ?? [];
+  if (!notes || step < 0.05 || step > 2) return undefined;
+  const length = Math.min(1.1, step * 3.5); // 速い旋律で、前の音が重なりすぎないようにする
+  return notes.split(' ').flatMap((note, i) => (note === '-' ? [] : [
+    { at: i * step, length, from: pitchOf(note), gain: 0.3 }, { at: i * step, length: length * 0.45, from: pitchOf(note) * 2, gain: 0.08 }
   ]));
 }
 
