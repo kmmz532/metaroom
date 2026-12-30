@@ -1,0 +1,76 @@
+import * as THREE from 'three';
+
+export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
+  // Threshold echoes: walking through the learning wing leaves a fading light
+  // in the architectural lintels. Local artwork, not shared gameplay state.
+  const echoLamps = [];
+  for (const dx of [24]) {
+    for (const dz of [-6, -18, -30]) {
+      // Mount the luminous ribbon below the solid lintel, not inside it.
+      const lamp = box(dx, 2.68, dz, 3.8, 0.035, 0.24,
+        new THREE.MeshBasicMaterial({ color: 0x526a72 }));
+      echoLamps.push({ lamp, energy: 0 });
+    }
+  }
+  // A second ribbon in the floor sill makes the artwork visible in first-person
+  // view without adding a collision surface or an actual light source.
+  for (const echo of echoLamps) {
+    const p = echo.lamp.position;
+    echo.floor = box(p.x - x, 0.027, p.z - z, 3.8, 0.006, 0.09,
+      new THREE.MeshBasicMaterial({ color: 0x526a72 }));
+  }
+  // A row of light beads carries the threshold echo outward from its centre.
+  // The beads sit under the lintel and remain purely decorative.
+  for (const echo of echoLamps) {
+    const p = echo.lamp.position;
+    echo.beads = [];
+    for (let i = -3; i <= 3; i++) {
+      const bead = box(p.x - x + i * 0.48, 2.645, p.z - z, 0.19, 0.025, 0.16,
+        new THREE.MeshBasicMaterial({ color: 0x526a72 }));
+      echo.beads.push({ bead, distance: Math.abs(i) });
+    }
+  }
+  const restingColor = new THREE.Color(0x526a72);
+  const echoColor = new THREE.Color(0xffd28a);
+  const afterglowColor = new THREE.Color(0x65cce8);
+  // Crossing direction changes the hue of the lingering trace.
+  let previousEchoZ = null;
+  const northEchoColor = new THREE.Color(0x9abaff);
+  hooks.on('frame', dt => {
+    const position = localPlayer?.group?.position;
+    const deltaZ = position && previousEchoZ !== null ? position.z - previousEchoZ : 0;
+    previousEchoZ = position?.z ?? null;
+    for (const echo of echoLamps) {
+      const p = echo.lamp.position;
+      const nearby = position && Math.abs(position.y) < 1.8 &&
+        Math.abs(position.x - p.x) < 2.3 && Math.abs(position.z - p.z) < 0.8;
+      // Capture crossing speed in world units per second; ignore discontinuities.
+      const speed = dt > 0 && dt < 0.25 ? Math.abs(deltaZ) / dt : 0;
+      if (nearby && speed > 0.15 && speed < 15) {
+        echo.northbound = deltaZ < 0;
+        echo.pace = Math.min(1, speed / 5);
+      }
+      const pace = echo.pace ?? 0.4;
+      const hue = echo.northbound ? northEchoColor : echoColor;
+      // Send a short preview towards the next threshold in the walking direction.
+      const source = echoLamps.find(other => other !== echo &&
+        Math.abs(other.lamp.position.z - p.z) === 12 &&
+        (other.northbound ? p.z < other.lamp.position.z : p.z > other.lamp.position.z) &&
+        position && Math.abs(position.y) < 1.8 &&
+        Math.abs(position.x - other.lamp.position.x) < 2.3 &&
+        Math.abs(position.z - other.lamp.position.z) < 0.8);
+      const target = nearby ? 1 : source ? 0.28 : 0;
+      const rate = nearby ? 5 + pace * 10 : 0.45 + pace * 1.1;
+      echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * Math.max(0, dt)));
+      echo.lamp.material.color.copy(restingColor).lerp(hue, echo.energy);
+      echo.floor.material.color.copy(echo.lamp.material.color);
+      // A cool afterglow distinguishes a recently crossed threshold from an active one.
+      if (!nearby) echo.floor.material.color.lerp(afterglowColor, echo.energy * 0.85);
+      for (const { bead, distance } of echo.beads) {
+        const strength = Math.max(0, Math.min(1, echo.energy * 1.6 - distance * 0.2));
+        bead.material.color.copy(restingColor).lerp(hue, strength);
+      }
+    }
+  }, { active: () => group.visible });
+
+  }

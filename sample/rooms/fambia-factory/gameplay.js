@@ -86,6 +86,32 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   beltGroup.position.set(origin.x, 0, origin.z);
   group.add(beltGroup);
   const rollers = [];
+  const ingotBeltRollers = [];
+  const ingotBeltGroup = new THREE.Group();
+  ingotBeltGroup.position.set(origin.x, 0, origin.z);
+  group.add(ingotBeltGroup);
+  for (let i = 0; i < (ingotRoute?.path ?? []).length; i++) {
+    const cell = ingotRoute.path[i];
+    const previous = ingotRoute.path[Math.max(0, i - 1)];
+    const next = ingotRoute.path[Math.min(ingotRoute.path.length - 1, i + 1)];
+    const horizontal = previous.z === next.z;
+    box(ingotBeltGroup, dark, cell.x, 0.18, cell.z, 0.96, 0.36, 0.96);
+    box(ingotBeltGroup, steel, cell.x, 0.39, cell.z, 0.9, 0.08, 0.9);
+    for (const side of [-1, 1]) {
+      box(ingotBeltGroup, hazard,
+        cell.x + (horizontal ? 0 : side * 0.43), 0.55,
+        cell.z + (horizontal ? side * 0.43 : 0),
+        horizontal ? 0.9 : 0.08, 0.22, horizontal ? 0.08 : 0.9);
+    }
+    for (const offset of [-0.25, 0.25]) {
+      const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.82, 10), trim);
+      roller.rotation.x = Math.PI / 2;
+      roller.position.set(cell.x + (horizontal ? offset : 0), 0.43, cell.z + (horizontal ? 0 : offset));
+      roller.castShadow = true;
+      ingotBeltGroup.add(roller);
+      ingotBeltRollers.push(roller);
+    }
+  }
   for (let i = 0; i < conveyorPath.length; i++) {
     const cell = conveyorPath[i];
     const previous = conveyorPath[Math.max(0, i - 1)];
@@ -306,6 +332,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     if (!active()) return;
     let changed = false;
     if (beltCargo.length) for (const roller of rollers) roller.rotation.z += dt * 5;
+    if (machineTransfers.length) for (const roller of ingotBeltRollers) roller.rotation.z += dt * 5;
     for (let i = beltCargo.length - 1; i >= 0; i--) {
       const cargo = beltCargo[i];
       cargo.progress += dt * 1.45;
