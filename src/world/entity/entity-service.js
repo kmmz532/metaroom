@@ -426,6 +426,10 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       view.position.copy(position);
       view.parent?.worldToLocal(view.position);
       view.rotation.y = yaw;
+      const turn = object.following?.turn;
+      if (turn) view.rotation.set(turn[0], yaw + turn[1], turn[2], 'YXZ');
+      else if (entry.turned) view.rotation.set(0, yaw, 0);
+      entry.turned = Boolean(turn);
       entry.reads.clear();
       world.watch(entry.reads, () => view.update(dt));
       // 補間の途中で止めず、最後の位置まで描く

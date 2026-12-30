@@ -2,7 +2,7 @@
 // 全データを save / load できるため、確定した状態へ戻して計算し直せる（entity-session.js）。
 import { immutableData, validId } from '../world-data.js';
 import { pointOf } from '../point.js';
-import { actionsOf, checkNames, Component, EntityObject, initialSecretOf, initialStateOf, isReservedAction, Refusal } from './entity-object.js';
+import { actionsOf, checkNames, Component, EntityObject, initialSecretOf, initialStateOf, isReservedAction, isTurn, Refusal } from './entity-object.js';
 
 export const TICK = 1 / 30;
 export const DEFAULT_REACH = 1.6;
@@ -89,7 +89,8 @@ function fits(data, own) {
     data.type === own.type && (data.parent === undefined || typeof data.parent === 'string') &&
     validRoom(data.room) &&
     (data.following === null || (typeof data.following?.player === 'string' && typeof data.following.point === 'string' &&
-      ['right', 'up', 'forward'].every((key) => Number.isFinite(data.following[key])))) &&
+      ['right', 'up', 'forward'].every((key) => Number.isFinite(data.following[key])) &&
+      (data.following.turn === undefined || isTurn(data.following.turn)))) &&
     namedFits(data.states, own.initial);
 }
 // 状態は「物・部品の名前 → 値」。項目や部品の過不足は、定義が変わったものとして受け入れる

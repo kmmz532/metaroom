@@ -30,6 +30,8 @@ import { WorldObject } from '../world-object.js';
 //
 // 状態・位置・速度を変えられるのは、これらのメソッドの中だけ。
 // 物を増やす・減らすのも同じで、this.world.spawn(種類, …)・remove(物)・clone(物, …) を使う。
+// 傾き [x, y, z]（ラジアン）
+export const isTurn = (value) => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
 const inherited = (type, key) => {
   const chain = [];
   for (let c = type; c && c !== Function.prototype; c = Object.getPrototypeOf(c))
@@ -179,10 +181,12 @@ export class EntityObject extends WorldObject {
   // offset は参加者の向きを基準にしたずれ { right?, up?, forward? }（m）
   get following() { return this.#home.dataOf(this).following; }
   // 右手に付けた物は、腕を前へ出して持つ姿勢になる。arm: false で姿勢を変えない
-  follow(target, { right = 0, up = 0, forward = 0, arm = true } = {}) {
+  // turn は付いている間の傾き [x, y, z]（ラジアン）。参加者の向きに対して傾ける
+  follow(target, { right = 0, up = 0, forward = 0, arm = true, turn } = {}) {
+    if (turn !== undefined && !isTurn(turn)) throw new TypeError('follow: turn は [x, y, z] の角度（ラジアン）で指定してください');
     if (target) this.attachTo(null);
     this.#home.writableDataOf(this).following = target
-      ? { player: target.player, point: target.point, right, up, forward, ...(arm ? {} : { arm: false }) } : null;
+      ? { player: target.player, point: target.point, right, up, forward, ...(arm ? {} : { arm: false }), ...(turn && { turn: [...turn] }) } : null;
   }
 
   // 当たり判定の設計（宣言＋置く側の上書き）。mode は 'soft'・'hard'・'none'

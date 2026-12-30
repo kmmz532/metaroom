@@ -79,3 +79,21 @@ test('投げた物は、手にあった位置から途切れずに動き出す',
   assert.equal((await throwing).ok, true);
   assert.ok(step < 0.08, `1フレームの最大の移動量 ${step} m`);
 });
+
+test('turn を指定した物は、持っている間だけ傾き、置くと元の向きに戻る', async () => {
+  class Key extends EntityObject { components = { holdable: new Holdable({ turn: [0.2, 0, Math.PI] }) }; }
+  const key = new Key();
+  const { entities, view, frame } = setup(key, { x: 0, y: 1, z: 0.65 });
+  const act = async (name) => {
+    const done = entities.perform(key, name);
+    for (let i = 0; i < 12; i++) frame();
+    assert.equal((await done).ok, true);
+  };
+  await act('pickUp');
+  near(view.rotation.x, 0.2, 1e-9, '前への傾き');
+  near(view.rotation.z, Math.PI, 1e-9, '上下の向き');
+  await act('putDown');
+  near(view.rotation.x, 0, 1e-9, '置いた後の傾き');
+  near(view.rotation.z, 0, 1e-9, '置いた後の上下の向き');
+  assert.throws(() => key.follow({ player: 'a', point: 'rightHand' }, { turn: [0, 1] }), /turn/);
+});

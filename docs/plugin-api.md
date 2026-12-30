@@ -1331,7 +1331,7 @@ class WateringCan extends EntityObject {
 
 | 付属の部品 | 内容 |
 |---|---|
-| `metaroom/plugins/objects/holdable.js` の `Holdable({ throwSpeed, throwLift, offset, surface, arm })` | 持つ・置く・投げる。操作名は `pickUp`・`putDown`・`throw`。持っている参加者は `state.heldBy`。持てる物は1つで、別の物を持つと前の物はその場に置く。持っている物の操作は、近くに操作できる物がないときに案内する。持つ間は腕を前へ出して握る姿勢になる。物の中心が手のひらに合うため、大きい物は `offset: { right?, up?, forward? }`（m）でずらす。`arm: false` で姿勢を変えない。置いた物は足元の高さになる。棚などに置く場合は `surface: (position) => 高さ` を指定する。`null` で手を離した高さのままとする |
+| `metaroom/plugins/objects/holdable.js` の `Holdable({ throwSpeed, throwLift, offset, turn, surface, arm })` | 持つ・置く・投げる。操作名は `pickUp`・`putDown`・`throw`。持っている参加者は `state.heldBy`。持てる物は1つで、別の物を持つと前の物はその場に置く。持っている物の操作は、近くに操作できる物がないときに案内する。持つ間は腕を前へ出して握る姿勢になる。物の中心が手のひらに合うため、大きい物は `offset: { right?, up?, forward? }`（m）でずらす。置くときと持つときで向きが違う物（鍵・傘など）は `turn: [x, y, z]`（ラジアン）で、持つ間だけ傾ける。`arm: false` で姿勢を変えない。置いた物は足元の高さになる。棚などに置く場合は `surface: (position) => 高さ` を指定する。`null` で手を離した高さのままとする |
 | `metaroom/plugins/objects/rolling.js` の `Rolling({ radius, bounce, friction, colliders, bounds })` | 落下し、弾んで転がる |
 | `metaroom/plugins/objects/holdable.js` の `Carrier({ size, at })` | 載せた `Holdable` の物を、一緒に運ぶ。物を持って近づくと置く操作（`place`）が案内され、範囲の中で手から離した物も載る。`size` は範囲の `[幅, 高さ, 奥行き]`、`at` は範囲の床の中央（物の位置と向きが基準）。運んでいる物は `items`。規則の中で `unload()` を呼ぶと、その場に残して外す。参加者は、物の見た目の [`solid`](#動く物に乗る) の床に立つことで一緒に動く |
 

@@ -4,6 +4,7 @@ import { Rolling } from './rolling.js';
 // 手に持つ・置く・投げる
 // 持っている間は、腕を前へ出して握る姿勢になり、物は手のひらに合う。持てる物は1つで、別の物を持つと前の物は置く
 //   offset : 手のひらからのずれ { right?, up?, forward? }（m）
+//   turn   : 持っている間の傾き [x, y, z]（ラジアン）。置くときと持つときで向きが違う物（鍵・傘など）に使う
 //   arm    : false で、腕の姿勢を変えない（専用の動きを付ける物に使う）
 //   surface: (position) => 置いたときの物の高さ（m）。全員の画面で同じ値を返すこと。
 //            省略すると、置いた人の足元の高さ。null なら手を離した高さのまま。Rolling を付けた物は、手から落ちる
@@ -16,9 +17,9 @@ export class Holdable extends Component {
     throw: { label: 'object.throw', when: (part, player) => part.throwSpeed > 0 && part.state.heldBy === player.id }
   };
 
-  constructor({ throwSpeed = 0, throwLift = 3.8, offset, surface, arm = true } = {}) {
+  constructor({ throwSpeed = 0, throwLift = 3.8, offset, turn, surface, arm = true } = {}) {
     super();
-    Object.assign(this, { throwSpeed, throwLift, offset, surface, arm });
+    Object.assign(this, { throwSpeed, throwLift, offset, turn, surface, arm });
   }
 
   pickUp(player) {
@@ -26,7 +27,7 @@ export class Holdable extends Component {
     this.world.components(Holdable).find((part) => part.state.heldBy === player.id)?.putDown(player);
     this.state.heldBy = player.id;
     this.object.velocity = { x: 0, y: 0, z: 0 };
-    this.object.follow(player.point('rightHand'), { ...this.offset, arm: this.arm });
+    this.object.follow(player.point('rightHand'), { ...this.offset, turn: this.turn, arm: this.arm });
   }
   putDown(player) {
     if (this.state.heldBy !== player.id) return this.refuse('object.notHeld');
