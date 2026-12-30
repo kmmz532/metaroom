@@ -347,11 +347,15 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
         from.z + (to.z - from.z) * fraction
       );
       if (cargo.progress >= conveyorPath.length - 1) {
-        beltGroup.remove(cargo.group);
-        beltCargo.splice(i, 1);
-        deliverOreToFurnace(state);
-        notify('oreDelivered');
-        changed = true;
+        // Keep the ore on the belt until the furnace confirms delivery.
+        // A full or temporarily incompatible input must never destroy cargo.
+        cargo.progress = conveyorPath.length - 1;
+        if (deliverOreToFurnace(state)) {
+          beltGroup.remove(cargo.group);
+          beltCargo.splice(i, 1);
+          notify('oreDelivered');
+          changed = true;
+        }
       }
     }
     for (let i = machineTransfers.length - 1; i >= 0; i--) {
