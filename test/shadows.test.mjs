@@ -90,12 +90,13 @@ test('頭より上の広く平らな面は影を作らず、上の階へ上が�
     scene.add(mesh);
     return mesh;
   };
-  const [ceiling, table, beam] = [slab([6, 0.2, 6], 2.8), slab([3, 0.1, 3], 0.7), slab([6, 0.2, 0.2], 2.5)];
+  const [ceiling, table, beam, roof] = [slab([6, 0.2, 6], 2.8), slab([3, 0.1, 3], 0.7), slab([6, 0.2, 0.2], 2.5), slab([6, 0.1, 3], 2.8)];
+  roof.rotation.x = 0.25;
   scene.updateMatrixWorld(true);
   const renderer = { shadowMap: {}, capabilities: {} };
   const shadows = createShadows({ render: { renderer, scene }, player }, { ambient: 1, direct: 1, size: 64, blur: 1 });
   shadows.render(() => {});
-  assert.deepEqual([ceiling, table, beam].map((mesh) => mesh.castShadow), [false, true, true]);
+  assert.deepEqual([ceiling, table, beam, roof].map((mesh) => mesh.castShadow), [false, true, true, false]);
   player.group.position.y = 2.9;
   now = 5000;
   shadows.render(() => {});

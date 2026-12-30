@@ -14,7 +14,7 @@ const BIAS = 0.0005 * (FAR - NEAR); // 影の判定をずらす奥行き（m）
 const MAX_SIZE = 4096; // 影の画像の大きさの上限
 const SCAN_SECONDS = 1;
 const MIN_RADIUS = 0.06; // これより小さい部品は影を作らない（PC パーツの細かい部品など。影がほぼ見えず、描画の回数だけが増えるため）
-const CEILING = { width: 2, thickness: 0.5, above: 1.8 }; // 天井とみなす面の、幅と奥行きの下限・厚みの上限・足元からの高さの下限（m）
+const CEILING = { width: 2, thickness: 0.35, above: 1.8 }; // 天井とみなす面の、幅と奥行きの下限（m）・幅に対する厚みの上限（傾いた屋根を含む）・足元からの高さの下限（m）
 const FLAT_HEIGHT = 0.02; // 高さがこれより小さい水平な面（床・地面・敷物）は影を作らない（m）
 
 // options
@@ -78,10 +78,13 @@ export function createShadows(
     flatBox.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
     return flatBox.max.y - flatBox.min.y < FLAT_HEIGHT;
   };
-  // 天井や上の階の床。光は天井から来るとみなすため、頭より上にある広く平らな面は影を作らない
+  // 天井や上の階の床。光は天井から来るとみなすため、頭より上にある広く平らな面（傾いた屋根を含む）は影を作らない
   // （影を作ると、部屋全体が陰になる）
   const ceilings = new Map(); // メッシュ → 下面の高さ
-  const isSlab = ({ min, max }) => max.y - min.y < CEILING.thickness && Math.min(max.x - min.x, max.z - min.z) >= CEILING.width;
+  const isSlab = ({ min, max }) => {
+    const width = Math.min(max.x - min.x, max.z - min.z);
+    return width >= CEILING.width && max.y - min.y < width * CEILING.thickness;
+  };
   // 画面などの光る面、半透明の面、アバターの輪郭線、userData.castShadow が false の素材（天井や壁）は影を作らない
   // 独自のシェーダーも、形を変えることがあるため除く（VRM の素材 MToon は ShaderMaterial だが、影を作る）
   const casts = (m) =>
