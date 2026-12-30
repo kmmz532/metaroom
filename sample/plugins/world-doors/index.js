@@ -13,7 +13,7 @@ export default function worldDoors({ player: { group: player }, currentRoom, doo
   return {
     id: 'world-doors',
     setup(context) {
-      const states = doors.map(entry => ({ near: 2.6, ...entry, open: false }));
+      const states = doors.map(({ near = 2.6, ...entry }) => ({ ...entry, near, open: false }));
       const pictures = new Map();
       function show(material, view) {
         if (!pictures.has(view)) pictures.set(view, new THREE.TextureLoader().loadAsync(context.assets.url(view)).then(texture => {

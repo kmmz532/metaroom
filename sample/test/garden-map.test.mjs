@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { flushProceduralTextures } from '../../src/procedural-texture.js';
 import { createGarden } from '../rooms/garden/index.js';
+import { colliderBottom, colliderTop } from '../../src/physics/collision.js';
 import { GARDEN, GARDEN_BOUNDS, GARDEN_ENTRY, DESTINATIONS, unreachableDestinations, walkwayConflicts, narrowWalkways } from '../rooms/garden/layout.js';
 
 test('Garden map has reachable main facilities', () => {
@@ -45,9 +46,13 @@ test('Garden map has reachable main facilities', () => {
       const [ax, az] = centre(a), [bx, bz] = centre(b);
       return Math.min(Math.abs(ax - bx), Math.abs(az - bz)) < 1e-6 && Math.hypot(ax - bx, az - bz) < 0.4;
     };
+    // Floors carry other things, and what lies below the ground may be under them.
+    const floor = b => b.topY !== undefined && b.topY <= 0.25;
+    const apart = (a, b) => colliderTop(a) <= colliderBottom(b) || colliderTop(b) <= colliderBottom(a);
     for (let i = 0; i < colliders.length; i++) {
       for (let j = i + 1; j < colliders.length; j++) {
         const a = colliders[i], b = colliders[j];
+        if (floor(a) || floor(b) || apart(a, b)) continue;
         if (Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 0.02 && Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ) > 0.02 && !samePart(a, b)) {
           issues.push('Overlapping colliders: ' + JSON.stringify([a, b]));
         }

@@ -155,7 +155,7 @@ export function createHotelExterior(kit, m) {
   entrance.position.set(x,.08,z+doorway);
   group.add(entrance);
   const picture=destinationPicture(1.56,2.98);
-  picture.position.set(0,1.5,.03-doorway);
+  picture.position.set(0,1.5,.13-doorway);
   entrance.add(picture);
   const door=hotelDoor(createDoor(entrance,palette,{ label:'HOTEL' }),picture);
   b(0,3.25,1.3,5.2,.35,3.3,trim);

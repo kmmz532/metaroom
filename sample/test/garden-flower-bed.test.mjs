@@ -48,7 +48,7 @@ test('hotel and garden use the same planter and flowers, with local palettes and
     const x = (box.minX + box.maxX) / 2 - GARDEN.x;
     const z = (box.minZ + box.maxZ) / 2 - GARDEN.z;
     const hotel = Math.abs(z - (HOTEL_SITE.z + 3.5)) < 1e-7;
-    const base = group.children.find(obj => obj.geometry.type === 'BoxGeometry' &&
+    const base = group.children.find(obj => obj.geometry?.type === 'BoxGeometry' &&
       Math.abs(obj.position.x - x) < 1e-7 && Math.abs(obj.position.z - z) < 1e-7 &&
       Math.abs(obj.position.y - 0.17) < 1e-7);
     assert.ok(base);
@@ -59,7 +59,7 @@ test('hotel and garden use the same planter and flowers, with local palettes and
     for (const [actual, expected] of [[bounds.min.x, box.minX], [bounds.max.x, box.maxX], [bounds.min.z, box.minZ], [bounds.max.z, box.maxZ]]) {
       assert.ok(Math.abs(actual - expected) < 1e-6);
     }
-    const soil = group.children.find(obj => obj.geometry.type === 'BoxGeometry' &&
+    const soil = group.children.find(obj => obj.geometry?.type === 'BoxGeometry' &&
       Math.abs(obj.position.x - x) < 1e-7 && Math.abs(obj.position.z - z) < 1e-7 &&
       Math.abs(obj.position.y - 0.35) < 1e-7);
     assert.ok(soil);
@@ -67,7 +67,7 @@ test('hotel and garden use the same planter and flowers, with local palettes and
     assert.equal(soil.material.color.getHex(), expected.color.getHex());
     assert.equal(soil.material.map, expected.map);
     assert.ok(Math.abs(new THREE.Box3().setFromObject(soil).max.y - box.topY) < 1e-6);
-    const flowers = group.children.filter(obj => obj.geometry.name === 'garden-flower-clump' &&
+    const flowers = group.children.filter(obj => obj.geometry?.name === 'garden-flower-clump' &&
       obj.position.y > box.topY + 0.3 && obj.position.y < box.topY + 0.4 &&
       Math.abs(obj.position.x - x) < (box.maxX - box.minX) / 2 &&
       Math.abs(obj.position.z - z) < (box.maxZ - box.minZ) / 2);

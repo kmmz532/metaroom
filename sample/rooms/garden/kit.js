@@ -120,7 +120,7 @@ export function tree(kit, m, x, z, { height = 2.5, crown = 1.3, leaves = 0, lean
     branch.quaternion.setFromUnitVectors(up, direction.normalize());
   }
   foliage(kit, m, x + lean * 0.4, centre + crown * 0.5, z, crown * 0.72, { leaves: leaves + 2, squash: 0.9, variant: 1 });
-  kit.round(x, z, base * 1.12, { height: height * 1.1 });
+  kit.round(x, z, base * 1.12, { height: height * 1.1, minY: -0.1 });
 }
 
 export function shrub(kit, m, x, z, variant = 0) {
