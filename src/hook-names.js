@@ -63,6 +63,7 @@ export const KNOWN_HOOKS = new Set([
   'player:pose-context',
   'player:posture',
   'player:remote-pose-context',
+  'player:respawn',
   'player:render',
   'player:seat-occupied',
   'player:seated',

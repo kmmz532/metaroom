@@ -36,7 +36,7 @@ export function colliderFromObject(object, { top = true, margin = 0, follow = fa
     const collider = measured.shape;
     if (top) collider.topY = measured.top;
     // 床から浮いた物は、下を通れる
-    if (measured.bottom > 0) collider.minY = measured.bottom;
+    collider.minY = measured.bottom; // 高さ0より下の床の上でも、天井の下を通れるようにする
     return collider;
   };
   if (!follow) return measure(outerVertices(verticesOf(object)));

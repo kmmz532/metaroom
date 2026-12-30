@@ -11,7 +11,7 @@ test('colliderFromObject makes a player:colliders box from a mesh', () => {
   const box = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 3));
   box.position.set(1, 1, -3);
   const collider = colliderFromObject(box);
-  assert.deepEqual(collider, { minX: 0.5, maxX: 1.5, minZ: -4.5, maxZ: -1.5, topY: 2 });
+  assert.deepEqual(collider, { minX: 0.5, maxX: 1.5, minZ: -4.5, maxZ: -1.5, minY: 0, topY: 2 });
   assert.equal(colliderFromObject(box, { top: false }).topY, undefined);
   assert.equal(colliderFromObject(box, { margin: 0.5 }).minX, 0);
   assert.throws(() => colliderFromObject(null), /Object3D/);

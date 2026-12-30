@@ -37,6 +37,7 @@
 | player:pose-context | 7 |
 | player:update | 7 |
 | player:remote-pose-context | 6 |
+| player:respawn | 1 |
 | dialog:open | 5 |
 | escape | 5 |
 | input:primary-start | 5 |

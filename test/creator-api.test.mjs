@@ -35,7 +35,7 @@ test('addBox places a mesh with a standable collider in one call', () => {
   const box = api.addBox({ position: [0, 0.5, -3], color: 0x39d5ff });
   assert.equal(scene.children.includes(box), true);
   assert.equal(box.material.color.getHex(), 0x39d5ff);
-  assert.deepEqual(colliders(), [{ minX: -0.5, maxX: 0.5, minZ: -3.5, maxZ: -2.5, topY: 1 }]);
+  assert.deepEqual(colliders(), [{ minX: -0.5, maxX: 0.5, minZ: -3.5, maxZ: -2.5, minY: 0, topY: 1 }]);
   // 消すと当たり判定も外れる（見えない壁を残さない）
   assert.equal(box.dispose(), true);
   assert.equal(scene.children.includes(box), false);

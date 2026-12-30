@@ -37,7 +37,7 @@ test('見た目に合った形が選ばれる', () => {
 
   for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     const box = colliderFromObject(mesh(new THREE.BoxGeometry(1, 2, 3), [0, 1, 0], yaw));
-    assert.deepEqual(Object.keys(box).sort(), ['maxX', 'maxZ', 'minX', 'minZ', 'topY']);
+    assert.deepEqual(Object.keys(box).sort(), ['maxX', 'maxZ', 'minX', 'minY', 'minZ', 'topY']);
   }
   // つぶした円柱は円ではない
   const oval = mesh(prism(32), [0, 1, 0]);
@@ -157,4 +157,8 @@ test('凸包は、誤差で重なった点と辺の途中の点を含まない',
   const noise = (n) => n + Math.sin(n * 99) * 1e-12;
   const points = [[0, 0], [2, 0], [2, 1], [0, 1], [1, 0], [2, 0.5]].flatMap(([x, z]) => [[x, z], [noise(x), noise(z)]]);
   assert.equal(convexHull(points, 1e-4).length, 4);
+});
+
+test('高さ0より下の天井も、下を通れる物として扱う', () => {
+  near(colliderFromObject(mesh(new THREE.BoxGeometry(4, 0.2, 4), [0, -1, 0])).minY, -1.1, 1e-6);
 });
