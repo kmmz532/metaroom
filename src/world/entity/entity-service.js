@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { resolvePalm } from '../../avatar/hand-item.js';
 import { pointOf } from '../point.js';
 import { EntityWorld, followPosition, isPlain, TICK, toLocal, toWorld } from './entity-world.js';
+import { sameSnapshot, viewSnapshot } from './view-changes.js';
 import { EntityClient, EntityHost } from './entity-session.js';
 import { Motion } from './motion.js';
 import { spatialSound } from '../../avatar/footsteps.js';
@@ -457,9 +458,12 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       else if (entry.turned) view.rotation.set(0, yaw, 0);
       entry.turned = Boolean(turn);
       entry.reads.clear();
+      // 物が動いている間は、変化を調べなくても次のフレームで呼ばれる
+      const checks = view.animating === ObjectView.prototype.animating && !motion.moving && !following;
+      const before = checks && viewSnapshot(view);
       world.watch(entry.reads, () => view.update(dt));
-      // 補間の途中で止めず、最後の位置まで描く
-      entry.dirty = motion.moving;
+      // 補間の途中で止めず、最後の位置まで描く。animating() のない見た目は、変化しなくなるまで続ける
+      entry.dirty = motion.moving || (checks && !sameSnapshot(before, viewSnapshot(view)));
     }
   }, { active: needsFrame });
 
@@ -515,6 +519,23 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     if (sound) hooks.emit('object:press', { object, part, action, sound, at: part.getWorldPosition(new THREE.Vector3()) });
     return perform(object, action, typeof value === 'function' ? value() : value);
   };
+  // 押す部品の中央の世界座標
+  const centers = new WeakMap(); // 部品 → 部品を基準にした中央
+  const partCenter = (part) => {
+    if (!centers.has(part)) {
+      part.updateWorldMatrix(true, true);
+      const box = new THREE.Box3().setFromObject(part);
+      centers.set(part, box.isEmpty() ? new THREE.Vector3() : part.worldToLocal(box.getCenter(new THREE.Vector3())));
+    }
+    return part.localToWorld(centers.get(part).clone());
+  };
+  // 届く距離は体から部品までで決める。規則の側は物の位置しか知らないため、部品までのずれを伝える
+  world.partDistance = (id, name) => {
+    const view = placed.get(id)?.view;
+    if (!view?.buttons?.size) return 0;
+    const origin = view.getWorldPosition(new THREE.Vector3());
+    return Math.max(0, ...[...view.buttons.values()].filter(({ action }) => action === name).map(({ part }) => partCenter(part).distanceTo(origin)));
+  };
   const buttons = createViewButtons({
     hooks, camera, invalidate,
     *views() {
@@ -553,10 +574,10 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       const { label, prompts, view, object } = placed.get(id);
       if ((rootFollowing(object)?.player === selfId) !== held) continue;
       if (prompts === false || (typeof prompts === 'function' && !prompts())) continue;
-      const { x, y, z } = object.position;
       // 値を渡さない部品のボタンがあれば、それを押したのと同じ扱いにする
       const buttons = [...view?.buttons?.values() ?? []].filter((each) => each.action === name);
       const button = buttons.find((each) => each.value === null);
+      const { x, y, z } = button ? partCenter(button.part) : object.position;
       const parts = buttons.map(({ part }) => part); // 押す部品がすべて隠れている操作は、案内しない
       list.push({
         group: id, key: name, worldObject: object, target: { x, y, z }, name: label ? t(label) : '',

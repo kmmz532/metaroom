@@ -3,6 +3,7 @@
 //   findBlockedDoors(scene, colliders): 前後を物にふさがれて、歩いて通れない扉
 //   findMisfitDoors(scene): 壁の開口部と位置か大きさが合わない扉
 //   findCoveredOpenings(scene): 扉以外の物に覆われて、見えない出入口
+//   findBuried(scene): 壁や箱の中に全体が入って見えない、操作する物・押す部品・絵や文字の面・置いた物
 import * as THREE from 'three';
 import { createMeshRay } from '../mesh-ray.js';
 import { colliderTop, coversXZ, overlapsBoxXZ } from '../physics/collision.js';
@@ -157,4 +158,62 @@ export function findCoveredOpenings(scene, { skip } = {}) {
       return [];
     });
   });
+}
+
+const DEEP = 0.001; // 面からこれより奥にあれば、中に入っているとみなす（m）
+
+// 中が詰まった物（箱と addWall の壁）の中に、全体が入っている物。どこから見ても見えない
+export function findBuried(scene, { skip } = {}) {
+  const shown = (object) => object.isMesh && !object.isInstancedMesh && !object.isSkinnedMesh && !object.userData.liveBatch && object.geometry?.attributes.position &&
+    [object.material].flat().every((each) => each && each.visible !== false && !(each.transparent && each.opacity < 0.05));
+  const opaque = (object) => [object.material].flat().every((each) => !each.transparent || each.opacity > 0.95);
+  const solids = visibleObjects(scene, skip, (object) => shown(object) && opaque(object) && (object.userData.panel || object.geometry.type === 'BoxGeometry')).map((mesh) => {
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    return { mesh, box: mesh.geometry.boundingBox.clone().expandByScalar(-DEEP), inverse: mesh.matrixWorld.clone().invert(), bounds: mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld) };
+  });
+  const within = (object, root) => {
+    for (let at = object; at; at = at.parent) if (at === root) return true;
+    return false;
+  };
+  const local = new THREE.Box3();
+  const holder = (target) => {
+    const parts = visibleObjects(target, skip, shown);
+    if (!parts.length) return null;
+    const whole = new THREE.Box3();
+    for (const part of parts) whole.expandByObject(part);
+    return solids.find(({ mesh, box, inverse, bounds }) => {
+      if (within(mesh, target) || !bounds.containsBox(whole)) return false;
+      local.makeEmpty();
+      const point = new THREE.Vector3();
+      for (const part of parts) {
+        const { position } = part.geometry.attributes;
+        for (let i = 0; i < position.count; i++) local.expandByPoint(point.fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld).applyMatrix4(inverse));
+      }
+      if (!box.containsBox(local)) return false;
+      const { panel, openings = [] } = mesh.userData;
+      return !openings.some(({ left, right, bottom, top }) => local.max.x > left - panel.width / 2 && local.min.x < right - panel.width / 2 && local.max.y > bottom && local.min.y < top);
+    })?.mesh;
+  };
+  const found = [], reported = [];
+  const check = (target) => {
+    if (reported.some((each) => within(target, each))) return;
+    const inside = holder(target);
+    if (!inside) return;
+    reported.push(target);
+    const box = new THREE.Box3().setFromObject(target);
+    found.push({ kind: 'buried', at: box.getCenter(new THREE.Vector3()).toArray().map(round), size: round(box.getSize(new THREE.Vector3()).length()), what: [target.isMesh ? partLabel(target) : target.name || '部品', partLabel(inside)] });
+  };
+  (function walk(object) {
+    if (!object.visible || object === skip || object.userData.floating || object.object?.following || object.type.includes('Helper')) return;
+    const { map } = [object.material].flat()[0] ?? {};
+    const isPicture = shown(object) && object.geometry.type === 'PlaneGeometry' && map && map.wrapS !== THREE.RepeatWrapping;
+    if (object.buttons || isPicture || (object.parent === scene && shown(object))) check(object);
+    for (const { part, label } of object.buttons?.values() ?? []) {
+      const { length } = found;
+      check(part);
+      if (found.length > length) found[length].what[0] = `${object.name}/${label || part.name || '押す部品'}`;
+    }
+    object.children.forEach(walk);
+  })(scene);
+  return found;
 }

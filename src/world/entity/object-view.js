@@ -3,7 +3,7 @@ import { FEATURES } from '../features.js';
 
 // 物の見た目。this.object の状態を読んで描くだけで、状態は変えられない。
 //   update(dt): 物の状態か位置が変わったフレームで呼ばれる。前回の update で状態を読んだ、ほかの物が変わったときも呼ばれる
-//   animating(): 状態が変わらなくても毎フレーム update が必要な間、true を返す
+//   animating(): 毎フレーム update が必要な間、true を返す。省略すると、update で部品が変化し続ける間だけ自動で続ける
 //   playSound(sound, { range }): この物の位置で音を鳴らす。update で状態の変化を見つけたときに呼ぶ
 //   loopSound(sound, { volume, rate, range }): 音を鳴らし続ける。動く間、update で音量と高さを変える（モーター・走行音）
 //   button(part, action, value, { label, sound }): 部品（this の中のメッシュかグループ）を直接押せるようにする
@@ -108,9 +108,12 @@ export class ObjectView extends THREE.Group {
     if (volume > 0) this.loops.add(sound); else this.loops.delete(sound);
     this.soundOutput(sound, range, { volume, rate });
   }
-  /** 状態か位置が変わったとき、前回の update で読んだほかの物が変わったとき、または animating() が true の間は毎フレーム呼ばれる */
+  /** 状態か位置が変わったとき、前回の update で読んだほかの物が変わったとき、または animating() が true の間は毎フレーム呼ばれる。animating() を省略すると、部品が変化し続ける間も呼ばれる */
   update() {}
-  /** 動き続ける見た目では、動いている間 true を返す */
+  /**
+   * 毎フレーム update が必要な間、true を返す。省略すると、update のたびに部品（位置・向き・大きさ・表示・色・発光）の変化を調べ、変化が続く間は自動で続ける。
+   * 部品の多い見た目、部品が動かない間も時間を数える見た目、loopSound を使う見た目、見た目の外の物を動かす場合は書く
+   */
   animating() { return false; }
   // 取り除くとき。この View だけが使う形状と素材を解放する
   dispose() {

@@ -184,6 +184,7 @@ export class EntityWorld {
     this.changed = new Set(); // データが変わったか、増減した物の id。読んだ側が消す
     this.revision = 0; // 物が増減するたびに増える
     this.rules = new RuleWorld(this);
+    this.partDistance = () => 0; // (id, 操作) → 物の位置から、その操作の部品までの距離。見た目を持つ側（entity-service.js）が決める
   }
 
   get tick() { return this.#tick; }
@@ -659,7 +660,7 @@ export class EntityWorld {
     if (reach !== Infinity) {
       const at = this.#pose(id).position;
       const from = player.position;
-      if (!from || Math.hypot(from.x - at.x, from.y - at.y, from.z - at.z) > reach + REACH_MARGIN)
+      if (!from || Math.hypot(from.x - at.x, from.y - at.y, from.z - at.z) > reach + this.partDistance(id, name) + REACH_MARGIN)
         return refused('object.too-far');
     }
     return this.#attempt(() => {
