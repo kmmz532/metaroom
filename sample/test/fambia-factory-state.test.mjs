@@ -28,36 +28,6 @@ import {
   getFactoryMachineAt
 } from '../rooms/fambia-factory/layout.js';
 
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {
-  CONVEYOR_CAPACITY,
-  collectIngot,
-  collectPlate,
-  createFactoryState,
-  deliverOreToFurnace,
-  loadOreOntoConveyor,
-  mineOre,
-  startPressing,
-  startSmelting,
-  tickFactoryMachines,
-  transferMachineOutput,
-  addMachineInput,
-  startMachineRecipe,
-  collectMachineOutputs,
-  getMachineRecipeStatus,
-  loadMachineInputFromInventory
-} from '../rooms/fambia-factory/state.js';
-import {
-  createFactoryLayout,
-  placeFactoryMachine,
-  removeFactoryMachine,
-  moveFactoryMachine,
-  findConveyorPath,
-  connectFactoryConveyor,
-  getFactoryMachineAt
-} from '../rooms/fambia-factory/layout.js';
-
 test('factory machine footprints are bounded by the playable grid', () => {
   const layout = createFactoryLayout();
   assert.equal(placeFactoryMachine(layout, 'oversized', 'storage', { x: 0, z: 0 },

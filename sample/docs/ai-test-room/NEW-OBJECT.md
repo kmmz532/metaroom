@@ -11,9 +11,10 @@
 
 - 部屋ID: `ai-test-room`
 - ワールド原点: `{ x: 80, z: -40 }`
-- 展示室はA〜Hの8室。西側がA〜D、東側がE〜H。
-- 各室は約12m四方。行ごとのZ座標は `0, -12, -24, -36`、東側の列のX座標は `12`。
-- `roomPoint(id, dx, dz)` は部屋中心からの相対座標を返す。ワールド座標には原点 `{x:80,z:-40}` を加える。
+- 展示室はA〜Lの12室。3列×4行で、西列がA〜D、中列がE〜H、東列がI〜L（列の中では北から南へ進む）。
+- 各室は約12m四方。列ごとのX座標（原点相対）は `0, 12, 24`、行ごとのZ座標は `0, -12, -24, -36`。
+- 部屋Bの西出口の先に西キャンパスがあり、カジノ、ネットワークラボ、モブアリーナ（南端）など屋外展示が広がる。範囲は `AI_TEST_BOUNDS`（`index.js`）で、原点相対で西へ56m、南へ96mまで。
+- `roomPoint(id, dx, dz)`（`layout.js`）は部屋中心からの相対座標を返す。ワールド座標には原点 `{x:80,z:-40}` を加える。
 
 主な実装場所:
 - `sample/rooms/ai-test-room/`: ルーム・展示
@@ -46,7 +47,11 @@
 | `partitions` | 既存の壁・間仕切りの衝突判定 |
 | `seats` | 座席定義の配列 |
 | `host` | プラグインホスト |
-| `credit, nameplate` | クレジット表示関連 |
+| `entities` | 共有状態の正本 `context.entities`（下記5節）。全員で共有する展示の状態はここに置く |
+| `shared` | 既存展示の単純な共有値（`shared-exhibits.js`）。新規の共有展示は `entities` を使う |
+| `localPlayer` | 自分のアバター（無い場合もある） |
+| `isNearby(position, radius)` | プレイヤーが近くにいるか。遠い展示の更新を止めるのに使う |
+| `credit, nameplate, plaques` | クレジット・名札表示関連（「Muse 作」名札はこのルーム内だけ） |
 
 必要な値だけ受け取る。contextに共通機能を追加する場合は呼び出し側も変更する。
 
@@ -100,6 +105,8 @@ exhibit('ai-test-device-button', () => ({
 - `run`: 操作処理
 - `available`: 任意。操作可能かを返す関数
 - `opensUi`: 任意。UIを開く操作かどうか
+- `approach`: 任意。`false` にすると実行時にアバターが対象へ自動接近しない。立った場所そのものが照準・位置決めになる展示（モブアリーナのデッキ等）では、接近で歩かされると遊びが壊れるため `approach: false` にし、`reach` を操作したい範囲まで広げる
+- `seatedOk`: 任意。座っている間も案内・実行できるようにする。座席から使う操作には必須（付けないと座った途端に案内が消える）
 
 操作IDは一意にする。状態に応じて操作内容が変わる場合は、`describe` 内で返す内容を変える。
 
@@ -142,12 +149,41 @@ hooks.on('frame', dt => {
 | `context.hooks.on(name, fn)` / `context.hooks.emit(name, ...)` | イベント・フック |
 | `context.onDispose(fn)` | 解除時の後始末 |
 | `context.use(plugin, options)` | 別プラグインを組み込む |
-| `context.shared.define(key, { read, apply, validate })` | マルチプレイ共有状態 |
+| `context.entities` | マルチプレイ共有状態の正本（下記） |
 | `context.menu.add(group, item)` | アクションメニュー項目を追加 |
 
-主な登録先は `interactable`、`area`、`command`、`keybind`、`emote`、`movement`。新しい登録先も定義できる。
+主な登録先は `interactable`、`command`、`keybind`、`emote`、`movement`。新しい登録先も定義できる（旧 `area` 登録先は廃止され、場所はRoomに統一された）。
 
 アプリ側のホストは `host.registries.register(type, id, value)`、`host.plugins.get(id)` などを提供する。`exhibit()` は内部で `interactable` を登録する。
+
+### 共有状態は `context.entities` に置く
+
+全員で共有する展示の状態は、専用の `EntityObject` を作って `entities.place(id, 物, { onChange, prompts })` で置くのが現行の正本。通信コードは書かない。1人で動かす場合も同じで、ルームへの参加は不要。詳細は `docs/plugin-api.md` の「共有する物」。
+
+```js
+import { EntityObject } from 'metaroom/world/entity/entity-object.js';
+
+export class MyQuest extends EntityObject {
+  static state = { round: 0, clears: 0, startedAt: -1 };
+  static actions = { start: { reach: Infinity }, press: { reach: Infinity } };
+  start() { applyMyAction(this.state, 'start', this.world.time); }
+  press() { applyMyAction(this.state, 'press', this.world.time); }
+}
+
+// installer の中（entities は context から受け取る）
+const quest = new MyQuest();
+entities.place('ai-test-room.my-quest', quest, { prompts: false, onChange: applyView });
+exhibit('ai-test-my-start', () => ({
+  target, reach: 1.2, name: text('my.name'), verb: text('my.start'),
+  run: () => entities.perform(quest, 'start')
+}));
+```
+
+- 状態は `static state` のJSONにできる値だけが共有・保存される。見た目は `onChange` で状態から描き直す（`ObjectView` を付ける形もある）。
+- 操作は `static actions` に書いたメソッドだけが参加者から実行できる。操作名の食い違い（受け側にない名前を渡す）は無言で何も起きないので、共有テストでは「全員一致」だけでなく「実際に進んだこと」までassertする。
+- 規則の中では `Math.random()` と現在時刻を使わず、`this.world.random()` と `this.world.time` を使う。アニメーションの位相は各自のローカル積算ではなく、共有した開始時刻（アンカー）から導出すると途中参加でも全員同じ動きになる。
+- 配列やオブジェクトをその場で書き換えても共有の差分に乗らないことがある。盤面のような配列は丸ごと差し替える。
+- 実例: `science-exhibits.js` の `PendulumQuest` / `HarmonographQuest`、`workshop-exhibits.js` の `MemoryQuest`。ホスト権威でシミュレーション自体を配信する複雑なゲーム（モブアリーナ、カジノ）は各自の同期を維持してよい。
 
 ## 6. MetAI連携
 
