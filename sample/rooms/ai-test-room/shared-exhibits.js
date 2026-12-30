@@ -10,7 +10,6 @@ export const SHARED_EXHIBITS = {
   'tidal-orrery': { mode: 0, forward: true },
   'reading-lamp': { on: true },
   science: { optics: 0, fieldReversed: false, relief: 0,
-    harmonic: 0, wavePaused: false,
     moire: 0, alias: 0, tapestry: 0 },
   diary: { page: 0 },
   'new-year-tree': { lightMode: 0, snowfall: true }
@@ -21,7 +20,7 @@ const RANGES = {
   'globe-browser': { season: 3, city: 4 },
   'tidal-orrery': { mode: 3 },
   'reading-lamp': {},
-  science: { optics: 3, relief: 3, harmonic: 3, moire: 5, alias: 3, tapestry: 3 },
+  science: { optics: 3, relief: 3, moire: 5, alias: 3, tapestry: 3 },
   diary: { page: 3 },
   'new-year-tree': { lightMode: 4 }
 };
