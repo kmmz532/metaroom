@@ -5,6 +5,7 @@
 //   links: 出入口の配列（後から add でも追加できる）。各要素は次のとおり
 //     id: 一意の名前 / url: 移る先の URL / spawn: 省略可。移る先で着く場所の名前
 //     room: 省略可。この部屋にいる間だけ使う / anchor: 近づく位置（three.js のオブジェクトか { x, z }）
+//     rise: 省略可。使える高さの差（m）。上や下の階から使えないようにする（anchor に y が必要）
 //     reach: 使える距離（既定 0.62 m）/ name・verb: 操作の案内の文言（文字列か、文字列を返す関数）
 //     auto: true にすると、reach の中に入っただけで使う / confirm: false にすると、確認のダイアログを出さない
 //     carry: true にすると、設定と標準アバターを引き継ぐ（src/carry.js）。新しいタブで開くときは、ファイルのアバターも渡す
@@ -50,12 +51,12 @@ export default function worldLink({
       const room = () => (currentRoom ? currentRoom() : portalRoom());
       const point = player.position.clone();
       const anchorOf = (link) => (link.anchor.getWorldPosition ? link.anchor.getWorldPosition(point) : link.anchor);
-      const distanceTo = (link) => {
-        const p = anchorOf(link);
-        return Math.hypot(p.x - player.position.x, p.z - player.position.z);
+      const inReach = (link) => {
+        if (link.room && room() !== undefined && link.room !== room()) return false;
+        const { x, y, z } = anchorOf(link), at = player.position;
+        if (link.rise !== undefined && Math.abs(y - at.y) > link.rise) return false;
+        return Math.hypot(x - at.x, z - at.z) <= (link.reach ?? 0.62);
       };
-      const inReach = (link) =>
-        (!link.room || room() === undefined || link.room === room()) && distanceTo(link) <= (link.reach ?? 0.62);
       let leaving = false;
       // 戻るボタンでこのページに戻ったとき（bfcache）は、また使えるようにする
       const reset = (e) => {

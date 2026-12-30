@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seededRandom } from 'metaroom/procedural-texture.js';
 import { GARDEN, GARDEN_PATHS, pathContains, surfaceAt } from './layout.js';
+import { inStairwell, isUnderground } from './stairwell-site.js';
 import { blossomGeometry } from './plants.js';
 
 // A wildflower: instance colours tint the blossom; the stem and leaf are dark enough to stay green.
@@ -19,8 +20,8 @@ function flowerGeometry() {
 // Grass tufts and small wildflowers on the open lawn: two instanced draws, no colliders.
 export function createLawnDetail(group, colliders, m, { tufts = 900, flowers = 370 } = {}) {
   const random = seededRandom(6173);
-  const open = (x, z) => surfaceAt(x, z) === 'grass' && !GARDEN_PATHS.some(p => pathContains(p, x, z, 0.25)) &&
-    !colliders.some(b => GARDEN.x + x > b.minX - 0.2 && GARDEN.x + x < b.maxX + 0.2 && GARDEN.z + z > b.minZ - 0.2 && GARDEN.z + z < b.maxZ + 0.2);
+  const open = (x, z) => surfaceAt(x, z) === 'grass' && !isUnderground(inStairwell({ x: GARDEN.x + x, y: -1, z: GARDEN.z + z })) && !GARDEN_PATHS.some(p => pathContains(p, x, z, 0.25)) &&
+    !colliders.some(b => (b.height ?? b.topY ?? Infinity) > 0 && GARDEN.x + x > b.minX - 0.2 && GARDEN.x + x < b.maxX + 0.2 && GARDEN.z + z > b.minZ - 0.2 && GARDEN.z + z < b.maxZ + 0.2);
   const blade = (angle, height) => new THREE.ConeGeometry(0.018, height, 3).translate(0, height / 2, 0).rotateX(0.35).rotateY(angle);
   const tuftMesh = new THREE.InstancedMesh(mergeGeometries([blade(0, 0.2), blade(1.4, 0.15), blade(2.9, 0.22), blade(4.4, 0.16)]), m.tuft, tufts);
   const flowerMesh = new THREE.InstancedMesh(flowerGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.85, vertexColors: true, side: THREE.DoubleSide }), flowers);

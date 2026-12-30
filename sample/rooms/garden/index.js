@@ -37,17 +37,20 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
   for (const mat of surfaces) mat.userData.dayColor = mat.color.clone();
   const nightTint = new THREE.Color(0x657da6);
   let lampLights = [];
-  let hotelLights = null, ryokanLights = null, updateFountain = null, drawMembers = null;
+  const worldDoors = {}; // the doors to other worlds, by the id in world-gates.js
+  let hotel = null, inn = null, subway = null, updateFountain = null, drawMembers = null;
   let night = 0;
 
   function* build() {
     paving(kit, m);
     yield;
-    const hotel = createHotelExterior(kit, m);
+    const addHotel = createHotelExterior(kit, m);
     yield;
-    const ryokan = createRyokanExterior(kit, m);
+    const addRyokan = createRyokanExterior(kit, m);
     yield;
-    for (const feature of [destinations, station, plaza, fountain, flowerGarden, park, stage, mirrorLounge, westCourts]) {
+    subway = station(kit, m);
+    yield;
+    for (const feature of [destinations, plaza, fountain, flowerGarden, park, stage, mirrorLounge, westCourts]) {
       feature(kit, m);
       yield;
     }
@@ -64,8 +67,9 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
     // Dynamic objects are added after static batching.
     createLawnDetail(group, kit.colliders, m);
     if (import.meta.env?.DEV && new URLSearchParams(location.search).get('garden-layout') === '1') group.add(createLayoutOverlay(kit.colliders));
-    hotelLights = hotel();
-    ryokanLights = ryokan();
+    hotel = addHotel();
+    inn = addRyokan();
+    Object.assign(worldDoors, { hotel: hotel.door, shoji: inn.door, station: subway.door });
     // Local light pools avoid adding a shadow-casting light for every lamp.
     lampLights = LAMPS.map(({ x, z }) => {
       const light = new THREE.PointLight(0xffd6a0, 0, 8, 2);
@@ -79,8 +83,7 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
 
   function applyDaylight(state) {
     night = state.night;
-    hotelLights?.(night);
-    ryokanLights?.(night);
+    for (const building of [hotel, inn, subway]) building?.night(night);
     m.glow.emissiveIntensity = 0.08 + night * 0.92;
     for (const light of lampLights) light.intensity = night * 10;
     const tint = new THREE.Color(0xffffff).lerp(nightTint, night * 0.65);
@@ -94,5 +97,5 @@ export function createGarden(gardenGroup, { loadTextures = true, createWater } =
     prepare();
     updateFountain?.(dt);
   }
-  return { group, build, prepare, mapBoard: () => group.getObjectByName('garden-map'), colliders: kit.colliders, details: kit.details, supports, seats: kit.seats, update, applyDaylight, boardTexture, boardBounds, screen, updateMembers: rows => drawMembers?.(rows) };
+  return { group, build, worldDoors, prepare, mapBoard: () => group.getObjectByName('garden-map'), colliders: kit.colliders, details: kit.details, supports, seats: kit.seats, update, applyDaylight, boardTexture, boardBounds, screen, updateMembers: rows => drawMembers?.(rows) };
 }

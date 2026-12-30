@@ -2,6 +2,8 @@ import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import * as THREE from 'three';
 import { seededRandom } from 'metaroom/procedural-texture.js';
 import { GARDEN, GARDEN_PATHS, PLACES, centerline, pathContains } from './layout.js';
+import { GATE_SITES, sitePoint } from './gate-sites.js';
+import { STAIRWELL } from './stairwell-site.js';
 import { drawGardenMap } from './map.js';
 import { bench, board, flowerBed, lamp, panelBack, panelPosts, shrub, signboard, tileBoxUV, tree } from './kit.js';
 import { turnedGeometry } from 'metaroom/shapes.js';
@@ -103,7 +105,13 @@ export const pavingGeometry = (paths = GARDEN_PATHS, y = PAVING_Y, pad = 0) =>
   flatGeometry(paths.flatMap(path => pathShapes(path, y, pad)));
 export function paving(kit, m) {
   // The lawn continues under the hedge.
-  kit.ground(0, -9, 50, 68, m.grass, 0.002);
+  // It is laid around the stairs of the subway entrance.
+  const lawn = { minX: -25, maxX: 25, minZ: -43, maxZ: 25 };
+  const corners = [[-1.5, STAIRWELL.top], [1.5, STAIRWELL.open]].map(([right, forward]) => sitePoint(GATE_SITES.station, right, forward));
+  const [x0, x1] = corners.map(p => p.x).sort((a, b) => a - b), [z0, z1] = corners.map(p => p.z).sort((a, b) => a - b);
+  for (const [minX, maxX, minZ, maxZ] of [[lawn.minX, lawn.maxX, lawn.minZ, z0], [lawn.minX, lawn.maxX, z1, lawn.maxZ], [lawn.minX, x0, z0, z1], [x1, lawn.maxX, z0, z1]]) {
+    kit.ground((minX + maxX) / 2, (minZ + maxZ) / 2, maxX - minX, maxZ - minZ, m.grass, 0.002);
+  }
   kit.mesh(pavingGeometry(GARDEN_PATHS, 0.011, KERB), m.edge, 0, 0, 0);
   kit.mesh(pavingGeometry(), m.stone, 0, 0, 0);
 }

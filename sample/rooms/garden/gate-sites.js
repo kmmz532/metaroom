@@ -5,7 +5,7 @@ export const GATE_SITES = Object.freeze({
   'ai-test': { x: -16.6, z: 0, yaw: Math.PI / 2, width: 6.8, depth: 4.8 },
   'fambia-factory': { x: -18.1, z: -25, yaw: Math.PI / 2, width: 8, depth: 4.8 },
   clubroom: { x: 3, z: -23.5, yaw: 0, width: 4.4, depth: 3 },
-  station: { x: -11.4, z: 19.5, yaw: Math.PI / 2, width: 3.2, depth: 5.2 }
+  station: { x: -11.4, z: 19.5, yaw: Math.PI / 2, width: 3.2, depth: 6 }
 });
 // The front wall stands this far behind the gate.
 export const GATE_SETBACK = 0.4;

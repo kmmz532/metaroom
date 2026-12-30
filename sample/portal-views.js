@@ -11,7 +11,6 @@ export const PORTAL_VIEWS = {
   'ai-test-room/portal-view': { room: 'ai-test-room', x: 80, z: -36.4, yaw: Math.PI },
   'fambia-factory/portal-view': { room: 'fambia-factory', x: 398.6, z: -43.2, yaw: 0.35 },
   'clubroom/portal-view': { url: 'https://osu-denken.net/clubroom-walkthrough/?noavatar=1' },
-  'garden/station-view': { url: 'https://kmmz.jp/station-meta/' },
   'garden/hotel-view': { url: 'https://kmmz.jp/nighthotel/?noavatar&metaroom-spawn=hotel' },
   'garden/shoji-view': { url: 'https://kmmz.jp/nighthotel/?noavatar&metaroom-spawn=shoji' }
 };

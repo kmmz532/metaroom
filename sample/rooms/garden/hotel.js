@@ -6,6 +6,8 @@ import { bench, flowerBed, lamp, shrub, tileBoxUV } from './kit.js';
 import { masonryMaterial, material } from './materials.js';
 import { proceduralTexture, seededRandom } from 'metaroom/procedural-texture.js';
 import { slopeUV, surface } from 'metaroom/surfaces.js';
+import { createDoor, createPalette } from '../../../extrapack/src/rooms/night-hotel/index.js';
+import { destinationPicture, hotelDoor } from '../../world-door.js';
 
 // What shows through a window: curtains drawn to the sides, and either a lamp or the reflected sky.
 function paneMaterial(light) {
@@ -126,8 +128,7 @@ export function createHotelExterior(kit, m) {
   wing(-7,-4,7,7,8.4);
   wing(7,-4,7,7,8.4);
   wing(0,-3.5,7,7,8.7,true);
-  // Entrance is outside the solid building volume; the existing portal door
-  // occupies the central opening in this projecting vestibule.
+  // The projecting vestibule: a door, and a short panelled hall that ends in a view of the hotel.
   for(const side of [-1,1]) {
     b(side*1.65,1.65,.65,1.65,3.3,1.3,brick);
     b(side*2.1,1.65,2.3,.38,3.3,.38,trim);
@@ -135,7 +136,28 @@ export function createHotelExterior(kit, m) {
     solid(x+side*2.1,z+2.3,.38,.38);
     b(side*1.35,2.1,1.42,.24,.42,.22,glow);
   }
-  b(0,.04,.72,1.65,.08,1.44,trim); // the porch floor, under the gate
+  b(0,.04,.95,1.65,.08,1.9,trim);
+  solid(x,z+.95,1.65,1.9,{ topY:.08 });
+  const doorway=HOTEL_SITE.doorZ-z, palette=createPalette();
+  const panel=surface(material(0x4a2d1e),'wood',{ gain:1.3 }), paper=surface(material(0x3f4a38),'plaster'), carpet=surface(material(0x6d272d),'cloth');
+  for(const side of [-1,1]) {
+    b(side*.8,1.62,doorway/2,.05,3.08,doorway,paper);
+    b(side*.785,.58,doorway/2,.05,1,doorway,panel);
+    b(side*.77,1.1,doorway/2,.07,.06,doorway,panel);
+    b(side*.79,1.6,doorway,.09,3.04,.3,panel); // closes the gap beside the door's casing
+    solid(x+side*.72,z+doorway,.24,.34);
+  }
+  b(0,2.8,doorway,1.6,.66,.2,panel);
+  b(0,2.8,doorway+.11,1.2,.4,.03,lit);
+  b(0,.088,doorway/2,1.2,.016,doorway-.2,carpet);
+  b(0,3.12,doorway/2,1.6,.06,doorway,panel);
+  const entrance=new THREE.Group();
+  entrance.position.set(x,.08,z+doorway);
+  group.add(entrance);
+  const picture=destinationPicture(1.56,2.98);
+  picture.position.set(0,1.5,.03-doorway);
+  entrance.add(picture);
+  const door=hotelDoor(createDoor(entrance,palette,{ label:'HOTEL' }),picture);
   b(0,3.25,1.3,5.2,.35,3.3,trim);
   b(0,3.52,1.3,5.35,.2,3.45,roof);
   const canvas=document.createElement('canvas');
@@ -168,7 +190,7 @@ export function createHotelExterior(kit, m) {
     for (const dz of [4, 8]) lamp(kit, { metal: dark, glow }, x + side * 3.3, z + dz);
   }
   // Dynamic elements are installed after static batching by the caller.
-  // The returned function adds the porch lights and returns their night update.
+  // The returned function adds the porch lights and returns the door and the night update.
   return function createAnimation() {
     const lights = [];
     for (const side of [-1,1]) {
@@ -177,10 +199,10 @@ export function createHotelExterior(kit, m) {
       group.add(light);
       lights.push(light);
     }
-    return (night) => {
+    return { door, night: (night) => {
       lit.emissiveIntensity=.05+night*.95;
       for(const light of lights) light.intensity=night*12;
-    };
+    } };
   };
 
 }

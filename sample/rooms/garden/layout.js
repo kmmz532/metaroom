@@ -1,9 +1,9 @@
+import { GARDEN } from './garden-origin.js';
 import { GATE_SITES } from './gate-sites.js';
 import { HOTEL_SITE } from './hotel-site.js';
 import { RYOKAN_SITE } from './ryokan-site.js';
 
-// Garden origin in world space; layout coordinates below are local to it.
-export const GARDEN = { x: 0, z: -40, half: 24, north: 42 };
+export { GARDEN };
 export const GARDEN_BOUNDS = {
   minX: GARDEN.x - GARDEN.half, maxX: GARDEN.x + GARDEN.half,
   minZ: GARDEN.z - GARDEN.north, maxZ: GARDEN.z + GARDEN.half
@@ -121,6 +121,7 @@ export function pathContains(path, x, z, pad = 0) {
 
 // What a visitor walks on at a garden-local point; y is the height of their feet.
 export function surfaceAt(x, z, y = 0) {
+  if (y < -0.05) return 'stone'; // the stairs of the subway entrance
   if (y > 0.3) return 'wood';
   if (Math.abs(x - 19.4) <= 1.4 && Math.abs(z - 13) <= 5.3) return 'wood';
   return GARDEN_PATHS.some(path => pathContains(path, x, z, 0.12)) ? 'stone' : 'grass';

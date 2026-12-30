@@ -26,6 +26,7 @@ import sampleWorld from './plugins/sample-world/index.js';
 import trolley, { lang as trolleyLang } from './plugins/trolley/index.js';
 import discordLink from './plugins/discord-link/index.js';
 import { WORLD_GATES } from './world-gates.js';
+import worldDoors from './plugins/world-doors/index.js';
 import { FAMBIA_FACTORY_ROOM, FAMBIA_FACTORY_ORIGIN } from './rooms/fambia-factory/index.js';
 import assets, { shaders } from 'virtual:metaroom-assets';
 import avatars from 'virtual:metaroom-avatars';
@@ -104,7 +105,7 @@ for (const element of document.querySelectorAll('[data-t-placeholder]'))
 // 階段の生成APIと階段アニメーション（勾配で足の振り上げ・前傾を変える）
 host.use(stairsPlugin());
 host.use(sampleWorld());
-const { roomGroup, gardenGroup, garden, gates, destinations, seats, surfaceAt, CEILING } = host.plugins.get('sample-world');
+const { gardenGroup, garden, gates, destinations, seats, surfaceAt, CEILING, worldDoor } = host.plugins.get('sample-world');
 host.use(trolley({ group: gardenGroup }));
 // ---- エモート（emotes プラグイン。メニューから選ぶ） ----
 host.use(emotes());
@@ -176,15 +177,21 @@ host.use(
   })
 );
 
-// ---- ほかのワールドへのポータル（world-link プラグイン） ----
+// ---- ほかのワールドへの入口（world-link プラグイン） ----
 // 出入口の一覧は world-gates.js。戻ってきた人は、spawn の名前の場所（rooms/garden/layout.js の PLACES）に着く
-const worldLinks = WORLD_GATES.map(({ id, url, spawn, color, view, name, sign = true, at }) => {
-  const gate = host.plugins.get('portal-gate').create({ color, external: true, view, sign: sign && { name: t(name), note: t('sample.portal.toWorld') } });
-  gate.position.set(at.x, at.y, at.z);
-  gate.rotation.y = at.yaw;
-  (at.room === 'garden' ? gardenGroup : roomGroup).add(gate);
-  return { id, url, spawn, carry: true, room: at.room, anchor: gate, reach: 0.5, auto: () => autoPortal, name: () => t(name) };
+const worldLinks = WORLD_GATES.map(({ id, url, spawn, gate, name, reach, rise, at }) => {
+  if (gate) {
+    const portalGate = host.plugins.get('portal-gate').create({ ...gate, external: true, sign: { name: t(name), note: t('sample.portal.toWorld') } });
+    portalGate.position.set(at.x, at.y, at.z);
+    gardenGroup.add(portalGate);
+  }
+  return { id, url, spawn, carry: true, room: at.room, anchor: at, reach, rise, auto: () => autoPortal, name: () => t(name) };
 });
+host.use(worldDoors({
+  player: { group: player },
+  currentRoom: () => host.plugins.get('portal').room(),
+  doors: WORLD_GATES.filter(({ gate }) => !gate).map(({ id, view, near, at }) => ({ id, view, near, room: at.room, anchor: at, door: () => worldDoor(id) }))
+}));
 host.use(
   worldLink({
     player: { group: player },

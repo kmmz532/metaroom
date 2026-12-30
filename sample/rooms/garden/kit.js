@@ -40,12 +40,13 @@ export function createKit(group, origin, materials) {
   }
   const box = (x, y, z, w, h, d, mat) => mesh(bevelledBox(w, h, d), mat, x, y, z);
   const uvScale = new Map([[materials.grass, 0.8], [materials.stone, 1]]);
+  // The pattern follows garden coordinates, so neighbouring pieces continue it.
   function ground(x, z, w, d, mat, y) {
     const plane = new THREE.PlaneGeometry(w, d);
     const scale = uvScale.get(mat);
     if (scale) {
       const uv = plane.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w * scale, uv.getY(i) * d * scale);
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + (uv.getX(i) - 0.5) * w) * scale, ((uv.getY(i) - 0.5) * d - z) * scale);
     }
     mesh(plane, mat, x, y, z).rotation.x = -Math.PI / 2;
   }

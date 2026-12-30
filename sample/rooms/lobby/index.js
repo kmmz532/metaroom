@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { freezeStatic, mergeStaticMeshes } from 'metaroom/static-batch.js';
-import { HOTEL_ENTRANCE } from './doorway.js';
+import { createDoor, createPalette } from '../../../extrapack/src/rooms/night-hotel/index.js';
+import { destinationPicture, hotelDoor } from '../../world-door.js';
+import { HOTEL_ENTRANCE, VESTIBULE } from './doorway.js';
 import { DOOR_OPENING, wallSpans } from '../../../extrapack/src/rooms/shared/doorway.js';
 import { createHotelChandelier } from '../../../extrapack/src/rooms/shared/chandelier.js';
 import {
@@ -295,7 +297,7 @@ export function createLobby(room, half, ceiling) {
   for (const side of [-1, 1]) box(entryX + side * (width / 2 + 0.045), height / 2, -half + 0.04, 0.1, height, 0.16, dark);
   box(entryX, height + 0.055, -half + 0.04, width + 0.3, 0.12, 0.2, dark);
   // A short, dark vestibule makes the entrance look like a real passage.
-  const corridorDepth = 1.8;
+  const corridorDepth = VESTIBULE.depth;
   const corridorZ = -half - corridorDepth / 2;
   // 左右の壁は、部屋の壁の裏から突き当たりの壁の手前までとする
   const sideDepth = corridorDepth - 0.13;
@@ -308,6 +310,13 @@ export function createLobby(room, half, ceiling) {
     box(x - side * 0.07, 0.44, corridorZ, 0.06, 0.88, corridorDepth, walnut);
   }
   box(entryX, ceiling / 2, -half - corridorDepth, width + 0.2, ceiling, 0.10, material(0x100c0b));
+  // The room reaches to the end of the vestibule, so the wall around the opening is solid.
+  const block = (minX, maxX, minZ, maxZ, extent) => colliders.push({ minX, maxX, minZ, maxZ, ...extent });
+  const back = -half - corridorDepth;
+  for (const [left, right] of wallSpans(-half, half, entryX, width)) block(left, right, back, -half);
+  block(entryX - width / 2, entryX + width / 2, back, -half, { minY: height });
+  block(entryX - width / 2, entryX + width / 2, back - 0.1, back + 0.05);
+  for (const side of [-1, 1]) block(entryX + side * 0.67 - 0.085, entryX + side * 0.67 + 0.085, -half - 0.16, -half + 0.18);
   for (const x of [-3.65, -1.25, 1.25, 3.65]) {
     box(x, ceiling / 2, 3.90, 0.12, ceiling, 0.18, dark, false, false, northWall);
     box(x, 0.12, 3.89, 0.17, 0.24, 0.23, dark, false, false, northWall);
@@ -562,9 +571,18 @@ export function createLobby(room, half, ceiling) {
   // 動かないため、素材ごとにまとめて描画の回数を減らす
   freezeStatic([group]);
   mergeStaticMeshes([group], new Set());
+  // The hotel's door opens into the vestibule, which ends in a view of the hotel.
+  const entrance = new THREE.Group();
+  entrance.position.set(HOTEL_ENTRANCE.x, 0, HOTEL_ENTRANCE.z);
+  group.add(entrance);
+  const picture = destinationPicture(1.44, 2.75);
+  picture.position.set(0, 1.375, -half - VESTIBULE.depth + 0.06 - HOTEL_ENTRANCE.z);
+  entrance.add(picture);
+  const hotel = hotelDoor(createDoor(entrance, createPalette(), { label: 'HOTEL' }), picture);
+  freezeStatic([entrance]);
   const surfaceAt = (x, z) => (Math.abs(x) < 1.23 && Math.abs(z) < 3.4 ? 'carpet' : 'stone');
   return {
-    colliders, seats, surfaceAt,
+    colliders, seats, surfaceAt, worldDoors: { 'hotel-lobby': hotel },
     cameraCutaway: { parts: cameraCutaways, roof: { object: roofRoot, cameraHeight: 2.7 } }
   };
 }

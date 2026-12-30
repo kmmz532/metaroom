@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { loadPref } from 'metaroom/prefs.js';
 import { createLobby } from '../../rooms/lobby/index.js';
+import { VESTIBULE } from '../../rooms/lobby/doorway.js';
 import { installGarden } from '../../rooms/garden/install.js';
 import { createFambiaFactoryRoom, FAMBIA_FACTORY_ROOM, FAMBIA_FACTORY_BOUNDS } from '../../rooms/fambia-factory/index.js';
 import fambiaFactory from '../fambia-factory/index.js';
@@ -32,7 +33,7 @@ export default function sampleWorld() {
       scene.add(roomGroup, gardenGroup, fambiaFactoryRoot);
       const HALF = 4;
       const CEILING = 5.6;
-      const { colliders, seats, surfaceAt, cameraCutaway } = createLobby(roomGroup, HALF, CEILING);
+      const { colliders, seats, surfaceAt, cameraCutaway, worldDoors: lobbyDoors } = createLobby(roomGroup, HALF, CEILING);
 
       // ---- 庭（部屋から離れた場所にある、もう1つの部屋。幅 48 m × 奥行き 48 m） ----
       const garden = installGarden(context, gardenGroup);
@@ -51,7 +52,7 @@ export default function sampleWorld() {
       context.register('room', 'room', {
         // ロビーは身体同士が柔らかく押し合う
         avatarCollision: 'soft',
-        bounds: { minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF },
+        bounds: { minX: -HALF, maxX: HALF, minZ: -HALF - VESTIBULE.depth, maxZ: HALF },
         group: roomGroup,
         // The orbit camera may pass outside the lobby shell; cameraCutaway
         // hides only the wall surfaces crossed between camera and avatar.
@@ -87,7 +88,7 @@ export default function sampleWorld() {
           { worldId: 'sample', roomId: gate.rooms[0], spawnId: `gate:${gate.id}` },
           () => { const exit = exitOf(gate.id); return { position: [exit.x, 0, exit.z], yaw: exit.facing }; });
       }
-      return { roomGroup, gardenGroup, fambiaFactoryRoot, garden, gates, exitOf, destinations, seats, surfaceAt, CEILING };
+      return { roomGroup, gardenGroup, fambiaFactoryRoot, garden, gates, exitOf, destinations, seats, surfaceAt, CEILING, worldDoor: id => lobbyDoors[id] ?? garden.worldDoors[id] };
     }
   };
 }

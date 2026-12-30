@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { proceduralTexture } from 'metaroom/procedural-texture.js';
 import { surface } from 'metaroom/surfaces.js';
-import { createEntrance, ENTRANCE_THRESHOLD_DEPTH } from '../../../extrapack/src/rooms/which-shoji/entrance.js';
+import { createEntrance, ENTRANCE_OPENING_X, ENTRANCE_THRESHOLD_DEPTH } from '../../../extrapack/src/rooms/which-shoji/entrance.js';
 import { makeSign } from '../../../extrapack/src/rooms/which-shoji/materials.js';
+import { destinationPicture } from '../../world-door.js';
 import { foliage } from './kit.js';
 import { material } from './materials.js';
 import { RYOKAN_SITE, RYOKAN_PORCH_STEP } from './ryokan-site.js';
@@ -63,8 +64,7 @@ function porchBand(under, over, depth, half = PORCH) {
   return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
 }
 
-// A two-storey inn to the right of the hotel. The entrance is in front of the solid façade and uses
-// the sample's normal portal action.
+// A two-storey inn to the right of the hotel. Its sliding doors open into a hall with a view of the inn.
 export function createRyokanExterior(kit, m) {
   const { x, z, width, depth } = RYOKAN_SITE;
   const wood = surface(material(0x5d3c28), 'wood', { gain: 1.4 }), pale = surface(material(0xa5794d), 'wood', { gain: 1.3 });
@@ -95,9 +95,35 @@ export function createRyokanExterior(kit, m) {
   }
 
   // Ground floor: boarded below, earthen plaster above, posts and rails between.
-  b(0, 0.17, 0, width + 0.24, 0.34, depth + 0.24, stone);
-  b(0, 1.75, 0, width, 2.9, depth, plaster);
-  kit.solid(x, z, width + 0.24, depth + 0.24);
+  // The walls stand around the entrance hall.
+  const { hall } = RYOKAN_SITE, inner = front - hall.depth;
+  const sideWidth = width / 2 - hall.half, sideX = hall.half + sideWidth / 2;
+  for (const side of [-1, 1]) {
+    b(side * (sideX + 0.06), 0.17, 0, sideWidth + 0.12, 0.34, depth + 0.24, stone);
+    b(side * sideX, 1.75, 0, sideWidth, 2.9, depth, plaster);
+    kit.solid(x + side * (sideX + 0.06), z, sideWidth + 0.12, depth + 0.24);
+  }
+  b(0, 1.75, (inner - front) / 2, hall.half * 2, 2.9, depth - hall.depth, plaster);
+  b(0, (hall.height + 3.2) / 2, front - hall.depth / 2, hall.half * 2, 3.2 - hall.height, hall.depth, plaster);
+  kit.solid(x, z + (inner - front) / 2, hall.half * 2, depth - hall.depth);
+  // The hall: boards, a step of polished wood, posts, a paper lantern and the inn beyond.
+  b(0, 0.115, front - hall.depth / 2, hall.half * 2, 0.23, hall.depth, pale);
+  kit.solid(x, z + front - hall.depth / 2, hall.half * 2, hall.depth, { topY: 0.23 });
+  b(0, hall.height - 0.03, front - hall.depth / 2, hall.half * 2, 0.06, hall.depth, pale);
+  for (let i = 0; i < 4; i++) b(0, hall.height - 0.1, front - 0.2 - i * 0.42, hall.half * 2, 0.09, 0.09, wood);
+  for (const side of [-1, 1]) {
+    b(side * (hall.half - 0.02), 0.62, front - hall.depth / 2, 0.05, 0.78, hall.depth, wood);
+    for (const dz of [0.1, hall.depth - 0.1]) b(side * (hall.half - 0.04), 1.36, front - dz, 0.1, 2.26, 0.12, wood);
+  }
+  for (const dx of [-0.66, 0.66]) b(dx, 1.36, inner + 0.08, 0.1, 2.26, 0.14, wood);
+  for (const side of [-1, 1]) {
+    b(side * 1.05, 1.36, inner + 0.03, 0.7, 2.26, 0.04, paper);
+    for (let i = 1; i < 5; i++) b(side * 1.05 - 0.35 + i * 0.14, 1.36, inner + 0.06, 0.025, 2.26, 0.03, wood);
+    for (const y of [0.7, 1.36, 2.02]) b(side * 1.05, y, inner + 0.06, 0.7, 0.025, 0.03, wood);
+  }
+  const picture = destinationPicture(1.22, 2.26);
+  picture.position.set(x, 1.36, z + inner + 0.03);
+  kit.group.add(picture);
   const posts = [-6.93, -5.2, -3.35, 3.35, 5.2, 6.93];
   for (const dx of posts) b(dx, 1.75, front + 0.03, 0.17, 2.9, 0.17, wood);
   for (const side of [-1, 1]) {
@@ -163,7 +189,9 @@ export function createRyokanExterior(kit, m) {
   bar([-gable.a - 0.42, ridgeY + 0.29, 0], [gable.a + 0.42, ridgeY + 0.29, 0], 0.1, ridgeTile);
 
   // The porch: round posts under an undulating gable.
-  b(0, 0.07, front + 0.95, 5.7, 0.14, 1.7, stone);
+  b(0, 0.06, front + 0.95, 5.7, 0.12, 1.7, stone);
+  kit.solid(x, z + front + 0.95, 5.7, 1.7, { topY: 0.12 });
+  kit.solid(x, z + front + (ENTRANCE_THRESHOLD_DEPTH + RYOKAN_PORCH_STEP.depth) / 2, RYOKAN_PORCH_STEP.width, ENTRANCE_THRESHOLD_DEPTH + RYOKAN_PORCH_STEP.depth, { topY: 0.23 });
   // Start the raised step exactly where the entrance threshold ends.
   b(0, RYOKAN_PORCH_STEP.y, front + ENTRANCE_THRESHOLD_DEPTH + RYOKAN_PORCH_STEP.depth / 2,
     RYOKAN_PORCH_STEP.width, RYOKAN_PORCH_STEP.height, RYOKAN_PORCH_STEP.depth, stone);
@@ -190,11 +218,17 @@ export function createRyokanExterior(kit, m) {
     lattice(side * 2.35, 1.95, 1.2, 1.6, 0, front);
     b(side * 2.35, 0.7, front + 0.02, 1.4, 0.56, 0.06, pale);
   }
-  const entrance = createEntrance(kit.group, { wood, paper, pale, cloth: indigo, beyond: material(0x3a2416, { emissive: 0xd98a3c, emissiveIntensity: 0.35 }),
+  const entrance = createEntrance(kit.group, { wood, paper, pale, cloth: indigo,
     box(parent, mat, ...size) { const part = kit.box(...size, mat); parent.add(part); return part; },
     mesh(parent, geometry, mat, ...at) { const part = kit.mesh(geometry, mat, ...at); parent.add(part); return part; } });
   entrance.root.name = 'ryokan-garden-entrance';
   entrance.root.position.set(x, 0, z + front);
+  // The left-hand door stays shut.
+  kit.solid(x - ENTRANCE_OPENING_X, z + front + 0.17, 1.44, 0.1);
+  const door = {
+    set(open) { entrance.slide(open); entrance.brush(); },
+    update: entrance.update, moving: entrance.moving, picture: picture.material
+  };
   // Paper lanterns: ribbed bodies between black caps.
   const body = kit.geometry('chochin', () => {
     const points = [];
@@ -241,10 +275,10 @@ export function createRyokanExterior(kit, m) {
       kit.group.add(light);
       return light;
     });
-    return night => {
+    return { door, night: night => {
       for (const light of lights) light.intensity = night * 7;
       paper.emissiveIntensity = 0.16 + night * 0.65;
       lantern.emissiveIntensity = 0.45 + night * 0.75;
-    };
+    } };
   };
 }

@@ -14,6 +14,7 @@ import water from 'metaroom/plugins/water';
 import memberBoard from '../../plugins/member-board/index.js';
 import { createGarden } from './index.js';
 import { GARDEN, GARDEN_BOUNDS, PLACES, surfaceAt } from './layout.js';
+import { clampStairwellCamera, stairwellCeiling } from './stairwell-site.js';
 import { FOUNTAIN, PEN_TRAY_Y, PLAY, STAGE, rackHeight } from './features.js';
 import { createFountainSound } from './fountain-sound.js';
 import { APPLE_EAT_ACTION_ID, APPLE_PICKUP_ACTION_ID, APPLE_RETURN_ACTION_ID, APPLE_HOLD_ACTION_ID, AppleBasket, createAppleBasket, createAppleEatingAction, createApplePickupAction, createAppleReturnAction, createAppleHoldingAction, setHeldAppleVisible, createAppleBasketAiGame } from './apple-basket.js';
@@ -37,6 +38,10 @@ export function installGarden(context, group) {
   hooks.on('frame', garden.update, { active: inGarden });
   hooks.filter('floor:surface', (surface, { x, y, z }) =>
     inGarden() ? surfaceAt(x - GARDEN.x, z - GARDEN.z, y) : surface);
+  hooks.filter('camera:clamp', (position, head) => {
+    const me = context.player;
+    return inGarden() && me?.view ? clampStairwellCamera(position, head, me.group.position, me.view.state.pitch) : position;
+  });
   hooks.on('frame', createFountainSound({
     source: at(FOUNTAIN.x, FOUNTAIN.z),
     url: new URL('./assets/fountain.mp3', import.meta.url).href,
@@ -50,8 +55,8 @@ export function installGarden(context, group) {
     avatarCollision: 'soft',
     group, build: garden.build, prepare: garden.prepare,
     bounds: GARDEN_BOUNDS, viewDistance: VIEW_DISTANCE,
-    // Garden is open air: do not inherit the sample lobby's 2.8 m ceiling.
-    ceilingAt: () => Infinity,
+    // Open air, except at the foot of the subway stairs.
+    ceilingAt: stairwellCeiling,
     colliders: () => garden.colliders, supports: () => garden.supports
   });
 
