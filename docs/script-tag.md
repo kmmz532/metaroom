@@ -269,6 +269,7 @@ npm版で `metaroom/plugins/…` から読み込む部品のうち、次のも�
 
 | 名前 | 内容 |
 |---|---|
+| `Metaroom.shadersPlugin` | [影と画面の効果](plugin-api.md#shaders-プラグイン) |
 | `Metaroom.portalPlugin` | [部屋間の出入口](plugin-api.md#部屋間の移動portal) |
 | `Metaroom.Holdable` / `Metaroom.Rolling` / `Metaroom.Carrier` | [持てる物・転がる物の部品](plugin-api.md#部品を付ける) |
 | `Metaroom.EntityObject` / `Metaroom.ObjectView` | [共有する物](plugin-api.md#共有する物) |

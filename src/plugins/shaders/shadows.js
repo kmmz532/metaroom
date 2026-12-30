@@ -14,6 +14,7 @@ const BIAS = 0.0005 * (FAR - NEAR); // 影の判定をずらす奥行き（m）
 const MAX_SIZE = 4096; // 影の画像の大きさの上限
 const SCAN_SECONDS = 1;
 const MIN_RADIUS = 0.06; // これより小さい部品は影を作らない（PC パーツの細かい部品など。影がほぼ見えず、描画の回数だけが増えるため）
+const CEILING = { width: 2, thickness: 0.5, above: 1.8 }; // 天井とみなす面の、幅と奥行きの下限・厚みの上限・足元からの高さの下限（m）
 const FLAT_HEIGHT = 0.02; // 高さがこれより小さい水平な面（床・地面・敷物）は影を作らない（m）
 
 // options
@@ -77,6 +78,10 @@ export function createShadows(
     flatBox.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
     return flatBox.max.y - flatBox.min.y < FLAT_HEIGHT;
   };
+  // 天井や上の階の床。光は天井から来るとみなすため、頭より上にある広く平らな面は影を作らない
+  // （影を作ると、部屋全体が陰になる）
+  const ceilings = new Map(); // メッシュ → 下面の高さ
+  const isSlab = ({ min, max }) => max.y - min.y < CEILING.thickness && Math.min(max.x - min.x, max.z - min.z) >= CEILING.width;
   // 画面などの光る面、半透明の面、アバターの輪郭線、userData.castShadow が false の素材（天井や壁）は影を作らない
   // 独自のシェーダーも、形を変えることがあるため除く（VRM の素材 MToon は ShaderMaterial だが、影を作る）
   const casts = (m) =>
@@ -91,6 +96,9 @@ export function createShadows(
     const materials = [].concat(mesh.material);
     mesh.receiveShadow = true;
     mesh.castShadow = materials.some(casts) && isLarge(mesh) && !isFlatFloor(mesh);
+    ceilings.delete(mesh);
+    // isFlatFloor が flatBox に範囲を求めている
+    if (mesh.castShadow && !mesh.isSkinnedMesh && !mesh.isInstancedMesh && isSlab(flatBox)) ceilings.set(mesh, flatBox.min.y);
     // 光の側を向いた面だけで影を作り、内側を向いた天井や壁の面が部屋全体を陰にしないようにする
     for (const m of materials) if (m.isMeshLambertMaterial) m.shadowSide = THREE.FrontSide;
   }
@@ -99,6 +107,8 @@ export function createShadows(
     if (now - scannedAt < SCAN_SECONDS) return;
     scannedAt = now;
     scene.traverse(prepare);
+    const head = context.player.group.position.y + CEILING.above;
+    for (const [mesh, bottom] of ceilings) mesh.castShadow = bottom < head;
   }
 
   // 影の画像の横・縦の向き（影のカメラの向きと同じ）
@@ -149,6 +159,7 @@ export function createShadows(
   return {
     render,
     dispose() {
+      ceilings.clear();
       shadow.dispose();
       shadow.map = null;
       shadow.autoUpdate = true;

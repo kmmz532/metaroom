@@ -78,3 +78,26 @@ test('影の描画距離の変更を次の描画で反映し、影の画像は�
     });
   }
 });
+
+test('頭より上の広く平らな面は影を作らず、上の階へ上がると作る', (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const player = { group: new THREE.Group() };
+  const scene = new THREE.Scene().add(new THREE.DirectionalLight());
+  const slab = (size, y) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial());
+    mesh.position.y = y;
+    scene.add(mesh);
+    return mesh;
+  };
+  const [ceiling, table, beam] = [slab([6, 0.2, 6], 2.8), slab([3, 0.1, 3], 0.7), slab([6, 0.2, 0.2], 2.5)];
+  scene.updateMatrixWorld(true);
+  const renderer = { shadowMap: {}, capabilities: {} };
+  const shadows = createShadows({ render: { renderer, scene }, player }, { ambient: 1, direct: 1, size: 64, blur: 1 });
+  shadows.render(() => {});
+  assert.deepEqual([ceiling, table, beam].map((mesh) => mesh.castShadow), [false, true, true]);
+  player.group.position.y = 2.9;
+  now = 5000;
+  shadows.render(() => {});
+  assert.equal(ceiling.castShadow, true);
+});

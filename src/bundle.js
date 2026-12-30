@@ -21,7 +21,7 @@
 //   plugins: { defaults: false }
 import './bundle.css';
 
-import standardAssets from 'virtual:metaroom-assets';
+import standardAssets, { shaders as standardShaders } from 'virtual:metaroom-assets';
 import { createMetaroom as createCoreMetaroom } from './app.js';
 import { coreModules } from './bundle-modules.js';
 import { createPlayer as createCorePlayer } from './player/player.js';
@@ -60,6 +60,7 @@ export { createScreen } from './plugins/screen/surface.js';
 export { createHologram } from './plugins/hologram/index.js';
 // npm版では metaroom/plugins/… から読む標準のプラグインと部品
 export { default as portalPlugin } from './plugins/portal/index.js';
+export { default as shadersPlugin } from './plugins/shaders/index.js';
 export { Door, DoorView } from './plugins/objects/door.js';
 export { Keypad, KeypadView } from './plugins/objects/keypad.js';
 export { Carrier, Holdable } from './plugins/objects/holdable.js';
@@ -136,6 +137,7 @@ export function createMetaroom(options = {}) {
     ...coreOptions,
     // 標準の足音と効果音。同じ名前を渡せば差し替えられる
     assets: { ...standardAssets, ...coreOptions.assets },
+    shaders: { ...standardShaders, ...coreOptions.shaders },
     menu: coreMenuOptions,
     plugins: { load, exclude }
   });
