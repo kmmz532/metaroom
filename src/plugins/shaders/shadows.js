@@ -96,6 +96,7 @@ export function createShadows(
   function prepare(mesh) {
     if (!mesh.isMesh || scanned.get(mesh) === mesh.material) return;
     scanned.set(mesh, mesh.material);
+    mesh.updateWorldMatrix(true, false); // 描画の前に調べるため、置いたばかりの物は位置がまだ決まっていない
     const materials = [].concat(mesh.material);
     mesh.receiveShadow = true;
     mesh.castShadow = materials.some(casts) && isLarge(mesh) && !isFlatFloor(mesh);
