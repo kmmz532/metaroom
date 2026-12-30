@@ -2,7 +2,7 @@ import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { AI_TEST_MAP_PLACES, drawAiTestMap } from './map.js';
 
 export function installAiRoomMap({ app, group, host, localPlayer, showToast, text, x, z, roomId }) {
-  const { camera, modal, hooks } = app;
+  const { camera, hooks } = app;
   const AI_TEST_ROOM = roomId;
   // The west-wing directory doubles as the AI room's interactive guide map.
   // Both faces are selectable so visitors can approach it from either side.
