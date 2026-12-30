@@ -79,7 +79,7 @@ test('影の描画距離の変更を次の描画で反映し、影の画像は�
   }
 });
 
-test('頭より上の広く平らな面は影を作らず、上の階へ上がると作る', (t) => {
+test('頭より上の天井・屋根・梁は影を作らず、上の階へ上がると作る', (t) => {
   let now = 0;
   t.mock.method(performance, 'now', () => now);
   const player = { group: new THREE.Group() };
@@ -92,10 +92,14 @@ test('頭より上の広く平らな面は影を作らず、上の階へ上が�
   };
   const [ceiling, table, beam, roof] = [slab([6, 0.2, 6], 2.8), slab([3, 0.1, 3], 0.7), slab([6, 0.2, 0.2], 2.5), slab([6, 0.1, 3], 2.8)];
   roof.rotation.x = 0.25;
+  const leaves = slab([2.5, 2.5, 2.5], 4);
+  const rafters = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.1, 3), new THREE.MeshStandardMaterial(), 2);
+  [0, 1].forEach((x) => rafters.setMatrixAt(x, new THREE.Matrix4().setPosition(x, 2.6, 0)));
+  scene.add(rafters);
   const renderer = { shadowMap: {}, capabilities: {} };
   const shadows = createShadows({ render: { renderer, scene }, player }, { ambient: 1, direct: 1, size: 64, blur: 1 });
   shadows.render(() => {});
-  assert.deepEqual([ceiling, table, beam, roof].map((mesh) => mesh.castShadow), [false, true, true, false]);
+  assert.deepEqual([ceiling, table, beam, roof, leaves, rafters].map((mesh) => mesh.castShadow), [false, true, false, false, true, false]);
   player.group.position.y = 2.9;
   now = 5000;
   shadows.render(() => {});

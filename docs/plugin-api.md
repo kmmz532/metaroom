@@ -623,7 +623,7 @@ context.hooks.filter('object:material', (material, { def }) =>
 
 見た目は、登録先 `shader-style` に `{ label, order, objects, create(context, { shadowRange }) }` を登録して追加できる。`create` は `{ render(draw, camera), dispose() }` を返す。`shadowRange()` は、設定画面で選択した影の描画距離（m）を返す。`objects`（0〜1）は、`createObjects` で置いた物の艶の強さとする。
 
-影の描画距離は、プレイヤーから 6 m（既定）・12 m・24 m・48 m のいずれかとし、`shadow-distance` に保存する。距離に応じて影の画像を最大 4096 px まで拡大する。遠いほど描画の負荷が増え、上限に達した後は影が粗くなる。影は、シーンの直下に追加した `DirectionalLight` を使用して付ける。通常の描画で消灯するライトには、`light.userData.shadowIntensity` に影を付ける間の強さを指定する。素材の `userData.castShadow` を `false` にすると、その素材の面は影を作らない。足元から 1.8 m より上にある広く平らな面（天井・上の階の床・傾いた屋根）も影を作らない。戻り値の API は `current()`・`set(id)` とする。
+影の描画距離は、プレイヤーから 6 m（既定）・12 m・24 m・48 m のいずれかとし、`shadow-distance` に保存する。距離に応じて影の画像を最大 4096 px まで拡大する。遠いほど描画の負荷が増え、上限に達した後は影が粗くなる。影は、シーンの直下に追加した `DirectionalLight` を使用して付ける。通常の描画で消灯するライトには、`light.userData.shadowIntensity` に影を付ける間の強さを指定する。素材の `userData.castShadow` を `false` にすると、その素材の面は影を作らない。足元から 1.8 m より上にある平らな物と横に長い物（天井・屋根・上の階の床・梁・配管・照明）も影を作らない。戻り値の API は `current()`・`set(id)` とする。
 
 ## audio プラグイン
 
