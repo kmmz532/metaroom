@@ -28,6 +28,7 @@ import { installSpiQuiz } from './spi-quiz.js';
 import { installCasino } from './casino.js';
 import { installNetworkLab } from './network-lab.js';
 import { installNetworkCampus } from './network-campus.js';
+import { installGrokOracle } from './grok-oracle.js';
 import { createGalleryCredits, installGallerySigns, mountPlaques } from './gallery-signs.js';
 import { createSharedExhibits } from './shared-exhibits.js';
 import { installAiRoomNpc } from './npc.js';
@@ -308,6 +309,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installNewYearTree(context);
   installSpiQuiz(context);
   installNetworkCampus(context);
+  installGrokOracle(context);
 
   // The west-wing directory doubles as the AI room's interactive guide map.
   // Both faces are selectable so visitors can approach it from either side.
@@ -414,106 +416,22 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       echoLamps.push({ lamp, energy: 0 });
     }
   }
-  // A second ribbon in the floor sill makes the artwork visible in first-person
-  // view without adding a collision surface or an actual light source.
-  for (const echo of echoLamps) {
-    const p = echo.lamp.position;
-    echo.floor = box(p.x - x, 0.027, p.z - z, 3.8, 0.006, 0.09,
-      new THREE.MeshBasicMaterial({ color: 0x526a72 }));
-  }
-  // A row of light beads carries the threshold echo outward from its centre.
-  // The beads sit under the lintel and remain purely decorative.
-  for (const echo of echoLamps) {
-    const p = echo.lamp.position;
-    echo.beads = [];
-    for (let i = -3; i <= 3; i++) {
-      const bead = box(p.x - x + i * 0.48, 2.645, p.z - z, 0.19, 0.025, 0.16,
-        new THREE.MeshBasicMaterial({ color: 0x526a72 }));
-      echo.beads.push({ bead, distance: Math.abs(i) });
-    }
-  }
-  const restingColor = new THREE.Color(0x526a72);
-  const echoColor = new THREE.Color(0xffd28a);
-  const afterglowColor = new THREE.Color(0x65cce8);
-  // Crossing direction changes the hue of the lingering trace.
-  let previousEchoZ = null;
-  const northEchoColor = new THREE.Color(0x9abaff);
   hooks.on('frame', dt => {
     const position = localPlayer?.group?.position;
-    const deltaZ = position && previousEchoZ !== null ? position.z - previousEchoZ : 0;
-    previousEchoZ = position?.z ?? null;
-    for (const echo of echoLamps) {
-      const p = echo.lamp.position;
-      const nearby = position && Math.abs(position.y) < 1.8 &&
-        Math.abs(position.x - p.x) < 2.3 && Math.abs(position.z - p.z) < 0.8;
-      // Capture crossing speed in world units per second; ignore discontinuities.
-      const speed = dt > 0 && dt < 0.25 ? Math.abs(deltaZ) / dt : 0;
-      if (nearby && speed > 0.15 && speed < 15) {
-        echo.northbound = deltaZ < 0;
-        echo.pace = Math.min(1, speed / 5);
-      }
-      const pace = echo.pace ?? 0.4;
-      const hue = echo.northbound ? northEchoColor : echoColor;
-      // Send a short preview towards the next threshold in the walking direction.
-      const source = echoLamps.find(other => other !== echo &&
-        Math.abs(other.lamp.position.z - p.z) === 12 &&
-        (other.northbound ? p.z < other.lamp.position.z : p.z > other.lamp.position.z) &&
-        position && Math.abs(position.y) < 1.8 &&
-        Math.abs(position.x - other.lamp.position.x) < 2.3 &&
-        Math.abs(position.z - other.lamp.position.z) < 0.8);
-      const target = nearby ? 1 : source ? 0.28 : 0;
-      const rate = nearby ? 5 + pace * 10 : 0.45 + pace * 1.1;
-      echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * Math.max(0, dt)));
-      echo.lamp.material.color.copy(restingColor).lerp(hue, echo.energy);
-      echo.floor.material.color.copy(echo.lamp.material.color);
-      // A cool afterglow distinguishes a recently crossed threshold from an active one.
-      if (!nearby) echo.floor.material.color.lerp(afterglowColor, echo.energy * 0.85);
-      for (const { bead, distance } of echo.beads) {
-        const strength = Math.max(0, Math.min(1, echo.energy * 1.6 - distance * 0.2));
-        bead.material.color.copy(restingColor).lerp(hue, strength);
-      }
+    if (!position) return;
+    for (const entry of echoLamps) {
+      const dx = position.x - entry.lamp.position.x;
+      const dz = position.z - entry.lamp.position.z;
+      if (dx * dx + dz * dz < 9) entry.energy = 1;
+      entry.energy = Math.max(0, entry.energy - dt * 0.35);
+      entry.lamp.material.color.setRGB(0.32 + entry.energy * 0.48, 0.42 + entry.energy * 0.38, 0.45 + entry.energy * 0.35);
     }
-  }, { active: () => group.visible });
+  }, { active: () => group.visible && echoLamps.some(({ lamp }) => isNearby(lamp.position, 16)) });
 
-  // 展示が多く、同じ材質の小さな部品が数千個になるため、動いていない物をまとめて描く
-  let batches = null;
-  function* build() {
-    const made = createLiveBatches({ root: group, exclude: cameraCutaways.flatMap(({ object, lower }) => [object, lower]), deferred: true });
-    yield* made.steps();
-    batches = made;
-  }
-  hooks.filter('render:frame', (draw, view) => () => {
-    if (group.visible) batches?.update(view);
-    return draw();
-  });
+  // Soft fill light for the open centre of the gallery.
+  const fill = new THREE.PointLight(0xfff5e6, 0.35, 28);
+  fill.position.set(x + 9.4, 4.2, z - 24);
+  group.add(fill);
 
-  host.registries.register('room', AI_TEST_ROOM, {
-    // AIルームは身体同士が柔らかく押し合う
-    avatarCollision: 'soft',
-    group, build, bounds: AI_TEST_BOUNDS,
-    cameraCutaway: { parts: cameraCutaways },
-    colliders: () => colliders, supports: () => colliders,
-    ceilingAt: pos => {
-      const underMezzanine = pos.z < z - 19.15 && pos.z > z - 26.45;
-      return pos.y >= 3.72 || !underMezzanine ? 6.15 : 3.72;
-    }
-  });
-  const gateApi = host.plugins.get('portal-gate');
-  const portal = host.plugins.get('portal');
-  const note = t('sample.portal.to');
-  const entrance = gateApi.create({ color: 0x22d3ee, view: 'ai-test-room/portal-view', sign: { name: t('sample.portal.aiTest'), note } });
-  entrance.position.set(AI_TEST_GATE.x, 0, AI_TEST_GATE.z);
-  entrance.rotation.y = GATE.yaw;
-  gardenGroup.add(entrance);
-  const exit = gateApi.create({ color: 0x38bdf8, view: 'garden/portal-view', sign: { name: t('sample.portal.garden'), note } });
-  exit.position.set(x, 0, z + 5);
-  exit.rotation.y = Math.PI;
-  group.add(exit);
-  portal.add({ id: 'to-ai-test-room', rooms: ['garden', AI_TEST_ROOM], anchor: entrance,
-    reach: 0.5, auto, teleport: true, name: t('sample.portal.aiTest'),
-    destination: () => ({ x, z: z + 3.8 }), facing: () => Math.PI });
-  portal.add({ id: 'ai-test-room-to-garden', rooms: [AI_TEST_ROOM, 'garden'], anchor: exit,
-    reach: 0.5, auto, teleport: true, name: t('sample.portal.garden'),
-    destination: () => ({ x: GARDEN.x + OUTSIDE.x, z: GARDEN.z + OUTSIDE.z }), facing: () => GATE.yaw });
-  return seats;
+  return { group, colliders, seats, partitions, cameraCutaways, origin: AI_TEST_ORIGIN, bounds: AI_TEST_BOUNDS, gate: AI_TEST_GATE };
 }
