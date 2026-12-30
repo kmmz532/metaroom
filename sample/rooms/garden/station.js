@@ -45,15 +45,15 @@ export function station(kit, m) {
     at.box(x, wall + 0.03, middle, 0.24, 0.06, depth + 0.04, steel);
     for (let i = 0; i <= 4; i++) {
       const top = high - rise * i / 4;
-      at.box(x, (wall + top) / 2, FRONT - depth * i / 4 + (i === 4 ? 0.04 : i === 0 ? -0.04 : 0), 0.1, top - wall, 0.08, steel);
+      at.box(x, (wall + top) / 2, FRONT - depth * i / 4 + (i === 4 ? 0.02 : i === 0 ? -0.04 : 0), 0.1, top - wall, 0.08, steel);
     }
   }
-  at.box(0, low / 2, FRONT - depth + 0.08, width - 0.2, low, 0.16, stone);
+  at.box(0, (low + 0.1) / 2, FRONT - depth + 0.06, width - 0.42, low - 0.1, 0.16, stone);
   // The roof overhangs the entrance.
   const slope = Math.atan2(rise, depth), reach = 0.75, length = Math.hypot(rise, depth) + reach + 0.2;
   at.box(0, (high + low) / 2 + 0.09 + (reach - 0.2) / 2 * Math.sin(slope), middle + (reach - 0.2) / 2 * Math.cos(slope), width + 0.35, 0.1, length, steel, [-slope, 0, 0]);
   doorway(at, steel, stairs, { half: 1.02, top: 2.95, jamb: 0.2, reach: 0.5 });
-  for (const s of [-1, 1]) at.box(s * (width / 2 - 0.22), 1.55, FRONT + 0.03, width / 2 - 1.2, 3.1, 0.06, stone);
+  for (const s of [-1, 1]) at.box(s * (width / 2 - 0.1975), 1.55, FRONT + 0.03, 0.355, 3.1, 0.06, stone);
 
   // The name board over the entrance, and the line's mark on a pole.
   const label = (key, w, h, paint) => pane('station-' + key, { emissive: 0.75, roughness: 0.5, size: 1024 }, ctx => { ctx.scale(1024 / w, 1024 / h); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; paint(ctx); });
