@@ -462,3 +462,20 @@ test('blocked machine movement leaves its footprint and conveyor routes unchange
   assert.equal(moveFactoryMachine(layout, 'loader', { x: 6, z: 0 }), false);
   assert.equal(JSON.stringify({ machine: layout.machines.loader, occupied: layout.occupied, conveyors: layout.conveyors }), before);
 });
+
+
+test('recipe status and start reject unsafe combined buffered and inventory amounts atomically', () => {
+  const state = createFactoryState({
+    items: [{ id: 'ore' }, { id: 'plate' }],
+    recipes: [{ id: 'make-plate', inputs: [{ item: 'ore', amount: Number.MAX_SAFE_INTEGER }],
+      outputs: [{ item: 'plate', amount: 1 }], duration: 1 }],
+    machines: [{ id: 'assembler', accepts: ['make-plate'] }]
+  });
+  state.machines.assembler.inputs.ore = 1;
+  state.inventory.ore = Number.MAX_SAFE_INTEGER;
+  assert.equal(getMachineRecipeStatus(state, 'assembler', 'make-plate', { fromInventory: true }), null);
+  assert.equal(startMachineRecipe(state, 'assembler', 'make-plate', { fromInventory: true }), false);
+  assert.equal(state.machines.assembler.inputs.ore, 1);
+  assert.equal(state.inventory.ore, Number.MAX_SAFE_INTEGER);
+  assert.equal(state.machines.assembler.remaining, 0);
+});
