@@ -762,7 +762,7 @@ export function installNetworkLab({ x, z, group, canvasTexture, exhibit, hooks, 
     ctx.fillStyle = '#f4f1e8';
     ctx.font = 'bold 52px sans-serif';
     ctx.fillText('ゲートウェイ', 512, 190);
-  }, -30.24, 2.95, -12.6, -Math.PI / 2);
+  }, -30.24, 2.87, -12.6, -Math.PI / 2);
 
   // Placement grid: six floor cells where racks can be installed, then
   // filled with server and switch units.
