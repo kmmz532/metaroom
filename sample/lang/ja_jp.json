@@ -690,5 +690,7 @@
   "sample.aiTest.npc.customize": "アバターをカスタマイズ",
   "sample.factory.transferIngotToPress": "炉からプレスへインゴットを搬送する",
   "sample.factory.transferredIngotToPress": "インゴットをプレスへ搬送した。",
-  "sample.factory.machineOutputs": "出力: {items}"
+  "sample.factory.machineOutputs": "出力: {items}",
+  "sample.aiTest.grokOracle.name": "Grok 4.7 オラクル",
+  "sample.aiTest.grokOracle.consult": "相談する"
 }
