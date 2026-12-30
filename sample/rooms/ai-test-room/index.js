@@ -62,7 +62,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     return dx * dx + dz * dz <= radius * radius;
   };
 
-  // Logic & Gravity Sandbox: a standalone instrument in t  installResonanceInstrument({ host, group, x, z, exhibit, hooks, localPlayer, invalidate, text });
+  // Logic & Gravity Sandbox: a standalone instrument in t  installResonanceInstrument({ host, group, x, z, exhibit, hooks, localPlayer, isNearby, invalidate, text });
 ({ color, roughness: 0.75 });
   const wall = material(0x263746), trim = material(0x8ab8c1);
   const box = (dx, y, dz, w, h, d, mat) => {
