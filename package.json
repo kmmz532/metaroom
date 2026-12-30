@@ -27,6 +27,7 @@
     "./input/key-bindings.js": "./src/input/key-bindings.js",
     "./input/pointer-aim.js": "./src/input/pointer-aim.js",
     "./live-batch.js": "./src/live-batch.js",
+    "./mesh-ray.js": "./src/mesh-ray.js",
     "./multiplayer/remote-action.js": "./src/multiplayer/remote-action.js",
     "./multiplayer/state-codec.js": "./src/multiplayer/state-codec.js",
     "./multiplayer/state-gate.js": "./src/multiplayer/state-gate.js",

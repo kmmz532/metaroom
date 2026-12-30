@@ -21,6 +21,7 @@ import * as scaredMouth from './avatar/scared-mouth.js';
 import * as canvasTexture from './canvas-texture.js';
 import * as keyBindings from './input/key-bindings.js';
 import * as liveBatch from './live-batch.js';
+import * as meshRay from './mesh-ray.js';
 import * as stateCodec from './multiplayer/state-codec.js';
 import * as offscreenImage from './offscreen-image.js';
 import * as collision from './physics/collision.js';
@@ -64,6 +65,7 @@ export const coreModules = Object.freeze({
   'metaroom/canvas-texture.js': canvasTexture,
   'metaroom/input/key-bindings.js': keyBindings,
   'metaroom/live-batch.js': liveBatch,
+  'metaroom/mesh-ray.js': meshRay,
   'metaroom/multiplayer/state-codec.js': stateCodec,
   'metaroom/offscreen-image.js': offscreenImage,
   'metaroom/physics/collision.js': collision,
