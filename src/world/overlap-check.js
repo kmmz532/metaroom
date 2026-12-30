@@ -178,8 +178,10 @@ export function findOverlaps(scene, { skip } = {}) {
       !Array.isArray(material) && material.visible !== false && !(material.transparent && material.opacity < 0.05)) {
       const e = object.matrixWorld.elements;
       const aligned = [0, 4, 8].every((i) => [e[i], e[i + 1], e[i + 2]].filter((v) => Math.abs(v) > 1e-4).length === 1);
-      const flat = geometry.type === 'PlaneGeometry';
       if (!geometry.boundingBox) geometry.computeBoundingBox();
+      // 頂点を動かして起伏を付けた地面は、平らな板として扱わない
+      const { min: low, max: high } = geometry.boundingBox;
+      const flat = geometry.type === 'PlaneGeometry' && Math.min(high.x - low.x, high.y - low.y, high.z - low.z) < 1e-3;
       const { min, max } = geometry.boundingBox.clone().applyMatrix4(object.matrixWorld);
       const item = { object, material, box: [...min.toArray(), ...max.toArray()], min: min.toArray(), max: max.toArray(), label: labelOf(object) };
       meshes.push(object);

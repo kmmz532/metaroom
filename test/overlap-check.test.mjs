@@ -92,3 +92,15 @@ test('小さな札が円柱に隠れたことも報告する', () => {
   rim.position.y = 1.2;
   assert.deepEqual(findOverlaps(scene), []);
 });
+
+test('起伏のある地面は、囲む範囲に看板があっても、手前に重ならなければ報告しない', () => {
+  const scene = new THREE.Scene();
+  const ground = new THREE.PlaneGeometry(20, 20, 8, 8).rotateX(-Math.PI / 2);
+  const { position } = ground.attributes;
+  for (let i = 0; i < position.count; i++) if (position.getX(i) > 8) position.setY(i, 6);
+  scene.add(new THREE.Mesh(ground, new THREE.MeshStandardMaterial()));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2, 1), new THREE.MeshStandardMaterial({ map: new THREE.Texture() }));
+  sign.position.set(-4, 2, 0);
+  scene.add(sign);
+  assert.deepEqual(findOverlaps(scene), []);
+});
