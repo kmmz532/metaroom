@@ -79,6 +79,17 @@ test('走る乗り物の中で、歩く・跳ぶ・降りる', () => {
   assert.equal(actor.position.x, x);
 });
 
+test('乗っている間に別の場所へ移された人には、乗り物の動きを加えない', () => {
+  const { actor, view, step, service } = setup();
+  view.position.x = 50;
+  step();
+  actor.position.set(0, 0, 20);
+  view.position.x = 0;
+  step();
+  near(at(actor), [0, 0, 20]);
+  assert.equal(service.ride(), null);
+});
+
 test('昇降機は、上下どちらの速い動きでも足が離れない', () => {
   const { actor, view, step, character } = setup();
   for (const speed of [0.3, -0.3]) for (let i = 0; i < 20; i++) {
