@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { createMeshRay } from '../mesh-ray.js';
 import { colliderTop, coversXZ, overlapsBoxXZ } from '../physics/collision.js';
 import { partLabel } from './part-label.js';
+import { isSolidBox } from './solid-box.js';
 
 const round = (value) => +value.toFixed(3);
 const FLOOR_SIZE = 2; // 幅と奥行きがこれ以上の上面を、床とみなす（m）
@@ -167,7 +168,7 @@ export function findBuried(scene, { skip } = {}) {
   const shown = (object) => object.isMesh && !object.isInstancedMesh && !object.isSkinnedMesh && !object.userData.liveBatch && object.geometry?.attributes.position &&
     [object.material].flat().every((each) => each && each.visible !== false && !(each.transparent && each.opacity < 0.05));
   const opaque = (object) => [object.material].flat().every((each) => !each.transparent || each.opacity > 0.95);
-  const solids = visibleObjects(scene, skip, (object) => shown(object) && opaque(object) && (object.userData.panel || object.geometry.type === 'BoxGeometry')).map((mesh) => {
+  const solids = visibleObjects(scene, skip, (object) => shown(object) && opaque(object) && (object.userData.panel || isSolidBox(object.geometry))).map((mesh) => {
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     return { mesh, box: mesh.geometry.boundingBox.clone().expandByScalar(-DEEP), inverse: mesh.matrixWorld.clone().invert(), bounds: mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld) };
   });

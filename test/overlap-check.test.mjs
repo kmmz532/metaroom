@@ -104,3 +104,16 @@ test('起伏のある地面は、囲む範囲に看板があっても、手前�
   scene.add(sign);
   assert.deepEqual(findOverlaps(scene), []);
 });
+
+test('曲げた箱は、囲む範囲に看板があっても、手前に重ならなければ報告しない', () => {
+  const box = new THREE.BoxGeometry(20, 0.5, 6, 10, 1, 1);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2, 1), new THREE.MeshStandardMaterial({ map: new THREE.Texture() }));
+  sign.position.set(6, -2, 0);
+  const scene = new THREE.Scene().add(new THREE.Mesh(box, new THREE.MeshStandardMaterial()), sign);
+  const { position } = box.attributes;
+  for (let i = 0; i < position.count; i++) position.setY(i, position.getY(i) - (position.getX(i) + 10) * 0.4);
+  box.computeVertexNormals();
+  assert.deepEqual(findOverlaps(scene), []);
+  sign.position.set(6, -6.4, 2.8);
+  assert.deepEqual(findOverlaps(scene).map(({ kind }) => kind), ['sign']);
+});

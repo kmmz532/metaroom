@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createMeshRay } from '../mesh-ray.js';
 import { partLabel } from './part-label.js';
+import { isSolidBox } from './solid-box.js';
 
 // 描画中の物から、ちらつきの原因になる面の重なりと、物に遮られた看板を探す。
 // [{ kind: 'face' | 'sign', at, size, what: [物, 物] }] を大きい順に返す。skip とその中は調べない。
@@ -186,7 +187,7 @@ export function findOverlaps(scene, { skip } = {}) {
       const { min, max } = geometry.boundingBox.clone().applyMatrix4(object.matrixWorld);
       const item = { object, material, box: [...min.toArray(), ...max.toArray()], min: min.toArray(), max: max.toArray(), label: labelOf(object) };
       meshes.push(object);
-      if (aligned && (flat || geometry.type === 'BoxGeometry')) items.push(item);
+      if (aligned && (flat || isSolidBox(geometry))) items.push(item);
       const { width, height } = geometry.parameters ?? {};
       // 模様を繰り返す面は、壁紙や床であり看板ではない
       if (flat && material.map && material.map.wrapS !== THREE.RepeatWrapping && width * height > 0.004 && width < 12) signs.push(item);
