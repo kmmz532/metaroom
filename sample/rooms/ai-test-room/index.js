@@ -138,7 +138,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     ...context, roomId: AI_TEST_ROOM, renderer, camera, invalidate, showToast,
     t, dialog: app.dialog, view: localPlayer?.view, avatarModels
   });
-  installThresholdEcho({ group, hooks, localPlayer, box });
+  installThresholdEcho({ group, hooks, localPlayer, box, x, z });
 
   // 展示が多く、同じ材質の小さな部品が数千個になるため、動いていない物をまとめて描く
   let batches = null;
