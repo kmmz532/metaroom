@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { resolvePalm } from '../../avatar/hand-item.js';
 import { pointOf } from '../point.js';
-import { DEFAULT_REACH, EntityWorld, followPosition, isPlain, TICK, toLocal, toWorld } from './entity-world.js';
+import { EntityWorld, followPosition, isPlain, TICK, toLocal, toWorld } from './entity-world.js';
 import { EntityClient, EntityHost } from './entity-session.js';
 import { Motion } from './motion.js';
 import { spatialSound } from '../../avatar/footsteps.js';
@@ -523,7 +523,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     },
     reachOf(view, { action }) {
       const { id } = view.object;
-      return entryOf(view)?.view === view && world.offers(selfId, id, action) ? world.actionOf(id, action).spec.reach ?? DEFAULT_REACH : null;
+      return entryOf(view)?.view === view && world.offers(selfId, id, action) ? world.actionOf(id, action).spec.reach : null;
     },
     clear: (view, point) => getPlayer()?.interaction?.hasClearReach?.({ target: point, worldObject: view.object }) ?? true,
     press: pressButton,
@@ -541,7 +541,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       return {
         group: 'button', key: `${view.object.id} ${button.action} ${label}`, worldObject: view.object, target: point,
         verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? button.action), name: label ? t(label) : '',
-        reach: spec.reach ?? DEFAULT_REACH, approach: false, run: () => pressButton(view, button, point.clone())
+        reach: spec.reach, approach: false, run: () => pressButton(view, button, point.clone())
       };
     }
   });
@@ -561,7 +561,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       list.push({
         group: id, key: name, worldObject: object, target: { x, y, z }, name: label ? t(label) : '',
         verb: t(typeof spec.label === 'function' ? spec.label(part) : spec.label ?? name),
-        reach: spec.reach ?? DEFAULT_REACH,
+        reach: spec.reach,
         available: () => roomMatches(object) && (!view || visibleInTree(view)) && (!parts.length || parts.some(visibleInTree)),
         run() {
           if (button) return pressButton(view, button);
@@ -603,11 +603,12 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     //     届いた状態を区別しない。見た目のない物で、状態に画面を合わせるために使う
     //   collider: 当たり判定の上書き（'soft'・'hard'・'none'・{ mode, radius, height, softness } か、
     //     状態から決める関数 (object) => 指定）
-    place(id, object, { position, yaw, state, view, parent, room, label, prompts, onChange, collider, ...unknown } = {}) {
+    //   reach: この物のすべての操作の、届く距離（m）。static actions の reach より優先する
+    place(id, object, { position, yaw, state, view, parent, room, label, prompts, onChange, collider, reach, ...unknown } = {}) {
       checkOptions(`entities.place('${id}')`, unknown);
       const assignedRoom = resolveRoom(room, parent);
       syncRole();
-      world.add(id, object, { position, yaw, state, room: assignedRoom, collider });
+      world.add(id, object, { position, yaw, state, room: assignedRoom, collider, reach });
       try {
         show(id, object, { view, parent, label, prompts, onChange });
       } catch (error) {
@@ -629,12 +630,12 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     //   onChange(object): 増えたときと、状態か位置が変わったとき。onRemove(object): 取り除かれたとき
     //   canSpawn(player, { position, yaw, state }): spawn() を受け付ける条件。state を渡す場合は必須
     //   canRemove(object, player): remove() を受け付ける条件
-    define(type, create, { canSpawn, canRemove, view, parent, room, label, prompts, onChange, onRemove, collider, ...unknown } = {}) {
+    define(type, create, { canSpawn, canRemove, view, parent, room, label, prompts, onChange, onRemove, collider, reach, ...unknown } = {}) {
       checkOptions(`entities.define('${type}')`, unknown);
       const assignedRoom = resolveRoom(room, parent);
       const options = { view, parent, room: assignedRoom, label, prompts, onChange, onRemove };
       syncRole();
-      const undefine = world.define(type, create, { canSpawn, canRemove, room: assignedRoom, collider });
+      const undefine = world.define(type, create, { canSpawn, canRemove, room: assignedRoom, collider, reach });
       types.set(type, options);
       syncSpawned();
       session.refresh?.();

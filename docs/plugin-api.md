@@ -792,7 +792,7 @@ objects.addFloor({ size: [80, 80], surface: 'asphalt' });
 | `batch` | 動いていない部品をまとめて描くか（既定 `true`）。動いた部品・色の変わった部品は自動で外れる |
 | `delay` | 起動からまとめ始めるまでの秒数（既定3） |
 
-`stats()` は、点光源の数と、まとめた数（`batches`）・まとめられた部品の数（`sources`）を返す。まとめられた部品は layer を移すため、`THREE.Raycaster` で直接調べる場合は `raycaster.layers.enable(31)` とする（`metaroom/live-batch.js` の `BATCHED_LAYER`）。
+`stats()` は、点光源の数と、まとめた数（`batches`）・まとめられた部品の数（`sources`）を返す。まとめた後も、`THREE.Raycaster` で部屋全体を調べると元の部品に当たる。部屋の一部だけを調べる場合は、`metaroom/mesh-ray.js` の `createMeshRay(origin, direction, near, far)` で光線を作る。
 
 ## water プラグイン
 
@@ -1088,7 +1088,7 @@ handle.detach();   // 追従を止める（最後の姿勢のまま）
 | `createMovement(context)` | プレイヤーの移動・姿勢・当たり判定。部屋の範囲や当たり判定、入力は引数で渡す（`src/player/movement.js` の先頭に一覧がある） |
 | `renderToCanvas(renderer, scene, camera, { width, height })` | 場面を画面外で描き、背景が透明な canvas を Promise で返す（`metaroom/offscreen-image.js`）。持ち物の画像などに使用する。レンダラーを追加で作成せず、シェーダーの完成を待つ間も画面の描画を止めない。`renderToImageUrl` は同じ引数で、PNG画像のURLを返す |
 | `createRedrawBudget({ share, longest })` | 映り込みなど、1フレームの中で場面を再度描く処理の頻度を調整する（`metaroom/redraw-budget.js`）。`run(draw, minimum)` は、描画にかかった時間（CPU）の割合が `share`（既定0.12）に収まるよう間隔を空けて `draw` を呼び、呼んだ場合に `true` を返す。間隔の上限は `longest`（既定 250 ms） |
-| `createLiveBatches({ root, cell, near, exclude, deferred })` | `root` の中の動いていないメッシュをまとめて描き、描画呼び出しを減らす（`metaroom/live-batch.js`）。描画の直前（フック `render:frame`）に `update(camera)` を呼ぶ。元のメッシュ・親・材質が変化すると、まとめから外して元のとおりに描く。`near`（既定 16 m）より遠い物の変化は、最大8フレーム遅れて反映する。まとめられたメッシュを `Raycaster` で個別に調べる場合は、`layers.enable(BATCHED_LAYER)` とする。数千個をまとめる場合は `deferred: true` を渡し、部屋の `build()` で `yield* batches.steps()` としてフレームに分ける |
+| `createLiveBatches({ root, cell, near, exclude, deferred })` | `root` の中の動いていないメッシュをまとめて描き、描画呼び出しを減らす（`metaroom/live-batch.js`）。描画の直前（フック `render:frame`）に `update(camera)` を呼ぶ。元のメッシュ・親・材質が変化すると、まとめから外して元のとおりに描く。`near`（既定 16 m）より遠い物の変化は、最大8フレーム遅れて反映する。まとめられたメッシュを光線で個別に調べる場合は、`createMeshRay()`（`metaroom/mesh-ray.js`）で光線を作る。数千個をまとめる場合は `deferred: true` を渡し、部屋の `build()` で `yield* batches.steps()` としてフレームに分ける |
 | `createActions({ registries, distanceTo, reach, approachRange, accept, hooks, canAct, onChange })` | 登録先 `interactable` から操作を選ぶ。`approachRange` を指定すると、届く距離より遠い操作もその範囲内なら候補にする（既定 0。プレイヤー操作では 2.5 m）。`update()` を毎フレーム呼び、選んだ操作が変わると `onChange` を呼ぶ。`run()` で実行する。`accept(action)` で候補を絞る |
 | `createSurfaceView({ camera, modal, hooks, id, label, closeLabel, className })` | 3Dの面（モニター・看板など）の正面へカメラを寄せ、面に重ねたHTMLを操作する画面（`metaroom/ui/surface-view.js`）。`open({ object, center, size }, element)` で開く。面は `object` のローカル座標で+Zを向くものとする。`close({ instant })` で元の視点へ戻る。動きを減らす設定では移動を省く。開いている間は `body` に `surface-view-open` を付ける |
 | `createSurfaceCamera({ camera, hooks, barHeight, onSettle, onClosed })` | `createSurfaceView` のカメラの部分（`metaroom/ui/surface-camera.js`）。面に重ねる要素を自前で用意する場合に使用する（clubroomのモニターなど）。`rect()` は面が画面に占める長方形（px）を返す |
@@ -1174,11 +1174,11 @@ context.entities.place('lamp', lamp, { position: [0, 1, -3], view: new LampView(
 
 | 名前 | 内容 |
 |---|---|
-| `place(id, 物, { position, yaw, state, view, parent, room, label, prompts, onChange, collider })` | 物を置く。`room` に部屋の `id` を指定すると、その部屋にいる間だけ表示・操作できる。`position` は世界座標とし、`[x, y, z]`・`{ x, y, z }`・`THREE.Vector3` のいずれかで指定する（省略すると原点）。`state` は最初の状態の上書き（保存した内容の復元等）とする。参加中の部屋では、届いた状態を優先する。`onChange(物)` は状態か位置が変わった場合に呼ぶ。見た目のない物（共有するURL等）で、画面を状態に合わせるために使用する。`id` は全員で同じ値とする。`prompts: false` で操作の案内を出さない。取り除く関数を返し、プラグインを外すと自動で取り除く |
+| `place(id, 物, { position, yaw, state, view, parent, room, label, prompts, onChange, collider, reach })` | 物を置く。`room` に部屋の `id` を指定すると、その部屋にいる間だけ表示・操作できる。`position` は世界座標とし、`[x, y, z]`・`{ x, y, z }`・`THREE.Vector3` のいずれかで指定する（省略すると原点）。`state` は最初の状態の上書き（保存した内容の復元等）とする。参加中の部屋では、届いた状態を優先する。`onChange(物)` は状態か位置が変わった場合に呼ぶ。見た目のない物（共有するURL等）で、画面を状態に合わせるために使用する。`id` は全員で同じ値とする。`prompts: false` で操作の案内を出さない。`reach` は、その物のすべての操作の届く距離（m）とし、`static actions` の指定より優先する。取り除く関数を返し、プラグインを外すと自動で取り除く |
 | `perform(物または id, 操作名, 値)` | 操作を実行する。次の刻みで実行するため、結果はPromiseで返す（`const { ok, reason } = await context.entities.perform('lamp', 'toggle')`）。値は自分の画面での結果とする。ほかの参加者と競合した場合は、後から確定した状態へ戻る |
 | `point(名前, read)` | 自分の体の点を追加する。`read()` は世界座標か、使用しない間は `null` を返す。規則では `follow(player.point(名前))` で物を追従させ、`player.at(名前)` で位置を読む。`rightHand` は標準で使用できる。操作している本人の画面とHost以外では、`player.at()` は `null` になる |
 | `get(id)` / `selfId` | 置いた物 / 自分の参加者ID |
-| `define(種類, class, { view, label, prompts, onChange, onRemove, canSpawn, canRemove })` | 途中で増減する物の種類を登録する。`class` の代わりに物を作る関数も指定できる。`view(物)` は `ObjectView` を返す関数とする。`onChange(物)` は増えた場合にも呼ぶ。取り消す関数を返す |
+| `define(種類, class, { view, label, prompts, onChange, onRemove, canSpawn, canRemove, reach })` | 途中で増減する物の種類を登録する。`class` の代わりに物を作る関数も指定できる。`view(物)` は `ObjectView` を返す関数とする。`onChange(物)` は増えた場合にも呼ぶ。取り消す関数を返す |
 | `spawn(種類, { position, yaw, state })` | 物を全員の画面に増やす。`{ ok, reason, object }` をPromiseで返す |
 | `remove(物または id)` | `spawn` で増やした物を全員の画面から取り除く。`{ ok, reason }` をPromiseで返す |
 | `save()` / `load(data)` | 全部の物の状態の保存と復元。増やした物と付いている先を含む。復元できない内容の場合は、何も変更せずエラーとする。参加中の部屋ではHostだけが復元できる。保存時にいて復元時にいない参加者が持っていた物は、手を離れる |

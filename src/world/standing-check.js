@@ -4,6 +4,7 @@
 //   findMisfitDoors(scene): 壁の開口部と位置か大きさが合わない扉
 //   findCoveredOpenings(scene): 扉以外の物に覆われて、見えない出入口
 import * as THREE from 'three';
+import { createMeshRay } from '../mesh-ray.js';
 import { colliderTop, coversXZ, overlapsBoxXZ } from '../physics/collision.js';
 import { partLabel } from './part-label.js';
 
@@ -131,7 +132,7 @@ export function findCoveredOpenings(scene, { skip } = {}) {
   const isDoor = (object) => object && (object.userData.passage || isDoor(object.parent));
   const solid = visibleObjects(scene, skip, (object) => object.isMesh && !object.isSkinnedMesh && object.layers.mask !== 0 &&
     [object.material].flat().every((each) => each && each.visible !== false && !(each.transparent && each.opacity < 0.6)) && !isDoor(object));
-  const ray = new THREE.Raycaster();
+  const ray = createMeshRay();
   const [from, to] = [new THREE.Vector3(), new THREE.Vector3()];
   return walls.flatMap((wall) => {
     const others = solid.filter((object) => object !== wall);

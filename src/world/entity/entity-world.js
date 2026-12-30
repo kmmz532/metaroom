@@ -5,7 +5,7 @@ import { pointOf } from '../point.js';
 import { actionsOf, checkNames, Component, EntityObject, initialSecretOf, initialStateOf, isReservedAction, isTurn, Refusal } from './entity-object.js';
 
 export const TICK = 1 / 30;
-export const DEFAULT_REACH = 1.6;
+const DEFAULT_REACH = 1.6;
 // 案内を出した位置と操作が届いた位置のずれを許す距離
 const REACH_MARGIN = 1;
 const MAX_SPAWNED = 4096;
@@ -305,13 +305,13 @@ export class EntityWorld {
 
   // 動かしている途中で増やせる種類を決める。type は class か、物を作る関数。
   // 取り消す関数を返す。取り消すと、その種類の物を片付ける
-  define(type, source, { canSpawn = null, canRemove = null, room = null, collider } = {}) {
+  define(type, source, { canSpawn = null, canRemove = null, room = null, collider, reach } = {}) {
     if (typeof source !== 'function') throw new Error(`${type}: class か、物を作る関数を指定してください`);
     const create = source === EntityObject || source.prototype instanceof EntityObject ? () => new source() : source;
     if (!validId(type) || type.length > 64 || type.includes('#') || this.#types.has(type))
       throw new Error(`物の種類の名前が不正か、重複しています: ${type}`);
     if (!validRoom(room)) throw new TypeError(String(type) + '.room は null または Room id で指定してください');
-    const entry = { create, canSpawn, canRemove, room, collider };
+    const entry = { create, canSpawn, canRemove, room, collider, reach };
     this.#types.set(type, entry);
     for (const [id, data] of [...this.#waiting])
       if (data.type === type) { this.#waiting.delete(id); this.#adopt(id, data); this.#apply(id, data); this.#applySecrets(id); }
@@ -331,7 +331,7 @@ export class EntityWorld {
     const definition = this.#types.get(type);
     const object = parked?.type === type ? parked.object : definition.create();
     if (!(object instanceof EntityObject)) throw new Error(String(type) + ': EntityObject を継承した class を指定してください');
-    const placement = { ...options, collider: definition.collider };
+    const placement = { ...options, collider: definition.collider, reach: definition.reach };
     if (!Object.hasOwn(placement, 'room')) placement.room = definition.room;
     this.#insert(id, object, placement, type);
     this.#parked.delete(id);
@@ -395,9 +395,10 @@ export class EntityWorld {
     for (const id of this.#parked.keys()) if (!mayReturn(id)) this.#parked.delete(id);
   }
 
-  #insert(id, object, { position = { x: 0, y: 0, z: 0 }, yaw = 0, state = {}, room = null, collider } = {}, type) {
+  #insert(id, object, { position = { x: 0, y: 0, z: 0 }, yaw = 0, state = {}, room = null, collider, reach } = {}, type) {
     if (!validId(id) || this.#records.has(id)) throw new Error(`物の id が不正か、重複しています: ${id}`);
     if (!validRoom(room)) throw new TypeError(String(id) + '.room は null または Room id で指定してください');
+    if (reach !== undefined && !(reach > 0)) throw new TypeError(`${id}: reach（操作できる距離 m）は正の数で指定してください`);
     const at = pointOf(position, { name: `${id}: position`, partial: true });
     checkComponents(id, object);
     const parts = partsOf(object);
@@ -411,7 +412,7 @@ export class EntityWorld {
         // 値を受け取るメソッドを、値なしで実行できるままにしない
         if (part[name].length > 1 && !spec.accepts)
           throw new Error(`${id}: 操作 ${name} は値を受け取りますが、accepts がありません。static actions に accepts: (値) => 受け取ってよいか を書いてください`);
-        actions.set(name, { part, spec });
+        actions.set(name, { part, spec: { ...spec, reach: reach ?? spec.reach ?? DEFAULT_REACH } });
       }
       checkNames(id, part);
     }
@@ -654,7 +655,7 @@ export class EntityWorld {
     const object = this.#records.get(id)?.object;
     if (object.room !== null && object.room !== (player.pose?.room ?? null)) return refused('object.wrong-room');
     if (!spec.accepts && value !== null) return refused('object.unavailable');
-    const reach = spec.reach ?? DEFAULT_REACH;
+    const { reach } = spec;
     if (reach !== Infinity) {
       const at = this.#pose(id).position;
       const from = player.position;

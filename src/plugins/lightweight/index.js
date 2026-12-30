@@ -9,7 +9,8 @@
 // 戻り値の API
 //   stats(): { lights: { all, used }, batches, sources }
 import * as THREE from 'three';
-import { createLiveBatches, BATCHED_LAYER } from '../../live-batch.js';
+import { createLiveBatches } from '../../live-batch.js';
+import { BATCHED_LAYER } from '../../mesh-ray.js';
 import { panelMeshes } from '../../world/camera-cutaway.js';
 import { ObjectView } from '../../world/entity/object-view.js';
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BATCHED_LAYER } from '../live-batch.js';
+import { BATCHED_LAYER } from '../mesh-ray.js';
 
 const TARGET_HEIGHT = 0.72;
 const LOWER_HEIGHT = 0.32;

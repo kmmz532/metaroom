@@ -39,6 +39,7 @@
 // クリックは input:primary-start フック、浮遊と動画・html射影は frame
 // フックで自動で進む。使う側の update は無い。内容の共有は使う側の責務。
 import * as THREE from 'three';
+import { createMeshRay } from '../../mesh-ray.js';
 import { aimRay, pointerAt } from '../../input/pointer-aim.js';
 import { reducedMotion } from '../../reduced-motion.js';
 import { createSkinnedOccluder, isSkinnedOccluder } from './skinned-occluder.js';
@@ -601,7 +602,7 @@ export function createScreen(options = {}) {
   const eye = new THREE.Vector3();
   const facingCamera = (cam) => root.worldToLocal(eye.setFromMatrixPosition(cam.matrixWorld)).z > 0;
 
-  const ray = new THREE.Raycaster();
+  const ray = createMeshRay();
   const layout = () => cachedLayout;
   // NDC（-1..1）から当たったものを返す。外れたら null。
   // テストや VR 入力からも使える。disabled は当たらない。
@@ -802,7 +803,7 @@ export function createScreen(options = {}) {
   // 'both' なら裏側からも正しい向きで、'double' なら裏側では鏡像で見せる。
   let htmlProjectionKey = null;
   let lastOcclusionCheck = 0;
-  const occlusionRay = new THREE.Raycaster();
+  const occlusionRay = createMeshRay();
   const occlusionOrigin = new THREE.Vector3();
   const occlusionTarget = new THREE.Vector3();
   const occlusionDirection = new THREE.Vector3();

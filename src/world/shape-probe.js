@@ -4,6 +4,7 @@
 //   attachToWall(sign);                        // 近くの壁を探し、表面に沿わせる
 //   attachToWall([a, b], { root, keepYaw: true }); // 向きは指定どおりとし、奥行きだけを合わせる
 import * as THREE from 'three';
+import { createMeshRay } from '../mesh-ray.js';
 import { verticesOf } from './footprint.js';
 
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -67,7 +68,7 @@ export function measureSeat(object, { x, z } = {}) {
   if (x !== undefined) at.x = x;
   if (z !== undefined) at.z = z;
   const meshes = nearbyMeshes(object, bounds.getCenter(new THREE.Vector3()), Infinity);
-  const ray = new THREE.Raycaster();
+  const ray = createMeshRay();
   const yaw = worldYaw(object);
 
   // すのこの隙間を避けるため、中心の周りも調べる
@@ -108,7 +109,7 @@ const RELIEF = 0.15; // 壁から出た帯や枠のうち、この高さまで�
 export function attachToWall(objects, { root, keepYaw = false, reach = WALL_REACH, gap = 0.004 } = {}) {
   const list = Array.isArray(objects) ? objects : [objects];
   const missed = [];
-  const ray = new THREE.Raycaster();
+  const ray = createMeshRay();
   const listed = new Map(); // 探す範囲 → その中のメッシュ
   for (const object of list) {
     let top = root ?? object;
@@ -179,7 +180,7 @@ export function attachToWall(objects, { root, keepYaw = false, reach = WALL_REAC
 //   root: 面を探す範囲（既定はシーン全体）
 export function attachToFloor(objects, { root } = {}) {
   const missed = [];
-  const ray = new THREE.Raycaster();
+  const ray = createMeshRay();
   for (const object of Array.isArray(objects) ? objects : [objects]) {
     let top = root ?? object;
     if (!root) while (top.parent) top = top.parent;

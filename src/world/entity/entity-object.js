@@ -18,7 +18,7 @@ import { WorldObject } from '../world-object.js';
 //     StaticObject は硬い判定が原則、AvatarEntity は柔らかい判定が既定（部屋・個体で切れる）
 //   static actions : プレイヤーが実行できるメソッド。{ メソッド名: { label?, reach?, accepts?, when? } }
 //     label  : 案内に出す動詞（言語ファイルのキーか文字列）。(part) => 文字列 でもよい
-//     reach  : 操作の実行距離（m）。省略時は 1.6。距離制限なしは Infinity（案内の表示可否は entities.place の prompts で別に指定）
+//     reach  : 操作の実行距離（m）。省略時は 1.6。距離制限なしは Infinity。entities.place の reach で、物ごとに上書きできる（案内の表示可否は entities.place の prompts で別に指定）
 //     accepts: (value) => boolean。値を受け取る操作に必須
 //     when   : (part, player) => boolean。案内を出す条件。実行の可否はメソッド内で判定する
 //

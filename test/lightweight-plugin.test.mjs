@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { createLiveBatches } from '../src/live-batch.js';
+import { createMeshRay } from '../src/mesh-ray.js';
 import { createLightBudget } from '../src/plugins/lightweight/index.js';
 
 const lit = (light) => light.layers.test(new THREE.Layers());
@@ -40,5 +41,22 @@ test('画像を使う材質も、同じ画像なら色の違う物を1つにま�
   const merged = root.children.find(({ userData }) => userData.liveBatch);
   assert.deepEqual(Object.keys(merged.geometry.attributes).sort(), ['color', 'normal', 'position', 'uv']);
   assert.equal(merged.material.map, map);
+  batches.dispose();
+});
+
+test('まとめた後も、光線は元の部品に1度だけ当たる', () => {
+  const root = new THREE.Group();
+  const parts = [0, 2, 4].map((x) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial());
+    mesh.position.x = x;
+    root.add(mesh);
+    return mesh;
+  });
+  const batches = createLiveBatches({ root });
+  const [from, down] = [new THREE.Vector3(2.1, 5, 0.3), new THREE.Vector3(0, -1, 0)];
+  for (const ray of [new THREE.Raycaster(from, down), createMeshRay(from, down)]) {
+    const tops = ray.intersectObject(root, true).filter(({ face }) => face.normal.y > 0);
+    assert.deepEqual(tops.map(({ object }) => object), [parts[1]]);
+  }
   batches.dispose();
 });

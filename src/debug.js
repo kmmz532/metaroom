@@ -7,6 +7,7 @@
 //   createDebugPanel({ log, t, bars }): 画面右下のパネル。bars は追加する行（要素の配列）
 //   pickObject({ root, camera, event, log, showToast, t }): クリックした位置に描かれている材質を記録する
 import * as THREE from 'three';
+import { createMeshRay } from './mesh-ray.js';
 import { loadPref } from './prefs.js';
 
 export const DEBUG_ENABLED =
@@ -186,7 +187,7 @@ export function createDebugPanel({ log, t, bars = [] }) {
   return panel;
 }
 
-const raycaster = new THREE.Raycaster();
+const raycaster = createMeshRay();
 export function pickObject({ root, camera, event, log, showToast, t }) {
   if (!root) return;
   const ndc = new THREE.Vector2((event.clientX / innerWidth) * 2 - 1, -(event.clientY / innerHeight) * 2 + 1);

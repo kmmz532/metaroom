@@ -1,6 +1,6 @@
 // 座面の前端までの距離と実際の高さを、形から測る。座るときに、脚と尻が座面に埋まらない位置へ腰を置くために使う
 import * as THREE from 'three';
-import { BATCHED_LAYER } from '../live-batch.js';
+import { createMeshRay } from '../mesh-ray.js';
 import { nearbyMeshes } from '../world/shape-probe.js';
 
 const STEP = 0.03;
@@ -18,8 +18,7 @@ export function measureSeatShape(seat, actor) {
   if (!scene?.traverseVisible || scene === actor) return {};
   const center = new THREE.Vector3(seat.x, seat.seatY, seat.wz);
   const meshes = nearbyMeshes(scene, center, MAX_DEPTH, actor);
-  const ray = new THREE.Raycaster(new THREE.Vector3(), DOWN, 0, ABOVE + BELOW);
-  ray.layers.enable(BATCHED_LAYER);
+  const ray = createMeshRay(new THREE.Vector3(), DOWN, 0, ABOVE + BELOW);
   let edge, top;
   for (let distance = 0; distance <= MAX_DEPTH; distance += STEP) {
     ray.ray.origin.set(

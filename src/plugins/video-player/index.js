@@ -6,6 +6,7 @@
 //   play(screenId, url): 再生する。URL が使えなければ false を返す
 //   stop(screenId): 止めて画面を戻す
 import * as THREE from 'three';
+import { BATCHED_LAYER, createMeshRay } from '../../mesh-ray.js';
 import { createScreenBrowser } from './browser.js';
 import { mediaSource } from './media-source.js';
 import { playbackState, positionAt, sharedSource, SharedVideo } from './shared-video.js';
@@ -301,11 +302,11 @@ export default function videoPlayer() {
       context.hooks.filter('action:enabled', ok => ok && !operating);
       // Esc は優先度付きフック escape で受ける（メニューより手前で閉じる）
       context.hooks.filter('escape', done => done || (operating && (exitOperation(), true)), { priority: 10 });
-      const ray = new THREE.Raycaster();
+      const ray = createMeshRay();
       const pointer = new THREE.Vector2();
       function opaqueHit(hit, screen) {
         if (hit.object === screen.mesh || !isShown(hit.object)) return false;
-        if (!hit.object.isMesh || !context.render.camera.layers.test(hit.object.layers)) return false;
+        if (!hit.object.isMesh || !(context.render.camera.layers.test(hit.object.layers) || hit.object.layers.isEnabled(BATCHED_LAYER))) return false;
         const material = Array.isArray(hit.object.material)
           ? hit.object.material[hit.face?.materialIndex ?? 0] : hit.object.material;
         return !!material && material.visible !== false && material.depthWrite !== false &&

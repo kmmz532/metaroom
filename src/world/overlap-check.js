@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createMeshRay } from '../mesh-ray.js';
 import { partLabel } from './part-label.js';
 
 // 描画中の物から、ちらつきの原因になる面の重なりと、物に遮られた看板を探す。
@@ -171,7 +172,7 @@ export function findOverlaps(scene, { skip } = {}) {
   const signs = [];
   const meshes = [];
   (function walk(object) {
-    if (!object.visible || object.type.includes('Helper') || object === skip) return;
+    if (!object.visible || object.type.includes('Helper') || object === skip || object.userData.liveBatch) return;
     const { material, geometry } = object;
     if (object.isMesh && object.layers.mask !== 0 && !object.isSkinnedMesh && !object.isInstancedMesh && !object.isBatchedMesh && geometry?.attributes.position &&
       !Array.isArray(material) && material.visible !== false && !(material.transparent && material.opacity < 0.05)) {
@@ -194,7 +195,7 @@ export function findOverlaps(scene, { skip } = {}) {
   const boxed = new Set(items.map(({ object }) => object));
   const curved = meshes.filter((object) => !boxed.has(object) && !(object.material.transparent && object.material.opacity < 0.6))
     .map((object) => ({ object, label: labelOf(object), bounds: object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld) }));
-  const ray = new THREE.Raycaster();
+  const ray = createMeshRay();
   for (const sign of signs) {
     // 水平に置いた紙のように、形そのものを回した看板もあるため、向きと位置は頂点から求める。
     // PlaneGeometry の頂点は、左上・右上・左下・右下の順に並ぶ

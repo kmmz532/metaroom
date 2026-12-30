@@ -9,17 +9,16 @@
 //   near: 毎フレーム調べる距離（m）
 //   deferred: true なら、作った時点ではまとめない。steps() を最後まで進めてまとめる（数千個を一度にまとめると描画が止まるため、フレームに分ける）
 //   exclude: まとめないメッシュ（頻繁に出し入れすることが分かっている物）
-// 元のメッシュは layer を移すため、Raycaster で個々のメッシュを調べる場合は、BATCHED_LAYER も対象に加える
+// 元のメッシュは layer を移す。光線で部品を調べる場合は、mesh-ray.js の createMeshRay を使う
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BATCHED_LAYER } from './mesh-ray.js';
 
 const noop = THREE.Object3D.prototype.onBeforeRender;
 const world = new THREE.Vector3();
 const toScope = new THREE.Matrix4();
 const local = new THREE.Matrix4();
 const eye = new THREE.Vector3();
-// まとめた元のメッシュを移す layer。カメラには写らない。元の形を調べる Raycaster は、layers.enable(BATCHED_LAYER) とする
-export const BATCHED_LAYER = 31;
 const BATCHED = 1 << BATCHED_LAYER;
 const FAR_INTERVAL = 8;
 const STEP_MESHES = 100; // 1回で調べるメッシュの数
@@ -211,6 +210,10 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
     const mesh = new THREE.Mesh(geometry, color ? bakedMaterial(color, material) : material);
     Object.assign(mesh, { castShadow, receiveShadow, matrixAutoUpdate: false });
     mesh.userData.liveBatch = true;
+    // 光線には、まとめた物ではなく元の部品を返す。元の部品を直接調べる光線（mesh-ray.js）には当たらない
+    mesh.raycast = (ray, hits) => {
+      if (!ray.layers.isEnabled(BATCHED_LAYER)) for (const source of sources) source.mesh.raycast(ray, hits);
+    };
     for (const source of sources) {
       source.mesh.layers.mask = BATCHED;
       source.mesh.matrixAutoUpdate = false;

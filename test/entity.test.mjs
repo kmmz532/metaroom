@@ -92,6 +92,14 @@ test('actions にないメソッド・不正な値・遠い物は拒否する', 
   assert.equal(reason('far', 'toggle'), 'object.too-far');
 });
 
+test('届く距離は、置くときに物ごとに変えられる', () => {
+  const world = quietWorld();
+  player(world);
+  world.add('far', new Lamp(), { position: { x: 9, y: 0, z: 0 }, reach: 12 });
+  assert.equal(world.perform('p', { id: 'far', name: 'toggle' }).ok, true);
+  assert.throws(() => world.add('bad', new Lamp(), { reach: 0 }), /reach/);
+});
+
 test('ルールが途中で失敗したら変更を残さず、ほかの物は動き続ける', () => {
   class Broken extends EntityObject {
     static state = { count: 0 };
