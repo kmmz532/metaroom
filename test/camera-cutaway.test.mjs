@@ -155,3 +155,21 @@ test('a door made of several parts is cut as one panel, and a slanted wall is ju
   assert.deepEqual(look(-1.5, -1.5), [leaf.map(() => true), true]);
   cutaway.reset();
 });
+
+test('起伏を付けた地面は、壁とみなして隠さない', () => {
+  const geometry = new THREE.PlaneGeometry(40, 40, 8, 8).rotateX(-Math.PI / 2);
+  const { position } = geometry.attributes;
+  for (let k = 0; k < position.count; k += 1) position.setY(k, Math.abs(position.getX(k)) * 0.4);
+  const ground = new THREE.Mesh(geometry);
+  const scene = new THREE.Group().add(ground);
+  scene.updateMatrixWorld(true);
+  const camera = new THREE.PerspectiveCamera();
+  const cutaway = createRoomCameraCutaway();
+  for (const at of [[0, 1.5, 4], [4, 1.5, 0]]) {
+    camera.position.set(...at);
+    camera.updateMatrixWorld(true);
+    cutaway.update(null, camera, { x: 0, y: 0, z: 0 }, 1.6, true, scene);
+    assert.notEqual(ground.layers.mask, 0);
+  }
+  cutaway.reset();
+});

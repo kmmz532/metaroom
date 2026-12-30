@@ -60,7 +60,9 @@ function findPanels(root) {
     if (!object.visible) return;
     if (object.isMesh && !object.isInstancedMesh && (object.userData.panel || ['BoxGeometry', 'PlaneGeometry'].includes(object.geometry?.type))) {
       if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
-      add(object, object.userData.panel ?? object.geometry.parameters, [object], object.geometry.boundingBox);
+      // 作った後に頂点を動かした物（起伏のある地面など）もあるため、実際の大きさで見分ける
+      const { x: width, y: height, z: depth } = object.geometry.boundingBox.getSize(new THREE.Vector3());
+      add(object, object.userData.panel ?? { width, height, depth }, [object], object.geometry.boundingBox);
     } else if (object.userData.panel) {
       const { width, height, depth = 0 } = object.userData.panel;
       const meshes = [];
