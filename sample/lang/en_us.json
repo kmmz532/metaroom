@@ -690,5 +690,7 @@
   "sample.aiTest.npc.customize": "Customize avatar",
   "sample.factory.transferIngotToPress": "Transfer an ingot from the furnace to the press",
   "sample.factory.transferredIngotToPress": "Transferred an ingot to the press.",
-  "sample.factory.machineOutputs": "Outputs: {items}"
+  "sample.factory.machineOutputs": "Outputs: {items}",
+  "sample.aiTest.grokOracle.name": "Grok 4.7 Oracle",
+  "sample.aiTest.grokOracle.consult": "Consult"
 }
