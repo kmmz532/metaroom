@@ -59,6 +59,13 @@ try {
       await evaluate(goTo, ROOMS.indexOf(room));
       await until(`公開が入れ替わった後の ${room} への移動`, roomIs, room);
     }
+    // ポータルの絵は、視界に入ったときに読み込む。庭園へ戻って見回し、消えたファイルを要求させる
+    await evaluate(goTo, ROOMS.indexOf('garden'));
+    await until('庭園へ戻る', roomIs, 'garden');
+    for (let turn = 0; turn < 8 && !missing.size; turn += 1) {
+      await evaluate((yaw) => globalThis.metaroomSample.player.view.setYaw(yaw), turn * Math.PI / 4);
+      await new Promise((done) => setTimeout(done, 1000));
+    }
     if (!missing.size) throw new Error('消えたファイルの要求がなく、入れ替えの検査になっていません');
     const from = await evaluate(() => { const { x, z } = globalThis.metaroomSample.player.group.position; return [x, z]; });
     await evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', bubbles: true })));
