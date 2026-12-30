@@ -70,7 +70,12 @@ export function getMachineRecipeStatus(state, machineId, recipeId, { fromInvento
   if (!hasSafeRecipeOutputs(state, recipe)) return null;
   const missingInputs = [];
   for (const [item, amount] of required) {
-    const available = (machine.inputs[item] ?? 0) + (fromInventory ? state.inventory[item] ?? 0 : 0);
+    const buffered = machine.inputs[item] ?? 0;
+    const inventory = fromInventory ? state.inventory[item] ?? 0 : 0;
+    if (!Number.isSafeInteger(buffered) || buffered < 0 ||
+        !Number.isSafeInteger(inventory) || inventory < 0) return null;
+    const available = buffered + inventory;
+    if (!Number.isSafeInteger(available)) return null;
     if (available < amount) missingInputs.push({ item, amount: amount - available });
   }
   const hasOutput = Object.values(machine.outputs).some(amount => amount > 0);
@@ -132,7 +137,12 @@ export function startMachineRecipe(state, machineId, recipeId, { fromInventory =
   if (!hasSafeRecipeOutputs(state, recipe)) return false;
   // Validate every ingredient before consuming any of them.
   for (const [item, amount] of required) {
-    if ((machine.inputs[item] ?? 0) + (fromInventory ? state.inventory[item] : 0) < amount) return false;
+    const buffered = machine.inputs[item] ?? 0;
+    const inventory = fromInventory ? state.inventory[item] : 0;
+    if (!Number.isSafeInteger(buffered) || buffered < 0 ||
+        !Number.isSafeInteger(inventory) || inventory < 0) return false;
+    const available = buffered + inventory;
+    if (!Number.isSafeInteger(available) || available < amount) return false;
   }
   for (const [item, amount] of required) {
     const buffered = Math.min(machine.inputs[item] ?? 0, amount);
