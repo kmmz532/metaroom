@@ -186,10 +186,10 @@ export function createMovement(ctx) {
     input.showCrouch(deepCrouch);
   }
 
-  function supportAt(pos, step = 0) {
+  function supportAt(pos, step = 0, contactRadius = step > 0 ? Math.min(radius, STEP_REACH) : 0) {
     // A foot can contact the next tread before the actor's centre passes its edge.
     // Keep ordinary floor/seat queries exact, and do not expand airborne contacts.
-    return spatial.getSupportAt(pos, { maxRise: step, contactRadius: step > 0 ? Math.min(radius, STEP_REACH) : 0 });
+    return spatial.getSupportAt(pos, { maxRise: step, contactRadius });
   }
   const supportHeight = (pos, step) => supportAt(pos, step)?.y ?? 0;
 
@@ -250,7 +250,8 @@ export function createMovement(ctx) {
     if (sitState.phase === 'seated') ride.sitOn(sitState.seat);
     if (sitState.active || busy) return;
     const pos = player.position;
-    const ground = supportAt(pos, jump.active ? 0 : STEP_HEIGHT);
+    // 落ちている間は、1段分まで上の床にも着く（上がってくる床や、後から現れた床の中へ落ちない）
+    const ground = jump.active ? supportAt(pos, jump.vy <= 0 ? STEP_HEIGHT : 0, 0) : supportAt(pos, STEP_HEIGHT);
     const floorY = ground?.y ?? 0;
     if (!jump.active) {
       if (Math.abs(pos.y - floorY) <= STEP_HEIGHT + 1e-6) {

@@ -115,6 +115,17 @@ test('部屋の範囲を出る乗り物の中では、範囲で止まらない�
   assert.equal(actor.position.x, 4.75);
 });
 
+test('落ちている間に足元より少し上に現れた床へ、着地する', () => {
+  const { actor, view, step, character } = setup();
+  view.visible = false;
+  step(undefined, 0.1);
+  assert.ok(actor.position.y < 0.4 && character.movement.jump.active);
+  view.visible = true;
+  step();
+  near([actor.position.y], [0.4]);
+  assert.equal(character.movement.jump.active, false);
+});
+
 test('床に座った人も一緒に動く。大きさが 0 になった足場には、飛ばされない', () => {
   const { actor, view, step, character } = setup();
   character.sitting.sitOnFloor();
