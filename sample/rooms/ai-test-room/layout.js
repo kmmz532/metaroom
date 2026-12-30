@@ -563,5 +563,14 @@ export function buildLayout({ x, z, box, material }) {
       i % 4 === 2 ? brass : courtInlay);
     joint.rotation.y = -angle;
   }
+  // Room J: diagonal timber ties connect the vault ribs to the springing beams.
+  // The short braces remain above the walls and clear of the suspended resonators.
+  for (const side of [-1, 1]) {
+    for (const dz of [-4.2, 4.2]) {
+      const tie = box(vault.x + side * (vaultRadius - 0.38), 3.65,
+        vault.z + dz, Math.hypot(0.76, 0.50), 0.12, 0.14, vaultWood);
+      tie.rotation.z = -side * Math.atan2(0.50, 0.76);
+    }
+  }
   return { partitions, cameraCutaways };
 }
