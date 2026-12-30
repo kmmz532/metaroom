@@ -230,7 +230,7 @@ function pluginGame() {
 | モデルの扉・蓋を動かす | `Metaroom.detachParts(model, (center, size) => 名前か null)`。`await model.ready` の後に呼ぶ |
 | 質感 | `surface` か `surfaceMesh(geometry, 名前, { color })`。`wall`・`tile`・`brick`・`plaster`・`panel`・`ceiling`・`floorTile`・`concrete`・`asphalt`・`gravel`・`metal`・`steel`・`rust`・`brass`・`wood`・`cloth`・`velvet`・`paper` など |
 | 音 | `'audio/click'`・`'audio/switch'`・`'audio/success'`・`'audio/error'`・`'audio/unlock'`・`'audio/door'`・`'audio/chime'`・`'audio/clack'`・`'audio/hiss'`。鳴り続ける音は `'audio/rumble'`・`'audio/motor:9'`。旋律は `'audio/notes:C4 E4 - G4'`、速さを変える場合は `'audio/notes@0.2:G5 E5'`（間隔の秒） |
-| 描画が重い | `plugins` に `Metaroom.lightweightPlugin()` を加える（点光源の数の制限と、まとめ描き） |
+| 描画が重い | `plugins` に `Metaroom.lightweightPlugin()` を加える（点光源の数の制限と、まとめ描き）。原因ごとの対応は [描画の負荷を抑える作り方](plugin-api.md#描画の負荷を抑える作り方) に記載する |
 | 屋外・空 | `Metaroom.daylightPlugin()` と `context.plugin('daylight').createSky()` |
 | 影・画面の効果 | `Metaroom.shadersPlugin()` を `plugins` に加える。設定画面で「シンプル」「リッチ」などを選べる |
 | 保存と再開 | `entities.save()`・`entities.load(data)` |
