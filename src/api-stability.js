@@ -18,6 +18,7 @@ export const API_STABILITY = Object.freeze({
   planStairs: 'experimental',
   daylightPlugin: 'experimental', // 昼夜と空
   waterPlugin: 'experimental', // 水面
+  shadersPlugin: 'experimental', // 影・画面の効果（script版）
   lightweightPlugin: 'experimental', // 描画の負荷の軽減
   midiPlugin: 'experimental', // MIDI入力（許可は操作時に遅延）
   parseMidiMessage: 'experimental',
