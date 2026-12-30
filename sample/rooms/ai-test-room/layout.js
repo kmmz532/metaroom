@@ -572,5 +572,13 @@ export function buildLayout({ x, z, box, material }) {
       tie.rotation.z = -side * Math.atan2(0.50, 0.76);
     }
   }
+  // Steel hall: paired diagonal ties in the low-side roof bays complete
+  // the wind-bracing motif without adding floor obstacles.
+  for (const centerZ of [-2.1, 2.1]) {
+    const rise = 0.55;
+    const tie = box(shed.x - halfSpan + 0.65, lowY + 0.25,
+      shed.z + centerZ, 0.075, 0.075, Math.hypot(4.2, rise), steel);
+    tie.rotation.x = Math.atan2(rise, 4.2) * (centerZ < 0 ? 1 : -1);
+  }
   return { partitions, cameraCutaways };
 }
