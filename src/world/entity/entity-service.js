@@ -611,11 +611,11 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     queue.push({ action: JSON.parse(JSON.stringify(action)), resolve });
   });
 
-  // place で指定した位置と向き。保存した後に作品の配置を直しても、動かしていない物が古い位置へ戻らないようにする
+  // place で指定した位置・向き・部屋。保存した後に作品の配置を直しても、動かしていない物が古い位置へ戻らないようにする
   const homes = new Map();
   const atHome = (id) => {
-    const { position, yaw, following, parent } = world.dataFor(id), home = homes.get(id);
-    return !following && !parent && yaw === home.yaw && ['x', 'y', 'z'].every((axis) => position[axis] === home.position[axis]);
+    const { position, yaw, following, parent, room } = world.dataFor(id), home = homes.get(id);
+    return !following && !parent && room === home.room && yaw === home.yaw && ['x', 'y', 'z'].every((axis) => position[axis] === home.position[axis]);
   };
 
   return {
@@ -639,7 +639,7 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
         world.unplace(id);
         throw error;
       }
-      homes.set(id, { position: pointOf(position ?? [0, 0, 0], { partial: true }), yaw: yaw ?? 0 });
+      homes.set(id, { position: pointOf(position ?? [0, 0, 0], { partial: true }), yaw: yaw ?? 0, room: assignedRoom });
       session.refresh?.();
       return () => {
         if (placed.get(id)?.object !== object) return;

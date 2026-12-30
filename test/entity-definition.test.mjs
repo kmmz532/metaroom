@@ -138,3 +138,18 @@ test('保存した後に配置を直すと、動かしていない物は新し�
   const [fixed, carried] = [next.get('fixed'), next.get('carried')];
   assert.deepEqual([fixed.position.x, fixed.yaw, fixed.state.on, carried.position.x], [1.2, 1, true, 5]);
 });
+
+test('保存した後に置く部屋を直すと、動かしていない物は新しい部屋に置く', () => {
+  class Stand extends EntityObject { static state = { count: 0 }; }
+  const service = () => {
+    const registries = createRegistries();
+    for (const id of ['old', 'new']) registries.register('room', id, {});
+    return createEntityService({ hooks: createHooks(), registries, scene: new THREE.Scene(), player: () => null });
+  };
+  const before = service(), after = service();
+  before.place('stand', new Stand(), { room: 'old', state: { count: 2 } });
+  after.place('stand', new Stand(), { room: 'new' });
+  after.load(JSON.parse(JSON.stringify(before.save())));
+  const { room, state } = after.get('stand');
+  assert.deepEqual([room, state.count], ['new', 2]);
+});
