@@ -47,8 +47,12 @@ function motorSamples(pulses) {
   const parts = [[1, 0.16], [2, 0.1], [6, 0.08], [pulses - 2, 0.2], [pulses + 2, 0.2], [pulses - 4, 0.06], [pulses + 4, 0.06],
     [pulses * 2 - 1, 0.13], [pulses * 2 + 1, 0.13], [pulses * 3 - 2, 0.05], [pulses * 3 + 2, 0.05]]
     .filter(([order]) => order > 0 && order * MOTOR_HZ < RATE / 2);
-  return Float32Array.from({ length: RATE }, (_, i) => 0.8 *
+  // 倍音はすべて MOTOR_HZ の整数倍のため、1周期だけ計算して繰り返す（鳴り始めに描画を止めない）
+  const period = Float32Array.from({ length: RATE / MOTOR_HZ }, (_, i) => 0.8 *
     parts.reduce((sum, [order, gain], k) => sum + gain * Math.sin(2 * Math.PI * (order * MOTOR_HZ * i / RATE + k * k * 0.13)), 0));
+  const samples = new Float32Array(RATE);
+  for (let i = 0; i < RATE; i += period.length) samples.set(period, i);
+  return samples;
 }
 function rumbleSamples() {
   const total = RATE * 2, fade = RATE / 2, raw = new Float32Array(total + fade);
