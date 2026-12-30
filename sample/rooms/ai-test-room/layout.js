@@ -580,5 +580,17 @@ export function buildLayout({ x, z, box, material }) {
       shed.z + centerZ, 0.075, 0.075, Math.hypot(4.2, rise), steel);
     tie.rotation.x = Math.atan2(rise, 4.2) * (centerZ < 0 ? 1 : -1);
   }
+  // A ceramic water-level gauge completes the loggia's rainwater story.
+  // Mounted beside each collector, it remains above the walking clearance.
+  for (const side of [-1, 1]) {
+    const px = loggia.x + side * 4.95;
+    const pz = loggia.z - 5.90;
+    box(px, 2.72, pz, 0.20, 0.42, 0.055, dampTile);
+    box(px, 2.65, pz + 0.04, 0.065, 0.22, 0.025, gutterWater);
+    for (let i = 0; i < 4; i++) {
+      box(px + 0.065, 2.58 + i * 0.09, pz + 0.04,
+        0.045, 0.012, 0.025, brass);
+    }
+  }
   return { partitions, cameraCutaways };
 }
