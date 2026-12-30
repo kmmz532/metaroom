@@ -1,16 +1,12 @@
 // metaroom のサンプルの部屋。metaroom の部品だけで、歩ける部屋とプラグインを組み立てる
 import 'metaroom/ui/style.css';
 import 'metaroom/plugins/emote-customize/style.css';
-import '../extrapack/src/plugins/night-hotel/style.css';
-import '../extrapack/src/plugins/night-hotel/fonts.css';
-import '../extrapack/src/plugins/which-shoji/style.css';
 import './style.css';
 import { createMetaroom, createPluginGroupManager } from 'metaroom';
 import { createSampleNavigation } from './navigation.js';
 import { auditPlacements, warnPlacements } from 'metaroom/world';
 import ignoreOverlaps from './overlap-ignore.json' with { type: 'json' };
 import * as THREE from 'three';
-import { GARDEN, HOTEL_SITE } from './rooms/garden/index.js';
 import { installAiTestRoom, AI_TEST_ROOM, AI_TEST_ORIGIN } from './rooms/ai-test-room/index.js';
 import { installCodeLabRoom, CODE_LAB_ROOM, CODE_LAB_ORIGIN } from './rooms/code-lab-room/index.js';
 import en_us from './lang/en_us.json' with { type: 'json' };
@@ -29,9 +25,7 @@ import pwaUpdate from './plugins/pwa-update/index.js';
 import sampleWorld from './plugins/sample-world/index.js';
 import trolley, { lang as trolleyLang } from './plugins/trolley/index.js';
 import discordLink from './plugins/discord-link/index.js';
-import { HOTEL_ENTRANCE } from './rooms/lobby/doorway.js';
-import { RYOKAN_ENTRANCE } from './rooms/garden/ryokan-entrance.js';
-import { GATE_SITES } from './rooms/garden/gate-sites.js';
+import { WORLD_GATES } from './world-gates.js';
 import { FAMBIA_FACTORY_ROOM, FAMBIA_FACTORY_ORIGIN } from './rooms/fambia-factory/index.js';
 import assets, { shaders } from 'virtual:metaroom-assets';
 import avatars from 'virtual:metaroom-avatars';
@@ -49,8 +43,7 @@ import stairsPlugin from 'metaroom/plugins/stairs';
 import shaderStyles from 'metaroom/plugins/shaders';
 import vr from 'metaroom/plugins/vr';
 import worldLink, { lang as worldLinkLang } from 'metaroom/plugins/world-link';
-import { aiCompanion, EXTRAPACK, extrapackLang, nightHotel, surprised, whichShoji } from '../extrapack/src/index.js';
-import { SHOJI_ROOM } from '../extrapack/src/rooms/which-shoji/layout.js';
+import { aiCompanion, EXTRAPACK, extrapackLang, surprised } from '../extrapack/src/index.js';
 
 // ---- 土台（言語・プラグインのホスト・描画・画面の枠・通知・ダイアログ・キー操作・設定画面。metaroom の createMetaroom） ----
 const app = createMetaroom({
@@ -184,31 +177,20 @@ host.use(
 );
 
 // ---- ほかのワールドへのポータル（world-link プラグイン） ----
-// 部室のワールドへつなぐ。spawn に world-gate を付けて開かれたときは、庭のこのポータルの前に着く
-const WORLD_GATE = { x: GARDEN.x + GATE_SITES.clubroom.x, z: GARDEN.z + GATE_SITES.clubroom.z };
-const worldGate = host.plugins.get('portal-gate').create({
-  color: 0xa78bfa, external: true, view: 'clubroom/portal-view', sign: { name: t('sample.world.clubroom'), note: t('sample.portal.toWorld') }
+// 出入口の一覧は world-gates.js。戻ってきた人は、spawn の名前の場所（rooms/garden/layout.js の PLACES）に着く
+const worldLinks = WORLD_GATES.map(({ id, url, spawn, color, view, name, sign = true, at }) => {
+  const gate = host.plugins.get('portal-gate').create({ color, external: true, view, sign: sign && { name: t(name), note: t('sample.portal.toWorld') } });
+  gate.position.set(at.x, at.y, at.z);
+  gate.rotation.y = at.yaw;
+  (at.room === 'garden' ? gardenGroup : roomGroup).add(gate);
+  return { id, url, spawn, carry: true, room: at.room, anchor: gate, reach: 0.5, auto: () => autoPortal, name: () => t(name) };
 });
-worldGate.position.set(WORLD_GATE.x, 0, WORLD_GATE.z);
-gardenGroup.add(worldGate);
 host.use(
   worldLink({
     player: { group: player },
-    links: [
-      {
-        id: 'clubroom',
-        url: 'https://osu-denken.net/clubroom-walkthrough/',
-        carry: true,
-        room: 'garden',
-        anchor: worldGate,
-        reach: 0.5,
-        auto: () => autoPortal,
-        name: () => t('sample.world.clubroom')
-      }
-    ],
-    // world-gate はこのポータルの前、それ以外は庭の場所の名前（stage など）に着く
+    links: worldLinks,
     arrive: ({ spawn }) => {
-      const point = spawn === 'world-gate' ? { x: WORLD_GATE.x, z: WORLD_GATE.z + 1.2, yaw: 0 } : garden.spawnPoint(spawn);
+      const point = garden.spawnPoint(spawn === 'world-gate' ? 'clubroom' : spawn);
       if (!point) return;
       host.plugins.get('portal').setRoom('garden');
       player.position.set(point.x, 0, point.z);
@@ -241,7 +223,7 @@ host.use(
 );
 const mp = host.plugins.get('multiplayer');
 host.use(discordLink());
-// ---- Extrapack（任意で導入する公式のPluginGroup。AIの仲間・驚きの表情・ホテル・旅館） ----
+// ---- Extrapack（任意で導入する公式のPluginGroup。ここではAIの仲間と驚きの表情を利用する） ----
 // AIの仲間は、設定画面で有効にするまで、姿・メニュー・会話モデルを用意しない
 const balls = () => ['ball', 'garden-ball-2'].map((id) => host.plugins.get(id)).filter(Boolean);
 await createPluginGroupManager(host).install(EXTRAPACK, [
@@ -249,20 +231,8 @@ await createPluginGroupManager(host).install(EXTRAPACK, [
     avatars, seats: roomSeats, balls, prefPrefix: 'sample:ai-companion:',
     session: { dbName: 'metaroom-sample-ai-companion', cookieName: 'metaroom_sample_ai_companion' }
   }),
-  surprised({ player: me }),
-  nightHotel({
-    roomGroup,
-    entrance: HOTEL_ENTRANCE,
-    returnPosition: { x: HOTEL_ENTRANCE.x, z: -2.5 },
-    extraEntrances: [{
-      room: 'garden',
-      group: gardenGroup,
-      entrance: { x: GARDEN.x + HOTEL_SITE.x, z: GARDEN.z + HOTEL_SITE.z + 1.35 },
-      returnPosition: { x: GARDEN.x + HOTEL_SITE.x, z: GARDEN.z + HOTEL_SITE.z + 3.5 }
-    }]
-  }),
-  whichShoji({ entrance: { ...RYOKAN_ENTRANCE, name: t('sample.portal.garden') } })
-]);
+  surprised({ player: me })
+], { exclude: ['night-hotel', 'which-shoji'] }); // ホテルと旅館は、nighthotelのワールドにある
 // AIテストルームのゲームは、ai-companion が定義する登録先 ai-game を使うため、Extrapackの後に登録する
 aiTestSeats = installAiTestRoom(app, gardenGroup, () => autoPortal, me, avatars);
 installCodeLabRoom(app, host.registries.of('room').get(AI_TEST_ROOM).group, () => autoPortal, me);
@@ -282,11 +252,6 @@ const portalApi = host.plugins.get('portal');
 // 場所移動に高さ・姿勢の制約は付けない（階段・2階・着席・伏せ・ジャンプ中でも移動でき、
 // 到着時に姿勢を解除する）。ポータル使用中だけは二重移動を避けて待つ。
 const canTravel = () => !portalApi.isUsing();
-function leaveStages() {
-  me.interaction?.cancelApproach();
-  host.plugins.get('night-hotel').leave();
-  host.plugins.get(SHOJI_ROOM).leave();
-}
 const { travelTo } = createSampleNavigation({
   places: {
     garden: { point: garden.spawnPoint('stage') },
@@ -300,7 +265,7 @@ const { travelTo } = createSampleNavigation({
   canTravel,
   isUsing: () => portalApi.isUsing(),
   apply: ({ destination, arrival }) => {
-    leaveStages();
+    me.interaction?.cancelApproach();
     me.reset();
     portalApi.setRoom(destination.roomId);
     player.position.set(...arrival.position);
@@ -309,15 +274,9 @@ const { travelTo } = createSampleNavigation({
   },
   onUnavailable: () => showToast(t('sample.location.unavailable'))
 });
-function visitHorror(room) {
-  if (portalApi.room() === room) return;
-  if (!canTravel()) {
-    showToast(t('sample.location.unavailable'));
-    return;
-  }
-  leaveStages();
-  if (!host.plugins.get(room).visitFirstRoom()) showToast(t('sample.location.unavailable'));
-}
+const visitWorld = (id) => {
+  if (!host.plugins.get('world-link').use(id)) showToast(t('sample.location.unavailable'));
+};
 hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' ? item : ({
   ...item,
   label: t('sample.menu.locations'),
@@ -328,11 +287,10 @@ hooks.filter('menu:items', (items) => items.map((item) => item.icon !== 'video' 
     { label: t('sample.location.aiTest'), icon: 'flask-conical', active: portalApi.room() === AI_TEST_ROOM, run: () => travelTo(AI_TEST_ROOM) },
     { label: t('sample.location.codeLab'), icon: 'code', active: portalApi.room() === CODE_LAB_ROOM, run: () => travelTo(CODE_LAB_ROOM) },
     { label: t('sample.location.factory'), icon: 'factory', active: portalApi.room() === FAMBIA_FACTORY_ROOM, run: () => travelTo(FAMBIA_FACTORY_ROOM) },
-    { label: t('sample.location.hotel'), icon: 'moon', active: portalApi.room() === 'night-hotel', run: () => visitHorror('night-hotel') },
-    { label: t('sample.location.shoji'), icon: 'door-open', active: portalApi.room() === SHOJI_ROOM, run: () => visitHorror(SHOJI_ROOM) },
-    { label: t('sample.world.clubroom'), icon: 'globe', run: () => {
-      if (!host.plugins.get('world-link').use('clubroom')) showToast(t('sample.location.unavailable'));
-    } }
+    { label: t('sample.location.hotel'), icon: 'moon', run: () => visitWorld('hotel') },
+    { label: t('sample.location.shoji'), icon: 'door-open', run: () => visitWorld('shoji') },
+    { label: t('sample.world.station'), icon: 'train-subway', run: () => visitWorld('station') },
+    { label: t('sample.world.clubroom'), icon: 'globe', run: () => visitWorld('clubroom') }
   ]
 })));
 host.menu.add('tools', () => [

@@ -1,6 +1,6 @@
-// Garden-local dimensions for the separate Which Shoji entrance.
+// Garden-local dimensions of the ryokan. The gate stands on the porch step at entranceZ, gateY above the ground.
 export const RYOKAN_SITE = Object.freeze({
-  x: 13, z: -34, width: 14, depth: 9, entranceZ: -28.65, returnZ: -26.7
+  x: 13, z: -34, width: 14, depth: 9, entranceZ: -28.65, gateY: 0.23, returnZ: -26.7
 });
 
 // Raised stone step outside the entrance. Its front edge meets, but does not

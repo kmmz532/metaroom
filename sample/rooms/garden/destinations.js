@@ -10,7 +10,7 @@ import { masonryMaterial, material } from './materials.js';
 const FRONT = -GATE_SETBACK;
 
 // Placement on a site's own axes: x to the right, z towards the visitor, the gate at the origin.
-function onSite(kit, site) {
+export function onSite(kit, site) {
   const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), site.yaw);
   const sideways = Math.abs(Math.sin(site.yaw)) > 0.5;
   const local = new THREE.Quaternion(), angles = new THREE.Euler();
@@ -34,7 +34,7 @@ function onSite(kit, site) {
   };
 }
 // The wall behind a gate and the frame around it, tall enough for the gate's sign.
-function doorway(at, frame, back, { half = 1.05, top = 2.95, jamb = 0.26, reach = 0.5 } = {}) {
+export function doorway(at, frame, back, { half = 1.05, top = 2.95, jamb = 0.26, reach = 0.5 } = {}) {
   at.box(0, top / 2, FRONT + 0.03, half * 2, top, 0.05, back);
   for (const side of [-1, 1]) {
     at.box(side * (half + jamb / 2), top / 2, FRONT + reach / 2, jamb, top, reach, frame);
@@ -42,9 +42,9 @@ function doorway(at, frame, back, { half = 1.05, top = 2.95, jamb = 0.26, reach 
   }
   at.box(0, top + jamb / 2, FRONT + reach / 2 + 0.03, half * 2 + jamb * 2 + 0.1, jamb, reach + 0.06, frame);
 }
-// A lit picture behind glass. The painter draws on a 256-pixel square.
-function pane(key, { emissive = 0.5, roughness = 0.3 } = {}, paint) {
-  const map = proceduralTexture({ key: 'garden:pane:' + key, size: 256, fill: '#202a30', paint: ctx => paint(ctx, seededRandom(key.length * 313 + 7)) });
+// A lit picture behind glass. The painter draws on a square of size pixels.
+export function pane(key, { emissive = 0.5, roughness = 0.3, size = 256 } = {}, paint) {
+  const map = proceduralTexture({ key: 'garden:pane:' + key, size, fill: '#202a30', paint: ctx => paint(ctx, seededRandom(key.length * 313 + 7)) });
   const mat = material(0xffffff, { map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: emissive, roughness });
   mat.userData.pane = true;
   return mat;

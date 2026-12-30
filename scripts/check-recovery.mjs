@@ -7,7 +7,7 @@ import { ROOMS, wait, withSample } from './sample-browser.mjs';
 import { connectHeadset } from './vr-headset.mjs';
 
 const [outDir = 'dist-sample', ...names] = process.argv.slice(2);
-const rooms = names.length ? names : ['garden', 'room', 'night-hotel'];
+const rooms = names.length ? names : ['garden', 'room'];
 for (const name of rooms) if (!ROOMS.includes(name)) throw new Error(`部屋がありません: ${name}`);
 
 // ページの中で使う関数を用意する

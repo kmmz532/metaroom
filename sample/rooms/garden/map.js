@@ -49,7 +49,7 @@ export function drawGardenMap(ctx, width, height, here, { labels = true, note = 
   ctx.fillRect(px(HOTEL_SITE.x - 7), py(HOTEL_SITE.z - 6), s * 14, s * 6.5);
   ctx.fillStyle = '#745e42';
   ctx.fillRect(px(RYOKAN_SITE.x - RYOKAN_SITE.width / 2), py(RYOKAN_SITE.z - RYOKAN_SITE.depth / 2), s * RYOKAN_SITE.width, s * RYOKAN_SITE.depth);
-  for (const [site, color] of [['lobby', '#c9b48d'], ['ai-test', '#dfe8ea'], ['fambia-factory', '#a2705a'], ['clubroom', '#6d8ba0']]) {
+  for (const [site, color] of [['lobby', '#c9b48d'], ['ai-test', '#dfe8ea'], ['fambia-factory', '#a2705a'], ['clubroom', '#6d8ba0'], ['station', '#2f6b54']]) {
     const { width: w, depth: d } = GATE_SITES[site];
     const [a, b] = [[-w / 2, -GATE_SETBACK], [w / 2, -GATE_SETBACK - d]].map(([right, forward]) => sitePoint(GATE_SITES[site], right, forward));
     ctx.fillStyle = color;

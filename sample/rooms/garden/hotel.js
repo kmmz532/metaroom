@@ -135,6 +135,7 @@ export function createHotelExterior(kit, m) {
     solid(x+side*2.1,z+2.3,.38,.38);
     b(side*1.35,2.1,1.42,.24,.42,.22,glow);
   }
+  b(0,.04,.72,1.65,.08,1.44,trim); // the porch floor, under the gate
   b(0,3.25,1.3,5.2,.35,3.3,trim);
   b(0,3.52,1.3,5.35,.2,3.45,roof);
   const canvas=document.createElement('canvas');

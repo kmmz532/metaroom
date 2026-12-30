@@ -36,7 +36,7 @@ Metaroomが目指す方向や将来の設計案は [v2設計資料](docs/v2/READ
 
 `sample/` に、ライブラリの機能を組み合わせた複数の部屋・展示・ゲームを収録している。歩行やアバターの読み込み、マルチプレイ、チャット、画面表示、AIの仲間 MetAI（[AI Companion](https://github.com/kmmz532/metaroom-extrapack/blob/main/src/plugins/ai-companion/README.md)、既定はオフ）などを試せる。
 
-サンプル内の探索ホラーゲーム [Night Hotel](https://github.com/kmmz532/metaroom-extrapack/blob/main/src/rooms/night-hotel/README.md) はロビーの HOTEL 扉から遊べる。
+庭園には、ほかのワールドへ移るポータルがある（地下鉄の入口から [米田駅](https://kmmz.jp/station-meta/)、ホテルと旅館から [nighthotel](https://kmmz.jp/nighthotel/)）。一覧は [sample/world-gates.js](sample/world-gates.js) に置く。
 
 ホテル、旅館、AIの仲間、驚きの表情は、公式のPluginGroupである [Metaroom Extrapack](https://github.com/kmmz532/metaroom-extrapack) に含まれ、Gitのサブモジュール `extrapack/` として読み込む。取得には `git clone --recurse-submodules`、取得済みの場合は `git submodule update --init` を使用する。変更は `extrapack/` 内でコミットしてpushした後、このリポジトリで `extrapack` の参照先をコミットする。
 

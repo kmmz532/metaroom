@@ -21,8 +21,6 @@ async function openSources() {
   const skipMerge = [
     [/src\/static-batch\.js$/, /(export function mergeStaticMeshes\([^)]*\) \{)/, '$1 return 0;'],
     [/src\/live-batch\.js$/, /(function\* steps\(\) \{)/, '$1 return;'],
-    [/night-hotel\/render\.js$/, /(export function batchRoom\(group\) \{)/, '$1 return;'],
-    [/night-hotel\/optimize\.js$/, /mergeScope\(scope, referenced\);/, '']
   ];
   const record = `import { Mesh } from 'three';
     const update = Mesh.prototype.updateMorphTargets;

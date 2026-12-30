@@ -40,7 +40,7 @@ try {
     errors.length = 0;
     await send('Page.navigate', { url });
     await until('通信のない起動', started);
-    for (const room of ['code-lab', 'night-hotel']) {
+    for (const room of ['code-lab', 'fambia-factory']) {
       await evaluate(goTo, ROOMS.indexOf(room));
       await until(`通信のない ${room} への移動`, roomIs, room);
     }

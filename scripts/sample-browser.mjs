@@ -4,7 +4,7 @@ import { withChrome } from './chrome.mjs';
 
 export { wait, withChrome } from './chrome.mjs';
 // 場所を移るメニューの並び
-export const ROOMS = ['garden', 'room', 'ai-test-room', 'code-lab', 'fambia-factory', 'night-hotel', 'which-shoji'];
+export const ROOMS = ['garden', 'room', 'ai-test-room', 'code-lab', 'fambia-factory'];
 
 // run({ send, evaluate, until, enter, errors }) を呼び、終わればChromeと配信を止める。
 // errors には、ページで捕捉されなかった例外と console.error の内容が入る。timeout は until が待つ時間の上限（ms）。

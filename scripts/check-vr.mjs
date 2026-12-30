@@ -11,7 +11,7 @@ import { connectHeadset } from './vr-headset.mjs';
 const args = process.argv.slice(2);
 const shots = args.find((arg) => arg.startsWith('--shots='))?.slice(8);
 const [outDir = 'dist-sample', ...names] = args.filter((arg) => !arg.startsWith('--'));
-const rooms = names.length ? names : ['garden', 'night-hotel'];
+const rooms = names.length ? names : ['garden', 'room'];
 for (const name of rooms) if (!ROOMS.includes(name)) throw new Error(`部屋がありません: ${name}`);
 if (shots) await mkdir(shots, { recursive: true });
 
@@ -253,31 +253,6 @@ await withSample({ outDir, query: 'debug&noavatar', timeout: 90000, failFast: tr
     await press('right', TRIGGER);
     assert.equal(await evaluate(() => globalThis.vrTest.clicks), 1, `${room}: 表示面のボタンを1回だけ押せません`);
     await evaluate(() => { globalThis.vrTest.surface.dispose(); });
-
-    // ---- ホテルの持ち物欄。レーザーで選び、懐中電灯がコントローラーの向きを照らす ----
-    if (room === 'night-hotel') {
-      await evaluate(() => {
-        globalThis.vrTest.beam = () => {
-          let light = null;
-          globalThis.metaroomSample.scene.traverse((object) => { if (object.isSpotLight && object.intensity > 0 && object.visible) light ??= object; });
-          return light && light.target.position.clone().sub(light.position).normalize().toArray();
-        };
-      });
-      const lit = () => evaluate(() => globalThis.vrTest.beam());
-      const use = async (on) => {
-        await aim('.night-hotel-slot');
-        await press('right', TRIGGER);
-        await until(on ? '点灯' : '消灯', (want) => Boolean(globalThis.vrTest.beam()) === want, on);
-      };
-      if (await lit()) await use(false);
-      await use(true);
-      await evaluate(() => Object.assign(globalThis.vrHeadset.hands.right.pose, { yaw: 0.5, pitch: -0.2 }));
-      await frames(6);
-      const beam = await lit();
-      const hand = await evaluate(() => globalThis.metaroomSample.player.handDirection.toArray());
-      assert.ok(beam.reduce((sum, v, i) => sum + v * hand[i], 0) > 0.999, `懐中電灯がコントローラーの向きを照らしません（${beam} / ${hand}）`);
-      await shot(room, '8-light');
-    }
 
     const { draws, cost } = await evaluate(() => globalThis.vrTest.vr.page.stats);
     await evaluate(() => globalThis.vrTest.vr.exit());
