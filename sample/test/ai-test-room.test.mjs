@@ -24,7 +24,9 @@ import { GLOBE_QUEST, applyGlobeQuest, globeFacingRotation } from '../rooms/ai-t
 import { mosaicPattern, applyMosaicAction, gardenTarget, applyGardenAction,
   theatreActs, theatreTarget, theatrePhase, applyTheatreAction,
   MEMORY_MAX_SEQUENCE, memoryPhase, memoryShownTile, applyMemoryAction } from '../rooms/ai-test-room/workshop-exhibits.js';
-import { harmonographTarget, harmonographPhase, applyHarmonographAction } from '../rooms/ai-test-room/science-exhibits.js';
+import { harmonographTarget, harmonographPhase, applyHarmonographAction,
+  pendulumTargetMode, pendulumTolerance, pendulumAngles, pendulumAligned,
+  applyPendulumAction } from '../rooms/ai-test-room/science-exhibits.js';
 
 const language = (name) => JSON.parse(readFileSync(new URL(`../lang/${name}.json`, import.meta.url)));
 const context2d = () => new Proxy({}, {
@@ -392,6 +394,41 @@ test('harmonograph quest clears when ratio and held phase match the target', () 
   applyHarmonographAction(state, 'hold', 11);
   assert.equal(state.phaseStep, 1);
   assert.equal(harmonographPhase(state, 99), Math.PI / 8);
+});
+
+test('pendulum quest clears on a lined-up press in the target pattern', () => {
+  const state = { mode: 0, releasedMode: 0, releasedAt: -1,
+    round: 0, clears: 0, misses: 0, lastMissAt: -1, celebrateUntil: 0 };
+  // Pressing before any release is a miss, not a clear.
+  assert.equal(applyPendulumAction(state, 'press', 0), false);
+  assert.equal(state.misses, 1);
+  // Round 1 asks for together; about a second after release the
+  // three bobs line up on the same side.
+  assert.equal(pendulumTargetMode(0), 0);
+  applyPendulumAction(state, 'release', 10);
+  // Pressing at the release instant cannot clear: the bobs start
+  // lined up, so judgement waits for the swing itself.
+  assert.equal(pendulumAligned(state, 10), false);
+  assert.equal(applyPendulumAction(state, 'press', 10.2), false);
+  assert.equal(pendulumAligned(state, 11), true);
+  // Angles come from the shared anchor, so any screen deriving
+  // them at the same time sees the same swing.
+  assert.deepEqual(pendulumAngles(state, 12.5), pendulumAngles({ ...state }, 12.5));
+  assert.equal(applyPendulumAction(state, 'press', 11), true);
+  assert.deepEqual([state.round, state.clears], [1, 1]);
+  assert.ok(state.celebrateUntil > 11);
+  // Round 2 asks for cascade: releasing together again cannot
+  // clear even at a lined-up moment, switching pattern releases
+  // in cascade and can.
+  assert.equal(pendulumTargetMode(1), 1);
+  applyPendulumAction(state, 'release', 20);
+  assert.equal(applyPendulumAction(state, 'press', 21), false);
+  applyPendulumAction(state, 'mode', 30);
+  assert.deepEqual([state.mode, state.releasedMode, state.releasedAt], [1, 1, 30]);
+  assert.equal(applyPendulumAction(state, 'press', 31.6), true);
+  // Later rounds accept a narrower spread, down to a floor.
+  assert.ok(pendulumTolerance(4) < pendulumTolerance(0));
+  assert.equal(pendulumTolerance(99), 0.07);
 });
 
 test('stone garden quest clears, laps and asks for more ripples', () => {

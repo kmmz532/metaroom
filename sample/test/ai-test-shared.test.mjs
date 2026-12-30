@@ -6,7 +6,7 @@ import { NpcChoice } from '../rooms/ai-test-room/npc.js';
 import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
 import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
-import { HarmonographQuest } from '../rooms/ai-test-room/science-exhibits.js';
+import { HarmonographQuest, PendulumQuest } from '../rooms/ai-test-room/science-exhibits.js';
 
 test('おみくじは参加者の画面でもHostの結果だけを示し、開いている間は引き直せない', () => {
   const shown = { host: [], a: [] };
@@ -125,6 +125,7 @@ test('ハーモノグラフは比・位相・止める操作が全員に届き�
   run(20);
   screens.host.service.perform('harmonograph', 'hold');
   run(20);
+  const heldStep = screens.host.state('harmonograph').phaseStep;
   screens.a.service.perform('harmonograph', 'stepPhase');
   run(20);
   const late = join('b');
@@ -133,6 +134,28 @@ test('ハーモノグラフは比・位相・止める操作が全員に届き�
     const { ratio, phaseStep, held } = one.state('harmonograph');
     assert.equal(ratio, 1);
     assert.equal(held, true);
-    assert.equal(phaseStep, screens.host.state('harmonograph').phaseStep);
+    // Stepping while held must actually advance one sixteenth on
+    // every screen, not merely agree on the held value.
+    assert.equal(phaseStep, (heldStep + 1) % 16);
+  }
+});
+
+test('振り子は放す操作とクリアが全員に届き、途中参加にも届く', () => {
+  const { screens, run, join } = createRoom((place) => place('pendulum', new PendulumQuest(), { prompts: false }));
+  // Round 1 asks for a together release; about a second later the
+  // three bobs line up on the same side, and a guest presses then.
+  screens.host.service.perform('pendulum', 'release');
+  run(28);
+  screens.a.service.perform('pendulum', 'press');
+  run(20);
+  // The next round asks for cascade; switching the pattern releases
+  // in it for everyone.
+  screens.a.service.perform('pendulum', 'mode');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { mode, releasedMode, round, clears, misses } = one.state('pendulum');
+    assert.deepEqual([mode, releasedMode, round, clears, misses], [1, 1, 1, 1, 0]);
   }
 });

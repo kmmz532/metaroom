@@ -10,7 +10,7 @@ export const SHARED_EXHIBITS = {
   'tidal-orrery': { mode: 0, forward: true },
   'reading-lamp': { on: true },
   science: { optics: 0, fieldReversed: false, relief: 0,
-    pendulumPhase: false, harmonic: 0, wavePaused: false,
+    harmonic: 0, wavePaused: false,
     moire: 0, alias: 0, tapestry: 0 },
   diary: { page: 0 },
   'new-year-tree': { lightMode: 0, snowfall: true }

@@ -49,7 +49,7 @@ export function harmonographMatches(state) {
 }
 
 // One shared harmonograph operation: 'ratio' cycles the frequency
-// ratio (only while moving), 'phase' steps the held phase by one
+// ratio (only while moving), 'stepPhase' steps the held phase by one
 // sixteenth, 'hold' freezes/resumes. Returns true only on a clear.
 export function applyHarmonographAction(state, action, now) {
   if (action === 'ratio') {
@@ -89,8 +89,93 @@ export class HarmonographQuest extends EntityObject {
     hold: { reach: Infinity }
   };
   ratio() { applyHarmonographAction(this.state, 'ratio', this.world.time); }
-  stepPhase() { applyHarmonographAction(this.state, 'phase', this.world.time); }
+  stepPhase() { applyHarmonographAction(this.state, 'stepPhase', this.world.time); }
   hold() { applyHarmonographAction(this.state, 'hold', this.world.time); }
+}
+
+// Pendulum quest: the board beside the pendulums asks for a release
+// pattern (together or cascade, alternating each round). Release in
+// that pattern, then press the lamp at the moment all three bobs
+// line up on the same side; that clears the round with gold bobs
+// and the next round accepts a narrower spread. Mode, release
+// anchor, round and progress are this entity, shared by everyone:
+// angles are derived from the shared anchor instead of local frame
+// accumulation, so a late joiner sees the same swing, and releasing
+// reaches every screen (it used to restart only on your own).
+export const PENDULUM_LENGTHS = [0.8, 1.2, 1.6];
+export const PENDULUM_AMPLITUDE = 0.28;
+export const PENDULUM_CELEBRATE_SECONDS = 8;
+
+export function pendulumTargetMode(round) {
+  return round % 2;
+}
+
+// How far apart the three angles may be at the press, in radians.
+// Early rounds forgive a wide spread; later rounds ask for a
+// tighter line-up, but never below a pressable window.
+export function pendulumTolerance(round) {
+  return Math.max(0.07, 0.16 - round * 0.015);
+}
+
+export function pendulumAngles(state, now) {
+  if (state.releasedAt < 0) return [0, 0, 0];
+  const elapsed = Math.min(Math.max(0, now - state.releasedAt), 80);
+  const amplitude = PENDULUM_AMPLITUDE * Math.exp(-elapsed / 18);
+  if (amplitude < 0.005) return [0, 0, 0];
+  return PENDULUM_LENGTHS.map((length, i) =>
+    amplitude * Math.cos(Math.sqrt(9.81 / length) * elapsed +
+      state.releasedMode * i * Math.PI / 2));
+}
+
+export function pendulumAligned(state, now) {
+  // At the release instant all three bobs sit at full amplitude
+  // together, so without a floor the first press would clear the
+  // round before any swing happened. The line-up about a second
+  // later, on the far side, is the real timing judgement.
+  if (state.releasedAt < 0 || now - state.releasedAt < 0.8) return false;
+  const angles = pendulumAngles(state, now);
+  const mean = angles.reduce((sum, angle) => sum + angle, 0) / angles.length;
+  return Math.max(...angles) - Math.min(...angles) <= pendulumTolerance(state.round) &&
+    Math.abs(mean) >= 0.1;
+}
+
+// One shared pendulum operation: 'mode' switches the release
+// pattern and releases in it, 'release' releases in the current
+// pattern, 'press' judges the line-up. Returns true only on a clear.
+export function applyPendulumAction(state, action, now) {
+  if (action === 'mode') {
+    state.mode = 1 - state.mode;
+    state.releasedMode = state.mode;
+    state.releasedAt = now;
+  } else if (action === 'release') {
+    state.releasedMode = state.mode;
+    state.releasedAt = now;
+  } else if (action === 'press') {
+    if (state.releasedMode !== pendulumTargetMode(state.round) ||
+        !pendulumAligned(state, now)) {
+      state.misses++;
+      state.lastMissAt = now;
+      return false;
+    }
+    state.clears++;
+    state.round++;
+    state.celebrateUntil = now + PENDULUM_CELEBRATE_SECONDS;
+    return true;
+  } else return false;
+  return false;
+}
+
+export class PendulumQuest extends EntityObject {
+  static state = { mode: 0, releasedMode: 0, releasedAt: -1,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  static actions = {
+    mode: { reach: Infinity },
+    release: { reach: Infinity },
+    press: { reach: Infinity }
+  };
+  mode() { applyPendulumAction(this.state, 'mode', this.world.time); }
+  release() { applyPendulumAction(this.state, 'release', this.world.time); }
+  press() { applyPendulumAction(this.state, 'press', this.world.time); }
 }
 
 export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared, entities, isNearby = () => true }) {
@@ -134,65 +219,153 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   box(pendulumX - 0.98, 1.35, pendulumZ, 0.12, 2.5, 0.12, trim);
   box(pendulumX + 0.98, 1.35, pendulumZ, 0.12, 2.5, 0.12, trim);
   box(pendulumX, 2.6, pendulumZ, 2.1, 0.12, 0.12, trim);
-  const pendulums = [0.8, 1.2, 1.6].map((length, i) => {
+  const pendulums = PENDULUM_LENGTHS.map((length, i) => {
     const pivot = new THREE.Group();
     pivot.position.set(x + pendulumX + (i - 1) * 0.62, 2.54, z + pendulumZ);
     group.add(pivot);
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, length, 8), trim);
     rod.position.y = -length / 2;
     pivot.add(rod);
-    const bob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), material(spectrum[i * 2]));
+    const bobMaterial = material(spectrum[i * 2]);
+    const bob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), bobMaterial);
     bob.position.y = -length;
     pivot.add(bob);
-    return { pivot, length };
+    return { pivot, length, bobMaterial, bobColor: spectrum[i * 2] };
   });
   colliders.push({ minX: x + pendulumX - 1.1, maxX: x + pendulumX + 1.1,
     minZ: z + pendulumZ - 0.65, maxZ: z + pendulumZ + 0.65, topY: 0.16 });
-  // Alternate between equal-angle release and a phase-offset choreography.
-  // The latter starts each pendulum at a different point in its own cycle.
-  let pendulumTime = 0;
-  let pendulumRunning = false;
-  let pendulumMode = 0;
-  const releasePendulums = () => {
-    pendulumTime = 0;
-    pendulumRunning = true;
-    pendulums.forEach(({ pivot }, i) => {
-      pivot.rotation.x = 0.28 * Math.cos(pendulumMode * i * Math.PI / 2);
-    });
-  };
-  const modeTarget = { x: x + pendulumX + 1.35, z: z + pendulumZ + 1.4 };
-  box(pendulumX + 0.65, 1.15, pendulumZ + 0.42, 0.35, 0.22, 0.08, frame);
-  const pendulumLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
-  box(pendulumX + 0.65, 1.15, pendulumZ + 0.48, 0.24, 0.13, 0.04, pendulumLamp);
-  exhibit('ai-test-pendulum-phase', () => ({
-    target: modeTarget, reach: 0.65,
-    name: text('pendulumPhase', { mode: text('pendulumPhase.' + (pendulumMode + 1)) }),
-    verb: text('pendulumPhase.verb'),
-    run: () => {
-      if (shared) { shared.toggle('science', 'pendulumPhase'); return; }
-      pendulumMode = 1 - pendulumMode;
-      pendulumLamp.color.setHex(pendulumMode ? 0xf5bd68 : 0x75d9e8);
-      releasePendulums();
+  // Quest board east of the frame, facing the visitors who stand
+  // south of the pendulums; the lamp to press sits on the frame.
+  const pendulumQuest = new PendulumQuest();
+  const localPendulum = { mode: 0, releasedMode: 0, releasedAt: -1,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  let pendulumPlaced = false;
+  const pendulumState = () => pendulumPlaced ? pendulumQuest.state : localPendulum;
+  const pendulumNow = () => pendulumPlaced ? pendulumQuest.world.time
+    : performance.now() / 1000;
+  const pendulumCelebrating = () => pendulumNow() < pendulumState().celebrateUntil;
+  const pendulumMissed = () => pendulumNow() - pendulumState().lastMissAt < 1.2;
+  const pendulumBoardCanvas = document.createElement('canvas');
+  pendulumBoardCanvas.width = 384;
+  pendulumBoardCanvas.height = 512;
+  const pctx = pendulumBoardCanvas.getContext('2d', { willReadFrequently: true });
+  const pendulumBoardTexture = new THREE.CanvasTexture(pendulumBoardCanvas);
+  pendulumBoardTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawPendulumBoard = () => {
+    const state = pendulumState();
+    const targetMode = pendulumTargetMode(state.round);
+    pctx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+    pctx.fillRect(0, 0, 384, 512);
+    pctx.strokeStyle = pendulumCelebrating() ? '#ffd95e' : '#75d9e8';
+    pctx.lineWidth = 6;
+    pctx.strokeRect(8, 8, 368, 496);
+    pctx.textAlign = 'center';
+    pctx.fillStyle = '#ffffff';
+    pctx.font = 'bold 30px sans-serif';
+    pctx.fillText(text('pendulumBoard.title'), 192, 52, 350);
+    // Three bobs lined up on one side: the moment to press.
+    for (let i = 0; i < 3; i++) {
+      const bx = 112 + i * 80;
+      pctx.strokeStyle = '#cdd8f5';
+      pctx.lineWidth = 3;
+      pctx.beginPath();
+      pctx.moveTo(bx - 34, 96);
+      pctx.lineTo(bx, 196);
+      pctx.stroke();
+      pctx.fillStyle = pendulumCelebrating() ? '#ffd95e'
+        : ['#627cff', '#6de4b2', '#f49b69'][i];
+      pctx.beginPath();
+      pctx.arc(bx, 196, 17, 0, Math.PI * 2);
+      pctx.fill();
     }
+    pctx.font = '26px sans-serif';
+    pctx.fillStyle = '#ffe0b2';
+    pctx.fillText(text('pendulumBoard.target',
+      { mode: text('pendulumPhase.' + (targetMode + 1)) }), 192, 272, 350);
+    pctx.fillStyle = '#cdd8f5';
+    pctx.fillText(text('pendulumBoard.current', {
+      mode: text('pendulumPhase.' + (state.mode + 1)) +
+        (state.mode === targetMode ? ' \u2713' : '') }), 192, 316, 350);
+    pctx.fillText(text('pendulumBoard.progress',
+      { round: state.round + 1, clears: state.clears }), 192, 360, 350);
+    pctx.font = 'bold 24px sans-serif';
+    pctx.fillStyle = pendulumCelebrating() ? '#ffd95e'
+      : pendulumMissed() ? '#ff9a8a' : '#ffe0b2';
+    pctx.fillText(pendulumCelebrating() ? text('pendulumBoard.cleared')
+      : pendulumMissed() ? text('pendulumBoard.missed')
+        : text('pendulumBoard.hint'), 192, 430, 350);
+    pendulumBoardTexture.needsUpdate = true;
+  };
+  const pendulumBoardX = pendulumX + 1.85;
+  box(pendulumBoardX, 1.35, pendulumZ, 1.02, 1.36, 0.08, frame);
+  box(pendulumBoardX, 0.34, pendulumZ, 0.1, 0.68, 0.1, trim);
+  const pendulumBoard = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.27),
+    new THREE.MeshBasicMaterial({ map: pendulumBoardTexture }));
+  pendulumBoard.position.set(x + pendulumBoardX, 1.35, z + pendulumZ + 0.05);
+  group.add(pendulumBoard);
+  colliders.push({ minX: x + pendulumBoardX - 0.51, maxX: x + pendulumBoardX + 0.51,
+    minZ: z + pendulumZ - 0.06, maxZ: z + pendulumZ + 0.06, topY: 2.03 });
+  const pendulumLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
+  box(pendulumX + 0.65, 1.15, pendulumZ + 0.42, 0.35, 0.22, 0.08, frame);
+  box(pendulumX + 0.65, 1.15, pendulumZ + 0.48, 0.24, 0.13, 0.04, pendulumLamp);
+  let shownPendulumCelebrating = false;
+  let shownPendulumMissed = false;
+  const updatePendulums = () => {
+    const angles = pendulumAngles(pendulumState(), pendulumNow());
+    pendulums.forEach(({ pivot }, i) => { pivot.rotation.x = angles[i]; });
+  };
+  const applyPendulum = () => {
+    shownPendulumCelebrating = pendulumCelebrating();
+    shownPendulumMissed = pendulumMissed();
+    pendulumLamp.color.setHex(shownPendulumCelebrating ? 0xffd95e
+      : shownPendulumMissed ? 0xe03a2f
+        : pendulumState().mode ? 0xf5bd68 : 0x75d9e8);
+    for (const { bobMaterial, bobColor } of pendulums)
+      bobMaterial.color.setHex(shownPendulumCelebrating ? 0xffd95e : bobColor);
+    updatePendulums();
+    drawPendulumBoard();
+  };
+  const performPendulum = action => {
+    if (pendulumPlaced) { entities.perform(pendulumQuest, action); return; }
+    applyPendulumAction(localPendulum, action, pendulumNow());
+    applyPendulum();
+  };
+  if (entities) {
+    entities.place('ai-test-room.pendulum-quest', pendulumQuest, {
+      prompts: false, onChange: applyPendulum
+    });
+    pendulumPlaced = true;
+  }
+  exhibit('ai-test-pendulum-phase', () => ({
+    target: { x: x + pendulumX + 1.35, z: z + pendulumZ + 1.4 }, reach: 0.65,
+    name: text('pendulumPhase',
+      { mode: text('pendulumPhase.' + (pendulumState().mode + 1)) }),
+    verb: text('pendulumPhase.verb'),
+    run: () => performPendulum('mode')
   }));
   exhibit('ai-test-pendulums', () => ({
     target: { x: x + pendulumX + 1.35, z: z + pendulumZ },
     reach: 1.2, name: text('pendulums'), verb: text('pendulums.verb'),
-    run: releasePendulums
+    run: () => performPendulum('release')
   }));
-  hooks.on('frame', rawDt => {
-    const dt = Math.min(rawDt, 0.05);
-    if (!group.visible || !pendulumRunning) return;
-    pendulumTime += dt;
-    const amplitude = 0.28 * Math.exp(-pendulumTime / 18);
-    pendulums.forEach(({ pivot, length }, i) => {
-      pivot.rotation.x = amplitude * Math.cos(Math.sqrt(9.81 / length) * pendulumTime + pendulumMode * i * Math.PI / 2);
-    });
-    if (amplitude < 0.005) {
-      pendulumRunning = false;
-      for (const { pivot } of pendulums) pivot.rotation.x = 0;
-    }
-  }, { active: () => group.visible && pendulumRunning });
+  exhibit('ai-test-pendulum-lamp', () => ({
+    target: { x: x + pendulumX + 0.65, z: z + pendulumZ + 0.95 },
+    reach: 0.8, name: text('pendulumLamp'), verb: text('pendulumLamp.verb'),
+    run: () => performPendulum('press')
+  }));
+  const pendulumPosition = { x: x + pendulumX, z: z + pendulumZ };
+  const pendulumSwinging = () => pendulumState().releasedAt >= 0 &&
+    pendulumNow() - pendulumState().releasedAt < 72;
+  const pendulumActive = () => group.visible && isNearby(pendulumPosition) &&
+    (pendulumSwinging() || pendulumCelebrating() !== shownPendulumCelebrating ||
+      pendulumMissed() !== shownPendulumMissed);
+  hooks.on('frame', () => {
+    if (!pendulumActive()) return;
+    if (pendulumCelebrating() !== shownPendulumCelebrating ||
+        pendulumMissed() !== shownPendulumMissed) { applyPendulum(); return; }
+    updatePendulums();
+  }, { active: pendulumActive });
+  applyPendulum();
   // A wall-mounted standing-wave exhibit compares the first three harmonics.
   const waveX = 4.4, waveZ = 5.78;
   box(waveX, 1.65, waveZ, 2.5, 1.45, 0.12, frame);
@@ -665,12 +838,6 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   // Remaining simple science state, applied only when it actually changes so
   // unrelated shared updates do not restart animations.
   shared?.bind('science', state => {
-    const phase = state.pendulumPhase ? 1 : 0;
-    if (pendulumMode !== phase) {
-      pendulumMode = phase;
-      pendulumLamp.color.setHex(pendulumMode ? 0xf5bd68 : 0x75d9e8);
-      releasePendulums();
-    }
     if (mode !== state.harmonic) {
       mode = state.harmonic;
       harmonic = mode + 1;
