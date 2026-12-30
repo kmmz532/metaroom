@@ -1,14 +1,12 @@
 import * as THREE from 'three';
 import { createSurfaceView } from 'metaroom/ui/surface-view.js';
 import { AI_TEST_MAP_PLACES, drawAiTestMap } from './map.js';
-import { staticCanvasTexture } from 'metaroom/canvas-texture.js';
 import { createLiveBatches } from 'metaroom/live-batch.js';
 import { installShadowRelay } from './shadow-relay.js';
 import { installGrandPiano } from './grand-piano.js';
 import { buildLayout, roomPoint } from './layout.js';
 import { GATE_SITES, sitePoint } from '../garden/gate-sites.js';
 import { GARDEN } from '../garden/layout.js';
-import { createResonanceNodes } from './resonance-nodes.js';
 import { installCommonExhibits } from './common-exhibits.js';
 import { installScienceExhibits } from './science-exhibits.js';
 import { installWorkshopExhibits } from './workshop-exhibits.js';
@@ -31,6 +29,7 @@ import { installNetworkCampus } from './network-campus.js';
 import { installGrokOracle } from './grok-oracle.js';
 import { createGalleryCredits, installGallerySigns, mountPlaques } from './gallery-signs.js';
 import { createSharedExhibits } from './shared-exhibits.js';
+import { installResonanceInstrument } from './resonance-install.js';
 import { installAiRoomNpc } from './npc.js';
 
 export const AI_TEST_ROOM = 'ai-test-room';
@@ -45,6 +44,7 @@ export const AI_TEST_BOUNDS = {
 export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = null, avatarModels = []) {
   const { host, scene, hooks, t, renderer, camera, invalidate, showToast } = app;
   const text = (key, values) => t('sample.aiTest.' + key, values);
+  // An exhibit the visitor can operate. describe() returns the target, reach, name, verb and run.
   const exhibit = (id, describe) => host.registries.register('interactable', id, {
     action: () => (host.plugins.get('portal')?.room() === AI_TEST_ROOM ? describe() : null)
   });
@@ -52,6 +52,8 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   group.visible = false;
   scene.add(group);
   const { x, z } = AI_TEST_ORIGIN;
+  // Ambient exhibit animation is only needed while a visitor is nearby.
+  // Keep the legacy behavior when no local player is available (e.g. isolated previews).
   const isNearby = (position, radius = 12) => {
     const playerPosition = localPlayer?.group?.position;
     if (!playerPosition) return true;
@@ -60,21 +62,217 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
     return dx * dx + dz * dz <= radius * radius;
   };
 
-  // ... (resonance and other setup code remains the same as before)
-  // For brevity in this call, the full body is assumed restored from previous version + end
+  // Logic & Gravity Sandbox: a standalone instrument in t  installResonanceInstrument({ host, group, x, z, exhibit, hooks, localPlayer, invalidate, text });
+({ color, roughness: 0.75 });
+  const wall = material(0x263746), trim = material(0x8ab8c1);
+  const box = (dx, y, dz, w, h, d, mat) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x + dx, y, z + dz);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+  const { partitions, cameraCutaways } = buildLayout({ x, z, box, material });
+  // Room L: a small recirculating rain-chain display, local to each visitor.
+  // Transparent meshes stay outside live batching; no lights or colliders are needed.
+  const rainDrops = [];
+  const dropGeometry = new THREE.SphereGeometry(0.018, 8, 6);
+  const dropMaterial = new THREE.MeshBasicMaterial({ color: 0xa9e5ef, transparent: true, opacity: 0.8 });
+  const rippleGeometry = new THREE.RingGeometry(0.8, 1, 24);
+  for (const side of [-1, 1]) {
+    const point = roomPoint('L', side * 4.55, -5.55);
+    const drop = new THREE.Mesh(dropGeometry, dropMaterial);
+    drop.scale.y = 2.2;
+    drop.position.set(x + point.x, 3.57, z + point.z);
+    group.add(drop);
+    const ripple = new THREE.Mesh(rippleGeometry, new THREE.MeshBasicMaterial({
+      color: 0xc0edf0, transparent: true, opacity: 0, depthWrite: false
+    }));
+    ripple.rotation.x = -Math.PI / 2;
+    ripple.position.set(drop.position.x, 2.766, drop.position.z);
+    ripple.scale.setScalar(0.02);
+    group.add(ripple);
+    rainDrops.push({ drop, ripple, phase: side === 1 ? 0.65 : 0 });
+  }
+  hooks.on('frame', dt => {
+    for (const entry of rainDrops) {
+      entry.phase = (entry.phase + Math.min(0.1, Math.max(0, dt))) % 1.3;
+      const fall = Math.min(1, entry.phase / 0.55);
+      entry.drop.visible = entry.phase < 0.55;
+      entry.drop.position.y = 3.57 - 0.79 * fall * fall;
+      const rippleAge = Math.max(0, (entry.phase - 0.55) / 0.75);
+      entry.ripple.scale.setScalar(0.02 + 0.09 * rippleAge);
+      entry.ripple.material.opacity = entry.phase >= 0.55 ? 0.75 * (1 - rippleAge) : 0;
+    }
+  }, { active: () => group.visible && rainDrops.some(({ drop }) => isNearby(drop.position, 10)) });
+  // Painted canvas textures, for exhibits that want gradients and patterns
+  // instead of the room's usual flat colours.
+  const canvasTexture = (width, height, paint) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    paint(canvas.getContext('2d', { willReadFrequently: true }), width, height);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    return texture;
+  };
 
+  const wood = material(0x79583e), frame = material(0x182b38);
+  const colliders = [];
+  const seats = [];
+  const plaques = [];
+  const { credit, nameplate } = createGalleryCredits({ x, z, group, wood, plaques });
+  const shared = createSharedExhibits({ entities: app.entities });
+  const context = { x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, trim, wood, frame, colliders, partitions, seats, host, localPlayer, isNearby, credit, nameplate, plaques, shared, entities: app.entities };
+  const { sculpture, display } = installCommonExhibits(context);
+  installScienceExhibits({ ...context, sculpture, display });
+  installWorkshopExhibits(context);
+  installGlobeBrowser({ ...context, display });
+  installWeatherDome(context);
+  installDreamAquarium(context);
+  installMeteorStrike(context);
+  installReactionTable(context);
+  installFlockLantern(context);
+  installPegDrop(context);
+  installModularSandbox(context);
+  installTidalOrrery(context);
+  installStudyQuiz(context);
+  installNewYearTree(context);
+  installSpiQuiz(context);
   installNetworkCampus(context);
   installGrokOracle(context);
 
-  // Map setup remains...
+  // The west-wing directory doubles as the AI room's interactive guide map.
+  // Both faces are selectable so visitors can approach it from either side.
+  const mapFront = group.getObjectByName('ai-test-room-map-front');
+  const mapBack = group.getObjectByName('ai-test-room-map-back');
+  const mapPortal = host.plugins.get('portal');
+  const modal = app.modal;
+  if (camera && modal && mapFront && mapBack && mapPortal) {
+    const mapView = createSurfaceView({
+      camera, modal, hooks, id: 'ai-test-room-map',
+      label: 'AIテストルームマップ', closeLabel: text('map.close')
+    });
+    const frontTarget = { x: x - 13, z: z - 28.15 };
+    const backTarget = { x: x - 13, z: z - 30.45 };
 
+    function openMap(board, anchor) {
+      const { width, height } = board.geometry.parameters;
+      const element = document.createElement('div');
+      element.className = 'garden-map';
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(width * 240);
+      canvas.height = Math.round(height * 240);
+      const position = localPlayer?.group?.position;
+      const here = position ? { x: position.x - x, z: position.z - z } : { x: -13, z: -29.18 };
+      const targets = drawAiTestMap(canvas.getContext('2d'), canvas.width, canvas.height, here, { labels: false });
+      element.append(canvas);
+
+      for (const target of targets) {
+        const place = AI_TEST_MAP_PLACES.find(item => item.id === target.id);
+        if (!place) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = place.label;
+        button.style.left = `${((target.x + target.width / 2) / canvas.width) * 100}%`;
+        button.style.top = `${((target.y + target.height / 2) / canvas.height) * 100}%`;
+        button.onclick = () => {
+          if (mapPortal.room() !== AI_TEST_ROOM) return;
+          const portalId = 'ai-test-room-map:' + place.id;
+          const remove = mapPortal.add({
+            id: portalId, rooms: [AI_TEST_ROOM, AI_TEST_ROOM],
+            anchor, reach: 3, teleport: true,
+            destination: () => ({
+              x: x + place.destination.x,
+              z: z + place.destination.z
+            }),
+            facing: () => place.yaw
+          });
+          mapView.close({ instant: true });
+          try {
+            if (!mapPortal.use(portalId)) showToast?.('移動できません。案内板の近くで操作してください。');
+          } finally { remove(); }
+        };
+        element.append(button);
+      }
+      mapView.open({ object: board, center: [0, 0, 0], size: [width, height] }, element);
+    }
+
+    host.registries.register('interactable', 'ai-test-room-map', {
+      action: () => mapPortal.room() === AI_TEST_ROOM ? [
+        {
+          target: frontTarget, name: 'AIテストルームマップ',
+          verb: 'マップを開く', reach: 2.4, dialog: true,
+          run: () => openMap(mapFront, frontTarget)
+        },
+        {
+          target: backTarget, name: 'AIテストルームマップ',
+          verb: 'マップを開く', reach: 2.4, dialog: true,
+          run: () => openMap(mapBack, backTarget)
+        }
+      ] : null
+    });
+  }
   installMobControl(context);
-  // casino, network, shadow, piano, gallery, npc, echo lamps remain...
+  const casinoShift = -35;
+  const casinoContext = {
+    ...context,
+    z: z + casinoShift,
+    box: (dx, y, dz, w, h, d, mat) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x + dx, y, z + casinoShift + dz);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      return mesh;
+    }
+  };
+  installNetworkLab(context);
+  installCasino(casinoContext);
+  installShadowRelay(context);
+  installGrandPiano({ ...context, roomId: AI_TEST_ROOM });
+  installGallerySigns(context);
+  mountPlaques(plaques, group, wood);
+  installAiRoomNpc({
+    ...context, roomId: AI_TEST_ROOM, renderer, camera, invalidate, showToast,
+    t, dialog: app.dialog, view: localPlayer?.view, avatarModels
+  });
+  // Threshold echoes: walking through the learning wing leaves a fading light
+  // in the architectural lintels. Local artwork, not shared gameplay state.
+  const echoLamps = [];
+  for (const dx of [24]) {
+    for (const dz of [-6, -18, -30]) {
+      // Mount the luminous ribbon below the solid lintel, not inside it.
+      const lamp = box(dx, 2.68, dz, 3.8, 0.035, 0.24,
+        new THREE.MeshBasicMaterial({ color: 0x526a72 }));
+      echoLamps.push({ lamp, energy: 0 });
+    }
+  }
+  hooks.on('frame', dt => {
+    const position = localPlayer?.group?.position;
+    if (!position) return;
+    for (const entry of echoLamps) {
+      const dx = position.x - entry.lamp.position.x;
+      const dz = position.z - entry.lamp.position.z;
+      if (dx * dx + dz * dz < 9) entry.energy = 1;
+      entry.energy = Math.max(0, entry.energy - dt * 0.35);
+      entry.lamp.material.color.setRGB(0.32 + entry.energy * 0.48, 0.42 + entry.energy * 0.38, 0.45 + entry.energy * 0.35);
+    }
+  }, { active: () => group.visible && echoLamps.some(({ lamp }) => isNearby(lamp.position, 16)) });
 
-  // 展示が多く、同じ材質の小さな部品が数千個になるため、動いていない物をまとめて描く
+  // Soft fill light for the open centre of the gallery.
+  const fill = new THREE.PointLight(0xfff5e6, 0.35, 28);
+  fill.position.set(x + 9.4, 4.2, z - 24);
+  group.add(fill);
+
+  // Build static geometry incrementally and keep the live batches in sync with the visible room.
   let batches = null;
   function* build() {
-    const made = createLiveBatches({ root: group, exclude: cameraCutaways.flatMap(({ object, lower }) => [object, lower]), deferred: true });
+    const made = createLiveBatches({
+      root: group,
+      exclude: cameraCutaways.flatMap(({ object, lower }) => [object, lower]),
+      deferred: true
+    });
     yield* made.steps();
     batches = made;
   }
@@ -94,22 +292,6 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       return pos.y >= 3.72 || !underMezzanine ? 6.15 : 3.72;
     }
   });
-  const gateApi = host.plugins.get('portal-gate');
-  const portal = host.plugins.get('portal');
-  const note = t('sample.portal.to');
-  const entrance = gateApi.create({ color: 0x22d3ee, view: 'ai-test-room/portal-view', sign: { name: t('sample.portal.aiTest'), note } });
-  entrance.position.set(AI_TEST_GATE.x, 0, AI_TEST_GATE.z);
-  entrance.rotation.y = GATE.yaw;
-  gardenGroup.add(entrance);
-  const exit = gateApi.create({ color: 0x38bdf8, view: 'garden/portal-view', sign: { name: t('sample.portal.garden'), note } });
-  exit.position.set(x, 0, z + 5);
-  exit.rotation.y = Math.PI;
-  group.add(exit);
-  portal.add({ id: 'to-ai-test-room', rooms: ['garden', AI_TEST_ROOM], anchor: entrance,
-    reach: 0.5, auto, teleport: true, name: t('sample.portal.aiTest'),
-    destination: () => ({ x, z: z + 3.8 }), facing: () => Math.PI });
-  portal.add({ id: 'ai-test-room-to-garden', rooms: [AI_TEST_ROOM, 'garden'], anchor: exit,
-    reach: 0.5, auto, teleport: true, name: t('sample.portal.garden'),
-    destination: () => ({ x: GARDEN.x + OUTSIDE.x, z: GARDEN.z + OUTSIDE.z }), facing: () => GATE.yaw });
+
   return seats;
 }
