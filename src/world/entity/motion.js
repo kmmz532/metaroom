@@ -10,7 +10,9 @@ export class Motion {
     this.offset = { x: 0, y: 0, z: 0 };
   }
   stepped(position) {
-    this.previous = this.current;
+    // 1刻みで離れた所へ移った物は、途中を滑らせない
+    const far = Math.hypot(...AXES.map((k) => position[k] - this.current[k])) > SNAP;
+    this.previous = far ? { ...position } : this.current;
     this.current = { ...position };
   }
   // 補間か、差の吸収が残っているか

@@ -665,6 +665,9 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
       for (const id of absent) world.leave(id);
       world.settle();
       syncSpawned();
+      // 復元した位置から表示する。前の位置から動かすと、上に立つ人の足場が一瞬なくなる
+      for (const entry of placed.values()) Object.assign(entry, { motion: new Motion(entry.object.position), dirty: true });
+      invalidate();
     }
   };
 }

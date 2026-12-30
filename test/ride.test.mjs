@@ -184,3 +184,13 @@ test('ほかの参加者は、送られた時刻の位置ではなく、見え�
   for (const ride of [{ id: 'train' }, { id: 'train', yaw: NaN, position: { x: 0, y: 0, z: 0 } }, 'train'])
     assert.equal(hooks.applyFilters('multiplayer:receive-action', {}, { ride }).ride, undefined);
 });
+
+test('保存した内容を復元した物は、次の描画から、その位置に見える', () => {
+  const { hooks, service, view } = setup();
+  const saved = service.save();
+  saved.objects.train.position = { x: 40, y: 0, z: 0 };
+  saved.moved = ['train'];
+  service.load(saved);
+  hooks.emit('frame', 1 / 240, null);
+  near(at(view), [40, 0, 0]);
+});
