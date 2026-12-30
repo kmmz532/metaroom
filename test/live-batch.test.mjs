@@ -174,3 +174,23 @@ test('カメラから遠いまとまりも、8フレーム以内に変化を反�
   batches.update(camera); // 近ければすぐに反映する
   assert.equal(batches.stats().sources, 2);
 });
+
+test('動いている間に少しずつまとめても、部品の位置がずれない', () => {
+  const scene = new THREE.Scene(), vehicle = new THREE.Group(), material = new THREE.MeshStandardMaterial();
+  scene.add(vehicle);
+  for (const castShadow of [false, true]) for (let i = 0; i < 2; i++) {
+    const part = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
+    Object.assign(part, { castShadow });
+    part.position.x = i * 2;
+    vehicle.add(part);
+  }
+  const batches = createLiveBatches({ root: vehicle, cell: 1000, deferred: true });
+  for (const _ of batches.steps()) vehicle.position.x += 5; // 影の有無ごとに、1区切りずつまとめる
+  const merged = vehicle.children.filter(({ userData }) => userData.liveBatch);
+  assert.equal(merged.length, 2);
+  for (const { geometry } of merged) {
+    geometry.computeBoundingBox();
+    assert.ok(Math.abs(geometry.boundingBox.min.x + 0.5) < 1e-6);
+  }
+  batches.dispose();
+});

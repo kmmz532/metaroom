@@ -31,6 +31,14 @@ export function createViewButtons({ hooks, camera, views, reachOf, clear = () =>
   const ray = createMeshRay();
   let hovered = null; // { view, button, point, marks }
 
+  // 描画の前に調べるため、行列には前のフレームの位置が残っている。乗り物の中の物も今の位置で調べる
+  const before = new THREE.Matrix4();
+  function place(view) {
+    before.copy(view.matrixWorld);
+    view.updateWorldMatrix(true, false);
+    if (!before.equals(view.matrixWorld)) view.updateWorldMatrix(false, true);
+  }
+
   // 狙っている部品。{ view, button, point, near } か null。部品の手前に、同じ見た目のほかの部分があれば押せない
   function aim(at, body) {
     const eye = camera();
@@ -39,6 +47,7 @@ export function createViewButtons({ hooks, camera, views, reachOf, clear = () =>
     aimRay(ray, at, eye);
     for (const view of views()) {
       if (!view.buttons.size || !isShown(view)) continue;
+      place(view);
       const hit = ray.intersectObject(view, true).find(({ object }) => object.isMesh && isShown(object) &&
         (object.material?.visible !== false || view.buttonOf(object)));
       if (!hit || (best && best.distance <= hit.distance)) continue;

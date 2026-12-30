@@ -210,3 +210,15 @@ test('wheel の操作が値を受け取らなければ、置く時点で知ら�
   assert.throws(() => service.place('knob', knob, { view }), /wheel/);
   assert.throws(() => view.button(box(0), 'turn', null, { wheel: 3 }), /wheel/);
 });
+
+test('動く乗り物の中の部品も、描画の前に今の位置で狙える', () => {
+  const { hover, view, scene } = setup();
+  const vehicle = new THREE.Group();
+  scene.add(vehicle);
+  vehicle.attach(view);
+  scene.updateMatrixWorld(true);
+  assert.equal(hover(-0.3), 'press');
+  vehicle.position.x = 0.6; // 行列は、描画するまで前のフレームのまま
+  assert.equal(hover(0.3), 'press');
+  assert.equal(hover(-0.6), false);
+});

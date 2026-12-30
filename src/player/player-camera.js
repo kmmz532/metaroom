@@ -9,19 +9,20 @@ export function createPlayerCamera({
 }) {
   // カメラは、今いる部屋の範囲（camera.margin だけ外まで）に収める。部屋がなければ bounds の少し内側
   let cameraDt = 0;
+  const ground = () => Math.min(0, actor.position.y); // 地下では、足元の高さを床とみなす
   const defaultClamp = (pos) => {
     if (movement.leavesRoom()) return;
     if (rooms.current()) {
       const b = rooms.cameraBounds(cameraDt);
       pos.x = THREE.MathUtils.clamp(pos.x, b.minX, b.maxX);
       pos.z = THREE.MathUtils.clamp(pos.z, b.minZ, b.maxZ);
-      pos.y = THREE.MathUtils.clamp(pos.y, 0.1, ceilingAt(actor.position) - 0.1);
+      pos.y = THREE.MathUtils.clamp(pos.y, ground() + 0.1, ceilingAt(actor.position) - 0.1);
       return;
     }
     const b = bounds();
     pos.x = THREE.MathUtils.clamp(pos.x, b.minX + 0.1, b.maxX - 0.1);
     pos.z = THREE.MathUtils.clamp(pos.z, b.minZ + 0.1, b.maxZ - 0.1);
-    pos.y = THREE.MathUtils.clamp(pos.y, 0.1, ceiling - 0.1);
+    pos.y = THREE.MathUtils.clamp(pos.y, ground() + 0.1, ceiling - 0.1);
   };
   // フック camera:clamp（書き換え）: 部屋より狭い範囲（乗り物の中など）に収める
   const clamp = (pos) => {
@@ -65,7 +66,7 @@ export function createPlayerCamera({
       photo.lift(
         movesCamera() ? Number(keyboard.bindingHeld('jump')) - Number(keyboard.bindingHeld('sneak')) : 0,
         dt,
-        0.15 - base,
+        ground() + 0.15 - base,
         top - base
       );
     }

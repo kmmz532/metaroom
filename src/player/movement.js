@@ -191,7 +191,9 @@ export function createMovement(ctx) {
     // Keep ordinary floor/seat queries exact, and do not expand airborne contacts.
     return spatial.getSupportAt(pos, { maxRise: step, contactRadius });
   }
-  const supportHeight = (pos, step) => supportAt(pos, step)?.y ?? 0;
+  // 足元に床がない所の高さ。地上は0。地下（0より低い所）では、床の準備が整うまで今の高さにとどめる
+  const openGround = ({ y }) => (y < -STEP_HEIGHT ? y : 0);
+  const supportHeight = (pos, step) => supportAt(pos, step)?.y ?? openGround(pos);
 
   // 段の上へ体を上げ下げする。horizontalSpeed は今の横移動の速さ（m/s）で、
   // 歩く・走る速さに比例して持ち上げるので、階段で横移動が止まらない。
@@ -252,7 +254,7 @@ export function createMovement(ctx) {
     const pos = player.position;
     // 落ちている間は、1段分まで上の床にも着く（上がってくる床や、後から現れた床の中へ落ちない）
     const ground = jump.active ? supportAt(pos, jump.vy <= 0 ? STEP_HEIGHT : 0, 0) : supportAt(pos, STEP_HEIGHT);
-    const floorY = ground?.y ?? 0;
+    const floorY = ground?.y ?? openGround(pos);
     if (!jump.active) {
       if (Math.abs(pos.y - floorY) <= STEP_HEIGHT + 1e-6) {
         ride.set(ground?.support);

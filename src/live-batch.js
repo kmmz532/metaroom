@@ -189,6 +189,7 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
   }
   function join(color, list) {
     const [{ scope, mesh: { material, castShadow, receiveShadow } }] = list;
+    scope.updateWorldMatrix(true, false); // 組み立ての間に動く物（乗り物の中など）では、部品と同じ時点の位置を使う
     toScope.copy(scope.matrixWorld).invert();
     const parts = [];
     const sources = [];

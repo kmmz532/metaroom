@@ -215,3 +215,15 @@ test('縁だけの円は、内側と外側のどちらからも縁で止まる',
   assert.ok(resolveSphere(inside, 0.11, { ...rim, height: 0.46 }).x < 0);
   assert.ok(Math.abs(inside.x - 1.39) < 1e-6);
 });
+
+test('地下では、床が見つからない間も地上へ飛ばず、今の高さにとどまる', () => {
+  const supports = [];
+  const { movement, player } = setup({ supports });
+  player.position.set(0, -9, 0);
+  for (let i = 0; i < 5; i++) movement.updateCrouchJump(0.05);
+  assert.equal(player.position.y, -9);
+  // 地上では、これまでどおり高さ0へ下りる
+  player.position.y = 1;
+  for (let i = 0; i < 40; i++) movement.updateCrouchJump(0.05);
+  assert.equal(player.position.y, 0);
+});
