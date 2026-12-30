@@ -133,7 +133,7 @@ export class Carrier extends Component {
     };
     const volume = ({ size: [w, h, d] }) => w * h * d;
     const [found] = object.world.components(Carrier)
-      .filter((part) => part.object.room === object.room && !within(part.object) && part.contains(object.position))
+      .filter((part) => (object.room === null || part.object.room === object.room) && !within(part.object) && part.contains(object.position))
       .sort((a, b) => volume(a) - volume(b));
     if (found) object.attachTo(found.object);
     return found?.object ?? null;

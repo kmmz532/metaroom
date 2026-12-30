@@ -541,12 +541,17 @@ export class EntityWorld {
     const data = this.writableDataOf(object), { id } = object;
     if (parent === null) { if (data.parent !== undefined) this.#release(id); return; }
     if (parent?.world !== this.rules) throw new Error('付ける先の物が置かれていません');
-    if ((data.room ?? null) !== (this.#data.get(parent.id)?.room ?? null))
+    const room = this.#data.get(parent.id)?.room ?? null;
+    if ((data.room ?? null) !== null && data.room !== room)
       throw new Error('異なるRoomの物同士は、親子としてまとめられません');
     let depth = 1;
     for (let at = parent; at; at = at.parent)
       if (at === object || ++depth > MAX_DEPTH) throw new Error('物を自分自身に付けるか、段数が多すぎます');
     const local = toLocal(this.#pose(parent.id), this.#pose(id));
+    if (room !== null && data.room !== room) {
+      delete data.parent; // 前の親を巻き込まない
+      this.setRoom(object, room); // Roomを決めていない物は、付いた先のRoomに属する
+    }
     Object.assign(data, local, { parent: parent.id, following: null });
   }
 
@@ -794,6 +799,8 @@ export class EntityWorld {
     if (!point) return;
     object.position = followPosition(point, pose.yaw, target);
     object.yaw = pose.yaw;
+    // 持っている人が別のRoomへ移ると、物も移る。Roomを決めていない物は、そのままにする
+    if (object.room !== null && pose.room && object.room !== pose.room) object.room = pose.room;
   }
 
   dataFor(id) { return copy(this.#data.get(id)); }

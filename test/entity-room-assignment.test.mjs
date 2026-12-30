@@ -13,6 +13,42 @@ test('置かれていない EntityObject の setRoom は、指定を黙って捨
   assert.equal(box.room, 'hall');
 });
 
+test('部屋を決めていない物は、付いた先の部屋に属する。別の部屋の物には付かない', async () => {
+  const { Carrier } = await import('../src/plugins/objects/holdable.js');
+  class Boat extends EntityObject {
+    components = { cargo: new Carrier({ size: [4, 2, 4] }) };
+    static actions = { load: { reach: Infinity }, cross: { reach: Infinity } };
+    load() { for (const id of ['free', 'other']) Carrier.load(this.world.object(id)); }
+    cross() { this.room = 'island'; }
+  }
+  const world = new EntityWorld(), boat = new Boat(), [free, other, base] = [new Box(), new Box(), new Box()];
+  world.add('boat', boat, { room: 'harbor' });
+  world.add('base', base, {});
+  world.add('free', free, {});
+  world.add('other', other, { room: 'attic' });
+  world.join('p', { position: { x: 0, y: 0, z: 0 }, yaw: 0, points: {}, room: 'harbor' });
+  assert.equal(world.perform('p', { id: 'boat', name: 'load' }).ok, true);
+  assert.deepEqual([free.parent, free.room, other.parent], [boat, 'harbor', null]);
+  assert.equal(world.perform('p', { id: 'boat', name: 'cross' }).ok, true);
+  assert.deepEqual([free.room, base.room], ['island', null]);
+});
+
+test('持っている人が別の部屋へ移ると、持っている物も移る', () => {
+  class Lamp extends EntityObject {
+    static actions = { take: { reach: Infinity } };
+    take(player) { this.follow(player.point('rightHand')); }
+  }
+  const world = new EntityWorld(), lamp = new Lamp(), free = new Lamp();
+  world.add('lamp', lamp, { room: 'harbor' });
+  world.add('free', free, {});
+  const pose = (room) => ({ position: { x: 0, y: 0, z: 0 }, yaw: 0, points: { rightHand: { x: 0, y: 1, z: 0 } }, room });
+  world.join('p', pose('harbor'));
+  for (const id of ['lamp', 'free']) assert.equal(world.perform('p', { id, name: 'take' }).ok, true);
+  world.join('p', pose('island'));
+  world.step();
+  assert.deepEqual([lamp.room, free.room], ['island', null]);
+});
+
 test('乗っている物が別の部屋へ移ると、乗っている人の部屋も変わり、物は見えたまま動く', async () => {
   const THREE = await import('three');
   const { createHooks, createRegistries } = await import('../src/plugins.js');
