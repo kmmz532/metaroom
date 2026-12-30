@@ -100,6 +100,8 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
       new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
     );
     label.position.set(button.position.x, 1.12, button.position.z);
+    // Face the visitor approaching from the pitch ring (positive Z).
+    label.rotation.x = -Math.PI / 6;
     resonance.group.add(label);
   };
   // Separate controls outside the pitch ring avoid accidental notes while editing.
