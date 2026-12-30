@@ -692,5 +692,6 @@
   "sample.factory.transferredIngotToPress": "Transferred an ingot to the press.",
   "sample.factory.machineOutputs": "Outputs: {items}",
   "sample.aiTest.grokOracle.name": "Grok 4.7 Oracle",
-  "sample.aiTest.grokOracle.consult": "Consult"
+  "sample.aiTest.grokOracle.consult": "Consult",
+  "sample.aiTest.grokOracle.nudge": "Nudge"
 }
