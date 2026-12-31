@@ -432,6 +432,121 @@ export class AliasQuest extends EntityObject {
   press() { applyAliasAction(this.state, 'press', this.world.time); }
 }
 
+// Cellular tapestry quest: the board east of the tapestry shows a
+// target pattern. Cycle the growth rule on the tapestry, shift the
+// seed with the green lamp, then press the gold lamp as the growing
+// pattern reaches the asked generation; that clears the round with
+// a gold tapestry and later rounds ask for a seed further from the
+// centre, a deeper generation and an exact press. Rule, seed,
+// growth anchor, round and progress are this entity, shared by
+// everyone: the grown generation is derived from the shared anchor
+// instead of local frame accumulation, so a late joiner sees the
+// same rows, and changing the rule or seed regrows it everywhere
+// (the seed used to sit fixed in the centre, on your screen only).
+export const TAPESTRY_RULES = [30, 90, 110];
+export const TAPESTRY_WIDTH = 31;
+export const TAPESTRY_HEIGHT = 15;
+export const TAPESTRY_SEED_LIMIT = 6;
+export const TAPESTRY_ROW_SECONDS = 0.55;
+export const TAPESTRY_CELEBRATE_SECONDS = 8;
+// Rows of pause at full growth before the pattern regrows.
+const TAPESTRY_PAUSE_ROWS = 3;
+
+// Deterministic target for a round. The asked seed starts near the
+// centre and moves outward, the asked generation deepens, and a
+// target never repeats the previous round's combination, so a
+// clear cannot instantly clear the next round too.
+export function tapestryTarget(round) {
+  // A splitmix-style hash of the round, so neighbouring rounds
+  // ask for unrelated patterns instead of drifting slowly.
+  let seed = (round + 1) * 0x9e3779b1 >>> 0;
+  const next = () => {
+    seed = seed + 0x9e3779b9 >>> 0;
+    let z = seed;
+    z = Math.imul(z ^ z >>> 16, 0x21f0aaad);
+    z = Math.imul(z ^ z >>> 15, 0x735a2d97);
+    return ((z ^ z >>> 15) >>> 0) / 4294967296;
+  };
+  const rule = Math.floor(next() * TAPESTRY_RULES.length);
+  const reach = Math.min(TAPESTRY_SEED_LIMIT, 2 + Math.floor(round / 2));
+  let seedOffset = Math.floor(next() * (reach * 2 + 1)) - reach;
+  const depth = round < 2 ? 4 : 7;
+  let row = 6 + Math.floor(next() * depth);
+  if (round === 0 && rule === 0 && seedOffset === 0) seedOffset = 1;
+  if (round > 0) {
+    const previous = tapestryTarget(round - 1);
+    if (previous.rule === rule && previous.seed === seedOffset &&
+        previous.row === row)
+      row = 6 + (row - 6 + 1) % 7;
+  }
+  return { rule, seed: seedOffset, row };
+}
+
+// How far from the asked generation a press may land, in rows.
+// Early rounds forgive the neighbouring row; later rounds ask for
+// the exact row, which still lasts a whole row interval.
+export function tapestryTolerance(round) {
+  return round < 3 ? 1 : 0;
+}
+
+// Generations grown so far in this cycle, 1..15. The full pattern
+// rests for a few rows, then regrows from the seed.
+export function tapestryGeneration(state, now) {
+  const cycle = (TAPESTRY_HEIGHT + TAPESTRY_PAUSE_ROWS) *
+    TAPESTRY_ROW_SECONDS;
+  const elapsed = Math.max(0, now - state.anchorAt) % cycle;
+  return Math.min(TAPESTRY_HEIGHT,
+    Math.floor(elapsed / TAPESTRY_ROW_SECONDS) + 1);
+}
+
+export function tapestryMatches(state, now) {
+  const target = tapestryTarget(state.round);
+  return state.rule === target.rule && state.seed === target.seed &&
+    Math.abs(tapestryGeneration(state, now) - target.row) <=
+      tapestryTolerance(state.round);
+}
+
+// One shared tapestry operation: 'rule' cycles the growth rule,
+// 'seed' shifts the seed one cell right (wrapping at the edge),
+// 'press' judges the grown generation. Changing the rule or seed
+// restarts the growth, so a press right after a change judges a
+// pattern nobody has watched grow yet and cannot clear.
+// Returns true only on a clear.
+export function applyTapestryAction(state, action, now) {
+  if (action === 'rule') {
+    state.rule = (state.rule + 1) % TAPESTRY_RULES.length;
+    state.anchorAt = now;
+  } else if (action === 'seed') {
+    state.seed = state.seed >= TAPESTRY_SEED_LIMIT
+      ? -TAPESTRY_SEED_LIMIT : state.seed + 1;
+    state.anchorAt = now;
+  } else if (action === 'press') {
+    if (!tapestryMatches(state, now)) {
+      state.misses++;
+      state.lastMissAt = now;
+      return false;
+    }
+    state.clears++;
+    state.round++;
+    state.celebrateUntil = now + TAPESTRY_CELEBRATE_SECONDS;
+    return true;
+  } else return false;
+  return false;
+}
+
+export class TapestryQuest extends EntityObject {
+  static state = { rule: 0, seed: 0, anchorAt: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  static actions = {
+    rule: { reach: Infinity },
+    seed: { reach: Infinity },
+    press: { reach: Infinity }
+  };
+  rule() { applyTapestryAction(this.state, 'rule', this.world.time); }
+  seed() { applyTapestryAction(this.state, 'seed', this.world.time); }
+  press() { applyTapestryAction(this.state, 'press', this.world.time); }
+}
+
 export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared, entities, isNearby = () => true }) {
   // A passive diffraction wall: overlapping coloured shadows suggest an optical bench.
   // All pieces are fixed against the north wall, outside the circulation area.
@@ -1186,54 +1301,214 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     updateAlias();
   }, { active: aliasActive });
   applyAlias();
-  // A cellular automaton tapestry grows a pattern from a single seed.
-  // The south-west wall is clear of the entrance and central circulation.
+  // A cellular automaton tapestry grows a pattern from a single
+  // seed, generation by generation, and is a quest: match the
+  // board's pattern and press as it reaches the asked generation.
+  // The south-west wall is clear of the entrance and circulation;
+  // the quest board hangs east of the tapestry on the same wall,
+  // under the botanical frieze, with the seed and press lamps
+  // below it.
   const tapestryX = -4.35, tapestryZ = 5.78;
   box(tapestryX, 1.65, tapestryZ, 2.5, 1.5, 0.12, frame);
-  const tapestryRules = [30, 90, 110];
-  let tapestryMode = 0;
-  const tapestryWidth = 31, tapestryHeight = 15, cell = 0.073;
-  const tapestryPoints = new Float32Array(tapestryWidth * tapestryHeight * 6);
+  const cell = 0.073;
+  const tapestryPoints = new Float32Array(
+    TAPESTRY_WIDTH * TAPESTRY_HEIGHT * 6);
   const tapestryGeometry = new THREE.BufferGeometry();
-  tapestryGeometry.setAttribute('position', new THREE.BufferAttribute(tapestryPoints, 3));
-  const tapestry = new THREE.LineSegments(tapestryGeometry,
-    new THREE.LineBasicMaterial({ color: 0x9edce8 }));
+  tapestryGeometry.setAttribute('position',
+    new THREE.BufferAttribute(tapestryPoints, 3));
+  const tapestryMaterial = new THREE.LineBasicMaterial({ color: 0x9edce8 });
+  const tapestry = new THREE.LineSegments(tapestryGeometry, tapestryMaterial);
   tapestry.position.set(x + tapestryX, 1.65, z + tapestryZ - 0.08);
   tapestry.frustumCulled = false;
   group.add(tapestry);
-  const updateTapestry = () => {
-    let row = new Uint8Array(tapestryWidth);
-    row[Math.floor(tapestryWidth / 2)] = 1;
-    let count = 0;
-    for (let j = 0; j < tapestryHeight; j++) {
-      for (let i = 0; i < tapestryWidth; i++) {
-        if (!row[i]) continue;
-        const u = (i - (tapestryWidth - 1) / 2) * cell;
-        const v = ((tapestryHeight - 1) / 2 - j) * cell;
-        tapestryPoints.set([u - cell * 0.38, v, 0, u + cell * 0.38, v, 0], count * 6);
-        count++;
-      }
-      const next = new Uint8Array(tapestryWidth);
-      for (let i = 0; i < tapestryWidth; i++) {
-        const neighborhood = ((row[i - 1] || 0) << 2) | (row[i] << 1) | (row[i + 1] || 0);
-        next[i] = (tapestryRules[tapestryMode] >> neighborhood) & 1;
+  // Every generation of a rule from a seed offset, top row first.
+  const tapestryRows = (rule, seedOffset) => {
+    const rows = [];
+    let row = new Uint8Array(TAPESTRY_WIDTH);
+    row[Math.floor(TAPESTRY_WIDTH / 2) + seedOffset] = 1;
+    for (let j = 0; j < TAPESTRY_HEIGHT; j++) {
+      rows.push(row);
+      const next = new Uint8Array(TAPESTRY_WIDTH);
+      for (let i = 0; i < TAPESTRY_WIDTH; i++) {
+        const neighborhood = ((row[i - 1] || 0) << 2) |
+          (row[i] << 1) | (row[i + 1] || 0);
+        next[i] = (TAPESTRY_RULES[rule] >> neighborhood) & 1;
       }
       row = next;
     }
-    tapestryGeometry.setDrawRange(0, count * 2);
+    return rows;
+  };
+  const tapestryQuest = new TapestryQuest();
+  const localTapestry = { rule: 0, seed: 0,
+    anchorAt: performance.now() / 1000,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  let tapestryPlaced = false;
+  const tapestryState = () => tapestryPlaced
+    ? tapestryQuest.state : localTapestry;
+  const tapestryNow = () => tapestryPlaced ? tapestryQuest.world.time
+    : performance.now() / 1000;
+  const tapestryCelebrating = () =>
+    tapestryNow() < tapestryState().celebrateUntil;
+  const tapestryMissed = () =>
+    tapestryNow() - tapestryState().lastMissAt < 1.2;
+  const seedLabel = seedOffset =>
+    seedOffset > 0 ? '+' + seedOffset : '' + seedOffset;
+  // Segment count at the end of each generation, so growth is
+  // revealed by draw range alone.
+  let tapestryRowEnds = [];
+  let tapestryShownKey = '';
+  let shownGeneration = 0;
+  const rebuildTapestry = () => {
+    const state = tapestryState();
+    tapestryShownKey = state.rule + ':' + state.seed;
+    let count = 0;
+    tapestryRowEnds = tapestryRows(state.rule, state.seed).map((row, j) => {
+      for (let i = 0; i < TAPESTRY_WIDTH; i++) {
+        if (!row[i]) continue;
+        const u = (i - (TAPESTRY_WIDTH - 1) / 2) * cell;
+        const v = ((TAPESTRY_HEIGHT - 1) / 2 - j) * cell;
+        tapestryPoints.set([u - cell * 0.38, v, 0, u + cell * 0.38, v, 0],
+          count * 6);
+        count++;
+      }
+      return count;
+    });
     tapestryGeometry.attributes.position.needsUpdate = true;
   };
-  updateTapestry();
+  const revealTapestry = () => {
+    shownGeneration = tapestryCelebrating() ? TAPESTRY_HEIGHT
+      : tapestryGeneration(tapestryState(), tapestryNow());
+    tapestryGeometry.setDrawRange(0,
+      tapestryRowEnds[shownGeneration - 1] * 2);
+  };
+  // Quest board east of the tapestry, facing the visitors who
+  // stand north of it; the green seed lamp and gold press lamp
+  // sit below it.
+  const tapestryBoardCanvas = document.createElement('canvas');
+  tapestryBoardCanvas.width = 384;
+  tapestryBoardCanvas.height = 512;
+  const tctx = tapestryBoardCanvas.getContext('2d',
+    { willReadFrequently: true });
+  const tapestryBoardTexture = new THREE.CanvasTexture(tapestryBoardCanvas);
+  tapestryBoardTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawTapestryBoard = () => {
+    const state = tapestryState();
+    const target = tapestryTarget(state.round);
+    tctx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+    tctx.fillRect(0, 0, 384, 512);
+    tctx.strokeStyle = tapestryCelebrating() ? '#ffd95e' : '#9edce8';
+    tctx.lineWidth = 6;
+    tctx.strokeRect(8, 8, 368, 496);
+    tctx.textAlign = 'center';
+    tctx.fillStyle = '#ffffff';
+    tctx.font = 'bold 30px sans-serif';
+    tctx.fillText(text('tapestryBoard.title'), 192, 52, 350);
+    // The target pattern itself, with the asked generation
+    // underlined in gold.
+    const mini = 9, miniX = 192 - TAPESTRY_WIDTH * mini / 2, miniY = 76;
+    tctx.fillStyle = tapestryCelebrating() ? '#ffd95e' : '#9edce8';
+    tapestryRows(target.rule, target.seed).forEach((row, j) => {
+      for (let i = 0; i < TAPESTRY_WIDTH; i++)
+        if (row[i]) tctx.fillRect(miniX + i * mini, miniY + j * mini,
+          mini - 2, mini - 2);
+    });
+    tctx.fillStyle = '#ffd95e';
+    tctx.fillRect(miniX, miniY + target.row * mini - 3,
+      TAPESTRY_WIDTH * mini, 3);
+    tctx.font = '26px sans-serif';
+    tctx.fillStyle = '#ffe0b2';
+    tctx.fillText(text('tapestryBoard.target', {
+      rule: TAPESTRY_RULES[target.rule], seed: seedLabel(target.seed),
+      row: target.row }), 192, 262, 350);
+    tctx.fillStyle = '#cdd8f5';
+    tctx.fillText(text('tapestryBoard.current', {
+      rule: TAPESTRY_RULES[state.rule] +
+        (state.rule === target.rule ? ' \u2713' : ''),
+      seed: seedLabel(state.seed) +
+        (state.seed === target.seed ? ' \u2713' : '') }), 192, 306, 350);
+    tctx.fillText(text('tapestryBoard.progress',
+      { round: state.round + 1, clears: state.clears }), 192, 350, 350);
+    tctx.font = 'bold 22px sans-serif';
+    tctx.fillStyle = tapestryCelebrating() ? '#ffd95e'
+      : tapestryMissed() ? '#ff9a8a' : '#ffe0b2';
+    tctx.fillText(tapestryCelebrating() ? text('tapestryBoard.cleared')
+      : tapestryMissed() ? text('tapestryBoard.missed')
+        : text('tapestryBoard.hint'), 192, 432, 350);
+    tapestryBoardTexture.needsUpdate = true;
+  };
+  const tapestryBoardX = -2.1;
+  box(tapestryBoardX, 1.32, tapestryZ, 0.98, 1.3, 0.08, frame);
+  const tapestryBoard = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.2),
+    new THREE.MeshBasicMaterial({ map: tapestryBoardTexture }));
+  tapestryBoard.position.set(x + tapestryBoardX, 1.32, z + tapestryZ - 0.05);
+  tapestryBoard.rotation.y = Math.PI;
+  group.add(tapestryBoard);
+  const tapestrySeedLamp = new THREE.MeshBasicMaterial({ color: 0x6de4b2 });
+  const tapestryPressLamp = new THREE.MeshBasicMaterial({ color: 0xf5dc75 });
+  box(tapestryBoardX - 0.3, 0.52, tapestryZ - 0.04, 0.34, 0.2, 0.08, frame);
+  box(tapestryBoardX - 0.3, 0.52, tapestryZ - 0.1, 0.24, 0.12, 0.04,
+    tapestrySeedLamp);
+  box(tapestryBoardX + 0.3, 0.52, tapestryZ - 0.04, 0.34, 0.2, 0.08, frame);
+  box(tapestryBoardX + 0.3, 0.52, tapestryZ - 0.1, 0.24, 0.12, 0.04,
+    tapestryPressLamp);
+  let shownTapestryCelebrating = false;
+  let shownTapestryMissed = false;
+  const applyTapestry = () => {
+    shownTapestryCelebrating = tapestryCelebrating();
+    shownTapestryMissed = tapestryMissed();
+    const state = tapestryState();
+    if (tapestryShownKey !== state.rule + ':' + state.seed)
+      rebuildTapestry();
+    tapestryMaterial.color.setHex(
+      shownTapestryCelebrating ? 0xffd95e : 0x9edce8);
+    tapestryPressLamp.color.setHex(shownTapestryCelebrating ? 0xffd95e
+      : shownTapestryMissed ? 0xe03a2f : 0xf5dc75);
+    revealTapestry();
+    drawTapestryBoard();
+  };
+  const performTapestry = action => {
+    if (tapestryPlaced) { entities.perform(tapestryQuest, action); return; }
+    applyTapestryAction(localTapestry, action, tapestryNow());
+    applyTapestry();
+  };
+  if (entities) {
+    entities.place('ai-test-room.tapestry-quest', tapestryQuest, {
+      prompts: false, onChange: applyTapestry
+    });
+    tapestryPlaced = true;
+  }
   exhibit('ai-test-cellular-tapestry', () => ({
     target: { x: x + tapestryX, z: z + 4.65 }, reach: 1.0,
-    name: text('tapestry', { rule: tapestryRules[tapestryMode] }),
+    name: text('tapestry', {
+      rule: TAPESTRY_RULES[tapestryState().rule],
+      seed: seedLabel(tapestryState().seed) }),
     verb: text('tapestry.verb'),
-    run: () => {
-      if (shared) { shared.cycle('science', 'tapestry'); return; }
-      tapestryMode = (tapestryMode + 1) % tapestryRules.length;
-      updateTapestry();
-    }
+    run: () => performTapestry('rule')
   }));
+  exhibit('ai-test-tapestry-seed', () => ({
+    target: { x: x + tapestryBoardX - 0.3, z: z + 4.9 }, reach: 0.85,
+    name: text('tapestrySeed', { seed: seedLabel(tapestryState().seed) }),
+    verb: text('tapestrySeed.verb'),
+    run: () => performTapestry('seed')
+  }));
+  exhibit('ai-test-tapestry-lamp', () => ({
+    target: { x: x + tapestryBoardX + 0.3, z: z + 4.9 }, reach: 0.85,
+    name: text('tapestryLamp'), verb: text('tapestryLamp.verb'),
+    run: () => performTapestry('press')
+  }));
+  const tapestryPosition = { x: x + tapestryX, z: z + tapestryZ };
+  const tapestryActive = () => group.visible && isNearby(tapestryPosition);
+  hooks.on('frame', () => {
+    if (!tapestryActive()) return;
+    if (tapestryCelebrating() !== shownTapestryCelebrating ||
+        tapestryMissed() !== shownTapestryMissed) {
+      applyTapestry();
+      return;
+    }
+    if (tapestryGeneration(tapestryState(), tapestryNow()) !==
+        shownGeneration) revealTapestry();
+  }, { active: tapestryActive });
+  applyTapestry();
   // The resonance sculpture: orbiting rings whose speed and colour
   // follow the standing wave's harmonic, and a quest to press the
   // lamp as the travelling orb passes a gate at the asked harmonic.
@@ -1389,10 +1664,6 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     if (gratingMode !== state.moire) {
       gratingMode = state.moire;
       rotatingGrating.rotation.x = gratingAngles[gratingMode] * Math.PI / 180;
-    }
-    if (tapestryMode !== state.tapestry) {
-      tapestryMode = state.tapestry;
-      updateTapestry();
     }
   });
   credit(0, 0.82, -41.78);

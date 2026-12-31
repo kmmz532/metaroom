@@ -6,7 +6,7 @@ import { NpcChoice } from '../rooms/ai-test-room/npc.js';
 import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
 import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
-import { AliasQuest, HarmonographQuest, PendulumQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyWaveAction, resonanceAngles, resonanceTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
+import { AliasQuest, HarmonographQuest, PendulumQuest, TapestryQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyTapestryAction, applyWaveAction, resonanceAngles, resonanceTarget, tapestryGeneration, tapestryTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
 
 test('おみくじは参加者の画面でもHostの結果だけを示し、開いている間は引き直せない', () => {
   const shown = { host: [], a: [] };
@@ -236,6 +236,51 @@ test('こま撮りの車輪は切り替えた直後の押下ではクリアせ�
   // At seven samples it is back to 15 degrees: a clear.
   assert.equal(applyAliasAction(state, 'press', 11.3), true);
   assert.deepEqual([state.clears, state.round], [1, 1]);
+});
+
+test('織物はお題のルールと種で育てて世代で押すとクリアし、全員と途中参加に届く', () => {
+  const { screens, run, join } = createRoom((place) => place('tapestry', new TapestryQuest(), { prompts: false }));
+  // Round 1 asks for Rule 110 from the centre seed, pressed at
+  // generation 9. Cycling the rule twice reaches it and regrows
+  // the pattern; generation 9 comes about 4.4s later.
+  assert.deepEqual(tapestryTarget(0), { rule: 2, seed: 0, row: 9 });
+  screens.host.service.perform('tapestry', 'rule');
+  run(20);
+  screens.a.service.perform('tapestry', 'rule');
+  run(20);
+  assert.equal(screens.host.state('tapestry').rule, 2);
+  const anchorAt = screens.host.state('tapestry').anchorAt;
+  // The shared anchor gives every screen the same grown rows.
+  const generation = tapestryGeneration(screens.host.state('tapestry'), anchorAt + 4.6);
+  assert.equal(tapestryGeneration(screens.a.state('tapestry'), anchorAt + 4.6), generation);
+  run(135);
+  screens.a.service.perform('tapestry', 'press');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { rule, seed, round, clears, misses } = one.state('tapestry');
+    assert.deepEqual([rule, seed, round, clears, misses], [2, 0, 1, 1, 0]);
+  }
+});
+
+test('織物は切り替えた直後の押下ではクリアせず、世代違いはミスになり、種は端で回る', () => {
+  const state = { rule: 0, seed: 0, anchorAt: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  applyTapestryAction(state, 'rule', 10);
+  applyTapestryAction(state, 'rule', 10);
+  // The pattern has only regrown one generation: a miss, even
+  // though the rule and seed already match the target.
+  assert.equal(applyTapestryAction(state, 'press', 10.1), false);
+  assert.deepEqual([state.clears, state.misses], [0, 1]);
+  // Generation 9 arrives 4.4s after the regrow: a clear.
+  assert.equal(tapestryGeneration(state, 14.6), 9);
+  assert.equal(applyTapestryAction(state, 'press', 14.6), true);
+  assert.deepEqual([state.clears, state.round], [1, 1]);
+  // Shifting the seed past the right edge wraps to the left.
+  state.seed = 6;
+  applyTapestryAction(state, 'seed', 20);
+  assert.equal(state.seed, -6);
 });
 
 test('共鳴の彫刻はお題の倍音で玉が門を通過するときに押すとクリアし、全員と途中参加に届く', () => {
