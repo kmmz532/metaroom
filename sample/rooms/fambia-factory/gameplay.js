@@ -339,6 +339,8 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
 
   hooks.on('frame', dt => {
     if (!active()) return;
+    // Keep simulation steps finite and bounded after tab suspension or invalid frame timing.
+    const frameDelta = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.5)) : 0;
     let changed = false;
     // Refresh the board only when the displayed extractor countdown changes.
     const extractorStatus = getExtractorStatus();
@@ -349,7 +351,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     // The starter extractor feeds the belt automatically every six seconds.
     // Pause production at the belt capacity and resume as soon as space is available.
     if (beltCargo.length < 4) {
-      miningElapsed = Math.min(miningInterval, miningElapsed + Math.min(dt, 0.5));
+      miningElapsed = Math.min(miningInterval, miningElapsed + frameDelta);
       if (miningElapsed >= miningInterval && mineOre(state) && loadOreOntoConveyor(state, beltCargo.length)) {
         spawnOreCargo();
         miningElapsed = 0;
@@ -358,11 +360,11 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     } else {
       miningElapsed = Math.min(miningElapsed, miningInterval);
     }
-    if (beltCargo.length) for (const roller of rollers) roller.rotation.z += dt * 5;
-    if (machineTransfers.length) for (const roller of ingotBeltRollers) roller.rotation.z += dt * 5;
+    if (beltCargo.length) for (const roller of rollers) roller.rotation.z += frameDelta * 5;
+    if (machineTransfers.length) for (const roller of ingotBeltRollers) roller.rotation.z += frameDelta * 5;
     for (let i = beltCargo.length - 1; i >= 0; i--) {
       const cargo = beltCargo[i];
-      cargo.progress += dt * 1.45;
+      cargo.progress += frameDelta * 1.45;
       const segment = Math.max(0, Math.min(Math.floor(cargo.progress), conveyorPath.length - 2));
       // Negative progress extends the first belt segment back toward the loader.
       const fraction = cargo.progress < 0 ? cargo.progress : Math.min(1, cargo.progress - segment);
@@ -387,10 +389,10 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     }
     for (let i = machineTransfers.length - 1; i >= 0; i--) {
       const transfer = machineTransfers[i];
-      transfer.progress = Math.min(1, transfer.progress + dt / 1.6);
+      transfer.progress = Math.min(1, transfer.progress + frameDelta / 1.6);
       transfer.mesh.position.copy(pointOnIngotRoute(transfer.progress));
       transfer.mesh.position.y += Math.sin(transfer.progress * Math.PI) * 0.32;
-      transfer.mesh.rotation.y += dt * 2.5;
+      transfer.mesh.rotation.y += frameDelta * 2.5;
       if (transfer.progress >= 1) {
         group.remove(transfer.mesh);
         machineTransfers.splice(i, 1);
@@ -399,7 +401,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
       changed = true;
     }
 
-    const completed = tickFactoryMachines(state, dt);
+    const completed = tickFactoryMachines(state, frameDelta);
     if (completed.ingotReady) notify('ingotReady');
     if (completed.plateReady) notify('plateReady');
 
