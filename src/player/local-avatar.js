@@ -24,6 +24,7 @@ export function createLocalAvatar({ app, parent, pref, options }) {
       createAppearanceProvider(() => app.invalidate?.()),
     customValue: (id) => hooks.applyFilters('avatar:custom', null, id),
     onCustomize: (id, value) => hooks.emit('avatar:customize', id, value),
+    settled: async () => app.host?.built?.(),
     // 影や画面全体の効果が変えるライトの設定もシェーダーの一部のため、実際の描画と同じフックを通して準備する
     compile: (objects, root) => {
       let shadows = null;

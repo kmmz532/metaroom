@@ -102,6 +102,8 @@ export function createAvatarLoader({
   onCustomize = () => {},
   appearance = () => null,
   onChange = () => {},
+  // 部屋が組み上がるまで待つ。途中で準備すると、光源が増えるたびにシェーダーを作り直す
+  settled = async () => {},
   // 読み込んだモデルのシェーダーを、表示する前に作り始める。objects は今回の対象、root は最初の回だけ渡すモデルの全体。{ dispose } を返すと、表示の少し後に呼ぶ
   compile = (objects) => {
     for (const object of objects) compileSample(renderer, scene, camera, object);
@@ -329,6 +331,8 @@ export function createAvatarLoader({
     root.visible = false;
     useFloatJoints(root);
     try {
+      await settled();
+      if (disposed || signal.aborted) return false;
       // 待つ間に部屋を移るとライトの数が変わり、別のシェーダーが要る。増えなくなるまで繰り返す
       for (let i = 0; i < 3; i++) {
         const known = new Set(renderer.info.programs);
