@@ -228,16 +228,78 @@ export function waveMatches(state, now) {
     : amplitude >= threshold;
 }
 
+// The resonance sculpture is the same harmonic made visible as
+// orbiting rings, so it shares this entity instead of keeping a
+// second copy of the harmonic that could disagree with the wave.
+// Its board asks for a harmonic; press its lamp as the travelling
+// orb passes one of the four fixed gates around the sculpture.
+// The orbit angles are derived from a shared anchor (preserved
+// across harmonic changes, so the rings never jump), instead of
+// local frame accumulation that left every visitor looking at a
+// different rotation.
+export const RESONANCE_ORBIT_SPEEDS = [0.25, 0.6, 0.95];
+export const RESONANCE_CELEBRATE_SECONDS = 8;
+// Cycling the harmonic must not let a gate the orb happens to be
+// passing at that moment clear the round before it was watched.
+export const RESONANCE_MIN_RUN_SECONDS = 0.8;
+
+export function resonanceTarget(round) {
+  return { harmonic: (round + 1) % 3 };
+}
+
+// How close the orb must be to a gate, in radians of orbit yaw.
+// Early rounds forgive a wide pass; later rounds ask for a
+// tighter one, but never below a pressable window.
+export function resonanceTolerance(round) {
+  return Math.max(0.14, 0.28 - round * 0.02);
+}
+
+export function resonanceAngles(state, now) {
+  const elapsed = Math.max(0, now - state.orbitAnchorAt);
+  return {
+    yaw: state.orbitYawBase + elapsed * RESONANCE_ORBIT_SPEEDS[state.harmonic],
+    tilt: state.orbitTiltBase + elapsed * 0.12
+  };
+}
+
+export function resonanceMatches(state, now) {
+  if (state.harmonic !== resonanceTarget(state.resonanceRound).harmonic)
+    return false;
+  if (now - state.orbitAnchorAt < RESONANCE_MIN_RUN_SECONDS) return false;
+  const { yaw } = resonanceAngles(state, now);
+  const gate = Math.PI / 2;
+  const offset = ((yaw % gate) + gate) % gate;
+  return Math.min(offset, gate - offset) <=
+    resonanceTolerance(state.resonanceRound);
+}
+
 // One shared standing-wave operation: 'harmonic' cycles the
 // harmonic and restarts the wave moving, 'observe' freezes the
-// wave (judging the shape) or resumes it. Returns true only on
-// a clear.
+// wave (judging the shape) or resumes it, 'resonancePress'
+// judges the sculpture's orb against its gates. Returns true
+// only on a clear.
 export function applyWaveAction(state, action, now) {
   if (action === 'harmonic') {
+    // Keep the sculpture's rings where they are: fold the orbit
+    // so far into the bases before the speed changes under it.
+    const { yaw, tilt } = resonanceAngles(state, now);
+    state.orbitYawBase = yaw;
+    state.orbitTiltBase = tilt;
+    state.orbitAnchorAt = now;
     state.harmonic = (state.harmonic + 1) % 3;
     state.paused = false;
     state.phaseBase = 0;
     state.anchorAt = now;
+  } else if (action === 'resonancePress') {
+    if (!resonanceMatches(state, now)) {
+      state.resonanceMisses++;
+      state.resonanceLastMissAt = now;
+      return false;
+    }
+    state.resonanceClears++;
+    state.resonanceRound++;
+    state.resonanceCelebrateUntil = now + RESONANCE_CELEBRATE_SECONDS;
+    return true;
   } else if (action === 'observe') {
     if (state.paused) {
       state.paused = false;
@@ -264,13 +326,110 @@ export function applyWaveAction(state, action, now) {
 
 export class WaveQuest extends EntityObject {
   static state = { harmonic: 0, paused: false, phaseBase: 0, anchorAt: 0,
-    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0,
+    orbitYawBase: 0, orbitTiltBase: 0, orbitAnchorAt: 0,
+    resonanceRound: 0, resonanceClears: 0, resonanceMisses: 0,
+    resonanceLastMissAt: -999, resonanceCelebrateUntil: 0 };
   static actions = {
     harmonic: { reach: Infinity },
-    observe: { reach: Infinity }
+    observe: { reach: Infinity },
+    resonancePress: { reach: Infinity }
   };
   harmonic() { applyWaveAction(this.state, 'harmonic', this.world.time); }
   observe() { applyWaveAction(this.state, 'observe', this.world.time); }
+  resonancePress() {
+    applyWaveAction(this.state, 'resonancePress', this.world.time);
+  }
+}
+
+// Sampled-wheel quest: the board north of the wheel asks for an
+// apparent direction (backward, still or forward) and a spoke
+// tilt. Cycle the rotation step on the wheel, watch the sampled
+// spokes take that tilt, then press the lamp; that clears the
+// round with a gold wheel and the next round accepts a narrower
+// tilt. Mode, anchor, round and progress are this entity, shared
+// by everyone: both angles are derived from the shared anchor
+// instead of local frame accumulation, so the sampled wheel and
+// its continuous reference tick agree on every screen (they used
+// to drift apart per visitor, and restart only on your own).
+export const ALIAS_STEPS = [Math.PI / 6, Math.PI / 4, Math.PI / 3];
+export const ALIAS_SAMPLE_SECONDS = 0.18;
+export const ALIAS_CELEBRATE_SECONDS = 8;
+// Cycling restarts the wheel upright, so a press in the first
+// samples would judge a tilt nobody has watched yet; three
+// samples must pass before the lamp counts.
+export const ALIAS_MIN_WATCH_SECONDS = ALIAS_SAMPLE_SECONDS * 3;
+
+// Deterministic target for a round. The mode steps by two each
+// round, so it always changes, and the asked tilt is never the
+// upright restart position except in the still mode, where the
+// watch floor is what keeps a clear from being instant.
+export function aliasTarget(round) {
+  const mode = (round * 2 + 2) % 3;
+  const tilt = mode === 1 ? 0
+    : ((Math.floor(round / 3) + (mode === 2 ? 1 : 2)) % 2 ? 15 : 30) *
+      Math.PI / 180;
+  return { mode, tilt };
+}
+
+// How close the spoke tilt must be, in radians. Early rounds
+// forgive the neighbouring sample; later rounds ask for the
+// exact sample, but never below a pressable window.
+export function aliasTolerance(round) {
+  return Math.max(4, 10 - round) * Math.PI / 180;
+}
+
+export function aliasAngles(state, now) {
+  const elapsed = Math.max(0, now - state.anchorAt);
+  const step = ALIAS_STEPS[state.mode];
+  const sampled = Math.floor(elapsed / ALIAS_SAMPLE_SECONDS) * step;
+  const spoke = Math.PI / 4;
+  return {
+    sampled,
+    reference: elapsed * step / ALIAS_SAMPLE_SECONDS,
+    tilt: ((sampled % spoke) + spoke) % spoke
+  };
+}
+
+export function aliasMatches(state, now) {
+  const target = aliasTarget(state.round);
+  if (state.mode !== target.mode) return false;
+  if (now - state.anchorAt < ALIAS_MIN_WATCH_SECONDS) return false;
+  const spoke = Math.PI / 4;
+  const offset = Math.abs(aliasAngles(state, now).tilt - target.tilt);
+  return Math.min(offset, spoke - offset) <= aliasTolerance(state.round);
+}
+
+// One shared sampled-wheel operation: 'mode' cycles the rotation
+// step and restarts the wheel upright, 'press' judges the tilt.
+// Returns true only on a clear.
+export function applyAliasAction(state, action, now) {
+  if (action === 'mode') {
+    state.mode = (state.mode + 1) % ALIAS_STEPS.length;
+    state.anchorAt = now;
+  } else if (action === 'press') {
+    if (!aliasMatches(state, now)) {
+      state.misses++;
+      state.lastMissAt = now;
+      return false;
+    }
+    state.clears++;
+    state.round++;
+    state.celebrateUntil = now + ALIAS_CELEBRATE_SECONDS;
+    return true;
+  } else return false;
+  return false;
+}
+
+export class AliasQuest extends EntityObject {
+  static state = { mode: 0, anchorAt: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  static actions = {
+    mode: { reach: Infinity },
+    press: { reach: Infinity }
+  };
+  mode() { applyAliasAction(this.state, 'mode', this.world.time); }
+  press() { applyAliasAction(this.state, 'press', this.world.time); }
 }
 
 export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared, entities, isNearby = () => true }) {
@@ -475,7 +634,11 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   const waveQuest = new WaveQuest();
   const localWave = { harmonic: 0, paused: false, phaseBase: 0,
     anchorAt: performance.now() / 1000, round: 0, clears: 0, misses: 0,
-    lastMissAt: -999, celebrateUntil: 0 };
+    lastMissAt: -999, celebrateUntil: 0,
+    orbitYawBase: 0, orbitTiltBase: 0,
+    orbitAnchorAt: performance.now() / 1000,
+    resonanceRound: 0, resonanceClears: 0, resonanceMisses: 0,
+    resonanceLastMissAt: -999, resonanceCelebrateUntil: 0 };
   let wavePlaced = false;
   const waveState = () => wavePlaced ? waveQuest.state : localWave;
   const waveNow = () => wavePlaced ? waveQuest.world.time
@@ -892,9 +1055,8 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   }
   const aliasGeometry = new THREE.BufferGeometry();
   aliasGeometry.setAttribute('position', new THREE.Float32BufferAttribute(aliasPoints, 3));
-  aliasWheel.add(new THREE.LineSegments(aliasGeometry,
-    new THREE.LineBasicMaterial({ color: 0xf5dc75 })));
-  const aliasSteps = [Math.PI / 6, Math.PI / 4, Math.PI / 3];
+  const aliasMaterial = new THREE.LineBasicMaterial({ color: 0xf5dc75 });
+  aliasWheel.add(new THREE.LineSegments(aliasGeometry, aliasMaterial));
   // Compare the sampled motion with a continuously rotating reference spoke.
   const aliasReference = new THREE.Group();
   aliasReference.position.copy(aliasWheel.position);
@@ -906,32 +1068,124 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   ], 3));
   aliasReference.add(new THREE.LineSegments(referenceGeometry,
     new THREE.LineBasicMaterial({ color: 0x75d9e8 })));
-  let aliasMode = 0, aliasTime = 0, aliasAngle = 0;
+  const aliasQuest = new AliasQuest();
+  const localAlias = { mode: 0, anchorAt: performance.now() / 1000,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  let aliasPlaced = false;
+  const aliasState = () => aliasPlaced ? aliasQuest.state : localAlias;
+  const aliasNow = () => aliasPlaced ? aliasQuest.world.time
+    : performance.now() / 1000;
+  const aliasCelebrating = () => aliasNow() < aliasState().celebrateUntil;
+  const aliasMissed = () => aliasNow() - aliasState().lastMissAt < 1.2;
+  const updateAlias = () => {
+    const angles = aliasAngles(aliasState(), aliasNow());
+    aliasWheel.rotation.x = angles.sampled;
+    aliasReference.rotation.x = angles.reference;
+  };
+  // Quest board on the partition north of the wheel, facing the
+  // visitors who stand west of it; the lamp to press sits between
+  // the board and the wheel.
+  const aliasBoardCanvas = document.createElement('canvas');
+  aliasBoardCanvas.width = 384;
+  aliasBoardCanvas.height = 512;
+  const actx = aliasBoardCanvas.getContext('2d', { willReadFrequently: true });
+  const aliasBoardTexture = new THREE.CanvasTexture(aliasBoardCanvas);
+  aliasBoardTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawAliasBoard = () => {
+    const state = aliasState();
+    const target = aliasTarget(state.round);
+    actx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+    actx.fillRect(0, 0, 384, 512);
+    actx.strokeStyle = aliasCelebrating() ? '#ffd95e' : '#f5dc75';
+    actx.lineWidth = 6;
+    actx.strokeRect(8, 8, 368, 496);
+    actx.textAlign = 'center';
+    actx.fillStyle = '#ffffff';
+    actx.font = 'bold 30px sans-serif';
+    actx.fillText(text('aliasBoard.title'), 192, 52, 350);
+    // The target tilt itself: the eight spokes as they should
+    // stand when the lamp is pressed.
+    actx.strokeStyle = aliasCelebrating() ? '#ffd95e' : '#f5dc75';
+    actx.lineWidth = 5;
+    for (let i = 0; i < 8; i++) {
+      const angle = target.tilt + i * Math.PI / 4;
+      actx.beginPath();
+      actx.moveTo(192 + 24 * Math.sin(angle), 176 - 24 * Math.cos(angle));
+      actx.lineTo(192 + 86 * Math.sin(angle), 176 - 86 * Math.cos(angle));
+      actx.stroke();
+    }
+    actx.font = '26px sans-serif';
+    actx.fillStyle = '#ffe0b2';
+    actx.fillText(text('aliasBoard.target', {
+      mode: text('wheel.' + (target.mode + 1)),
+      tilt: Math.round(target.tilt * 180 / Math.PI) }), 192, 306, 350);
+    actx.fillStyle = '#cdd8f5';
+    actx.fillText(text('aliasBoard.current', {
+      mode: text('wheel.' + (state.mode + 1)) +
+        (state.mode === target.mode ? ' \u2713' : '') }), 192, 350, 350);
+    actx.fillText(text('aliasBoard.progress',
+      { round: state.round + 1, clears: state.clears }), 192, 394, 350);
+    actx.font = 'bold 24px sans-serif';
+    actx.fillStyle = aliasCelebrating() ? '#ffd95e'
+      : aliasMissed() ? '#ff9a8a' : '#ffe0b2';
+    actx.fillText(aliasCelebrating() ? text('aliasBoard.cleared')
+      : aliasMissed() ? text('aliasBoard.missed')
+        : text('aliasBoard.hint'), 192, 462, 350);
+    aliasBoardTexture.needsUpdate = true;
+  };
+  const aliasBoardZ = aliasZ - 2.3;
+  box(aliasX, 1.5, aliasBoardZ, 0.08, 1.36, 1.02, frame);
+  const aliasBoard = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.27),
+    new THREE.MeshBasicMaterial({ map: aliasBoardTexture }));
+  aliasBoard.position.set(x + aliasX - 0.05, 1.5, z + aliasBoardZ);
+  aliasBoard.rotation.y = -Math.PI / 2;
+  group.add(aliasBoard);
+  const aliasLampZ = aliasZ - 1.53;
+  const aliasLamp = new THREE.MeshBasicMaterial({ color: 0xf5dc75 });
+  box(aliasX, 1.25, aliasLampZ, 0.12, 0.38, 0.34, frame);
+  box(aliasX - 0.08, 1.25, aliasLampZ, 0.06, 0.22, 0.24, aliasLamp);
+  let shownAliasCelebrating = false;
+  let shownAliasMissed = false;
+  const applyAlias = () => {
+    shownAliasCelebrating = aliasCelebrating();
+    shownAliasMissed = aliasMissed();
+    aliasMaterial.color.setHex(shownAliasCelebrating ? 0xffd95e : 0xf5dc75);
+    aliasLamp.color.setHex(shownAliasCelebrating ? 0xffd95e
+      : shownAliasMissed ? 0xe03a2f : 0xf5dc75);
+    updateAlias();
+    drawAliasBoard();
+  };
+  const performAlias = action => {
+    if (aliasPlaced) { entities.perform(aliasQuest, action); return; }
+    applyAliasAction(localAlias, action, aliasNow());
+    applyAlias();
+  };
+  if (entities) {
+    entities.place('ai-test-room.alias-quest', aliasQuest, {
+      prompts: false, onChange: applyAlias
+    });
+    aliasPlaced = true;
+  }
   exhibit('ai-test-motion-aliasing', () => ({
     target: { x: x + 16.65, z: z + aliasZ }, reach: 0.85,
-    name: text('wheel', { mode: text('wheel.' + (aliasMode + 1)) }), verb: text('wheel.verb'),
-    run: () => {
-      if (shared) { shared.cycle('science', 'alias'); return; }
-      aliasMode = (aliasMode + 1) % aliasSteps.length;
-      aliasTime = 0;
-      aliasAngle = 0;
-      aliasWheel.rotation.x = 0;
-      aliasReference.rotation.x = 0;
-    }
+    name: text('wheel', { mode: text('wheel.' + (aliasState().mode + 1)) }),
+    verb: text('wheel.verb'),
+    run: () => performAlias('mode')
+  }));
+  exhibit('ai-test-alias-lamp', () => ({
+    target: { x: x + 16.65, z: z + aliasLampZ }, reach: 0.85,
+    name: text('aliasLamp'), verb: text('aliasLamp.verb'),
+    run: () => performAlias('press')
   }));
   const aliasPosition = { x: x + aliasX, z: z + aliasZ };
   const aliasActive = () => group.visible && isNearby(aliasPosition);
-  hooks.on('frame', rawDt => {
-    const dt = Math.min(rawDt, 0.05);
+  hooks.on('frame', () => {
     if (!aliasActive()) return;
-    aliasReference.rotation.x = (aliasReference.rotation.x + dt * aliasSteps[aliasMode] / 0.18) % (Math.PI * 2);
-    aliasTime += dt;
-    const steps = Math.floor(aliasTime / 0.18);
-    if (!steps) return;
-    aliasTime -= steps * 0.18;
-    aliasAngle = (aliasAngle + steps * aliasSteps[aliasMode]) % (Math.PI * 2);
-    aliasWheel.rotation.x = aliasAngle;
+    if (aliasCelebrating() !== shownAliasCelebrating ||
+        aliasMissed() !== shownAliasMissed) { applyAlias(); return; }
+    updateAlias();
   }, { active: aliasActive });
+  applyAlias();
   // A cellular automaton tapestry grows a pattern from a single seed.
   // The south-west wall is clear of the entrance and central circulation.
   const tapestryX = -4.35, tapestryZ = 5.78;
@@ -980,9 +1234,14 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
       updateTapestry();
     }
   }));
-  // A visitor can tune the sculpture's orbit without a score or a goal.
+  // The resonance sculpture: orbiting rings whose speed and colour
+  // follow the standing wave's harmonic, and a quest to press the
+  // lamp as the travelling orb passes a gate at the asked harmonic.
   const orbit = new THREE.Group();
   orbit.position.copy(sculpture.position);
+  // Yaw outside tilt, so the orb stays at gate height all the way
+  // around instead of bobbing above and below the gates.
+  orbit.rotation.order = 'YXZ';
   group.add(orbit);
   const ringMaterial = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
   for (let i = 0; i < 3; i++) {
@@ -990,16 +1249,116 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     ring.rotation.set(i * Math.PI / 3, i * Math.PI / 4, 0);
     orbit.add(ring);
   }
+  const orbMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), orbMaterial);
+  orb.position.set(1.18, 0, 0);
+  orbit.add(orb);
+  const gateMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (let i = 0; i < 4; i++) {
+    const gate = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), gateMaterial);
+    gate.position.set(x + 1.18 * Math.cos(i * Math.PI / 2), 1.5,
+      z - 1.18 * Math.sin(i * Math.PI / 2));
+    group.add(gate);
+  }
   const modes = [0x75d9e8, 0xf5bd68, 0xc4a5ff];
-  let mode = 0;
+  const resonanceCelebrating = () =>
+    waveNow() < waveState().resonanceCelebrateUntil;
+  const resonanceMissed = () =>
+    waveNow() - waveState().resonanceLastMissAt < 1.2;
+  const updateOrbit = () => {
+    const angles = resonanceAngles(waveState(), waveNow());
+    orbit.rotation.y = angles.yaw;
+    orbit.rotation.x = angles.tilt;
+  };
+  // Quest board south-east of the sculpture, facing the visitors
+  // who arrive from the entrance; the lamp to press is under it.
+  const resonanceBoardCanvas = document.createElement('canvas');
+  resonanceBoardCanvas.width = 384;
+  resonanceBoardCanvas.height = 512;
+  const rctx = resonanceBoardCanvas.getContext('2d', { willReadFrequently: true });
+  const resonanceBoardTexture = new THREE.CanvasTexture(resonanceBoardCanvas);
+  resonanceBoardTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawResonanceBoard = () => {
+    const state = waveState();
+    const target = resonanceTarget(state.resonanceRound);
+    rctx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+    rctx.fillRect(0, 0, 384, 512);
+    rctx.strokeStyle = resonanceCelebrating() ? '#ffd95e' : '#75d9e8';
+    rctx.lineWidth = 6;
+    rctx.strokeRect(8, 8, 368, 496);
+    rctx.textAlign = 'center';
+    rctx.fillStyle = '#ffffff';
+    rctx.font = 'bold 30px sans-serif';
+    rctx.fillText(text('resonanceBoard.title'), 192, 52, 350);
+    // The orbit from above: four gates and the travelling orb.
+    rctx.strokeStyle = resonanceCelebrating() ? '#ffd95e' : '#75d9e8';
+    rctx.lineWidth = 4;
+    rctx.beginPath();
+    rctx.arc(192, 176, 82, 0, Math.PI * 2);
+    rctx.stroke();
+    rctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 4; i++) {
+      rctx.beginPath();
+      rctx.arc(192 + 82 * Math.cos(i * Math.PI / 2),
+        176 + 82 * Math.sin(i * Math.PI / 2), 9, 0, Math.PI * 2);
+      rctx.fill();
+    }
+    rctx.fillStyle = resonanceCelebrating() ? '#ffd95e' : '#ffe0b2';
+    rctx.beginPath();
+    rctx.arc(192, 176, 20, 0, Math.PI * 2);
+    rctx.fill();
+    rctx.font = '26px sans-serif';
+    rctx.fillStyle = '#ffe0b2';
+    rctx.fillText(text('resonanceBoard.target',
+      { harmonic: target.harmonic + 1 }), 192, 306, 350);
+    rctx.fillStyle = '#cdd8f5';
+    rctx.fillText(text('resonanceBoard.current', {
+      harmonic: state.harmonic + 1,
+      state: state.harmonic === target.harmonic ? ' \u2713' : '' }), 192, 350, 350);
+    rctx.fillText(text('resonanceBoard.progress', {
+      round: state.resonanceRound + 1, clears: state.resonanceClears }),
+      192, 394, 350);
+    rctx.font = 'bold 24px sans-serif';
+    rctx.fillStyle = resonanceCelebrating() ? '#ffd95e'
+      : resonanceMissed() ? '#ff9a8a' : '#ffe0b2';
+    rctx.fillText(resonanceCelebrating() ? text('resonanceBoard.cleared')
+      : resonanceMissed() ? text('resonanceBoard.missed')
+        : text('resonanceBoard.hint'), 192, 462, 350);
+    resonanceBoardTexture.needsUpdate = true;
+  };
+  const resonanceBoardX = 1.75, resonanceBoardZ = 1.35;
+  box(resonanceBoardX, 1.35, resonanceBoardZ, 1.02, 1.36, 0.08, frame);
+  box(resonanceBoardX, 0.34, resonanceBoardZ, 0.1, 0.68, 0.1, trim);
+  const resonanceBoard = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.27),
+    new THREE.MeshBasicMaterial({ map: resonanceBoardTexture }));
+  resonanceBoard.position.set(x + resonanceBoardX, 1.35, z + resonanceBoardZ + 0.05);
+  group.add(resonanceBoard);
+  colliders.push({ minX: x + resonanceBoardX - 0.51,
+    maxX: x + resonanceBoardX + 0.51,
+    minZ: z + resonanceBoardZ - 0.06, maxZ: z + resonanceBoardZ + 0.06,
+    topY: 2.03 });
+  const resonanceLamp = new THREE.MeshBasicMaterial({ color: 0x75d9e8 });
+  box(resonanceBoardX, 0.52, resonanceBoardZ + 0.1, 0.34, 0.2, 0.08, frame);
+  box(resonanceBoardX, 0.52, resonanceBoardZ + 0.16, 0.24, 0.12, 0.04,
+    resonanceLamp);
+  let shownResonanceCelebrating = false;
+  let shownResonanceMissed = false;
   // The sculpture and standing wave share a resonance setting: the harmonic
   // determines the orbit speed and the sculpture's colour identifies the mode.
   const applyResonance = () => {
-    const color = modes[mode];
-    ringMaterial.color.setHex(color);
+    shownResonanceCelebrating = resonanceCelebrating();
+    shownResonanceMissed = resonanceMissed();
+    const color = modes[waveState().harmonic];
+    ringMaterial.color.setHex(shownResonanceCelebrating ? 0xffd95e : color);
+    orbMaterial.color.setHex(shownResonanceCelebrating ? 0xffd95e : 0xffffff);
+    gateMaterial.color.setHex(shownResonanceCelebrating ? 0xffd95e : 0xffffff);
+    resonanceLamp.color.setHex(shownResonanceCelebrating ? 0xffd95e
+      : shownResonanceMissed ? 0xe03a2f : color);
     display.color.setHex(color);
     sculpture.material.color.setHex(color);
     wave.material.color.setHex(waveCelebrating() ? 0xffd95e : color);
+    updateOrbit();
+    drawResonanceBoard();
   };
   const target = { x, z: z + 1.15 };
   exhibit('ai-test-resonance', () => ({
@@ -1008,18 +1367,21 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     verb: text('resonance.verb'),
     run: () => performWave('harmonic')
   }));
-  resonanceSync = () => {
-    mode = waveState().harmonic;
-    applyResonance();
-  };
+  exhibit('ai-test-resonance-lamp', () => ({
+    target: { x: x + resonanceBoardX, z: z + resonanceBoardZ + 0.7 },
+    reach: 0.85,
+    name: text('resonanceLamp'), verb: text('resonanceLamp.verb'),
+    run: () => performWave('resonancePress')
+  }));
+  resonanceSync = applyResonance;
   resonanceSync();
   const orbitPosition = { x: sculpture.position.x, z: sculpture.position.z };
   const orbitActive = () => group.visible && isNearby(orbitPosition);
-  hooks.on('frame', rawDt => {
-    const dt = Math.min(rawDt, 0.05);
+  hooks.on('frame', () => {
     if (!orbitActive()) return;
-    orbit.rotation.y += dt * (0.25 + mode * 0.35);
-    orbit.rotation.x += dt * 0.12;
+    if (resonanceCelebrating() !== shownResonanceCelebrating ||
+        resonanceMissed() !== shownResonanceMissed) { applyResonance(); return; }
+    updateOrbit();
   }, { active: orbitActive });
   // Remaining simple science state, applied only when it actually changes so
   // unrelated shared updates do not restart animations.
@@ -1027,13 +1389,6 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     if (gratingMode !== state.moire) {
       gratingMode = state.moire;
       rotatingGrating.rotation.x = gratingAngles[gratingMode] * Math.PI / 180;
-    }
-    if (aliasMode !== state.alias) {
-      aliasMode = state.alias;
-      aliasTime = 0;
-      aliasAngle = 0;
-      aliasWheel.rotation.x = 0;
-      aliasReference.rotation.x = 0;
     }
     if (tapestryMode !== state.tapestry) {
       tapestryMode = state.tapestry;

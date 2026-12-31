@@ -6,7 +6,7 @@ import { NpcChoice } from '../rooms/ai-test-room/npc.js';
 import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
 import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
-import { HarmonographQuest, PendulumQuest, WaveQuest, applyWaveAction, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
+import { AliasQuest, HarmonographQuest, PendulumQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyWaveAction, resonanceAngles, resonanceTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
 
 test('おみくじは参加者の画面でもHostの結果だけを示し、開いている間は引き直せない', () => {
   const shown = { host: [], a: [] };
@@ -192,4 +192,96 @@ test('定常波は切り替えた直後の凍結ではクリアせず、形が�
   const flatAt = 11 + 3 * Math.PI / 8 - 0.1; // harmonic 2 crosses flat here
   assert.equal(applyWaveAction(state, 'observe', flatAt), false);
   assert.deepEqual([state.clears, state.misses, state.paused], [0, 1, true]);
+});
+
+test('こま撮りの車輪はお題の向きと傾きで押すとクリアし、全員と途中参加に届く', () => {
+  const { screens, run, join } = createRoom((place) => place('alias', new AliasQuest(), { prompts: false }));
+  // Round 1 asks for forward motion at a 15-degree spoke tilt.
+  // Cycling twice reaches it and restarts the wheel upright; the
+  // tilt first comes round again four samples (0.72s) later.
+  assert.equal(aliasTarget(0).mode, 2);
+  assert.ok(Math.abs(aliasTarget(0).tilt - Math.PI / 12) < 1e-9);
+  screens.host.service.perform('alias', 'mode');
+  run(20);
+  screens.a.service.perform('alias', 'mode');
+  run(20);
+  assert.equal(screens.host.state('alias').mode, 2);
+  const anchorAt = screens.host.state('alias').anchorAt;
+  // The shared anchor gives every screen the same sampled angle.
+  const sampled = aliasAngles(screens.host.state('alias'), anchorAt + 0.8).sampled;
+  assert.equal(aliasAngles(screens.a.state('alias'), anchorAt + 0.8).sampled, sampled);
+  run(6);
+  screens.a.service.perform('alias', 'press');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { mode, round, clears, misses } = one.state('alias');
+    assert.deepEqual([mode, round, clears, misses], [2, 1, 1, 0]);
+  }
+});
+
+test('こま撮りの車輪は切り替えた直後の押下ではクリアせず、傾き違いはミスになる', () => {
+  const state = { mode: 0, anchorAt: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  applyAliasAction(state, 'mode', 10);
+  applyAliasAction(state, 'mode', 10);
+  // Four samples later the tilt matches, but a press inside the
+  // first three samples only counts as a miss.
+  assert.equal(applyAliasAction(state, 'press', 10.2), false);
+  assert.deepEqual([state.clears, state.misses], [0, 1]);
+  // At five samples the tilt has moved on to 30 degrees: a miss.
+  assert.equal(applyAliasAction(state, 'press', 10.95), false);
+  assert.deepEqual([state.clears, state.misses], [0, 2]);
+  // At seven samples it is back to 15 degrees: a clear.
+  assert.equal(applyAliasAction(state, 'press', 11.3), true);
+  assert.deepEqual([state.clears, state.round], [1, 1]);
+});
+
+test('共鳴の彫刻はお題の倍音で玉が門を通過するときに押すとクリアし、全員と途中参加に届く', () => {
+  const { screens, run, join } = createRoom((place) => place('wave', new WaveQuest(), { prompts: false }));
+  // Round 1 asks for harmonic 2. Cycling to it keeps the orbit
+  // where it was; the orb reaches the next gate about 2.2s later.
+  assert.deepEqual(resonanceTarget(0), { harmonic: 1 });
+  screens.host.service.perform('wave', 'harmonic');
+  run(20);
+  assert.equal(screens.host.state('wave').harmonic, 1);
+  const state = screens.host.state('wave');
+  // The shared orbit anchor gives every screen the same rotation.
+  const yaw = resonanceAngles(state, state.orbitAnchorAt + 1).yaw;
+  assert.equal(resonanceAngles(screens.a.state('wave'),
+    state.orbitAnchorAt + 1).yaw, yaw);
+  run(43);
+  screens.a.service.perform('wave', 'resonancePress');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { harmonic, resonanceRound, resonanceClears, resonanceMisses } =
+      one.state('wave');
+    assert.deepEqual([harmonic, resonanceRound, resonanceClears, resonanceMisses],
+      [1, 1, 1, 0]);
+  }
+});
+
+test('共鳴の彫刻は倍音を切り替えた直後の押下ではクリアせず、門の外はミスになる', () => {
+  const state = { harmonic: 0, paused: false, phaseBase: 0, anchorAt: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0,
+    orbitYawBase: 0, orbitTiltBase: 0, orbitAnchorAt: 0,
+    resonanceRound: 0, resonanceClears: 0, resonanceMisses: 0,
+    resonanceLastMissAt: -999, resonanceCelebrateUntil: 0 };
+  // At t=10 the orb sits just past a gate; cycling to the target
+  // harmonic there must not let an immediate press clear.
+  state.orbitYawBase = Math.PI / 2 - 2.5;
+  applyWaveAction(state, 'harmonic', 10);
+  assert.equal(applyWaveAction(state, 'resonancePress', 10.1), false);
+  assert.deepEqual([state.resonanceClears, state.resonanceMisses], [0, 1]);
+  // Half a gate later the orb is between gates: a miss.
+  const between = 10 + (Math.PI / 4) / 0.6;
+  assert.equal(applyWaveAction(state, 'resonancePress', between), false);
+  assert.deepEqual([state.resonanceClears, state.resonanceMisses], [0, 2]);
+  // At the next gate it clears.
+  const atGate = 10 + (Math.PI / 2) / 0.6;
+  assert.equal(applyWaveAction(state, 'resonancePress', atGate), true);
+  assert.deepEqual([state.resonanceClears, state.resonanceRound], [1, 1]);
 });
