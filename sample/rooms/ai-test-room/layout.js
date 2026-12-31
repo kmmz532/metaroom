@@ -605,5 +605,14 @@ export function buildLayout({ x, z, box, material }) {
       reflector.rotation.z = -side * 0.28;
     }
   }
+  // Stone Court: a meridian inlay connects the oculus motif to the east wall.
+  // Graduated marks suggest a solar observatory without claiming a live sundial.
+  for (let i = -4; i <= 4; i++) {
+    const length = i % 4 === 0 ? 0.38 : 0.19;
+    box(stoneCourt.x + 5.35, 0.003, stoneCourt.z + i * 0.38,
+      length, 0.006, 0.035, courtInlay);
+  }
+  box(stoneCourt.x + 5.35, 0.003, stoneCourt.z,
+    0.035, 0.006, 3.15, brass);
   return { partitions, cameraCutaways };
 }
