@@ -128,11 +128,11 @@ test('準備が進む間は待ち続け、進まなくなってから描く', ()
   for (let i = 0; i < 3; i++) scene.add(mesh(new THREE.MeshBasicMaterial()));
   assert.equal(frame(), false);
   for (const [i, program] of renderer.info.programs.slice(0, 3).entries()) {
-    state.time = (i + 1) * 10000;
+    state.time = (i + 1) * 20000;
     program.isReady = () => true;
     assert.equal(frame(), false, '残りがあり、進んでいる');
   }
-  state.time += 11000;
+  state.time += 29000;
   assert.equal(frame(), false);
   state.time += 2000;
   assert.equal(frame(), true);

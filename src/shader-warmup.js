@@ -18,7 +18,7 @@ const SHADOW_SIDE = {
 const offscreen = keepOffscreen(new THREE.WebGLRenderTarget(1, 1));
 
 // シーンの物の影に使うシェーダーを作り始める。three.js が影に使う素材（WebGLShadowMap の getDepthMaterial）と同じ設定にすると、
-// 同じシェーダーが使い回される。root を渡すと、その中の物だけを対象にする。戻り値の dispose() は、影を1度描いた後に呼ぶ
+// 同じシェーダーが使い回される。root を渡すと、その中の物だけを対象にする。戻り値の dispose() を呼ぶまで、シェーダーが残る
 export function compileShadows(renderer, scene, camera, root = scene) {
   const group = new THREE.Group();
   const materials = [];

@@ -9,8 +9,8 @@ import { keepOffscreen } from './context-release.js';
 import { compileShadows, compilingCount, isCompiling, resetLights } from './shader-warmup.js';
 
 // 未完成のシェーダーで描くと、残りがすべて完成するまで画面が固まる。そのため、準備が進む間は待ち続ける
-const STALL_SECONDS = 12; // 準備が進まなくなってから、諦めて描くまでの時間
-const WAIT_SECONDS = 45; // 進んでいても、これを過ぎたら描く
+const STALL_SECONDS = 30; // 準備が進まなくなってから、諦めて描くまでの時間。ほかのソフトが GPU を使っていると、10秒以上進まないことがある
+const WAIT_SECONDS = 90; // 進んでいても、これを過ぎたら描く
 const LOAD_SECONDS = 2; // 素材の読み込みを待つ時間の上限。過ぎたら先に描き、届いてから調べ直す
 const PASSES = 8; // 調べ直す回数の上限
 const BATCH = 8; // まとめて作り始める物の数
@@ -213,8 +213,10 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
     patience = createPatience(renderer, now);
     // カメラはフレームごとに受け取る
     let camera = yield;
-    shadows?.dispose();
+    // 前の見本は、新しい見本を作った後に消す。同じシェーダーを作り直さずに済む
+    const before = shadows;
     shadows = renderer.shadowMap.enabled ? compileShadows(renderer, scene, camera) : null;
+    before?.dispose();
     // 待つ間に現れた物（読み込みを終えたアバターなど）があるため、増えなくなるまで調べ直す
     for (let i = 0; i < PASSES; i++) {
       const known = new Set(renderer.info.programs);
@@ -290,11 +292,8 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
         }
         if (!ready(camera)) return false;
         ahead.step(camera);
-        const result = draw();
-        // 影を1度描けば、影の素材の見本は要らない
-        shadows?.dispose();
-        shadows = null;
-        return result;
+        // 影の素材の見本は、描いた後も残す。最初の描画で影の範囲になかった物が、後で同じシェーダーを使う
+        return draw();
       };
     }
   };
