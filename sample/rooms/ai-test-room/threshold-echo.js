@@ -37,7 +37,26 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
   let previousEchoZ = null;
   let previousEchoX = null;
   const northEchoColor = new THREE.Color(0x9abaff);
+  // Observe visibility even while the artwork is inactive, so a new visit
+  // cannot inherit a previous visit's direction or afterglow.
+  let wasVisible = false;
   hooks.on('frame', dt => {
+    if (!group.visible) {
+      if (wasVisible) {
+        previousEchoX = previousEchoZ = null;
+        for (const echo of echoLamps) {
+          echo.energy = 0;
+          delete echo.northbound;
+          delete echo.pace;
+          echo.lamp.material.color.copy(restingColor);
+          echo.floor.material.color.copy(restingColor);
+          for (const { bead } of echo.beads) bead.material.color.copy(restingColor);
+        }
+      }
+      wasVisible = false;
+      return;
+    }
+    wasVisible = true;
     const position = localPlayer?.group?.position;
     const deltaZ = position && previousEchoZ !== null ? position.z - previousEchoZ : 0;
     const deltaX = position && previousEchoX !== null ? position.x - previousEchoX : 0;
@@ -76,5 +95,5 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
         bead.material.color.copy(restingColor).lerp(hue, strength);
       }
     }
-  }, { active: () => group.visible });
+  });
 }
