@@ -52,7 +52,7 @@ await withSample({ outDir, query: 'debug', plugins: [compressed], timeout: 60000
     };
     poll();` });
   for (let run = 0; run < RUNS; run++) {
-    await evaluate(() => { globalThis.metaroomSample = null; globalThis.startup = null; location.reload(); });
+    await evaluate(() => { globalThis.metaroomSample = null; globalThis.startup = null; setTimeout(() => location.reload()); }); // 返事を返してから再読み込みする
     await until('操作できる状態', () => globalThis.startup?.ready > 0);
     results.push(await evaluate(() => {
       const { ready, tasks } = globalThis.startup;

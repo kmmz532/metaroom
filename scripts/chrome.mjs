@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const DEFAULT_CHROME = process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome';
+const NAVIGATED = /navigated or closed|context was destroyed|Cannot find context/i;
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // url をChromeで開き、run({ send, evaluate, until, errors }) を呼ぶ。終わればChromeを止める
@@ -58,7 +59,8 @@ export async function withChrome({ url, timeout = 20000, failFast = false, size 
       const end = Date.now() + timeout;
       while (Date.now() < end) {
         if (failFast && errors.length) throw new Error(`${label} を待つ間にエラーが発生しました\n${[...new Set(errors)].join('\n')}`);
-        if (await evaluate(fn, ...args)) return;
+        // 再読み込みの最中に尋ねると、答える前にページが入れ替わる。次のページへ尋ね直す
+        if (await evaluate(fn, ...args).catch((error) => { if (!NAVIGATED.test(error.message)) throw error; })) return;
         await wait(100);
       }
       throw new Error(`${label} を待つ間に時間切れになりました\n${[...new Set(errors)].join('\n')}`);
