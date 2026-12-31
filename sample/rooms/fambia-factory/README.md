@@ -13,7 +13,7 @@ Fambia Factory is an evolving factory/automation playground inside the Metaroom 
 ## Current gameplay flow
 
 1. Mine raw ore at the outcrop.
-2. Load ore onto the grid-routed conveyor (up to four pieces in transit).
+2. The starter extractor automatically mines and feeds the grid-routed conveyor every six seconds. It pauses while all four conveyor slots are occupied and resumes when space becomes available. The loader also remains available for manual ore loading.
 3. Conveyor movement delivers ore into the furnace input buffer.
 4. Start the furnace with two buffered ore; collect the ingot when complete.
 5. The room automatically transfers furnace output into the press input. Each transferred ingot is shown moving between the machines; pressing starts after the transfer animation finishes.
