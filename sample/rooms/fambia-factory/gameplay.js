@@ -222,6 +222,10 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   };
   const machineInputs = machine => summarizeBuffer(machine.inputs);
   const machineOutputs = machine => summarizeBuffer(machine.outputs);
+  const getExtractorStatus = () => beltCargo.length >= 4
+    ? t('sample.factory.extractorPaused')
+    : t('sample.factory.extractorTimer', { seconds: Math.max(0, Math.ceil(miningInterval - miningElapsed)) });
+  let lastExtractorStatus = getExtractorStatus();
   const renderBoard = () => {
     ctx.fillStyle = '#17232a'; ctx.fillRect(0, 0, 640, 320);
     ctx.fillStyle = '#e8b44c'; ctx.fillRect(0, 0, 640, 12);
@@ -238,6 +242,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     ctx.fillStyle = '#f4f1e8';
     ctx.fillText(t('sample.factory.furnaceState', { state: furnaceState }), 340, 112);
     ctx.fillText(t('sample.factory.pressState', { state: pressState }), 340, 158);
+    ctx.fillText(t('sample.factory.extractorState', { state: getExtractorStatus() }), 30, 250);
     ctx.fillText(t('sample.factory.machineInputs', { items: machineInputs(furnace) }), 340, 204);
     ctx.fillText(t('sample.factory.machineInputs', { items: machineInputs(press) }), 340, 250);
     ctx.fillText(t('sample.factory.beltQueue', { count: beltCargo.length }), 30, 296);
@@ -335,6 +340,12 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   hooks.on('frame', dt => {
     if (!active()) return;
     let changed = false;
+    // Refresh the board only when the displayed extractor countdown changes.
+    const extractorStatus = getExtractorStatus();
+    if (extractorStatus !== lastExtractorStatus) {
+      lastExtractorStatus = extractorStatus;
+      changed = true;
+    }
     // The starter extractor feeds the belt automatically every six seconds.
     // Pause production at the belt capacity and resume as soon as space is available.
     if (beltCargo.length < 4) {
