@@ -11,7 +11,7 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
         new THREE.MeshBasicMaterial({ color: 0x526a72 }));
       echoLamps.push({ lamp, energy: 0 });
     }
-  }
+}
   // A second ribbon in the floor sill makes the artwork visible in first-person
   // view without adding a collision surface or an actual light source.
   for (const echo of echoLamps) {
@@ -35,17 +35,21 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
   const afterglowColor = new THREE.Color(0x65cce8);
   // Crossing direction changes the hue of the lingering trace.
   let previousEchoZ = null;
+  let previousEchoX = null;
   const northEchoColor = new THREE.Color(0x9abaff);
   hooks.on('frame', dt => {
     const position = localPlayer?.group?.position;
     const deltaZ = position && previousEchoZ !== null ? position.z - previousEchoZ : 0;
+    const deltaX = position && previousEchoX !== null ? position.x - previousEchoX : 0;
     previousEchoZ = position?.z ?? null;
+    previousEchoX = position?.x ?? null;
+    const moving = dt > 0 && dt < 0.25 && Math.hypot(deltaX, deltaZ) / dt < 15;
     for (const echo of echoLamps) {
       const p = echo.lamp.position;
       const nearby = position && Math.abs(position.y) < 1.8 &&
         Math.abs(position.x - p.x) < 2.3 && Math.abs(position.z - p.z) < 0.8;
       // Capture crossing speed in world units per second; ignore discontinuities.
-      const speed = dt > 0 && dt < 0.25 ? Math.abs(deltaZ) / dt : 0;
+      const speed = moving ? Math.abs(deltaZ) / dt : 0;
       if (nearby && speed > 0.15 && speed < 15) {
         echo.northbound = deltaZ < 0;
         echo.pace = Math.min(1, speed / 5);
@@ -53,9 +57,9 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
       const pace = echo.pace ?? 0.4;
       const hue = echo.northbound ? northEchoColor : echoColor;
       // Send a short preview towards the next threshold in the walking direction.
-      const source = echoLamps.find(other => other !== echo &&
+      const source = speed > 0.15 && echoLamps.find(other => other !== echo &&
         Math.abs(other.lamp.position.z - p.z) === 12 &&
-        (other.northbound ? p.z < other.lamp.position.z : p.z > other.lamp.position.z) &&
+        (deltaZ < 0 ? p.z < other.lamp.position.z : p.z > other.lamp.position.z) &&
         position && Math.abs(position.y) < 1.8 &&
         Math.abs(position.x - other.lamp.position.x) < 2.3 &&
         Math.abs(position.z - other.lamp.position.z) < 0.8);
