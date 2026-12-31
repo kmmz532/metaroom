@@ -1,5 +1,6 @@
 // 描画の負荷を減らす。部屋の作り方は変えずに、登録するだけで働く。
 //   光源: 点光源は、画面に写る面の1画素ごとに数だけ計算する。画面に効く近い物から lights 個だけを計算する
+//   行列: 位置の計算を、動いた物だけにする（matrix-updates.js）。常に働く
 //   まとめ描き: 動いていない部品をまとめて描き、描画の回数を減らす（live-batch.js）。動いた部品は、まとめから自動で外れる
 //
 // options
@@ -12,6 +13,7 @@
 import * as THREE from 'three';
 import { createLiveBatches } from '../../live-batch.js';
 import { BATCHED_LAYER } from '../../mesh-ray.js';
+import { trackMatrixUpdates } from '../../world/matrix-updates.js';
 import { createRoomCulling } from '../../world/room-culling.js';
 import { ObjectView } from '../../world/entity/object-view.js';
 
@@ -64,6 +66,7 @@ export default function lightweight({ lights = 8, batch = true, rooms = true, de
     setup(context) {
       const { scene, camera: mainCamera, prepareShaders } = context.render;
       const budget = lights === Infinity ? null : createLightBudget({ scene, max: lights });
+      const stopTracking = trackMatrixUpdates(scene);
       const culling = rooms ? createRoomCulling({ root: scene }) : null;
       const groups = []; // { root, batches, steps }
       const started = new Set();
@@ -119,6 +122,7 @@ export default function lightweight({ lights = 8, batch = true, rooms = true, de
 
       context.onDispose(() => {
         budget?.dispose();
+        stopTracking();
         culling?.dispose();
         for (const { batches } of groups) batches.dispose();
       });
