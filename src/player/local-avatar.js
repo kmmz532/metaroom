@@ -24,7 +24,14 @@ export function createLocalAvatar({ app, parent, pref, options }) {
       createAppearanceProvider(() => app.invalidate?.()),
     customValue: (id) => hooks.applyFilters('avatar:custom', null, id),
     onCustomize: (id, value) => hooks.emit('avatar:customize', id, value),
-    settled: async () => app.host?.built?.(),
+    // 組み上がった後の最初のフレームで、計算する光源が決まる。それより前に準備すると、使わないシェーダーを作る
+    settled: async () => {
+      if (!app.host?.building) return;
+      await app.host.built();
+      await new Promise((resolve) => {
+        const off = hooks.on('frame', () => { off(); resolve(); });
+      });
+    },
     // 影や画面全体の効果が変えるライトの設定もシェーダーの一部のため、実際の描画と同じフックを通して準備する
     compile: (objects, root) => {
       let shadows = null;

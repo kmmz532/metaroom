@@ -1,5 +1,6 @@
 // 毎フレームの処理。描画の間引きと停止・再開、時計、更新処理の呼び出し、画面復帰を扱う。
 //   listen: 破棄時に解除されるイベント登録 / debugging・isDisposed: 現在の状態を返す関数
+//   held: 部屋を組み立てている途中か。true の間は更新も描画も行わず、「読み込み中」だけを出す
 import { Timer } from 'three/addons/misc/Timer.js';
 import { createCanvasTextureRecovery } from './canvas-texture.js';
 import { releaseStaleContexts } from './context-release.js';
@@ -10,7 +11,7 @@ import { createSimulationClock } from './simulation-clock.js';
 
 export function createFrameLoop({
   renderer, scene, camera, hooks, quality, graphics, modal, monitor, hitchLog, readiness, waitingNotice,
-  showToast, listen, maxDelta, debugging, isDisposed
+  showToast, listen, maxDelta, debugging, isDisposed, held = () => false
 }) {
   const timer = new Timer();
   const pacer = createRenderPacer();
@@ -26,7 +27,11 @@ export function createFrameLoop({
   const scheduleAt = (time, reason) => renderScheduler.scheduleAt(time, reason);
   const scheduleIn = (delay, reason) => renderScheduler.scheduleIn(delay, reason);
   const emitSimulationTick = monitor.measure('core', (dt, info) => hooks.emit('simulation:tick', dt, info), 'simulation:tick');
-  const simulation = createSimulationClock((dt, info) => debugging() ? emitSimulationTick(dt, info) : hooks.emit('simulation:tick', dt, info));
+  const simulation = createSimulationClock((dt, info) => {
+    if (held()) return;
+    if (debugging()) emitSimulationTick(dt, info);
+    else hooks.emit('simulation:tick', dt, info);
+  });
   const textureRecovery = createCanvasTextureRecovery(scene);
   let contextLost = false;
   function resumePresentation() {
@@ -130,10 +135,21 @@ export function createFrameLoop({
     waitingNotice.update(readiness.waiting());
   }
 
+  let wasHeld = false;
   function onRenderFrame(time, xrFrame) {
     if (contextLost || (document.hidden && !renderer.xr.isPresenting)) {
       renderLoop.sleep();
       return;
+    }
+    // 途中の部屋を描くと、光源が増えるたびにシェーダーを作り直す。床ができる前に歩き出すこともある
+    if (held()) {
+      wasHeld = true;
+      waitingNotice.update(true);
+      return;
+    }
+    if (wasHeld) {
+      wasHeld = false;
+      resumePresentation();
     }
     // 停止中のLoopをVRの開始で起こすと、three.jsは画面のフレームも始める。VRのフレームだけを使う
     if (renderer.xr.isPresenting && !xrFrame) return;
@@ -168,7 +184,8 @@ export function createFrameLoop({
       }))
     );
   function shouldContinueRendering() {
-    return renderScheduler.needsFrame ||
+    return held() || wasHeld || // 組み上がったら、必ず1度は描く
+      renderScheduler.needsFrame ||
       readiness.waiting() ||
       readiness.preparing() ||
       waitingNotice.visible() || // 表示を消すフレームまで続ける
@@ -204,6 +221,7 @@ export function createFrameLoop({
 
   return {
     timer, renderScheduler, rendering, invalidate, keepRendering, scheduleAt, scheduleIn, onUpdate, start,
+    holding: () => held() || wasHeld, // 組み立て中か、組み上がった後の最初のフレームを待っている
     wake: () => renderLoop.wake(),
     stop() {
       simulation.stop();
