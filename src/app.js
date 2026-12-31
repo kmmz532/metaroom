@@ -412,7 +412,6 @@ export function createMetaroom({
     onUpdate: loop.onUpdate,
     stop() {
       if (disposed) return false;
-      startWith = null;
       loop.stop();
       return true;
     },
