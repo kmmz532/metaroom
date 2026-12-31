@@ -592,5 +592,18 @@ export function buildLayout({ x, z, box, material }) {
         0.045, 0.012, 0.025, brass);
     }
   }
+  // Room J: a suspended acoustic reflector connects the resonator array
+  // to the outer ribs, leaving the central crown and walking space open.
+  for (const side of [-1, 1]) {
+    for (const dz of [-2.1, 2.1]) {
+      const dx = side * 3.6;
+      const roofY = 3.4 + vaultRise * Math.sqrt(1 - (dx / vaultRadius) ** 2);
+      box(vault.x + dx, roofY - 0.12, vault.z + dz,
+        0.045, 0.24, 0.045, brass);
+      const reflector = box(vault.x + dx, roofY - 0.30, vault.z + dz,
+        0.72, 0.08, 1.10, resonatorWood);
+      reflector.rotation.z = -side * 0.28;
+    }
+  }
   return { partitions, cameraCutaways };
 }
