@@ -5,13 +5,14 @@
 // options
 //   lights: 同時に計算する点光源の数（既定 8。Infinity で制限しない）
 //   batch: まとめ描きをするか（既定 true）
+//   rooms: addRoom の部屋のうち、出入口からも見えない部屋の中身を描かない（room-culling.js。既定 true）
 //   delay: 起動からまとめ始めるまでの時間（秒。既定 3）。モデルの読み込みを待つ
 // 戻り値の API
-//   stats(): { lights: { all, used }, batches, sources }
+//   stats(): { lights: { all, used }, batches, sources, rooms: { rooms, hidden } }
 import * as THREE from 'three';
 import { createLiveBatches } from '../../live-batch.js';
 import { BATCHED_LAYER } from '../../mesh-ray.js';
-import { panelMeshes } from '../../world/camera-cutaway.js';
+import { createRoomCulling } from '../../world/room-culling.js';
 import { ObjectView } from '../../world/entity/object-view.js';
 
 const RESCAN = 60; // 光源を探し直す間隔（フレーム）
@@ -56,24 +57,25 @@ export function createLightBudget({ scene, max }) {
   };
 }
 
-export default function lightweight({ lights = 8, batch = true, delay = 3 } = {}) {
+export default function lightweight({ lights = 8, batch = true, rooms = true, delay = 3 } = {}) {
   if (!(lights === Infinity || (Number.isInteger(lights) && lights > 0))) throw new TypeError('lightweight: lights は1以上の整数か Infinity で指定してください');
   return {
     id: 'lightweight',
     setup(context) {
       const { scene, camera: mainCamera, prepareShaders } = context.render;
       const budget = lights === Infinity ? null : createLightBudget({ scene, max: lights });
+      const culling = rooms ? createRoomCulling({ root: scene }) : null;
       const groups = []; // { root, batches, steps }
       const started = new Set();
       let clock = 0, last = performance.now();
 
       const roomGroups = () => (context.player ? context.registry('room').entries() : []).map(([, room]) => room.group).filter(Boolean);
-      // 参加者と、物の見た目と、ほかの部屋は、それぞれ別に扱う。壁と天井は、カメラとの間に入ると隠すため、1つずつ残す
+      // 参加者と、物の見た目と、ほかの部屋は、それぞれ別に扱う。壁や天井は、カメラとの間に入って隠れたときに、まとめから自動で外れる
       function start(root) {
         started.add(root);
-        const rooms = new Set(roomGroups()), views = [], exclude = panelMeshes(root), { player } = context;
+        const others = new Set(roomGroups()), views = [], exclude = [], { player } = context;
         const keep = (node) => {
-          if (node !== root && (rooms.has(node) || node === player?.group || node.children.some(({ isSkinnedMesh }) => isSkinnedMesh))) return node.traverse((part) => { if (part.isMesh) exclude.push(part); });
+          if (node !== root && (others.has(node) || node === player?.group || node.children.some(({ isSkinnedMesh }) => isSkinnedMesh))) return node.traverse((part) => { if (part.isMesh) exclude.push(part); });
           if (node instanceof ObjectView && node !== root) {
             let count = 0;
             node.traverse((part) => { if (part.isMesh) { exclude.push(part); count++; } });
@@ -84,7 +86,7 @@ export default function lightweight({ lights = 8, batch = true, delay = 3 } = {}
         };
         keep(root);
         for (const target of [root, ...views]) {
-          const batches = createLiveBatches({ root: target, exclude: target === root ? exclude : panelMeshes(target), deferred: true, prepare: prepareShaders });
+          const batches = createLiveBatches({ root: target, exclude: target === root ? exclude : [], deferred: true, prepare: prepareShaders, zoneOf: culling?.zoneOf });
           groups.push({ root: target, batches, steps: batches.steps() });
         }
       }
@@ -94,6 +96,7 @@ export default function lightweight({ lights = 8, batch = true, delay = 3 } = {}
       };
 
       context.hooks.filter('render:frame', (draw, view = mainCamera) => () => {
+        culling?.settle();
         budget?.update(view);
         const now = performance.now();
         clock += Math.min(0.1, (now - last) / 1000);
@@ -116,12 +119,13 @@ export default function lightweight({ lights = 8, batch = true, delay = 3 } = {}
 
       context.onDispose(() => {
         budget?.dispose();
+        culling?.dispose();
         for (const { batches } of groups) batches.dispose();
       });
       return {
         stats() {
           const all = groups.map(({ batches }) => batches.stats()), sum = (key) => all.reduce((total, each) => total + each[key], 0);
-          return { lights: budget?.stats() ?? null, batches: sum('batches'), sources: sum('sources') };
+          return { lights: budget?.stats() ?? null, batches: sum('batches'), sources: sum('sources'), rooms: culling?.stats() ?? null };
         }
       };
     }

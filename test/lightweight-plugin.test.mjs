@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createLiveBatches } from '../src/live-batch.js';
 import { createMeshRay } from '../src/mesh-ray.js';
 import { createLightBudget } from '../src/plugins/lightweight/index.js';
+import { createRoomCameraCutaway } from '../src/world/camera-cutaway.js';
 
 const lit = (light) => light.layers.test(new THREE.Layers());
 
@@ -59,4 +60,33 @@ test('まとめた後も、光線は元の部品に1度だけ当たる', () => {
     assert.deepEqual(tops.map(({ object }) => object), [parts[1]]);
   }
   batches.dispose();
+});
+
+test('まとめた壁も、カメラとの間に入れば隠れ、離れれば1枚で描かれる', () => {
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+  const walls = [2, 6, 10].map((x) => {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 0.2), new THREE.MeshStandardMaterial());
+    wall.position.set(x, 1.5, 0);
+    scene.add(wall);
+    return wall;
+  });
+  scene.updateMatrixWorld(true);
+  const batches = createLiveBatches({ root: scene, cell: 100 }), cutaway = createRoomCameraCutaway();
+  const visible = (mesh) => mesh.layers.test(new THREE.Layers());
+  assert.deepEqual(batches.stats(), { batches: 1, sources: 3 });
+  const look = (z) => {
+    camera.position.set(2, 1.5, z);
+    camera.updateMatrixWorld();
+    cutaway.update(null, camera, { x: 2, y: 0, z: -2 }, 1.6, true, scene);
+    batches.update(camera);
+  };
+  look(2);
+  assert.equal(visible(walls[0]), false);
+  assert.deepEqual(batches.stats(), { batches: 1, sources: 2 }, '残りの壁は、まとめたまま描く');
+  look(2);
+  assert.equal(visible(walls[0]), false);
+  look(-1);
+  assert.equal(visible(walls[0]), true);
+  batches.dispose();
+  assert.ok(walls.every(visible));
 });

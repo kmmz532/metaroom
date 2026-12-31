@@ -795,9 +795,10 @@ objects.addFloor({ size: [80, 80], surface: 'asphalt' });
 |---|---|
 | `lights` | 同時に計算する点光源の数（既定8）。光の届く範囲が画面に入る物から、近い順に選ぶ。同じ所から見える点光源がこの数を超えると、遠い物の光が消える |
 | `batch` | 動いていない部品をまとめて描くか（既定 `true`）。動いた部品・色の変わった部品は自動で外れる |
+| `rooms` | `addRoom` の部屋のうち、カメラのいる部屋から出入口越しにも見えない部屋の中身を描かないか（既定 `true`）。壁・床・天井と、部屋をまたぐ物は常に描く。扉が閉じていても出入口の先は描く |
 | `delay` | 起動からまとめ始めるまでの秒数（既定3） |
 
-`stats()` は、点光源の数と、まとめた数（`batches`）・まとめられた部品の数（`sources`）を返す。まとめた後も、`THREE.Raycaster` で部屋全体を調べると元の部品に当たる。部屋の一部だけを調べる場合は、`metaroom/mesh-ray.js` の `createMeshRay(origin, direction, near, far)` で光線を作る。
+`stats()` は、点光源の数と、まとめた数（`batches`）・まとめられた部品の数（`sources`）、記録した部屋の数と外している物の数（`rooms`）を返す。まとめた後も、`THREE.Raycaster` で部屋全体を調べると元の部品に当たる。部屋の一部だけを調べる場合は、`metaroom/mesh-ray.js` の `createMeshRay(origin, direction, near, far)` で光線を作る。
 
 ## water プラグイン
 

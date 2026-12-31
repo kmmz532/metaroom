@@ -75,9 +75,6 @@ function findPanels(root) {
   return found;
 }
 
-// root の中の、カメラとの間に入ると隠す壁と天井のメッシュ
-export const panelMeshes = (root) => findPanels(root).flatMap(({ meshes }) => meshes);
-
 // 面の向きで、壁と天井を見分ける。thin: 厚みの軸
 function isWallOrCeiling({ min, max }, matrix, thin, headY) {
   const [x, y, z] = [max.x - min.x, max.y - min.y, max.z - min.z];
@@ -135,10 +132,10 @@ export function createRoomCameraCutaway() {
       panelBounds.copy(bounds).applyMatrix4(object.matrixWorld);
       const cut = isWallOrCeiling(panelBounds, object.matrixWorld, thin, headY) && crosses(object, bounds, points);
       for (const mesh of meshes) {
-        // ほかの仕組み（live-batch.js）が隠している物は変えない
-        if (cut === cutLayers.has(mesh) || (cut && mesh.layers.isEnabled(BATCHED_LAYER))) continue;
+        if (cut === cutLayers.has(mesh)) continue;
         if (!cut) { reveal(mesh); continue; }
-        cutLayers.set(mesh, mesh.layers.mask);
+        // まとめて描いている板（live-batch.js）は、mask が変わるとまとめから外れ、以後は1枚で描かれる
+        cutLayers.set(mesh, mesh.layers.isEnabled(BATCHED_LAYER) ? 1 : mesh.layers.mask);
         mesh.layers.mask = 0;
       }
     }

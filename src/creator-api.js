@@ -66,6 +66,7 @@ import { findFloating } from './world/floating-check.js';
 import { findOverlaps } from './world/overlap-check.js';
 import { findBlockedDoors, findBuried, findCoveredOpenings, findMisfitDoors, findSunken } from './world/standing-check.js';
 import { drawPaper } from './world/paper.js';
+import { registerRoom } from './world/room-culling.js';
 import { besideRoom, onWall, openingsOf, roomLayout, SIDES, solidParts, wallGeometry } from './world/walls.js';
 import { seatsOf } from './world/seats-of.js';
 import { attachToFloor, attachToWall } from './world/shape-probe.js';
@@ -742,7 +743,13 @@ export function createCreatorApi({ scene, hooks, registries, assets, invalidate 
       const shared = next && { [next.open]: beside.room.openings[beside.side]?.map((each) => ({ ...each, at: (each.at ?? 0) - (beside.at ?? 0) })) };
       return onWall({ ...parts, openings: { ...openings, ...shared } }, side, options);
     };
-    parts.dispose = () => { for (const part of [parts.floor, parts.ceiling, ...Object.values(parts.walls)]) part?.dispose(); };
+    // 見えない部屋を描かないための登録（lightweight プラグインが使う）
+    const unregister = registerRoom({ position: [x, y, z], size: [...size], height, thickness, parent,
+      faces: { floor: parts.floor, ceiling: parts.ceiling, ...(next && { [next.open]: beside.room.walls[beside.side] }), ...parts.walls } });
+    parts.dispose = () => {
+      unregister();
+      for (const part of [parts.floor, parts.ceiling, ...Object.values(parts.walls)]) part?.dispose();
+    };
     return parts;
   }
 

@@ -1,6 +1,6 @@
 // 動いていないメッシュをまとめて描き、描画呼び出しを減らす。static-batch.js と違い、動かない物を事前に選ばなくてよい。
 // 元のメッシュは場面に残し、描画だけを止める。update() のたびに元のメッシュ・親・材質を調べ、変化があれば次のとおり分け直す。
-//   メッシュが動く・隠れる・差し替わる: その物を外し、以後は自分で描く
+//   メッシュが動く・隠れる（layers の変更を含む）・差し替わる: その物を外し、以後は自分で描く
 //   親が動く・隠れる: その親の中だけでまとめ直し、まとめた物も親に従わせる
 //   材質の値が変わる: 色の違う材質とは分け、同じ材質の物だけでまとめ直す
 // update(camera) にカメラを渡すと、near（m）より遠いまとまりは8フレームに1度だけ調べる（変化の反映が最大8フレーム遅れる）。
@@ -10,6 +10,7 @@
 //   deferred: true なら、作った時点ではまとめない。steps() を最後まで進めてまとめる（数千個を一度にまとめると描画が止まるため、フレームに分ける）
 //   prepare(mesh): 省略可。まとめた物を描く材質の見本を渡すと、{ ready } を返す関数（context.render.prepareShaders）。
 //     steps() は、ready になるまでその組をまとめずに待つ（材質のシェーダーが変わるため、すぐ描くと画面が止まる）
+//   zoneOf(mesh): 省略可。違う値を返した物どうしは、まとめない（見えない部屋を描かない仕組みが、部屋ごとに分ける）
 //   exclude: まとめないメッシュ（頻繁に出し入れすることが分かっている物）
 // 元のメッシュは layer を移す。光線で部品を調べる場合は、mesh-ray.js の createMeshRay を使う
 import * as THREE from 'three';
@@ -82,7 +83,7 @@ class Place {
   }
 }
 
-export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], deferred = false, prepare = null }) {
+export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], deferred = false, prepare = null, zoneOf = null }) {
   const batches = new Set(); // { sources, mesh, nodes（途中の親）, materials（色を書き込んだ材質） }
   const excluded = new Set(exclude);
   const moving = new Set(); // 動いたことのある親。まとめる単位の境界にする
@@ -186,7 +187,7 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
       const color = bakes(mesh) ? bakeKeys.get(material) : null;
       world.setFromMatrixPosition(mesh.matrixWorld);
       const key = [
-        found.scope.uuid, color ?? material.uuid + attributeKey(mesh.geometry), mesh.castShadow, mesh.receiveShadow,
+        found.scope.uuid, color ?? material.uuid + attributeKey(mesh.geometry), mesh.castShadow, mesh.receiveShadow, zoneOf?.(mesh),
         Math.floor(world.x / cell), Math.floor(world.z / cell)
       ].join('|');
       if (!buckets.has(key)) buckets.set(key, { color, list: [] });
@@ -248,7 +249,7 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
     batch.mesh.removeFromParent();
     batch.mesh.geometry.dispose();
     for (const { mesh } of batch.sources) {
-      mesh.layers.mask = 1;
+      if (mesh.layers.mask === BATCHED) mesh.layers.mask = 1; // ほかの仕組みが隠した物（camera-cutaway.js）は、隠したままにする
       mesh.matrixAutoUpdate = true;
     }
   }
