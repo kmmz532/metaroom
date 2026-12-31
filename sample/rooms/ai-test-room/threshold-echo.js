@@ -40,10 +40,14 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
   // Observe visibility even while the artwork is inactive, so a new visit
   // cannot inherit a previous visit's direction or afterglow.
   let wasVisible = false;
+  let activeThreshold = null;
+  const pulses = [];
   hooks.on('frame', dt => {
     if (!group.visible) {
       if (wasVisible) {
         previousEchoX = previousEchoZ = null;
+        activeThreshold = null;
+        pulses.length = 0;
         for (const echo of echoLamps) {
           echo.energy = 0;
           delete echo.northbound;
@@ -64,6 +68,24 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
     previousEchoX = position?.x ?? null;
     const moving = dt > 0 && dt < 0.25 && Math.hypot(deltaX, deltaZ) / dt < 15;
     const speed = moving ? Math.abs(deltaZ) / dt : 0;
+    const elapsed = Math.max(0, Math.min(dt, 0.25));
+    const current = echoLamps.find(({ lamp }) => position &&
+      Math.abs(position.y) < 1.8 && Math.abs(position.x - lamp.position.x) < 2.3 &&
+      Math.abs(position.z - lamp.position.z) < 0.8);
+    if (current && current !== activeThreshold && speed > 0.15) {
+      for (const echo of echoLamps) {
+        const distance = echo.lamp.position.z - current.lamp.position.z;
+        if (distance * deltaZ <= 0) continue;
+        // Faster crossings send a faster wave down the corridor.
+        pulses.push({ echo, age: 0, delay: Math.abs(distance) / (18 + speed * 4),
+          northbound: deltaZ < 0 });
+      }
+    }
+    activeThreshold = current;
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      pulses[i].age += elapsed;
+      if (pulses[i].age > pulses[i].delay + 0.65) pulses.splice(i, 1);
+    }
     for (const echo of echoLamps) {
       const p = echo.lamp.position;
       const nearby = position && Math.abs(position.y) < 1.8 &&
@@ -74,17 +96,11 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
         echo.pace = Math.min(1, speed / 5);
       }
       const pace = echo.pace ?? 0.4;
-      // Send a short preview towards the next threshold in the walking direction.
-      const source = speed > 0.15 && echoLamps.find(other => other !== echo &&
-        Math.abs(other.lamp.position.z - p.z) === 12 &&
-        (deltaZ < 0 ? p.z < other.lamp.position.z : p.z > other.lamp.position.z) &&
-        position && Math.abs(position.y) < 1.8 &&
-        Math.abs(position.x - other.lamp.position.x) < 2.3 &&
-        Math.abs(position.z - other.lamp.position.z) < 0.8);
-      if (source && !nearby) echo.northbound = deltaZ < 0;
+      const pulse = pulses.find(p => p.echo === echo && p.age >= p.delay);
+      if (pulse && !nearby) echo.northbound = pulse.northbound;
       const hue = echo.northbound ? northEchoColor : echoColor;
-      const target = nearby ? 1 : source ? 0.28 : 0;
-      const rate = nearby ? 5 + pace * 10 : 0.45 + pace * 1.1;
+      const target = nearby ? 1 : pulse ? 0.55 * Math.sin(Math.PI * (pulse.age - pulse.delay) / 0.65) : 0;
+      const rate = nearby || pulse ? 5 + pace * 10 : 0.45 + pace * 1.1;
       echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * Math.max(0, dt)));
       echo.lamp.material.color.copy(restingColor).lerp(hue, echo.energy);
       echo.floor.material.color.copy(echo.lamp.material.color);
