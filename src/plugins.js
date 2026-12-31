@@ -454,8 +454,32 @@ export function runDisposers(disposers) {
   return failure;
 }
 
+const isSteps = (value) => typeof value?.next === 'function' && typeof value[Symbol.iterator] === 'function';
+const STEP_MS = 8; // 続けて組み立てる時間の目安
+
+// *setup を、yield の所で区切って進める。最初の yield までは、すぐに行う。間で画面の更新と入力を受け付ける。
+// wanted() が false になったら（途中で外されたら）、残りを行わない
+function buildInSteps(steps, wanted) {
+  let step = steps.next();
+  if (step.done) return step.value;
+  const work = (async () => {
+    while (!step.done) {
+      await new Promise((resolve) => setTimeout(resolve));
+      if (!wanted()) {
+        steps.return();
+        return undefined;
+      }
+      const until = performance.now() + STEP_MS;
+      do step = steps.next();
+      while (!step.done && performance.now() < until);
+    }
+    return step.value;
+  })();
+  return Object.assign(work, { steps: true });
+}
+
 // プラグインを管理する。services には、コアが用意した機能（scene・dialog など）を渡す。
-// プラグインは { id, requires?, hooks?, setup(context, options) } の形。setup の戻り値（API）は host.plugins に保持し、
+// プラグインは { id, requires?, hooks?, setup(context, options) } の形。setup は、*setup（ジェネレーター）か async でもよい。setup の戻り値（API）は host.plugins に保持し、
 // ほかのプラグインからは context.plugin(id) で使う
 export function createPluginHost(services = {}, { exclude = [] } = {}) {
   if (!Array.isArray(exclude) || exclude.some((id) => typeof id !== 'string' || !id.trim()))
@@ -477,6 +501,7 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
   const records = new Map(); // プラグインの id → { requires, disposers }
   const pending = [];
   const pendingIds = new Set();
+  const builds = new Map(); // 少しずつ組み立てている途中のもの（id → 完了の Promise）
   const pendingById = new Map();
   let disposed = false;
 
@@ -609,6 +634,7 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
     let result;
     try {
       result = plugin.setup(createContext(id), options);
+      if (isSteps(result)) result = buildInSteps(result, () => records.get(id) === record);
     } catch (error) {
       fail(error);
     }
@@ -626,9 +652,14 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
       pendingIds.add(id);
       const promise = result.then(ready, fail).finally(() => {
         pendingIds.delete(id);
+        if (builds.get(id) === promise) builds.delete(id);
         if (pendingById.get(id) === promise) pendingById.delete(id);
       });
       pendingById.set(id, promise);
+      if (result.steps) {
+        builds.set(id, promise);
+        promise.catch((error) => console.error(`プラグイン ${id} の組み立てに失敗しました`, error));
+      }
       pending.push(promise);
     } else ready(result);
     return host;
@@ -650,6 +681,12 @@ export function createPluginHost(services = {}, { exclude = [] } = {}) {
     id === undefined
       ? Promise.all(pending).then(() => host)
       : (pendingById.get(id) ?? Promise.resolve()).then(() => host);
+
+  // *setup で組み立てている途中か。built() は、すべて組み上がる（または失敗する）まで待つ
+  Object.defineProperty(host, 'building', { get: () => builds.size > 0 });
+  host.built = async () => {
+    while (builds.size) await Promise.allSettled([...builds.values()]);
+  };
 
   // プラグインを外し、そのプラグインが登録したものをすべて取り消す
   host.unload = (id) => {

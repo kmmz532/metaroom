@@ -24,6 +24,17 @@ export default function myPlugin(options = {}) {
 
 - `id` は一意とする。同じ `id` のプラグインは登録できない。
 - `setup` は Promise を返してもよい。その場合、`host.ready()` で完了を待つ。
+- 物の多い部屋は、`*setup(context)` と書き、区域ごとに `yield;` で区切る。区切りごとに画面へ戻るため、組み立ての間も画面が固まらない。最初の `yield` までは、登録と同時に実行する。部屋の登録など、ほかの処理がすぐ参照するものは、最初の `yield` より前に置く。`app.start()` は、組み立てが終わるまで「読み込み中」を表示して開始を待ち、その間は `app.isPreparing()` が `true` を返す。招待リンクからの参加も、組み立ての後に行う。
+
+  ```js
+  *setup(context) {
+    buildRooms(context);
+    yield;
+    buildPlatform(context);
+    yield;
+    yield* buildTown(context); // 別の function* に分ける場合
+  }
+  ```
 - `setup` の中で登録したもの（register、フック、`onDispose`）は、`host.unload(id)` でまとめて取り消される。
 
 ## ホスト
@@ -41,6 +52,8 @@ host.hooks.emit('frame', dt, camera);
 |---|---|
 | `use(plugin, options)` | プラグインを登録する。`requires` が揃っていなければ例外とする |
 | `ready()` | 非同期の `setup` がすべて終わるまで待つ |
+| `building` | `*setup` で組み立てている途中なら `true` |
+| `built()` | `*setup` の組み立てが、すべて終わる（または失敗する）まで待つ |
 | `unload(id)` | プラグインを外す。ほかのプラグインに `requires` されていれば例外とする |
 | `dispose()` | Host全体を終了し、依存元からPluginをUnloadした後、残るHook購読を破棄する。以後のPlugin登録はできない |
 | `plugins` | `id` → `setup` の戻り値 |

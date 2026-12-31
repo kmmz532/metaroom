@@ -359,6 +359,23 @@ export function createMetaroom({
     .then((results) => results.map((result) => result.id));
   pluginsReady.catch((error) => console.error('[metaroom] plugin load failed', error));
 
+  // 部屋を *setup で少しずつ組み立てている間は、「読み込み中」を出し、組み上がってから始める
+  let startWith = null; // 待っている間に渡された update。待っていなければ null
+  let noticeTimer = null;
+  function start(update = () => {}) {
+    if (disposed || !host.building) return loop.start(update);
+    startWith = update;
+    if (noticeTimer !== null) return;
+    noticeTimer = setInterval(() => waitingNotice.update(host.building), 100);
+    host.built().then(() => {
+      clearInterval(noticeTimer);
+      noticeTimer = null;
+      if (startWith && !disposed) loop.start(startWith);
+      else waitingNotice.update(false);
+      startWith = null;
+    });
+  }
+
   const metaroom = {
     // 版情報 { version, commit }。config としても同じものが見える
     version: VERSION_INFO.version,
@@ -405,13 +422,14 @@ export function createMetaroom({
     performance: monitor,
     setDebugActive(value) { debugActive = Boolean(value); monitor.setDetailedEnabled(debugActive); monitor.skip(); },
     // シェーダーなどが揃うのを待って、前の画面のままにしているか
-    isPreparing: readiness.waiting,
+    isPreparing: () => host.building || readiness.waiting(),
     // 物を見せる前に、シェーダーを裏で用意する。{ ready, done }（done は Promise）を返す
     prepareShaders,
-    start: loop.start,
+    start,
     onUpdate: loop.onUpdate,
     stop() {
       if (disposed) return false;
+      startWith = null;
       loop.stop();
       return true;
     },

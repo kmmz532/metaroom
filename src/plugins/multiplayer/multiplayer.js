@@ -736,15 +736,18 @@ export function createMultiplayer({
   autoHostInput.addEventListener('change', () => savePref('auto-host', autoHostInput.checked));
   // 招待の指定は下で URL から消すため、先に判定する
   const autoHost = shouldAutoHost(autoHostInput.checked, location);
+  let closed = false;
+  // 部屋が組み上がる前に、物の状態を受け取らないようにする。このプラグインより後に登録される部屋も待つ
+  const startWhenBuilt = (asHost) => void Promise.resolve().then(() => host.built()).then(() => { if (!closed) return asHost ? session.start(true) : start(false); });
   // 招待リンクから開いたときは、パネルを開いてそのまま参加する
   const invited = parseInviteHash(location.hash);
   if (invited) {
     history.replaceState(null, '', location.pathname + location.search);
     input.value = invited;
-    if (openPanel()) void start(false);
+    if (openPanel()) startWhenBuilt(false);
   }
   // 設定が有効なら、パネルを開かずにルームを作成する
-  if (autoHost) void session.start(true);
+  if (autoHost) startWhenBuilt(true);
   // タブが裏にある間は描画のループが止まるため、一定間隔で同期だけを続ける（止まると相手からは固まって見える）
   let backgroundTimer = null;
   let backgroundTick = 0;
@@ -922,6 +925,7 @@ export function createMultiplayer({
 
   // プラグインを外すときに、部屋を離れて画面の部品を片付ける
   function dispose() {
+    closed = true;
     session.leave();
     removeChatBubble('self');
     clearInterval(backgroundTimer);
