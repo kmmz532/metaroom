@@ -68,6 +68,23 @@ function scratches(ctx, random, count) {
     }
   }
 }
+// Shallow strokes of a trowel: short, slightly bent bands with one bright edge.
+function trowel(ctx, random, count) {
+  ctx.lineCap = 'round';
+  for (let i = 0; i < count; i++) {
+    const x = random() * SIZE, y = random() * SIZE, turn = random() * Math.PI * 2, r = 14 + random() * 30, sweep = 0.35 + random() * 0.6, width = 3 + random() * 8;
+    for (const [shade, offset, wide, alpha] of [[random() > 0.5 ? 225 : 190, 0, width, 0.06], [245, width / 2, 0.7, 0.07], [130, -width / 2, 0.7, 0.05]]) {
+      ctx.strokeStyle = grey(shade, alpha);
+      ctx.lineWidth = wide;
+      for (const dx of [-SIZE, 0, SIZE]) for (const dy of [-SIZE, 0, SIZE]) {
+        if (x + dx + r * 2 < 0 || x + dx - r * 2 > SIZE || y + dy + r * 2 < 0 || y + dy - r * 2 > SIZE) continue;
+        ctx.beginPath();
+        ctx.arc(x + dx, y + dy, r + offset, turn, turn + sweep);
+        ctx.stroke();
+      }
+    }
+  }
+}
 function pebbles(ctx, random, count, least, most, alpha) {
   for (let i = 0; i < count; i++) {
     const x = random() * SIZE, y = random() * SIZE, r = least + random() * (most - least);
@@ -129,17 +146,11 @@ const KINDS = {
     }
     speckle(ctx, random, 500, 14, 1, 0.3, 150);
   } },
-  plaster: { tile: [1.6, 1.6], color: 0xd8d2c4, gain: 1.6, strength: 0.9, paint(ctx, random) {
-    mottle(ctx, random, 46, 70, 0.03);
-    speckle(ctx, random, 5000, 5, 3, 0.1);
-    for (let i = 0; i < 70; i++) {
-      ctx.strokeStyle = grey(random() > 0.5 ? 245 : 130, 0.16);
-      ctx.lineWidth = 1 + random() * 2;
-      ctx.beginPath();
-      const x = 30 + random() * 190, y = 30 + random() * 190, start = random() * 6;
-      ctx.arc(x, y, 8 + random() * 22, start, start + 1.5);
-      ctx.stroke();
-    }
+  // Hand-trowelled plaster: broad, shallow strokes in every direction, running on across the edges.
+  plaster: { tile: [2.6, 2.6], color: 0xd8d2c4, resolution: 2, gain: 1.4, strength: 0.9, paint(ctx, random) {
+    mottle(ctx, random, 40, 80, 0.035);
+    trowel(ctx, random, 420);
+    speckle(ctx, random, 9000, 2, 1.4, 0.08);
   } },
   // Plain mineral boards: a fine joint and scattered pinholes.
   ceiling: { tile: [0.6, 0.6], color: 0xdcdad2, gain: 1.35, strength: 0.7, paint(ctx, random) {
