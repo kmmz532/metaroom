@@ -11,7 +11,7 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
         new THREE.MeshBasicMaterial({ color: 0x526a72 }));
       echoLamps.push({ lamp, energy: 0 });
     }
-}
+  }
   // A second ribbon in the floor sill makes the artwork visible in first-person
   // view without adding a collision surface or an actual light source.
   for (const echo of echoLamps) {
@@ -44,18 +44,17 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
     previousEchoZ = position?.z ?? null;
     previousEchoX = position?.x ?? null;
     const moving = dt > 0 && dt < 0.25 && Math.hypot(deltaX, deltaZ) / dt < 15;
+    const speed = moving ? Math.abs(deltaZ) / dt : 0;
     for (const echo of echoLamps) {
       const p = echo.lamp.position;
       const nearby = position && Math.abs(position.y) < 1.8 &&
         Math.abs(position.x - p.x) < 2.3 && Math.abs(position.z - p.z) < 0.8;
       // Capture crossing speed in world units per second; ignore discontinuities.
-      const speed = moving ? Math.abs(deltaZ) / dt : 0;
       if (nearby && speed > 0.15 && speed < 15) {
         echo.northbound = deltaZ < 0;
         echo.pace = Math.min(1, speed / 5);
       }
       const pace = echo.pace ?? 0.4;
-      const hue = echo.northbound ? northEchoColor : echoColor;
       // Send a short preview towards the next threshold in the walking direction.
       const source = speed > 0.15 && echoLamps.find(other => other !== echo &&
         Math.abs(other.lamp.position.z - p.z) === 12 &&
@@ -63,6 +62,8 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
         position && Math.abs(position.y) < 1.8 &&
         Math.abs(position.x - other.lamp.position.x) < 2.3 &&
         Math.abs(position.z - other.lamp.position.z) < 0.8);
+      if (source && !nearby) echo.northbound = deltaZ < 0;
+      const hue = echo.northbound ? northEchoColor : echoColor;
       const target = nearby ? 1 : source ? 0.28 : 0;
       const rate = nearby ? 5 + pace * 10 : 0.45 + pace * 1.1;
       echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * Math.max(0, dt)));
@@ -76,5 +77,4 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
       }
     }
   }, { active: () => group.visible });
-
-  }
+}
