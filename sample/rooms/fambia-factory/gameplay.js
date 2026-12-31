@@ -139,6 +139,20 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   const beltCargo = [];
   const beltCargoMaterial = material(0x9b805d, { metalness: 0.12, roughness: 0.88 });
   const beltCargoVein = material(0xd49a50, { metalness: 0.28, roughness: 0.5 });
+  const miningInterval = 6;
+  let miningElapsed = 0;
+  const spawnOreCargo = () => {
+    const cargo = new THREE.Group();
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25, 0), beltCargo.length % 2 ? beltCargoMaterial : beltCargoVein);
+    rock.position.y = 0.22;
+    rock.rotation.set(0.3, 0.7, 0.2);
+    rock.castShadow = true;
+    cargo.add(rock);
+    cargo.position.set(conveyorPath[0].x, 0.48, conveyorPath[0].z);
+    beltGroup.add(cargo);
+    const progress = beltCargo.length ? Math.min(...beltCargo.map(item => item.progress)) - 0.8 : 0;
+    beltCargo.push({ group: cargo, progress });
+  };
 
   // Show each automatic furnace-to-press transfer as a moving ingot.
   const machineTransfers = [];
@@ -259,17 +273,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
       inventory['raw-ore'] > 0 ? t('sample.factory.loadBelt') : t('sample.factory.needOre'),
     run: () => {
       if (loadOreOntoConveyor(state, beltCargo.length)) {
-        const cargo = new THREE.Group();
-        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25, 0), beltCargo.length % 2 ? beltCargoMaterial : beltCargoVein);
-        rock.position.y = 0.22;
-        rock.rotation.set(0.3, 0.7, 0.2);
-        rock.castShadow = true;
-        cargo.add(rock);
-        cargo.position.set(conveyorPath[0].x, 0.48, conveyorPath[0].z);
-        beltGroup.add(cargo);
-        // Keep queued ore separated instead of spawning every item at the same belt position.
-        const progress = beltCargo.length ? Math.min(...beltCargo.map(item => item.progress)) - 0.8 : 0;
-        beltCargo.push({ group: cargo, progress });
+        spawnOreCargo();
         notify('beltLoaded');
         invalidate();
       } else if (beltCargo.length >= 4) notify('beltFull');
@@ -331,6 +335,18 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
   hooks.on('frame', dt => {
     if (!active()) return;
     let changed = false;
+    // The starter extractor feeds the belt automatically every six seconds.
+    // Pause production at the belt capacity and resume as soon as space is available.
+    if (beltCargo.length < 4) {
+      miningElapsed = Math.min(miningInterval, miningElapsed + Math.min(dt, 0.5));
+      if (miningElapsed >= miningInterval && mineOre(state) && loadOreOntoConveyor(state, beltCargo.length)) {
+        spawnOreCargo();
+        miningElapsed = 0;
+        changed = true;
+      }
+    } else {
+      miningElapsed = Math.min(miningElapsed, miningInterval);
+    }
     if (beltCargo.length) for (const roller of rollers) roller.rotation.z += dt * 5;
     if (machineTransfers.length) for (const roller of ingotBeltRollers) roller.rotation.z += dt * 5;
     for (let i = beltCargo.length - 1; i >= 0; i--) {
@@ -413,7 +429,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     } else ram.position.y = 1.48;
     if (completed.ingotReady || completed.plateReady) changed = true;
     if (changed) renderBoard();
-  }, { active: () => active() && (beltCargo.length > 0 || machineTransfers.length > 0 || furnace.remaining > 0 || press.remaining > 0) });
+  }, { active: () => active() });
 
   return colliders;
 }
