@@ -18,7 +18,7 @@ test('exhibits converge for the host, a guest and a late guest', () => {
 
   guest.cycle('globe-browser', 'season');
   guest.cycle('globe-browser', 'city');
-  guest.toggle('science', 'fieldReversed');
+  guest.cycle('science', 'optics');
   room.run(20);
   const late = room.join('late').exhibits;
   room.run(40);
@@ -27,7 +27,7 @@ test('exhibits converge for the host, a guest and a late guest', () => {
     assert.deepEqual({ ...late.state(id) }, { ...room.host.exhibits.state(id) });
   }
   assert.equal(late.state('globe-browser').city, 1);
-  assert.equal(late.state('science').fieldReversed, true);
+  assert.equal(late.state('science').optics, 1);
 });
 
 test('a binding is applied at once and on every change, and modes wrap around', () => {

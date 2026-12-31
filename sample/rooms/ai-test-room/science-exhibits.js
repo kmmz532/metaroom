@@ -547,6 +547,103 @@ export class TapestryQuest extends EntityObject {
   press() { applyTapestryAction(this.state, 'press', this.world.time); }
 }
 
+// Triptych quest: three wall pieces in the entrance room (the
+// moire gratings on the east wall, the magnetic field atlas and
+// the perspective relief flanking the north doorway) form one
+// quest. The board beside the gratings asks for a combination;
+// each piece turns gold as it matches, and pressing the lamp
+// under the board with every asked piece matching clears the
+// round. The first round asks for two pieces, later rounds for
+// all three. The three settings, round and progress are this
+// entity, shared by everyone (they used to be three separate
+// simple shared switches with no goal between them).
+export const TRIPTYCH_MOIRE_ANGLES = [0, 3, 6, 12, 24];
+export const TRIPTYCH_RELIEF_ANGLES = [0, 25, -25];
+export const TRIPTYCH_CELEBRATE_SECONDS = 8;
+
+// Deterministic target for a round. A null relief is not asked
+// (first round only). The moire or field ask always differs from
+// the previous round, so the combination that just cleared can
+// never clear the next round by pressing the lamp again, and
+// the first target differs from the untouched wall.
+export function triptychTarget(round) {
+  let seed = (round + 1) * 0x85ebca6b >>> 0;
+  const next = () => {
+    seed = seed + 0x9e3779b9 >>> 0;
+    let z = seed;
+    z = Math.imul(z ^ z >>> 16, 0x21f0aaad);
+    z = Math.imul(z ^ z >>> 15, 0x735a2d97);
+    return ((z ^ z >>> 15) >>> 0) / 4294967296;
+  };
+  let moire = Math.floor(next() * TRIPTYCH_MOIRE_ANGLES.length);
+  const field = next() < 0.5;
+  const relief = round < 1 ? null
+    : Math.floor(next() * TRIPTYCH_RELIEF_ANGLES.length);
+  if (round === 0 && moire === 0 && !field) moire = 1;
+  if (round > 0) {
+    const previous = triptychTarget(round - 1);
+    if (previous.moire === moire && previous.field === field)
+      moire = (moire + 1) % TRIPTYCH_MOIRE_ANGLES.length;
+  }
+  return { moire, field, relief };
+}
+
+// Which pieces already match the round's target, for the gold
+// feedback on each wall and the ticks on the board. A piece
+// that is not asked counts as matching.
+export function triptychMatched(state) {
+  const target = triptychTarget(state.round);
+  return {
+    moire: state.moire === target.moire,
+    field: state.field === target.field,
+    relief: target.relief === null || state.relief === target.relief
+  };
+}
+
+export function triptychMatches(state) {
+  const matched = triptychMatched(state);
+  return matched.moire && matched.field && matched.relief;
+}
+
+// One shared triptych operation: 'moire' rotates the grating,
+// 'field' reverses one dipole, 'relief' turns the relief, and
+// 'press' judges the combination at the board's lamp.
+// Returns true only on a clear.
+export function applyTriptychAction(state, action, now) {
+  if (action === 'moire')
+    state.moire = (state.moire + 1) % TRIPTYCH_MOIRE_ANGLES.length;
+  else if (action === 'field') state.field = !state.field;
+  else if (action === 'relief')
+    state.relief = (state.relief + 1) % TRIPTYCH_RELIEF_ANGLES.length;
+  else if (action === 'press') {
+    if (!triptychMatches(state)) {
+      state.misses++;
+      state.lastMissAt = now;
+      return false;
+    }
+    state.clears++;
+    state.round++;
+    state.celebrateUntil = now + TRIPTYCH_CELEBRATE_SECONDS;
+    return true;
+  } else return false;
+  return false;
+}
+
+export class TriptychQuest extends EntityObject {
+  static state = { moire: 0, field: false, relief: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  static actions = {
+    moire: { reach: Infinity },
+    field: { reach: Infinity },
+    relief: { reach: Infinity },
+    press: { reach: Infinity }
+  };
+  moire() { applyTriptychAction(this.state, 'moire', this.world.time); }
+  field() { applyTriptychAction(this.state, 'field', this.world.time); }
+  relief() { applyTriptychAction(this.state, 'relief', this.world.time); }
+  press() { applyTriptychAction(this.state, 'press', this.world.time); }
+}
+
 export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared, entities, isNearby = () => true }) {
   // A passive diffraction wall: overlapping coloured shadows suggest an optical bench.
   // All pieces are fixed against the north wall, outside the circulation area.
@@ -1029,6 +1126,29 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     if (celebrating() !== shownCelebrating) { applyQuest(); return; }
     updateDrawing();
   }, { active: drawingActive });
+  // The triptych quest joins the next three wall pieces: the
+  // moire gratings here on the east wall, then the field atlas
+  // and the relief flanking the north doorway. Its board and
+  // lamp hang south of the gratings, added after the relief.
+  const triptychQuest = new TriptychQuest();
+  const localTriptych = { moire: 0, field: false, relief: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  let triptychPlaced = false;
+  const triptychState = () => triptychPlaced
+    ? triptychQuest.state : localTriptych;
+  const triptychNow = () => triptychPlaced ? triptychQuest.world.time
+    : performance.now() / 1000;
+  const triptychCelebrating = () =>
+    triptychNow() < triptychState().celebrateUntil;
+  const triptychMissed = () =>
+    triptychNow() - triptychState().lastMissAt < 1.2;
+  // Reassigned once every piece and the board exist.
+  let syncTriptych = () => {};
+  const performTriptych = action => {
+    if (triptychPlaced) { entities.perform(triptychQuest, action); return; }
+    applyTriptychAction(localTriptych, action, triptychNow());
+    syncTriptych();
+  };
   // A moire artwork lets visitors rotate one grating against another.
   // Both layers are mounted on the east wall, clear of the workstations.
   box(5.84, 1.65, 1.2, 0.12, 1.8, 2.1, frame);
@@ -1049,16 +1169,12 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   rotatingGrating.position.copy(fixedGrating.position);
   rotatingGrating.position.x -= 0.012;
   group.add(rotatingGrating);
-  const gratingAngles = [0, 3, 6, 12, 24];
-  let gratingMode = 0;
   exhibit('ai-test-moire', () => ({
     target: { x: x + 4.65, z: z + 1.2 }, reach: 1.1,
-    name: text('moire', { angle: gratingAngles[gratingMode] }), verb: text('moire.verb'),
-    run: () => {
-      if (shared) { shared.cycle('science', 'moire'); return; }
-      gratingMode = (gratingMode + 1) % gratingAngles.length;
-      rotatingGrating.rotation.x = gratingAngles[gratingMode] * Math.PI / 180;
-    }
+    name: text('moire', {
+      angle: TRIPTYCH_MOIRE_ANGLES[triptychState().moire] }),
+    verb: text('moire.verb'),
+    run: () => performTriptych('moire')
   }));
   // A magnetic field atlas visualizes the direction of a pair of ideal dipoles.
   // The panel occupies the north-east wall segment beside the spectrum wall.
@@ -1067,12 +1183,11 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   const fieldPositions = new Float32Array(15 * 9 * 6);
   const fieldGeometry = new THREE.BufferGeometry();
   fieldGeometry.setAttribute('position', new THREE.BufferAttribute(fieldPositions, 3));
-  const fieldLines = new THREE.LineSegments(fieldGeometry,
-    new THREE.LineBasicMaterial({ color: 0x9edce8 }));
+  const fieldMaterial = new THREE.LineBasicMaterial({ color: 0x9edce8 });
+  const fieldLines = new THREE.LineSegments(fieldGeometry, fieldMaterial);
   fieldLines.position.set(x + fieldX, 1.75, z + fieldZ + 0.08);
   fieldLines.frustumCulled = false;
   group.add(fieldLines);
-  let fieldReversed = false;
   const updateField = () => {
     let offset = 0;
     for (let row = -4; row <= 4; row++) {
@@ -1082,7 +1197,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
         for (const side of [-1, 1]) {
           const dx = u - side * 0.42;
           const r2 = dx * dx + v * v + 0.025;
-          const strength = side === 1 && fieldReversed ? -1 : 1;
+          const strength = side === 1 && triptychState().field ? -1 : 1;
           const scale = strength / Math.pow(r2, 2.5);
           bx += scale * (3 * dx * dx - r2);
           by += scale * 3 * dx * v;
@@ -1098,9 +1213,9 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   updateField();
   exhibit('ai-test-field-atlas', () => ({
     target: { x: x + fieldX, z: z - 4.65 }, reach: 1.1,
-    name: text(fieldReversed ? 'field.opposed' : 'field.aligned'),
+    name: text(triptychState().field ? 'field.opposed' : 'field.aligned'),
     verb: text('field.verb'),
-    run: () => shared ? shared.toggle('science', 'fieldReversed') : (fieldReversed = !fieldReversed, updateField())
+    run: () => performTriptych('field')
   }));
   // A perspective relief demonstrates how a projection changes with viewing angle.
   // The shallow north-west panel leaves the floor and workstations unchanged.
@@ -1125,18 +1240,120 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     }
   }
   reliefGeometry.setAttribute('position', new THREE.Float32BufferAttribute(reliefPoints, 3));
-  relief.add(new THREE.LineSegments(reliefGeometry, new THREE.LineBasicMaterial({ color: 0xf5dc75 })));
-  const reliefAngles = [0, 25, -25];
-  let reliefMode = 0;
-  const applyRelief = mode => {
-    reliefMode = mode;
-    relief.rotation.y = reliefAngles[reliefMode] * Math.PI / 180;
-  };
+  const reliefMaterial = new THREE.LineBasicMaterial({ color: 0xf5dc75 });
+  relief.add(new THREE.LineSegments(reliefGeometry, reliefMaterial));
   exhibit('ai-test-perspective-relief', () => ({
     target: { x: x + reliefX, z: z - 4.65 }, reach: 1.1,
-    name: text('relief', { angle: reliefAngles[reliefMode] }), verb: text('relief.verb'),
-    run: () => shared ? shared.cycle('science', 'relief') : applyRelief((reliefMode + 1) % reliefAngles.length)
+    name: text('relief', {
+      angle: TRIPTYCH_RELIEF_ANGLES[triptychState().relief] }),
+    verb: text('relief.verb'),
+    run: () => performTriptych('relief')
   }));
+  // Triptych quest board on the east wall south of the gratings,
+  // facing the visitors who stand west of it; the lamp to press
+  // sits below it. Each row names the asked setting and ticks
+  // when that wall already matches.
+  const triptychBoardCanvas = document.createElement('canvas');
+  triptychBoardCanvas.width = 384;
+  triptychBoardCanvas.height = 512;
+  const triptychCtx = triptychBoardCanvas.getContext('2d',
+    { willReadFrequently: true });
+  const triptychBoardTexture = new THREE.CanvasTexture(triptychBoardCanvas);
+  triptychBoardTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawTriptychBoard = () => {
+    const state = triptychState();
+    const target = triptychTarget(state.round);
+    const matched = triptychMatched(state);
+    const mark = ok => ok ? ' \\u2713' : '';
+    triptychCtx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+    triptychCtx.fillRect(0, 0, 384, 512);
+    triptychCtx.strokeStyle = triptychCelebrating() ? '#ffd95e' : '#9edce8';
+    triptychCtx.lineWidth = 6;
+    triptychCtx.strokeRect(8, 8, 368, 496);
+    triptychCtx.textAlign = 'center';
+    triptychCtx.fillStyle = '#ffffff';
+    triptychCtx.font = 'bold 30px sans-serif';
+    triptychCtx.fillText(text('triptychBoard.title'), 192, 56, 350);
+    triptychCtx.font = '28px sans-serif';
+    const rows = [
+      [text('triptychBoard.moire', {
+        angle: TRIPTYCH_MOIRE_ANGLES[target.moire],
+        mark: mark(matched.moire) }), matched.moire],
+      [text('triptychBoard.field', {
+        state: text(target.field
+          ? 'triptychBoard.opposed' : 'triptychBoard.aligned'),
+        mark: mark(matched.field) }), matched.field],
+      [target.relief === null
+        ? text('triptychBoard.reliefFree')
+        : text('triptychBoard.relief', {
+          angle: TRIPTYCH_RELIEF_ANGLES[target.relief],
+          mark: mark(matched.relief) }), matched.relief]
+    ];
+    rows.forEach(([label, ok], i) => {
+      triptychCtx.fillStyle = ok ? '#ffd95e' : '#cdd8f5';
+      triptychCtx.fillText(label, 192, 140 + i * 62, 350);
+    });
+    triptychCtx.font = '26px sans-serif';
+    triptychCtx.fillStyle = '#cdd8f5';
+    triptychCtx.fillText(text('triptychBoard.progress',
+      { round: state.round + 1, clears: state.clears }), 192, 356, 350);
+    triptychCtx.font = 'bold 23px sans-serif';
+    triptychCtx.fillStyle = triptychCelebrating() ? '#ffd95e'
+      : triptychMissed() ? '#ff9a8a' : '#ffe0b2';
+    triptychCtx.fillText(triptychCelebrating() ? text('triptychBoard.cleared')
+      : triptychMissed() ? text('triptychBoard.missed')
+        : text('triptychBoard.hint'), 192, 446, 350);
+    triptychBoardTexture.needsUpdate = true;
+  };
+  const triptychBoardZ = -1.6;
+  box(5.84, 1.5, triptychBoardZ, 0.08, 1.36, 1.02, frame);
+  const triptychBoard = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.27),
+    new THREE.MeshBasicMaterial({ map: triptychBoardTexture }));
+  triptychBoard.position.set(x + 5.79, 1.5, z + triptychBoardZ);
+  triptychBoard.rotation.y = -Math.PI / 2;
+  group.add(triptychBoard);
+  const triptychLamp = new THREE.MeshBasicMaterial({ color: 0xf5dc75 });
+  box(5.84, 0.62, triptychBoardZ, 0.12, 0.38, 0.34, frame);
+  box(5.76, 0.62, triptychBoardZ, 0.06, 0.22, 0.24, triptychLamp);
+  let shownTriptychCelebrating = false;
+  let shownTriptychMissed = false;
+  syncTriptych = () => {
+    shownTriptychCelebrating = triptychCelebrating();
+    shownTriptychMissed = triptychMissed();
+    const state = triptychState();
+    const matched = triptychMatched(state);
+    const gold = 0xffd95e;
+    rotatingGrating.rotation.x =
+      TRIPTYCH_MOIRE_ANGLES[state.moire] * Math.PI / 180;
+    gratingMaterial.color.setHex(matched.moire ? gold : 0x9edce8);
+    updateField();
+    fieldMaterial.color.setHex(matched.field ? gold : 0x9edce8);
+    relief.rotation.y =
+      TRIPTYCH_RELIEF_ANGLES[state.relief] * Math.PI / 180;
+    reliefMaterial.color.setHex(matched.relief ? gold : 0xf5dc75);
+    triptychLamp.color.setHex(shownTriptychCelebrating ? gold
+      : shownTriptychMissed ? 0xe03a2f : 0xf5dc75);
+    drawTriptychBoard();
+  };
+  if (entities) {
+    entities.place('ai-test-room.triptych-quest', triptychQuest, {
+      prompts: false, onChange: () => syncTriptych()
+    });
+    triptychPlaced = true;
+  }
+  exhibit('ai-test-triptych-lamp', () => ({
+    target: { x: x + 4.65, z: z + triptychBoardZ }, reach: 0.85,
+    name: text('triptychLamp'), verb: text('triptychLamp.verb'),
+    run: () => performTriptych('press')
+  }));
+  const triptychPosition = { x: x + 5.84, z: z + triptychBoardZ };
+  const triptychActive = () => group.visible && isNearby(triptychPosition);
+  hooks.on('frame', () => {
+    if (!triptychActive()) return;
+    if (triptychCelebrating() !== shownTriptychCelebrating ||
+        triptychMissed() !== shownTriptychMissed) syncTriptych();
+  }, { active: triptychActive });
+  syncTriptych();
   // A phase portrait turns the existing harmonograph into a visitor-controlled
   // drawing: freeze the motion and advance its phase in deliberate steps.
   const phaseControlZ = drawingZ + 1.45;
@@ -1144,8 +1361,6 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   box(-5.75, 1.25, phaseControlZ, 0.06, 0.22, 0.32, phaseLamp);
   shared?.bind('science', state => {
     applyOptics(state.optics);
-    fieldReversed = state.fieldReversed; updateField();
-    applyRelief(state.relief);
   });
   exhibit('ai-test-drawing-hold', () => ({
     target: { x: x - 4.65, z: z + phaseControlZ }, reach: 0.65,
@@ -1658,14 +1873,6 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
         resonanceMissed() !== shownResonanceMissed) { applyResonance(); return; }
     updateOrbit();
   }, { active: orbitActive });
-  // Remaining simple science state, applied only when it actually changes so
-  // unrelated shared updates do not restart animations.
-  shared?.bind('science', state => {
-    if (gratingMode !== state.moire) {
-      gratingMode = state.moire;
-      rotatingGrating.rotation.x = gratingAngles[gratingMode] * Math.PI / 180;
-    }
-  });
   credit(0, 0.82, -41.78);
   credit(pendulumX, 2.76, pendulumZ + 0.07);
   credit(waveX, 0.78, waveZ - 0.09, Math.PI);

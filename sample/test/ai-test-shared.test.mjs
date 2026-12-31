@@ -6,7 +6,7 @@ import { NpcChoice } from '../rooms/ai-test-room/npc.js';
 import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
 import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
-import { AliasQuest, HarmonographQuest, PendulumQuest, TapestryQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyTapestryAction, applyWaveAction, resonanceAngles, resonanceTarget, tapestryGeneration, tapestryTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
+import { AliasQuest, HarmonographQuest, PendulumQuest, TapestryQuest, TriptychQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyTapestryAction, applyTriptychAction, applyWaveAction, resonanceAngles, resonanceTarget, tapestryGeneration, tapestryTarget, triptychMatched, triptychTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
 
 test('おみくじは参加者の画面でもHostの結果だけを示し、開いている間は引き直せない', () => {
   const shown = { host: [], a: [] };
@@ -281,6 +281,50 @@ test('織物は切り替えた直後の押下ではクリアせず、世代違�
   state.seed = 6;
   applyTapestryAction(state, 'seed', 20);
   assert.equal(state.seed, -6);
+});
+
+test('三つの壁画はお題どおりにそろえて押すとクリアし、全員と途中参加に届く', () => {
+  const { screens, run, join } = createRoom((place) => place('triptych', new TriptychQuest(), { prompts: false }));
+  // Round 1 asks for the moire at 12 degrees and the field
+  // opposed; the relief is free. Three turns and one reversal
+  // reach it, whoever operates each wall.
+  assert.deepEqual(triptychTarget(0), { moire: 3, field: true, relief: null });
+  for (let i = 0; i < 3; i++) {
+    screens.host.service.perform('triptych', 'moire');
+    run(20);
+  }
+  screens.a.service.perform('triptych', 'field');
+  run(20);
+  assert.deepEqual(triptychMatched(screens.host.state('triptych')),
+    { moire: true, field: true, relief: true });
+  screens.a.service.perform('triptych', 'press');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { moire, field, round, clears, misses } = one.state('triptych');
+    assert.deepEqual([moire, field, round, clears, misses],
+      [3, true, 1, 1, 0]);
+  }
+});
+
+test('三つの壁画はそろっていない押下はミスで、クリア直後の再押下では次をクリアしない', () => {
+  const state = { moire: 0, field: false, relief: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  // The untouched wall does not match the first target.
+  assert.equal(applyTriptychAction(state, 'press', 10), false);
+  assert.deepEqual([state.clears, state.misses], [0, 1]);
+  state.moire = 3;
+  state.field = true;
+  // The relief is free in round 1, whatever angle it stands at.
+  state.relief = 2;
+  assert.equal(applyTriptychAction(state, 'press', 11), true);
+  assert.deepEqual([state.clears, state.round], [1, 1]);
+  // Round 2 asks for a different moire and all three walls, so
+  // pressing again with the clearing combination only misses.
+  assert.deepEqual(triptychTarget(1), { moire: 2, field: true, relief: 0 });
+  assert.equal(applyTriptychAction(state, 'press', 12), false);
+  assert.deepEqual([state.clears, state.misses], [1, 2]);
 });
 
 test('共鳴の彫刻はお題の倍音で玉が門を通過するときに押すとクリアし、全員と途中参加に届く', () => {
