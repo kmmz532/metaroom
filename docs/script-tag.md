@@ -560,6 +560,8 @@ app.objects.addModel('./train.glb', { height: 3.2, position: [6, -1.1, 0], rotat
   node embed-assets.mjs assets assets.js
   ```
 
+モデルに入っている画像は、ファイルが小さくても、GPUでは縦横の画素数の分だけメモリを使う（1024×1024で1枚 5.3 MB）。metaroomのリポジトリの `node scripts/shrink-model-textures.mjs <model.glb>` は、長い辺を512画素までに縮め、1色だけの画像を 4×4 にする。
+
 素材の名前は、フォルダーからのパスから拡張子を除いたものになる。
 
 ```html
