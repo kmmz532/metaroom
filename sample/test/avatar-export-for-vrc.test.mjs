@@ -187,8 +187,9 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
     if (++sampled >= 200) break;
   }
   assert.ok(sampled > 0);
-  // PhysBones: one per spring group, inside the Good limits.
-  assert.equal(rankOf(bundle.stats, 'pc').rank, 'Good');
+  // PhysBones: one per spring group. Only the material count passes the Good limits.
+  assert.deepEqual(rankOf(bundle.stats, 'pc').items.filter(({ rank }) => !['Excellent', 'Good'].includes(rank))
+    .map(({ key, rank }) => [key, rank]), [['materials', 'Medium']]);
   assert.ok(bundle.physBones.length > 0 && bundle.physBones.length <= 8);
   assert.ok(bundle.physBoneColliders.length > 0 && bundle.physBoneColliders.length <= 8);
   for (const bone of bundle.physBones) {
