@@ -3,6 +3,7 @@
 // 結果は three.js と同じになる。updateMatrixWorld を独自に持つ物（SkinnedMesh・Camera など）と、その中は、元の計算に任せる
 import * as THREE from 'three';
 
+const PLACEMENT = Symbol('placement'); // 物に直接持たせる。WeakMap を引くと、数千個では計算し直すのと同じだけかかる
 const original = THREE.Object3D.prototype.updateMatrixWorld;
 
 // 最後に計算したときの値
@@ -27,23 +28,27 @@ class Placement {
 // root.updateMatrixWorld を差し替える。戻り値で元に戻す
 export function trackMatrixUpdates(root) {
   if (root.updateMatrixWorld !== original) return () => {};
-  const placements = new WeakMap(); // 物 → Placement
 
   function update(node, above, force) {
-    let place = placements.get(node);
-    if (!place) placements.set(node, place = new Placement());
-    if (!node.matrixAutoUpdate) place.px = NaN; // 自動の計算に戻ったときに、作り直す
-    else if (!place.same(node)) {
+    let place = node[PLACEMENT];
+    if (!place) node[PLACEMENT] = place = new Placement();
+    // updateWorldMatrix() は、値が同じでも matrixWorldNeedsUpdate を立てる。自動の物では印を使わず、値を比べる
+    let changed = force;
+    if (!node.matrixAutoUpdate) {
+      changed ||= node.matrixWorldNeedsUpdate;
+      place.px = NaN; // 自動の計算に戻ったときに、作り直す
+    } else if (!place.same(node)) {
       node.updateMatrix();
       place.copy(node);
+      changed = true;
     }
+    node.matrixWorldNeedsUpdate = false;
     const { parent } = node;
-    if (node.matrixWorldNeedsUpdate || force || place.parent !== parent || place.above !== above) {
+    if (changed || place.parent !== parent || place.above !== above) {
       if (node.matrixWorldAutoUpdate) {
         if (parent === null) node.matrixWorld.copy(node.matrix);
         else node.matrixWorld.multiplyMatrices(parent.matrixWorld, node.matrix);
       }
-      node.matrixWorldNeedsUpdate = false;
       place.parent = parent;
       place.above = above;
       place.world++;

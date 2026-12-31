@@ -47,11 +47,14 @@ test('動かす・親を替える・外して戻すなど、どの変化の後�
 test('動かない物は計算し直さず、解除すると元に戻る', (t) => {
   const { stop, tracked, step } = pair();
   step(() => {});
-  const compose = t.mock.method(THREE.Matrix4.prototype, 'compose');
+  // ほかの処理が位置を尋ねても、計算し直す物は増えない
+  tracked.all[59].updateWorldMatrix(true, false);
+  const compose = t.mock.method(THREE.Matrix4.prototype, 'compose'), multiply = t.mock.method(THREE.Matrix4.prototype, 'multiplyMatrices');
   tracked.root.updateMatrixWorld();
   const cameras = tracked.all.filter(({ isCamera }) => isCamera), own = new Set();
   for (const camera of cameras) camera.traverse((node) => own.add(node));
   assert.equal(compose.mock.callCount(), own.size);
+  assert.equal(multiply.mock.callCount(), own.size);
   stop();
   assert.equal(tracked.root.updateMatrixWorld, THREE.Object3D.prototype.updateMatrixWorld);
 });
