@@ -1,5 +1,5 @@
 import { createElement as el } from '../../util.js';
-import { createVrcInput, FEATURES } from './plan.js';
+import { createVrcInput, FEATURES, REQUIRED_PARTS } from './plan.js';
 import { rankOf } from './performance.js';
 import { createZip } from './zip.js';
 import exporterSource from './com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs?raw';
@@ -29,11 +29,11 @@ export const lang = {
     'avatarExportForVrc.platform.both': 'PC版とQuest版',
     'avatarExportForVrc.platform.pc': 'PC版のみ',
     'avatarExportForVrc.platform.quest': 'Quest版のみ',
-    'avatarExportForVrc.wardrobe': '含める衣装・髪型・アクセサリー',
+    'avatarExportForVrc.wardrobe': '書き出すパーツ',
     'avatarExportForVrc.wardrobe.worn': '着ているものだけ',
-    'avatarExportForVrc.wardrobe.selected': '選んだものを追加する',
     'avatarExportForVrc.wardrobe.all': 'すべて',
-    'avatarExportForVrc.wardrobe.note': '含めたアイテムはVRChat内で切り替えられます。Quest版は、含める数が多いほど形が粗くなります。色の変更はPC版のみ対応します。',
+    'avatarExportForVrc.wardrobe.parts': '部位',
+    'avatarExportForVrc.wardrobe.note': '選んだパーツはVRChat内で切り替えられます。着ている衣装と、表情に使う顔・瞳は外せません。Quest版は、含める数が多いほど形が粗くなります。色の変更はPC版のみ対応します。',
     'avatarExportForVrc.features': 'VRChat内の操作',
     'avatarExportForVrc.features.expressionMenu': '表情のメニュー',
     'avatarExportForVrc.features.expressionParts': '目・眉・口の個別調節（色の変更と併用すると、調節できる表情が減ります）',
@@ -67,11 +67,11 @@ export const lang = {
     'avatarExportForVrc.platform.both': 'PC and Quest',
     'avatarExportForVrc.platform.pc': 'PC only',
     'avatarExportForVrc.platform.quest': 'Quest only',
-    'avatarExportForVrc.wardrobe': 'Outfits, hairstyles and accessories',
+    'avatarExportForVrc.wardrobe': 'Parts to export',
     'avatarExportForVrc.wardrobe.worn': 'Worn only',
-    'avatarExportForVrc.wardrobe.selected': 'Add selected items',
     'avatarExportForVrc.wardrobe.all': 'All',
-    'avatarExportForVrc.wardrobe.note': 'Included items can be switched in VRChat. The Quest version loses detail as more items are included. Colours can be changed on PC only.',
+    'avatarExportForVrc.wardrobe.parts': 'Body parts',
+    'avatarExportForVrc.wardrobe.note': 'Selected parts can be switched in VRChat. The worn outfit, and the face and eyes used for expressions, are always included. The Quest version loses detail as more items are included. Colours can be changed on PC only.',
     'avatarExportForVrc.features': 'Controls in VRChat',
     'avatarExportForVrc.features.expressionMenu': 'Expression menu',
     'avatarExportForVrc.features.expressionParts': 'Separate eye, brow and mouth controls (fewer with colour changes)',
@@ -133,11 +133,15 @@ export default function avatarExportForVrc({ player: { avatar } }) {
           return { field, input };
         };
         const platform = select('platform', ['both', 'pc', 'quest']);
-        const wardrobe = select('wardrobe', ['worn', 'selected', 'all']);
 
-        // 「選んだものを追加する」で選ぶ一覧。着ているものは外せない
+        // 書き出すパーツの一覧。着ている衣装と、表情に使う部位は外せない
+        const wardrobe = el('div', 'vrc-export-row');
+        const presets = el('div', 'vrc-export-presets');
+        wardrobe.append(el('span', '', { textContent: text('wardrobe') }), presets);
         const items = el('div', 'vrc-export-items');
         const checks = [];
+        const parts = [];
+        const hidden = new Set(customization.value.hidden ?? []);
         for (const choice of definition.choices) {
           if (!choice.options.some(({ nodes }) => nodes?.length)) continue;
           const group = el('fieldset');
@@ -152,6 +156,28 @@ export default function avatarExportForVrc({ player: { avatar } }) {
           }
           items.append(group);
         }
+        const partGroup = el('fieldset');
+        partGroup.append(el('legend', '', { textContent: text('wardrobe.parts') }));
+        for (const toggle of definition.toggles) {
+          if (!toggle.nodes.length) continue;
+          const input = el('input', '', { type: 'checkbox', checked: true, disabled: REQUIRED_PARTS.includes(toggle.id) });
+          const row = el('label', 'vrc-export-row');
+          row.append(el('span', '', { textContent: label('toggle', toggle) }), input);
+          partGroup.append(row);
+          parts.push({ id: toggle.id, input });
+        }
+        if (parts.length) items.append(partGroup);
+        const presetButtons = ['worn', 'all'].map((preset) => {
+          const button = el('button', 'btn', { type: 'button', textContent: text(`wardrobe.${preset}`) });
+          button.addEventListener('click', () => {
+            // 外せない項目は、いつも選んだままにする
+            for (const { input } of checks) if (!input.disabled) input.checked = preset === 'all';
+            for (const { id, input } of parts) if (!input.disabled) input.checked = preset === 'all' || !hidden.has(id);
+            measure();
+          });
+          return button;
+        });
+        presets.append(...presetButtons);
 
         // VRChat 内で使う操作と、書き出すエモート
         const extras = el('div', 'vrc-export-items');
@@ -183,13 +209,13 @@ export default function avatarExportForVrc({ player: { avatar } }) {
 
         const targets = () => ({ both: ['pc', 'quest'], pc: ['pc'], quest: ['quest'] })[platform.input.value];
         const include = () => {
-          if (wardrobe.input.value !== 'selected') return wardrobe.input.value;
           const chosen = {};
           for (const { choice, option, input } of checks) if (input.checked) (chosen[choice] ??= []).push(option);
           return chosen;
         };
         const build = (target, options) => createVrcInput({
-          source, value: customization.value, definition, label, include: include(), quest: target === 'quest',
+          source, value: customization.value, definition, label, include: include(),
+          parts: parts.filter(({ input }) => input.checked).map(({ id }) => id), quest: target === 'quest',
           features: Object.fromEntries(features.map(({ id, input }) => [id, input.checked])),
           emotes: emotes.filter(({ input }) => input.checked).map(({ label: emote, def }) => ({ label: emote, def })),
           name: target === 'quest' ? `${name} Quest` : name, ...options
@@ -217,7 +243,6 @@ export default function avatarExportForVrc({ player: { avatar } }) {
         let request = 0;
         async function measure() {
           const current = ++request;
-          items.hidden = wardrobe.input.value !== 'selected';
           status.textContent = text('measuring');
           rank.setAttribute('aria-busy', 'true');
           try {
@@ -242,7 +267,7 @@ export default function avatarExportForVrc({ player: { avatar } }) {
         async function saveZip() {
           if (!isCurrent()) return;
           request++; // 計算中の見込みは破棄する
-          const inputs = [platform.input, wardrobe.input, save, ...controls, ...checks.map(({ input }) => input)].filter(({ disabled }) => !disabled);
+          const inputs = [platform.input, ...presetButtons, save, ...controls, ...[...checks, ...parts].map(({ input }) => input)].filter(({ disabled }) => !disabled);
           for (const input of inputs) input.disabled = true;
           status.textContent = text('busy');
           try {
@@ -274,10 +299,10 @@ export default function avatarExportForVrc({ player: { avatar } }) {
             for (const input of inputs) input.disabled = false;
           }
         }
-        for (const input of [platform.input, wardrobe.input, ...checks.map((check) => check.input)])
+        for (const input of [platform.input, ...[...checks, ...parts].map(({ input }) => input)])
           input.addEventListener('change', measure);
         save.addEventListener('click', saveZip);
-        body.append(platform.field, wardrobe.field, items, el('p', '', { textContent: text('wardrobe.note') }), extras,
+        body.append(platform.field, wardrobe, items, el('p', '', { textContent: text('wardrobe.note') }), extras,
           rank, el('p', '', { textContent: text('rank.note') }), status);
         if (dialog.openDialog('avatar-export-for-vrc', text('title'), body, save) === false) return false;
         measure();

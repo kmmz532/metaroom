@@ -33,8 +33,36 @@ async function verify(id) {
   }
 }
 
+// 外した部位は、モデルにも切り替えの項目にも残らない。表情に使う顔は外せない
+async function verifyParts(id) {
+  const bytes = await readFile(new URL(`../avatars/${id}.vrm`, import.meta.url));
+  const definition = readModel(bytes).extras.customize;
+  const all = definition.toggles.map((toggle) => toggle.id);
+  const make = (parts, quest, include = 'all') => createVrcInput({ source: new Blob([bytes]), value: {}, definition, name: id, include, parts, quest,
+    label: (_, item) => item.id, encodeTexture, images, dryRun: true });
+  for (const quest of [false, true]) {
+    const full = await make(undefined, quest);
+    assert.deepEqual(await make(all, quest), full, `${id} all parts`);
+    const some = await make(all.filter((part) => !['ears', 'hair', 'face'].includes(part)), quest);
+    const names = some.parameters.map(({ name }) => name);
+    for (const name of ['Part/ears', 'Part/hair', 'Choice/hair', 'Choice/backHair', 'Choice/hairTieL'])
+      assert.ok(!names.includes(`MetaRoom/${name}`), `${id} ${name}`);
+    for (const name of ['Part/face', 'Part/shoes', 'Choice/top', 'Choice/glasses'])
+      assert.ok(names.includes(`MetaRoom/${name}`), `${id} ${name}`);
+    const shapes = some.layers.flatMap(({ shapes: used }) => used);
+    assert.ok(!shapes.some((shape) => /^Hide (Ears|Hair)/.test(shape)), `${id} shapes`);
+    assert.ok(full.layers.flatMap(({ shapes: used }) => used).includes('Hide Ears'));
+  }
+  // 衣装をすべて含めると三角形を上限まで減らすため、着ているものだけで比べる
+  const [worn, bald] = [await make(all, false, 'worn'), await make(all.filter((part) => part !== 'hair'), false, 'worn')];
+  assert.ok(bald.stats.triangles < worn.stats.triangles, `${id} triangles ${bald.stats.triangles} ${worn.stats.triangles}`);
+}
+
 // The avatars are independent, so each one runs on its own thread.
-if (!isMainThread) await verify(workerData);
+if (!isMainThread) {
+  await verify(workerData);
+  await verifyParts(workerData);
+}
 else test('VRChat exports of every default avatar stay inside the parameter budget', async () => {
   const source = await readFile(new URL('../../src/plugins/avatar-export-for-vrc/com.metaroom.vrchat-exporter/Editor/MetaroomVrcExporter.cs', import.meta.url), 'utf8');
   // Colour layers animate _ZoneColor<index>, which only the surface

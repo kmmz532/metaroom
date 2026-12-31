@@ -11,7 +11,12 @@
   justify-content: space-between;
   gap: 12px;
 }
-.vrc-export-items:not([hidden]) {
+.vrc-export-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vrc-export-items {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
@@ -24,6 +29,9 @@
   margin: 0;
   padding: 0;
   border: 0;
+}
+.vrc-export-items input:disabled {
+  opacity: 0.45;
 }
 .vrc-export-items legend {
   margin-bottom: 8px;

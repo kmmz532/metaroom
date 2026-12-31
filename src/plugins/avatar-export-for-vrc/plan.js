@@ -6,6 +6,9 @@ export const hideShape = (node) => `Hide ${node}`;
 // 書き出す衣装の範囲。worn: 着ているものだけ / all: すべて / { 選択肢の id: [含める項目の id] }
 export const WARDROBE = Object.freeze({ worn: 'worn', all: 'all' });
 
+// 表情とまばたきに使うため、書き出しから外せない部位
+export const REQUIRED_PARTS = Object.freeze(['face', 'lens']);
+
 const supportedChoices = new Set(['top', 'bottom', 'eyes', 'hair', 'backHair', 'hairTieL', 'hairTieR', 'glasses']);
 
 // Colour zones live inside shared material textures, split by a mask image
@@ -81,7 +84,7 @@ export function createVrcPlan(definition, value, label, { quest = false, reserve
     items: choice.options.map((option) => ({ id: option.id, label: label('option', option) })),
     initial: choice.options.findIndex(({ id }) => id === (initial.choices[choice.id] ?? choice.value))
   }));
-  const toggles = definition.toggles.map((toggle) => !toggle.nodes.length ? null : ({
+  const toggles = definition.toggles.map((toggle) => toggle.removed || !toggle.nodes.length ? null : ({
     name: 'MetaRoom/Part/' + toggle.id, id: toggle.id, label: label('toggle', toggle), toggle: true,
     items: [{ id: 'off' }, { id: 'on' }], initial: Number(!initial.hidden.includes(toggle.id))
   }));
@@ -374,6 +377,28 @@ export function limitWardrobe(definition, value, include) {
     toggles: definition.toggles.map((toggle) => ({ ...toggle, nodes: toggle.nodes.filter((node) => !removed.has(node)) })) };
 }
 
+// 書き出さない部位を、切り替えられない非表示の部位にする。どの選択でも見えなくなる衣装は、選択肢からも外す。
+// parts は書き出す部位の id の一覧。省略したときは、すべて書き出す
+export function limitParts(definition, value, parts) {
+  const removed = new Set(parts ? definition.toggles.map(({ id }) => id)
+    .filter((id) => !parts.includes(id) && !REQUIRED_PARTS.includes(id)) : []);
+  if (!removed.size) return { definition, value };
+  const { choices } = cleanCustomValue(definition, value);
+  const gone = new Set(definition.toggles.flatMap(({ id, nodes }) => removed.has(id) ? nodes : []));
+  return {
+    value: { ...value, hidden: [...new Set([...value?.hidden ?? [], ...removed])] },
+    definition: {
+      ...definition,
+      toggles: definition.toggles.map((toggle) => removed.has(toggle.id) ? { ...toggle, removed: true } : toggle),
+      choices: definition.choices.map((choice) => {
+        const nodes = choice.options.flatMap(({ nodes: list = [] }) => list);
+        if (!nodes.length || !nodes.every((node) => gone.has(node))) return choice;
+        return { ...choice, options: choice.options.filter(({ id }) => id === (choices[choice.id] ?? choice.value)) };
+      })
+    }
+  };
+}
+
 // 書き出す範囲でどう操作しても見えないメッシュと、表示が切り替わるメッシュを調べる
 function meshUsage(full, limited, value, label) {
   const plan = createVrcPlan(limited, value, label);
@@ -407,7 +432,7 @@ function layersWithShapes(layers, switched) {
 }
 
 // dryRun: モデルを作らずに、操作の一覧と性能の見込みだけを返す
-export async function createVrcInput({ source, value, definition, name, label, encodeTexture, images, quest = false, include = WARDROBE.worn, features, emotes = [], dryRun = false }) {
+export async function createVrcInput({ source, value, definition, name, label, encodeTexture, images, quest = false, include = WARDROBE.worn, parts, features, emotes = [], dryRun = false }) {
   const { expressionMenu, expressionParts, gestures, colors: colorMenu, vrcEmotes } = { ...FEATURES, ...features };
   const ownEmotes = emotes.slice(0, MAX_METAROOM_EMOTES).map((emote, i) => ({ ...emote, id: `metaroom-${i + 1}` }));
   const { exportCustomizedVrm } = await import('../avatar-customize/vrm-export.js');
@@ -416,7 +441,7 @@ export async function createVrcInput({ source, value, definition, name, label, e
   const sourceBytes = await source.arrayBuffer();
   const sourceModel = parseModel(sourceBytes).model;
   const full = withExistingNodes(definition, sourceModel);
-  definition = limitWardrobe(full, value, include);
+  ({ definition, value } = limitParts(limitWardrobe(full, value, include), value, parts));
   const usage = meshUsage(full, definition, value, label);
   const facePlan = createVrcFacePlan(sourceModel);
   const manualExpressions = facePlan.expressions.filter(({ custom, preset, bindCount, materialValueCount }) =>
