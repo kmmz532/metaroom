@@ -5,9 +5,49 @@ import { createVrcFacePlan, createVrcGesturePlan, createVrcInput, createVrcPlan,
 import { planSprings } from '../../src/plugins/avatar-export-for-vrc/model-parts.js';
 import { RANK_LIMITS, rankOf } from '../../src/plugins/avatar-export-for-vrc/performance.js';
 import { QUEST_LIMITS } from '../../src/plugins/avatar-export-for-vrc/quest-model.js';
-import { customizationMorphs, visibleNodes } from '../../src/avatar/appearance-model.js';
+import { cleanCustomValue, customizationMorphs, visibleNodes, wornZones } from '../../src/avatar/appearance-model.js';
 import sharp from 'sharp';
 import { encodeTexture, images, readModel } from './vrc-export-codec.mjs';
+
+test('VRChat keeps front, back and side ties independent under one hair toggle', () => {
+  const choices = ['hair', 'backHair', 'hairTieL', 'hairTieR'].map((id) => ({
+    id, value: 'base', options: [
+      { id: 'base', nodes: id.startsWith('hairTie') ? [] : [id + 'Standard'] },
+      { id: 'custom', nodes: [id + 'Custom'] }
+    ]
+  }));
+  const nodes = choices.flatMap(({ options }) => options.flatMap(({ nodes }) => nodes));
+  const definition = { choices, toggles: [{ id: 'hair', nodes }], zones: [] };
+  for (const quest of [false, true]) {
+    const value = { choices: { hair: 'custom', hairTieR: 'custom' } };
+    const plan = createVrcPlan(definition, value, (_, item) => item.id, { quest });
+    assert.deepEqual(plan.parameters.map(({ initial }) => initial), [1, 0, 0, 1, 1]);
+    assert.equal(plan.layers.length, 4);
+    for (const layer of plan.layers) {
+      assert.equal(layer.states.length, 4);
+      for (const { values, active } of layer.states)
+        assert.deepEqual(active, layer.nodes.map((node) => !!values[1] && node.endsWith(values[0] ? 'Custom' : 'Standard')));
+    }
+  }
+});
+
+test('VRChat exports optional glasses with an empty default and matching PC and Quest switches', () => {
+  const definition = {
+    choices: [{ id: 'glasses', value: 'none', options: [
+      { id: 'none', nodes: [] }, { id: 'roundGlasses', nodes: ['Glasses'] }
+    ] }],
+    toggles: [], zones: []
+  };
+  for (const quest of [false, true]) {
+    for (const [initial, choices] of [{}, { glasses: 'roundGlasses' }].entries()) {
+      const plan = createVrcPlan(definition, { choices }, (_, item) => item.id, { quest });
+      assert.equal(plan.parameters[0].name, 'MetaRoom/Choice/glasses');
+      assert.equal(plan.parameters[0].initial, initial);
+      assert.deepEqual(plan.layers[0].nodes, ['Glasses']);
+      assert.deepEqual(plan.layers[0].states.map(({ active }) => active), [[false], [true]]);
+    }
+  }
+});
 
 test('VRChat plan matches the wardrobe and eye controls after switching and keeps alternate meshes', async () => {
   const bytes = await readFile(new URL('../avatars/voxel.vrm', import.meta.url));
@@ -41,15 +81,20 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
   // Try each supported combination of upper and lower clothing, eye shape, and toggles
   // that can change whether an outfit or its covered parts should be displayed.
   const dimensions = plan.parameters.filter(({ id, toggle }) => !toggle || ['jacket', 'shirt', 'bottom', 'shoes', 'legs', 'skin', 'socks', 'hair'].includes(id));
-  function walk(values, i) {
-    const parameter = dimensions[i];
+  // No layer mixes hair or glasses with clothing, so each group is walked on its own.
+  const isHead = ({ id }) => ['hair', 'backHair', 'hairTieL', 'hairTieR', 'glasses'].includes(id);
+  const groups = [dimensions.filter(isHead), dimensions.filter((parameter) => !isHead(parameter))];
+  for (const { names } of plan.layers)
+    assert.equal(new Set(names.map((name) => isHead(parameters.get(name)))).size, 1, names.join(', '));
+  function walk(group, values, i) {
+    const parameter = group[i];
     if (!parameter) return verify(values);
     for (const index of parameter.items.keys()) {
       values.set(parameter.name, index);
-      walk(values, i + 1);
+      walk(group, values, i + 1);
     }
   }
-  walk(new Map(initial), 0);
+  for (const group of groups) walk(group, new Map(initial), 0);
 
   const bundle = await createVrcInput({ source: new Blob([bytes]), value, definition: source, name: 'Voxel', label, encodeTexture, images, include: 'all', features: { colors: true } });
   const exported = readModel(Buffer.from(bundle.vrm, 'base64'));
@@ -75,7 +120,7 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
       layer.states.map(({ active }) => active[i] ? 0 : 1), node);
   }
   const hairParameter = bundle.parameters.find(({ id }) => id === 'hair');
-  assert.deepEqual(hairParameter.items.map(({ id }) => id), ['standardHair', 'parallelHair']);
+  assert.deepEqual(hairParameter.items.map(({ id }) => id), ['standardHair', 'parallelHair', 'bobHair', 'twinHair', 'mashHair', 'wolfHair']);
   assert.equal(hairParameter.initial, 1);
   // The standard style is the initial state when it is selected in MetaRoom.
   const standard = createVrcPlan(source, { choices: {} }, label);
@@ -107,11 +152,15 @@ test('VRChat plan matches the wardrobe and eye controls after switching and keep
     ['wave', 'clap', 'point', 'cheer', 'dance', 'backflip', 'sadness', 'die']);
   const bits = [...bundle.parameters, ...bundle.faceControls].reduce((sum, parameter) => sum + (parameter.toggle ? 1 : 8), 0) + bundle.colors.length * 8;
   assert.ok(bits <= 256, `parameter budget ${bits}`);
-  assert.equal(bundle.colors.length, source.zones.length);
+  // The hairstyle, tie and glasses menus take bits from the budget, so the last zones that are not worn keep a fixed colour.
+  assert.equal(source.zones.length, 24);
+  assert.equal(bundle.colors.length, 20);
+  const wornIds = wornZones(definition, cleanCustomValue(definition, value)).map(({ id }) => id);
+  for (const id of wornIds) assert.ok(bundle.colors.some((color) => color.id === id), id);
   const hairColor = bundle.colors.find(({ id }) => id === 'hair');
   assert.equal(hairColor.color, '#ff0000');
   assert.equal(hairColor.index, 1);
-  assert.deepEqual(hairColor.materials, ['hair']);
+  assert.deepEqual(hairColor.materials, ['hair', 'styledHair']);
   assert.equal(bundle.colors.find(({ id }) => id === 'skin').materials.length, 3);
   const hairMask = bundle.materials.find(({ name }) => name === 'hair');
   assert.ok(Buffer.from(hairMask.mask, 'base64').length > 0);
@@ -633,7 +682,9 @@ test('VRChat export includes only the chosen outfits and stays within the target
 
   for (const include of ['worn', 'all']) for (const quest of [false, true]) {
     const { stats } = await run({ include, quest });
-    assert.equal(rankOf(stats, quest ? 'quest' : 'pc').rank, quest ? 'Medium' : 'Good', `${include} ${quest}`);
+    // Every hairstyle and the glasses add two materials, which passes the PC limit for Good (8).
+    assert.equal(rankOf(stats, quest ? 'quest' : 'pc').rank, quest || include === 'all' ? 'Medium' : 'Good', `${include} ${quest}`);
+    if (!quest) assert.equal(stats.materials, include === 'all' ? 10 : 8);
   }
   // PC and Quest share the parameter list, whatever the wardrobe.
   assert.deepEqual((await run({ include: { top: ['maidBlouse'] }, quest: true })).parameters, chosen.parameters);

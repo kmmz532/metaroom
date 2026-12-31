@@ -6,7 +6,7 @@ export const hideShape = (node) => `Hide ${node}`;
 // 書き出す衣装の範囲。worn: 着ているものだけ / all: すべて / { 選択肢の id: [含める項目の id] }
 export const WARDROBE = Object.freeze({ worn: 'worn', all: 'all' });
 
-const supportedChoices = new Set(['top', 'bottom', 'eyes', 'hair']);
+const supportedChoices = new Set(['top', 'bottom', 'eyes', 'hair', 'backHair', 'hairTieL', 'hairTieR', 'glasses']);
 
 // Colour zones live inside shared material textures, split by a mask image
 // (red channel = zone index + 1, green = mixed zone, blue = mix ratio).
