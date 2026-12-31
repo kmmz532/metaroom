@@ -7,6 +7,9 @@ import { keepOffscreen } from './context-release.js';
 export const isCompiling = (renderer, programs) =>
   programs.some((program) => renderer.info.programs.includes(program) && !program.isReady());
 
+// 完成していないシェーダーの数。準備が進んでいるかを調べる
+export const compilingCount = (renderer) => renderer.info.programs.filter((program) => !program.isReady()).length;
+
 const SHADOW_SIDE = {
   [THREE.FrontSide]: THREE.BackSide,
   [THREE.BackSide]: THREE.FrontSide,

@@ -123,6 +123,21 @@ test('draws anyway after the time limit', () => {
   assert.equal(frame(), true);
 });
 
+test('準備が進む間は待ち続け、進まなくなってから描く', () => {
+  const { scene, renderer, state, frame } = setup();
+  for (let i = 0; i < 3; i++) scene.add(mesh(new THREE.MeshBasicMaterial()));
+  assert.equal(frame(), false);
+  for (const [i, program] of renderer.info.programs.slice(0, 3).entries()) {
+    state.time = (i + 1) * 10000;
+    program.isReady = () => true;
+    assert.equal(frame(), false, '残りがあり、進んでいる');
+  }
+  state.time += 11000;
+  assert.equal(frame(), false);
+  state.time += 2000;
+  assert.equal(frame(), true);
+});
+
 test('waits for materials to load before choosing shaders, up to a limit', () => {
   const { state, frame } = setup();
   state.loading = true;

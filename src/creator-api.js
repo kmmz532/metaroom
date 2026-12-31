@@ -199,6 +199,7 @@ function buildFloor(options = {}) {
 }
 
 const TEXT_KEYS = new Set(['position', 'rotationY', 'yaw', 'width', 'height', 'color', 'background', 'fontSize', 'name', 'parent', 'doubleSide', 'wall', 'flat', 'paper', 'title', ...FEATURE_KEYS]);
+const TEXT_PIXELS_PER_METER = 3000; // 30 cm まで近づいて読める細かさ
 function buildText(text, options = {}) {
   checkKeys('addText', options, TEXT_KEYS);
   // 紙の既定の大きさは A4
@@ -214,7 +215,10 @@ function buildText(text, options = {}) {
   if (typeof document === 'undefined')
     throw new Error('addText: ブラウザ環境で使ってください（文字を描く canvas がありません）');
   const canvas = document.createElement('canvas');
-  canvas.width = 1024; canvas.height = Math.max(64, Math.round(1024 * height / width));
+  // 文字の大きさや余白は、幅を1024とした値で決める。画素の数は板の大きさに合わせ、小さい札で使いすぎない
+  const span = { width: 1024, height: Math.max(64, Math.round(1024 * height / width)) };
+  const scale = options.paper ? 1 : Math.min(1, (width * TEXT_PIXELS_PER_METER) / span.width);
+  canvas.width = Math.ceil(span.width * scale); canvas.height = Math.ceil(span.height * scale);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -247,20 +251,21 @@ function buildText(text, options = {}) {
       return built.invalidate();
     }
     const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (options.background) { ctx.fillStyle = options.background; ctx.beginPath(); ctx.roundRect(8, 8, canvas.width - 16, canvas.height - 16, 32); ctx.fill(); }
+    ctx.setTransform(canvas.width / span.width, 0, 0, canvas.height / span.height, 0, 0);
+    ctx.clearRect(0, 0, span.width, span.height);
+    if (options.background) { ctx.fillStyle = options.background; ctx.beginPath(); ctx.roundRect(8, 8, span.width - 16, span.height - 16, 32); ctx.fill(); }
     const lines = String(value ?? '').split('\n');
     // すべての行が看板に収まる大きさにする。長い行は、字を縦長にせず全体を小さくする
-    let size = options.fontSize ?? Math.min(canvas.height / (lines.length * 1.25 + 0.35), 160);
+    let size = options.fontSize ?? Math.min(span.height / (lines.length * 1.25 + 0.35), 160);
     ctx.font = `bold ${size}px sans-serif`;
     const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
-    if (options.fontSize === undefined && widest > canvas.width - 64) {
-      size *= (canvas.width - 64) / widest;
+    if (options.fontSize === undefined && widest > span.width - 64) {
+      size *= (span.width - 64) / widest;
       ctx.font = `bold ${size}px sans-serif`;
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = options.color ?? '#ffffff';
-    lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * size * 1.25, canvas.width - 48));
+    lines.forEach((line, i) => ctx.fillText(line, span.width / 2, span.height / 2 + (i - (lines.length - 1) / 2) * size * 1.25, span.width - 48));
     texture.needsUpdate = true;
     mesh.text = String(value ?? '');
     built.invalidate();

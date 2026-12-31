@@ -174,6 +174,8 @@ export function createMetaroom({
     powerPreference: 'high-performance',
     ...rendererOptions
   });
+  // 初めて使うときに GPU の返事を待つため、仕事が溜まる前に調べておく（結果は three.js が覚える）
+  renderer.capabilities.getMaxAnisotropy();
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // シェーダーのエラーの確認は、初めて使うたびに GPU の返事を待って描画が止まるため、開発中だけ行う

@@ -6,11 +6,13 @@
 // createMetaroom が組み込み、起動時と、表示する部屋（登録先 room の group）が変わったときに働く。
 import * as THREE from 'three';
 import { keepOffscreen } from './context-release.js';
-import { compileShadows, isCompiling, resetLights } from './shader-warmup.js';
+import { compileShadows, compilingCount, isCompiling, resetLights } from './shader-warmup.js';
 
-const WAIT_SECONDS = 6; // 待つ時間の上限。過ぎたら、揃っていなくても描く
+// 未完成のシェーダーで描くと、残りがすべて完成するまで画面が固まる。そのため、準備が進む間は待ち続ける
+const STALL_SECONDS = 12; // 準備が進まなくなってから、諦めて描くまでの時間
+const WAIT_SECONDS = 45; // 進んでいても、これを過ぎたら描く
 const LOAD_SECONDS = 2; // 素材の読み込みを待つ時間の上限。過ぎたら先に描き、届いてから調べ直す
-const PASSES = 3; // 調べ直す回数の上限
+const PASSES = 8; // 調べ直す回数の上限
 const BATCH = 8; // まとめて作り始める物の数
 const STEP_MS = 12; // 待つ間、1フレームで続けて準備する時間の目安
 
@@ -78,6 +80,22 @@ export function shaderJobs(samples) {
   return passes.flatMap((toTexture) => samples.map((object) => ({ object, toTexture })));
 }
 
+// 準備が進む間は待ち、止まったら諦めるための時計。give(moved) は、諦めるときに true を返す
+function createPatience(renderer, now) {
+  const start = now();
+  let movedAt = start;
+  let left = -1;
+  return {
+    give(moved = false) {
+      const time = now();
+      const count = moved ? -1 : compilingCount(renderer);
+      if (moved || count !== left) movedAt = time;
+      left = count;
+      return time - movedAt > STALL_SECONDS * 1000 || time - start > WAIT_SECONDS * 1000;
+    }
+  };
+}
+
 const texturesOf = (objects) => {
   const textures = new Set();
   for (const { material } of objects) {
@@ -135,9 +153,9 @@ export function createShaderQueue({ renderer, scene, now = () => performance.now
     resetLights(renderer, scene, camera);
     yield 'wait';
     const programs = renderer.info.programs.filter((program) => !known.has(program));
-    const until = now() + WAIT_SECONDS * 1000;
+    const patience = createPatience(renderer, now);
     for (const step of settleSteps(renderer, programs, objects)) {
-      if (step === 'wait' && now() > until) break;
+      if (step === 'wait' && patience.give()) break;
       yield step;
     }
     ticket.finish();
@@ -187,12 +205,12 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
   let steps = null;
   let shadows = null;
   let changedAt = 0;
-  let deadline = 0;
+  let patience = null; // 素材の読み込みを待つ間は null
   let armed = false;
 
   function* prepare() {
     while (loading() && now() - changedAt < LOAD_SECONDS * 1000) yield 'wait';
-    deadline = now() + WAIT_SECONDS * 1000;
+    patience = createPatience(renderer, now);
     // カメラはフレームごとに受け取る
     let camera = yield;
     shadows?.dispose();
@@ -229,7 +247,7 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
     do step = steps.next(camera);
     while (!step.done && step.value !== 'wait' && now() - start < STEP_MS);
     resetLights(renderer, scene, camera);
-    if (!step.done && now() < deadline) return false;
+    if (!step.done && !patience?.give(step.value !== 'wait')) return false;
     steps = null;
     prepareHidden();
     onReady();
@@ -267,7 +285,7 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
         if (current !== checked) {
           checked = current;
           changedAt = now();
-          deadline = Number.POSITIVE_INFINITY;
+          patience = null;
           steps = prepare();
         }
         if (!ready(camera)) return false;
