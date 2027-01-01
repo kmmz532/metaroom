@@ -633,5 +633,14 @@ export function buildLayout({ x, z, box, material }) {
   }
   box(stoneCourt.x + 5.35, 0.003, stoneCourt.z,
     0.035, 0.006, 3.15, brass);
+  // A woven timber shade at the rear of the loggia links the rain garden
+  // to its architecture. Open diamond cells admit sky and keep the roof light.
+  for (let i = -3; i <= 3; i++) {
+    for (const side of [-1, 1]) {
+      const lattice = box(loggia.x + i * 0.95 + side * 0.2375, 3.48,
+        loggia.z - 5.45, Math.hypot(0.475, 0.48), 0.055, 0.055, timber);
+      lattice.rotation.z = side * Math.atan2(0.48, 0.475);
+    }
+  }
   return { partitions, cameraCutaways };
 }
