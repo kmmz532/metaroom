@@ -74,10 +74,13 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
     const deltaZ = position && previousEchoZ !== null ? position.z - previousEchoZ : 0;
     const deltaX = position && previousEchoX !== null ? position.x - previousEchoX : 0;
     const startY = previousEchoY;
+    const previousSampleValid = previousEchoX !== null && previousEchoZ !== null &&
+      Number.isFinite(previousEchoX) && Number.isFinite(previousEchoZ);
     previousEchoY = position?.y ?? null;
     previousEchoZ = position?.z ?? null;
     previousEchoX = position?.x ?? null;
-    const moving = dt > 0 && dt <= 0.5 && Math.hypot(deltaX, deltaZ) <= 4 &&
+    const moving = position && startY !== null && Number.isFinite(startY) &&
+      Number.isFinite(position.y) && previousSampleValid && dt > 0 && dt <= 0.5 && Math.hypot(deltaX, deltaZ) <= 4 &&
       Math.hypot(deltaX, deltaZ) / dt < 15;
     const speed = moving ? Math.abs(deltaZ) / dt : 0;
     const elapsed = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.25)) : 0;
