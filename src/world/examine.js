@@ -105,7 +105,7 @@ export function createExamine(object, { scene, camera, hooks, avatar = () => nul
     // 見る人から見た大きさ
     const size = bounds.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(facing)).getSize(new THREE.Vector3());
     size.max(offset.setScalar(1e-3));
-    held = { root, size, fill, facing, materials, body: avatar()?.position.clone() ?? null, off: hooks.on('frame', follow) };
+    held = { root, size, fill, facing, materials, body: avatar()?.position.clone() ?? null, off: hooks.on('frame', follow, { active: () => held !== null }) };
     object.visible = false;
     scene.add(root);
     invalidate();

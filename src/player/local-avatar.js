@@ -29,7 +29,8 @@ export function createLocalAvatar({ app, parent, pref, options }) {
       if (!app.host?.building) return;
       await app.host.built();
       await new Promise((resolve) => {
-        const off = hooks.on('frame', () => { off(); resolve(); });
+        // 最初のフレームが来るまで描画を続ける必要があるため、active を宣言する
+        const off = hooks.on('frame', () => { off(); resolve(); }, { active: () => true });
       });
     },
     // 影や画面全体の効果が変えるライトの設定もシェーダーの一部のため、実際の描画と同じフックを通して準備する
