@@ -320,7 +320,7 @@ export function openEmoteDialog({ dialog, t, hooks, canvas, player, rotate, draf
       if (shown !== shownHips) refresh();
       shownHips = shown;
     }
-  });
+  }, { active: () => true });
   dialog.onDialogClose(() => {
     off();
     if (player.emote.def === preview) stopEmote(player.emote);

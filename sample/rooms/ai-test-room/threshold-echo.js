@@ -124,5 +124,6 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
         bead.material.color.copy(restingColor).lerp(hue, strength);
       }
     }
-  });
+  // 部屋を出た直後の1回（wasVisible のリセット）まで描画を続ける
+  }, { active: () => group.visible || wasVisible });
 }
