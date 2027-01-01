@@ -676,3 +676,28 @@ test('別の物を持つと前の物は置き、手の中の物の操作は周�
   for (const one of [host, a])
     assert.deepEqual(['mug', 'pan'].map((id) => one.service.get(id).component(Holdable).state.heldBy), [null, 'a']);
 });
+
+test('tick が状態を読むだけなら変化とせず、変えた刻みと失敗した刻みは正しく扱う', () => {
+  class Watcher extends EntityObject {
+    static state = { level: 0, list: [1, 2] };
+    tick() {
+      if (this.state.list.length !== 2) return;
+      if (this.world.time > 0.1 && this.state.level === 0) this.state.level = 1;
+      if (this.world.time > 0.2) { this.state.list.push(3); this.state.level = NaN; }
+    }
+  }
+  const errors = [];
+  const world = new EntityWorld({ onError: (error) => errors.push(error) });
+  const watcher = world.add('watcher', new Watcher());
+  world.changed.clear();
+  world.step();
+  assert.equal(world.changed.size, 0);
+  while (world.time < 0.15) world.step();
+  assert.deepEqual([...world.changed], ['watcher']);
+  assert.equal(watcher.state.level, 1);
+
+  // 数でない値は受け付けず、変える前へ戻す。戻した後も同じ結果になる
+  while (world.time < 0.4) world.step();
+  assert.equal(errors.length, 1);
+  assert.deepEqual(world.dataFor('watcher').states.self, { level: 1, list: [1, 2] });
+});

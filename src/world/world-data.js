@@ -36,4 +36,15 @@ export function immutableData(value, budget = { left: 10000, chars: 1000000 }, d
   throw new Error('World data must be JSON-compatible');
 }
 
+// data が、検証を済ませた写し known と同じ内容か。同じなら、data をもう一度検証しなくてよい
+export function sameData(known, data) {
+  if (known === data) return true;
+  if (known === null || data === null || typeof known !== 'object' || typeof data !== 'object') return false;
+  if (Object.getPrototypeOf(known) !== Object.getPrototypeOf(data)) return false;
+  const keys = Reflect.ownKeys(data);
+  if (keys.length !== Reflect.ownKeys(known).length) return false;
+  for (const key of keys) if (!Object.hasOwn(known, key) || !sameData(known[key], data[key])) return false;
+  return true;
+}
+
 export const validId = value => typeof value === 'string' && value.length > 0 && value.length <= 256;

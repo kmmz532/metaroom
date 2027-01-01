@@ -365,8 +365,9 @@ export function createEntityService({ hooks, registries, scene, camera = () => n
     });
     syncSpawned();
     for (const entry of placed.values()) {
-      entry.motion.stepped(entry.object.position);
-      if (entry.object.parent && entry.view && entry.view.rotation.y !== entry.object.yaw) entry.dirty = true;
+      const { object, motion } = entry;
+      if (world.changed.has(object.id) || object.parent || motion.moving) motion.stepped(object.position);
+      if (object.parent && entry.view && entry.view.rotation.y !== object.yaw) entry.dirty = true;
     }
     if (world.changed.size) for (const [id, entry] of placed)
       if (world.changed.has(id) || [...entry.reads].some((read) => world.changed.has(read))) entry.dirty = true;

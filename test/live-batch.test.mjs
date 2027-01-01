@@ -103,13 +103,23 @@ test('親が動く・隠れると、まとめた物も従う', () => {
   assert.equal(drawnBounds(root).length, 0);
 });
 
-test('半透明・裏返し・除外した物と、離れた範囲の物は一緒にまとめない', () => {
+test('半透明・裏返し・除外した物は、まとめない', () => {
   const { root, meshes } = setup(8);
   meshes[0].material = new THREE.MeshStandardMaterial({ transparent: true });
   meshes[1].scale.x = -1;
   const batches = createLiveBatches({ root, cell: 8, exclude: [meshes[2]] });
-  // x = 6 は単独、x = 8〜14 の4つがまとまる
-  assert.deepEqual(batches.stats(), { batches: 1, sources: 4 });
+  assert.deepEqual(batches.stats(), { batches: 1, sources: 5 });
+});
+
+test('頂点の多い組は cell ごと、少ない組はその4倍の範囲でまとめる', () => {
+  const dense = setup(8); // x = 0〜14
+  const geometry = new THREE.SphereGeometry(0.5, 32, 32);
+  for (const mesh of dense.meshes) mesh.geometry = geometry;
+  assert.deepEqual(createLiveBatches({ root: dense.root, cell: 8 }).stats(), { batches: 2, sources: 8 });
+
+  const few = setup(8);
+  few.meshes[7].position.x = 40;
+  assert.deepEqual(createLiveBatches({ root: few.root, cell: 8 }).stats(), { batches: 1, sources: 7 });
 });
 
 test('色だけが違う材質を1つにまとめ、色を頂点に残す', () => {

@@ -1,6 +1,6 @@
 // 物の状態を持ち、ルールを1刻みずつ進める。
 // 全データを save / load できるため、確定した状態へ戻して計算し直せる（entity-session.js）。
-import { immutableData, validId } from '../world-data.js';
+import { immutableData, sameData, validId } from '../world-data.js';
 import { pointOf } from '../point.js';
 import { actionsOf, checkNames, Component, EntityObject, initialSecretOf, initialStateOf, isReservedAction, isTurn, Refusal } from './entity-object.js';
 
@@ -174,7 +174,8 @@ export class EntityWorld {
   #tick = 0;
   #random;
   #loaded = new Map(); // id → 最後に load で当てたデータ。以後に変えていなければ、当て直しを省く
-  #journal = null; // ルールの実行中だけ、触れた物の実行前のデータ
+  #journal = null; // ルールの実行中だけ、触れた物の実行前のデータ。書き換えない
+  #copies = new Map(); // id → 最後に #journal へ入れたデータ。内容が同じ間は使い回す
   #onError;
 
   constructor({ seed = 1, onError = (error) => console.error(error), secretRandom = secureRandom } = {}) {
@@ -464,6 +465,7 @@ export class EntityWorld {
     for (const [, part] of record.parts) this.#slots.delete(part);
     this.#records.delete(id);
     this.#data.delete(id);
+    this.#copies.delete(id);
     this.#loaded.delete(id);
     record.object.attach(null);
     if (record.type !== undefined) this.#parked.set(id, record);
@@ -579,7 +581,9 @@ export class EntityWorld {
     return data;
   }
   #record(id, data) {
-    if (!this.#journal.has(id)) this.#journal.set(id, copy(data));
+    if (this.#journal.has(id)) return;
+    if (!sameData(this.#copies.get(id), data)) this.#copies.set(id, copy(data));
+    this.#journal.set(id, this.#copies.get(id));
   }
 
   // この参加者に案内する操作。[{ id, object, part, name, spec }]
@@ -619,8 +623,9 @@ export class EntityWorld {
       );
       if (this.#needsHost) throw AWAIT_HOST;
       for (const { secrets } of this.#secretsBefore.keys()) immutableData(secrets);
-      for (const id of journal.keys()) {
-        if (!this.#data.has(id)) continue;
+      // 読んだだけの物は、変わったことにしない（毎刻み動く tick が状態を読むだけで、表示の更新と送信が続くため）
+      for (const [id, before] of journal) {
+        if (!this.#data.has(id) || sameData(before, this.#data.get(id))) continue;
         immutableData(this.#data.get(id));
         this.#loaded.delete(id);
         this.changed.add(id);
@@ -633,7 +638,7 @@ export class EntityWorld {
       return result;
     } catch (error) {
       for (const undo of this.#undo.reverse()) undo();
-      for (const [id, data] of journal) if (this.#data.has(id)) this.#data.set(id, data);
+      for (const [id, data] of journal) if (this.#data.has(id)) this.#data.set(id, copy(data));
       for (const [record, secrets] of this.#secretsBefore) record.secrets = secrets;
       this.#random = seed;
       throw this.#needsHost ? AWAIT_HOST : error;
