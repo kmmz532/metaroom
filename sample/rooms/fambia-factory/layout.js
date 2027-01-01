@@ -8,17 +8,27 @@ const validCell = cell => Boolean(cell && Number.isInteger(cell.x) && Number.isI
 
 export function createFactoryLayout() { return { machines: {}, occupied: {}, conveyors: [] }; }
 
-export function placeFactoryMachine(layout, id, machineType, cell, footprint = { width: 1, depth: 1 }) {
-  if (!layout || !id || !machineType || !validCell(cell) || !footprint ||
+export function canPlaceFactoryMachine(layout, id, cell, footprint = { width: 1, depth: 1 }) {
+  if (!layout?.machines || !layout?.occupied || !id || !validCell(cell) || !footprint ||
       !Number.isInteger(footprint.width) || !Number.isInteger(footprint.depth) ||
       footprint.width < 1 || footprint.depth < 1 ||
       footprint.width > MAX_FOOTPRINT_SIZE || footprint.depth > MAX_FOOTPRINT_SIZE ||
       layout.machines[id]) return false;
+  const left = cell.x - Math.floor(footprint.width / 2);
+  const top = cell.z - Math.floor(footprint.depth / 2);
+  for (let x = left; x < left + footprint.width; x++) for (let z = top; z < top + footprint.depth; z++) {
+    const next = { x, z };
+    if (!validCell(next) || layout.occupied[keyOf(next)]) return false;
+  }
+  return true;
+}
+
+export function placeFactoryMachine(layout, id, machineType, cell, footprint = { width: 1, depth: 1 }) {
+  if (!machineType || !canPlaceFactoryMachine(layout, id, cell, footprint)) return false;
   const cells = [], left = cell.x - Math.floor(footprint.width / 2), top = cell.z - Math.floor(footprint.depth / 2);
   for (let x = left; x < left + footprint.width; x++) for (let z = top; z < top + footprint.depth; z++) {
-    const key = keyOf({ x, z });
-    if (!validCell({ x, z }) || layout.occupied[key]) return false;
-    cells.push({ x, z, key });
+    const next = { x, z };
+    cells.push({ ...next, key: keyOf(next) });
   }
   const machine = { id, type: machineType, cell: { ...cell }, footprint: { ...footprint }, cells: cells.map(({ x, z }) => ({ x, z })) };
   layout.machines[id] = machine;
