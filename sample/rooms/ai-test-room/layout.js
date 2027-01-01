@@ -527,6 +527,25 @@ export function buildLayout({ x, z, box, material }) {
       vane.rotation.y = end * Math.PI / 5;
     }
   }
+  // Steel hall: a high-level louvered wind screen makes the prevailing
+  // airflow legible from below. The blades are attached to two rails and
+  // leave the central roof opening, doorway and floor unobstructed.
+  const screenX = shed.x + halfSpan - 0.12;
+  for (const y of [3.82, 4.82]) {
+    box(screenX, y, shed.z, 0.10, 0.10, 8.4, steel);
+  }
+  for (let i = -5; i <= 5; i++) {
+    const blade = box(screenX, 4.32, shed.z + i * 0.72,
+      0.045, 0.94, 0.34, i % 3 === 0 ? windBrass : steel);
+    blade.rotation.y = Math.PI / 5;
+  }
+  // End brackets connect the screen rails to the existing roof columns.
+  for (const dz of [-4.2, 4.2]) {
+    for (const y of [3.82, 4.82]) {
+      box(shed.x + halfSpan - 0.06, y, shed.z + dz,
+        0.22, 0.12, 0.16, steel);
+    }
+  }
   // Room J: a timber-and-brass acoustic canopy, inspired by instrument ribs.
   // Small suspended resonator blocks follow the vault crown, above head height.
   const resonatorWood = material(0x9c7048);
