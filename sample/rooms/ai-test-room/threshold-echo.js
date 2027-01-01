@@ -73,6 +73,10 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
     const current = echoLamps.find(({ lamp }) => position &&
       Math.abs(position.y) < 1.8 && Math.abs(position.x - lamp.position.x) < 2.3 &&
       Math.abs(position.z - lamp.position.z) < 0.8);
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      pulses[i].age += elapsed;
+      if (pulses[i].age > pulses[i].delay + 0.65) pulses.splice(i, 1);
+    }
     if (current && current !== activeThreshold && speed > 0.15) {
       for (const echo of echoLamps) {
         const distance = echo.lamp.position.z - current.lamp.position.z;
@@ -85,10 +89,6 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
     // A stationary arrival must not consume the next genuine crossing.
     if (!current || current === activeThreshold || speed > 0.15) {
       activeThreshold = current;
-    }
-    for (let i = pulses.length - 1; i >= 0; i--) {
-      pulses[i].age += elapsed;
-      if (pulses[i].age > pulses[i].delay + 0.65) pulses.splice(i, 1);
     }
     for (const echo of echoLamps) {
       const p = echo.lamp.position;
