@@ -13,8 +13,10 @@ const STALL_SECONDS = 30; // 準備が進まなくなってから、諦めて描
 const WAIT_SECONDS = 90; // 進んでいても、これを過ぎたら描く
 const LOAD_SECONDS = 2; // 素材の読み込みを待つ時間の上限。過ぎたら先に描き、届いてから調べ直す
 const PASSES = 8; // 調べ直す回数の上限
+const SEND_PIXELS = 2 ** 22; // 続けて送る画像の画素数。送り過ぎると、次の呼び出しが順番待ちで止まる
 const BATCH = 8; // まとめて作り始める物の数
-const STEP_MS = 12; // 待つ間、1フレームで続けて準備する時間の目安
+const STEP_MS = 30; // 待つ間、1フレームで続けて準備する時間の目安。操作を受け付けないため、滑らかさより早さを優先する
+const MAX_STEP_MS = 200; // 遅い端末では、フレームのほかの処理より長く続け、準備の割合を保つ
 
 // 画面に出さない描画（シェーダーの準備など）を行う。この間は待たせない
 let background = 0;
@@ -57,6 +59,22 @@ export function shaderSamples(root, skip = isLeftOut) {
   return [...found.values()];
 }
 
+// renderer.compile は、呼ぶたびに場面全体から光源を探す。続けて呼ぶ間は、最初に調べた光源を渡す
+function knowLights(scene) {
+  const lights = [];
+  scene.traverseVisible((object) => { if (object.isLight) lights.push(object); });
+  const own = Object.getOwnPropertyDescriptor(scene, 'traverseVisible');
+  return (run) => {
+    scene.traverseVisible = (visit) => lights.forEach(visit);
+    try {
+      return run();
+    } finally {
+      if (own) Object.defineProperty(scene, 'traverseVisible', own);
+      else delete scene.traverseVisible;
+    }
+  };
+}
+
 // テクスチャへ描く場合（鏡・水面・写真）は色の出力が違い、画面とは別のシェーダーになる
 let offscreen = null;
 export function compileSample(renderer, scene, camera, object, { toTexture = false } = {}) {
@@ -73,6 +91,7 @@ export function compileSample(renderer, scene, camera, object, { toTexture = fal
 
 // 鏡や水面のように、描く直前に場面をもう一度テクスチャへ描く物
 const rendersScene = (object) => object.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender;
+const showsScene = (object) => !isLeftOut(object) && ((object.material && rendersScene(object)) || object.children.some(showsScene));
 
 // 作るシェーダーの一覧 [{ object, toTexture }]
 export function shaderJobs(samples) {
@@ -106,6 +125,8 @@ const texturesOf = (objects) => {
   return textures;
 };
 
+const sentVersions = new WeakMap(); // 画像 → 送った版。送り済みの画像のためには待たない
+
 // 作り始めたシェーダーの完成を待ち、描く前の仕上げとテクスチャの GPU 転送を少しずつ進める。
 // 次のフレームまで待つ必要があるときだけ 'wait' を yield する
 export function* settleSteps(renderer, programs, objects) {
@@ -116,16 +137,36 @@ export function* settleSteps(renderer, programs, objects) {
     program.getAttributes();
     yield;
   }
+  let sent = 0;
   for (const texture of texturesOf(objects)) {
     renderer.initTexture(texture);
     yield;
+    if (sentVersions.get(texture) === texture.version) continue;
+    sentVersions.set(texture, texture.version);
+    sent += (texture.image.width || 0) * (texture.image.height || 0);
+    if (sent < SEND_PIXELS) continue;
+    sent = 0;
+    yield* drainSteps(renderer);
+  }
+}
+
+// GPU が、これまでに頼んだ仕事（画像の転送など）を終えるまで待つ。溜まったまま描くと、終わるまで画面が固まる
+export function* drainSteps(renderer) {
+  const gl = renderer.getContext?.();
+  const fence = gl?.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!fence) return;
+  gl.flush();
+  try {
+    while (!gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) yield 'wait';
+  } finally {
+    gl.deleteSync(fence);
   }
 }
 
 // 物の一覧のシェーダーを作り始める。映り込みを描く物がシーンに見えていれば、その分も作る
 export function compileObjects(renderer, scene, camera, objects) {
   compileSample(renderer, scene, camera, bundle(objects));
-  if (shaderSamples(scene).some(rendersScene)) compileSample(renderer, scene, camera, bundle(objects), { toTexture: true });
+  if (showsScene(scene)) compileSample(renderer, scene, camera, bundle(objects), { toTexture: true });
 }
 
 // まとめて作り始めるための、物の並びを1つの物に見せる入れ物。
@@ -198,8 +239,9 @@ export function createShaderQueue({ renderer, scene, now = () => performance.now
 }
 
 // others(): ほかの部屋のグループ（隠れている物の用意から除く。world/area-warmup.js が用意する）
+// gather(): シェーダーを調べる前に進める処理（ジェネレーター）の一覧。描く物の数を減らすなど、最初に描く形を整える
 // key(): 表示している内容の印。変わったら調べ直す / loading(): 表示している物の素材を読み込んでいる途中か / onReady(): 待つのを終えた
-export function createShaderReadiness({ renderer, scene, key = () => '', loading = () => false, others = () => [], onReady = () => {}, now = () => performance.now() }) {
+export function createShaderReadiness({ renderer, scene, key = () => '', loading = () => false, others = () => [], gather = () => [], onReady = () => {}, now = () => performance.now() }) {
   const ahead = createShaderQueue({ renderer, scene, now });
   let checked = null;
   let steps = null;
@@ -207,9 +249,11 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
   let changedAt = 0;
   let patience = null; // 素材の読み込みを待つ間は null
   let armed = false;
+  let restedAt = Infinity; // 前のフレームで準備を区切った時刻
 
   function* prepare() {
     while (loading() && now() - changedAt < LOAD_SECONDS * 1000) yield 'wait';
+    for (const work of gather()) yield* work;
     patience = createPatience(renderer, now);
     // カメラはフレームごとに受け取る
     let camera = yield;
@@ -221,18 +265,20 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
     for (let i = 0; i < PASSES; i++) {
       const known = new Set(renderer.info.programs);
       const samples = shaderSamples(scene);
+      const withLights = knowLights(scene);
       const jobs = shaderJobs(samples);
       while (jobs.length) {
         const { toTexture } = jobs[0];
         const end = jobs.findIndex((job, index) => index === BATCH || job.toTexture !== toTexture);
         const objects = jobs.splice(0, end < 0 ? jobs.length : end).map((job) => job.object);
-        compileSample(renderer, scene, camera, bundle(objects), { toTexture });
+        withLights(() => compileSample(renderer, scene, camera, bundle(objects), { toTexture }));
         camera = yield;
       }
-      if (i > 0 && renderer.info.programs.every((program) => known.has(program))) return;
+      if (i > 0 && renderer.info.programs.every((program) => known.has(program))) break;
       // 先行準備やアバターの読み込みが作りかけた物も、描くときに使うことがあるため待つ
       yield* settleSteps(renderer, [...renderer.info.programs], samples);
     }
+    yield* drainSteps(renderer);
   }
   // 隠れている物は待たずに描き始め、続けて用意する。見える瞬間に作ると画面が止まる
   function prepareHidden() {
@@ -245,9 +291,11 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
   function ready(camera) {
     if (!steps) return true;
     const start = now();
+    const limit = Math.min(MAX_STEP_MS, Math.max(STEP_MS, (start - restedAt) * 2));
     let step;
     do step = steps.next(camera);
-    while (!step.done && step.value !== 'wait' && now() - start < STEP_MS);
+    while (!step.done && step.value !== 'wait' && now() - start < limit);
+    restedAt = now();
     resetLights(renderer, scene, camera);
     if (!step.done && !patience?.give(step.value !== 'wait')) return false;
     steps = null;
@@ -289,6 +337,7 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
           changedAt = now();
           patience = null;
           steps = prepare();
+          restedAt = Infinity;
         }
         if (!ready(camera)) return false;
         ahead.step(camera);

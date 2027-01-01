@@ -277,6 +277,7 @@ export function createMetaroom({
       ),
     loading: () => shownRooms().some(([, room]) => !prepareRoom(room)),
     others: () => (host.registries.has('room') ? host.registries.of('room').values() : []).map(({ group }) => group).filter((group) => group && !group.visible),
+    gather: () => hooks.applyFilters('render:prepare', []),
     // 待つ間は移動の入力を受け付けない。押し続けているキーで動き出せるよう、次のフレームへ進める
     onReady: () => loop.invalidate()
   });

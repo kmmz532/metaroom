@@ -275,3 +275,20 @@ test('頼まれた物は、急がない物より先に用意する', () => {
   for (let i = 0; i < 20 && queue.busy; i++) queue.step(new THREE.Camera());
   assert.deepEqual(order, ['先1', '先2', '裏1', '裏2']);
 });
+
+test('gather の処理を終えてから、シェーダーを調べて描く', () => {
+  const scene = new THREE.Scene(), log = [];
+  const renderer = {
+    info: { programs: [] }, shadowMap: { enabled: false }, xr: { isPresenting: false }, getRenderTarget: () => null, setRenderTarget() {},
+    compile: (object) => { object.traverse((each) => { if (each.material) log.push('compile'); }); }
+  };
+  let time = 0;
+  function* work() { log.push('a'); time += 100; yield; log.push('b'); scene.add(mesh(new THREE.MeshBasicMaterial())); }
+  const readiness = createShaderReadiness({ renderer, scene, gather: () => [work()], now: () => time });
+  const frame = () => { readiness.arm(); return readiness.wrap(() => log.push('draw'), null)(); };
+  assert.equal(frame(), false);
+  assert.deepEqual(log, ['a'], '長い処理は、フレームに分ける');
+  for (let i = 0; i < 5 && log.at(-1) !== 'draw'; i++) frame();
+  assert.deepEqual(log.slice(0, 3), ['a', 'b', 'compile']);
+  assert.equal(log.at(-1), 'draw');
+});

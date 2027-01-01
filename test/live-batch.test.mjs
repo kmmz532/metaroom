@@ -209,3 +209,18 @@ test('材質のシェーダーの用意が済むまで、元の物を描き続�
   assert.equal(drawnBounds(root).length, 1);
   assert.equal(root.children.find(({ userData }) => userData.liveBatch).material, samples[0].material);
 });
+
+test('遅れて届いた部品は、もう一度 steps() を進めるとまとまる', () => {
+  const root = new THREE.Group(), material = new THREE.MeshStandardMaterial();
+  const add = () => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material); root.add(mesh); return mesh; };
+  add(); add();
+  const batches = createLiveBatches({ root, deferred: true, prepare: () => ({ ready: false }) });
+  for (const step of batches.steps({ waits: false })) assert.notEqual(step, 'wait', '描く前は、材質の用意を待たない');
+  assert.deepEqual(batches.stats(), { batches: 1, sources: 2 });
+  add(); add();
+  const kept = add();
+  for (const _ of batches.steps({ exclude: [kept], waits: false }));
+  assert.deepEqual(batches.stats(), { batches: 2, sources: 4 });
+  assert.equal(kept.layers.mask, 1);
+  batches.dispose();
+});

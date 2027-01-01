@@ -87,6 +87,7 @@ export const KNOWN_HOOKS = new Set([
   'render:camera',
   'render:frame',
   'render:key',
+  'render:prepare',
   'render:rate',
   'settings:debug',
   'settings:sections',

@@ -254,18 +254,20 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
     }
   }
 
-  function* steps() {
+  function* steps({ exclude: more = [], waits = true } = {}) {
+    for (const mesh of more) excluded.add(mesh);
     root.updateWorldMatrix(true, true);
     const candidates = [];
     root.traverse((mesh) => {
       if (!excluded.has(mesh) && canBatch(mesh)) candidates.push(mesh);
     });
-    yield* buildSteps(candidates, true);
+    yield* buildSteps(candidates, waits);
   }
   if (!deferred) for (const _ of steps());
 
   return {
-    // deferred のときに1度だけ使う。少しずつまとめるジェネレーターを返す。材質の用意を待つ間は 'wait' を yield する。終わる前に update() を呼ばない
+    // まだまとめていない物を、少しずつまとめるジェネレーターを返す。後から加わった物があれば、もう一度呼ぶ。終わる前に update() を呼ばない。
+    // 材質の用意を待つ間は 'wait' を yield する。まだ画面に描いていないなら、waits: false で待たずに進める。exclude には、後から加わったまとめない物を渡す
     steps,
     // 描画の直前に呼ぶ
     update(camera = null) {
