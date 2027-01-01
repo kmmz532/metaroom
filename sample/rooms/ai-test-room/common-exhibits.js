@@ -1,7 +1,113 @@
 import * as THREE from 'three';
+import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 import { roomPoint } from './layout.js';
 
-export function installCommonExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, wood, frame, colliders, partitions, credit, shared }) {
+// Nursery quest: the board west of the flowerpot asks for a bloom
+// colour. Choose that seed colour from the row on the stand,
+// plant it, and keep watering whenever the growth pauses thirsty
+// (later rounds pause more often); harvesting a bloom of the
+// asked colour clears the round with a gold flower. The whole
+// plant is this entity, shared by everyone: growth is derived
+// from the shared watering anchor instead of local frame
+// accumulation, so every screen sees the same sprout at the same
+// size (it used to grow separately on each visitor's screen, and
+// a second visitor found an empty pot).
+export const NURSERY_BLOOM_COLORS = [0xf2b65c, 0xd88ebc, 0x9ac7ed, 0xf1e2a4];
+export const NURSERY_GROW_SECONDS = 12;
+export const NURSERY_CELEBRATE_SECONDS = 8;
+
+// Deterministic target for a round. The colour steps by one each
+// round, so it always changes and the seed that just cleared
+// cannot clear the next round unchanged; the first target
+// differs from the seed row's starting choice.
+export function nurseryTarget(round) {
+  return (round + 1) % NURSERY_BLOOM_COLORS.length;
+}
+
+// Waterings a round needs before the bloom: one at first, then
+// the growth pauses thirsty more often as rounds advance.
+export function nurseryWaters(round) {
+  return Math.min(3, 1 + Math.floor(round / 2));
+}
+
+// Growth 0..1 at a moment. After each watering the plant grows
+// toward that watering's share of the whole and then waits
+// thirsty, so nobody can water once and walk away in later
+// rounds; the last watering lets it bloom.
+export function nurseryGrowth(state, now) {
+  if (state.stage === 'empty') return 0;
+  if (state.stage === 'seedling') return state.growthBase;
+  const cap = state.waters / nurseryWaters(state.round);
+  return Math.min(cap,
+    state.growthBase + Math.max(0, now - state.anchorAt) / NURSERY_GROW_SECONDS);
+}
+
+export function nurseryPhase(state, now) {
+  if (state.stage !== 'growing') return state.stage;
+  const growth = nurseryGrowth(state, now);
+  if (growth >= 1) return 'blooming';
+  return growth >= state.waters / nurseryWaters(state.round)
+    ? 'thirsty' : 'growing';
+}
+
+// One shared nursery operation: 'seed' cycles the chosen seed
+// colour (only while the pot is empty, so a planted flower's
+// colour is settled), 'tend' plants, waters or harvests
+// depending on the phase. Returns true only on a clear.
+export function applyNurseryAction(state, action, now) {
+  if (action === 'seed') {
+    if (state.stage === 'empty')
+      state.seed = (state.seed + 1) % NURSERY_BLOOM_COLORS.length;
+    return false;
+  }
+  if (action !== 'tend') return false;
+  const phase = nurseryPhase(state, now);
+  if (phase === 'empty') {
+    state.stage = 'seedling';
+    state.planted = state.seed;
+    state.waters = 0;
+    state.growthBase = 0.05;
+    state.anchorAt = now;
+  } else if (phase === 'seedling' || phase === 'thirsty') {
+    state.stage = 'growing';
+    state.waters++;
+    state.growthBase = nurseryGrowth(state, now);
+    state.anchorAt = now;
+  } else if (phase === 'blooming') {
+    // The archive keeps the last four harvested colours whole:
+    // shared diffs need a replaced array, not an in-place push.
+    state.archive = [...state.archive, state.planted].slice(-4);
+    state.harvests++;
+    state.stage = 'empty';
+    state.waters = 0;
+    state.growthBase = 0;
+    if (state.planted !== nurseryTarget(state.round)) {
+      state.misses++;
+      state.lastMissAt = now;
+      return false;
+    }
+    state.clears++;
+    state.round++;
+    state.celebrateUntil = now + NURSERY_CELEBRATE_SECONDS;
+    return true;
+  }
+  return false;
+}
+
+export class NurseryQuest extends EntityObject {
+  static state = { stage: 'empty', seed: 0, planted: 0, waters: 0,
+    growthBase: 0, anchorAt: 0, archive: [], harvests: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999,
+    celebrateUntil: 0 };
+  static actions = {
+    seed: { reach: Infinity },
+    tend: { reach: Infinity }
+  };
+  seed() { applyNurseryAction(this.state, 'seed', this.world.time); }
+  tend() { applyNurseryAction(this.state, 'tend', this.world.time); }
+}
+
+export function installCommonExhibits({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, wall, wood, frame, colliders, partitions, credit, shared, entities }) {
   // A small story corner: visitors turn the pages of a stranded explorer's diary.
   const { x: diaryX, z: diaryZ } = roomPoint('B', -4.5, 0);
   const diaryPages = 3;
@@ -176,12 +282,7 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
   // On the front of the stand, below the seeds; on the top it would sit under the pot.
   archiveSign.position.set(x + nurseryX, 0.56, z + nurseryZ + 0.555);
   group.add(archiveSign);
-  let harvestCount = 0;
-  // A harvest leaves a seed for the next visitor; successive blooms vary in colour.
-  const bloomColors = [0xf2b65c, 0xd88ebc, 0x9ac7ed, 0xf1e2a4];
-  let generation = 0;
-  let growth = 0, watered = false;
-  const plantState = () => (growth === 0 ? 'empty' : growth >= 1 ? 'blooming' : watered ? 'growing' : 'seedling');
+  let growth = 0;
   const updatePlant = () => {
     plant.visible = growth > 0;
     plant.scale.setScalar(0.18 + growth * 0.82);
@@ -192,33 +293,172 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
     flower.visible = bloomProgress > 0;
     flower.scale.set(0.2 + opening * 0.8, 0.65 + opening * 0.35, 0.2 + opening * 0.8);
   };
-  updatePlant();
-  const nurseryTarget = { x: x + nurseryX - 1.1, z: z + nurseryZ };
-  exhibit('ai-test-nursery', () => ({
-    target: nurseryTarget, reach: 0.8,
-    name: text('nursery', { state: text('nursery.' + plantState()) }),
-    verb: text('nursery.' + plantState() + '.verb'),
-    run: () => {
-      if (growth === 0) growth = 0.05;
-      else if (growth >= 1) {
-        growth = 0;
-        watered = false;
-        const seed = seedArchive[harvestCount % seedArchive.length];
-        seed.material.color.setHex(bloomColors[generation]);
-        seed.visible = true;
-        harvestCount++;
-        generation = (generation + 1) % bloomColors.length;
-        petal.color.setHex(bloomColors[generation]);
-      }
-      else watered = true;
-      updatePlant();
-    }
-  }));
-  hooks.on('frame', dt => {
-    if (!group.visible || !watered || growth >= 1) return;
-    growth = Math.min(1, growth + dt / 12);
+  // Seed row on the stand's north edge: the four bloom colours
+  // to choose from before planting, the chosen one raised.
+  const seedChoices = NURSERY_BLOOM_COLORS.map((color, i) => {
+    const seed = new THREE.Mesh(seedGeometry,
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.15 }));
+    seed.position.set(x + nurseryX + (i - 1.5) * 0.19, 0.76, z + nurseryZ - 0.43);
+    seed.scale.set(1, 0.65, 1.35);
+    group.add(seed);
+    return seed;
+  });
+  box(nurseryX, 0.725, nurseryZ - 0.43, 0.82, 0.05, 0.19, frame);
+  const quest = new NurseryQuest();
+  const local = { stage: 'empty', seed: 0, planted: 0, waters: 0,
+    growthBase: 0, anchorAt: 0, archive: [], harvests: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999,
+    celebrateUntil: 0 };
+  let placed = false;
+  const state = () => placed ? quest.state : local;
+  const now = () => placed ? quest.world.time : performance.now() / 1000;
+  const celebrating = () => now() < state().celebrateUntil;
+  const missed = () => now() - state().lastMissAt < 1.2;
+  const perform = action => {
+    if (placed) { entities.perform(quest, action); return; }
+    applyNurseryAction(local, action, now());
+    sync();
+  };
+  // Quest board west of the stand, facing the visitors who tend
+  // the pot from that side; the swatch is the asked bloom colour.
+  const boardGroup = new THREE.Group();
+  boardGroup.position.set(x + nurseryX - 1.55, 0, z + nurseryZ + 0.95);
+  boardGroup.rotation.y = -Math.PI / 2 + 0.35;
+  group.add(boardGroup);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.95, 10), frame);
+  post.position.set(0, 0.48, -0.05);
+  boardGroup.add(post);
+  const backing = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.22, 0.06), frame);
+  backing.position.y = 1.3;
+  boardGroup.add(backing);
+  const boardCanvas = document.createElement('canvas');
+  boardCanvas.width = 384;
+  boardCanvas.height = 512;
+  const bctx = boardCanvas.getContext('2d', { willReadFrequently: true });
+  const boardTexture = new THREE.CanvasTexture(boardCanvas);
+  boardTexture.colorSpace = THREE.SRGBColorSpace;
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.15),
+    new THREE.MeshBasicMaterial({ map: boardTexture }));
+  board.position.set(0, 1.3, 0.035);
+  boardGroup.add(board);
+  colliders.push({ minX: x + nurseryX - 1.85, maxX: x + nurseryX - 1.25,
+    minZ: z + nurseryZ + 0.65, maxZ: z + nurseryZ + 1.25, topY: 1.91 });
+  const swatch = color => '#' + color.toString(16).padStart(6, '0');
+  const drawBoard = () => {
+    const current = state();
+    const target = nurseryTarget(current.round);
+    const chosen = current.stage === 'empty' ? current.seed : current.planted;
+    const phase = nurseryPhase(current, now());
+    bctx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+    bctx.fillRect(0, 0, 384, 512);
+    bctx.strokeStyle = celebrating() ? '#ffd95e' : '#9ac7ed';
+    bctx.lineWidth = 6;
+    bctx.strokeRect(8, 8, 368, 496);
+    bctx.textAlign = 'center';
+    bctx.fillStyle = '#ffffff';
+    bctx.font = 'bold 30px sans-serif';
+    bctx.fillText(text('nurseryBoard.title'), 192, 56, 350);
+    bctx.font = '28px sans-serif';
+    const rows = [
+      [target, text('nurseryBoard.target',
+        { color: text('nursery.color.' + (target + 1)) }), chosen === target],
+      [chosen, text('nurseryBoard.chosen',
+        { color: text('nursery.color.' + (chosen + 1)),
+          mark: chosen === target ? ' ✓' : '' }), chosen === target]
+    ];
+    rows.forEach(([color, label, ok], i) => {
+      const y = 124 + i * 56;
+      bctx.fillStyle = swatch(NURSERY_BLOOM_COLORS[color]);
+      bctx.beginPath();
+      bctx.arc(56, y - 9, 15, 0, Math.PI * 2);
+      bctx.fill();
+      bctx.fillStyle = ok ? '#ffd95e' : '#cdd8f5';
+      bctx.fillText(label, 204, y, 300);
+    });
+    bctx.fillStyle = '#cdd8f5';
+    bctx.fillText(text('nurseryBoard.waters',
+      { done: current.waters, total: nurseryWaters(current.round) }), 192, 248, 350);
+    // Growth gauge: the white marker pauses at each watering's
+    // share until somebody waters again.
+    const gaugeX = 52, gaugeW = 280, gaugeY = 282;
+    bctx.fillStyle = '#1d3442';
+    bctx.fillRect(gaugeX, gaugeY, gaugeW, 26);
+    bctx.fillStyle = phase === 'blooming' ? '#ffd95e' : '#7ec850';
+    bctx.fillRect(gaugeX, gaugeY, gaugeW * nurseryGrowth(current, now()), 26);
+    bctx.font = '26px sans-serif';
+    bctx.fillStyle = '#cdd8f5';
+    bctx.fillText(text('nurseryBoard.progress',
+      { round: current.round + 1, clears: current.clears }), 192, 372, 350);
+    bctx.font = 'bold 23px sans-serif';
+    bctx.fillStyle = celebrating() ? '#ffd95e'
+      : missed() ? '#ff9a8a' : '#ffe0b2';
+    bctx.fillText(celebrating() ? text('nurseryBoard.cleared')
+      : missed() ? text('nurseryBoard.missed')
+        : text('nurseryBoard.hint.' + phase), 192, 446, 350);
+    boardTexture.needsUpdate = true;
+  };
+  let shownCelebrating = false;
+  let shownMissed = false;
+  const sync = () => {
+    const current = state();
+    shownCelebrating = celebrating();
+    shownMissed = missed();
+    const shown = current.stage === 'empty' ? current.seed : current.planted;
+    petal.color.setHex(shownCelebrating ? 0xffd95e : NURSERY_BLOOM_COLORS[shown]);
+    seedChoices.forEach((seed, i) => {
+      const chosen = current.stage === 'empty' && i === current.seed;
+      seed.position.y = chosen ? 0.84 : 0.76;
+      seed.material.emissiveIntensity = chosen ? 0.65 : 0.15;
+    });
+    seedArchive.forEach((seed, i) => {
+      const color = current.archive[i];
+      seed.visible = color !== undefined;
+      if (seed.visible) seed.material.color.setHex(NURSERY_BLOOM_COLORS[color]);
+    });
+    growth = nurseryGrowth(current, now());
     updatePlant();
-  }, { active: () => group.visible && watered && growth < 1 });
+    drawBoard();
+  };
+  if (entities) {
+    entities.place('ai-test-room.nursery-quest', quest, {
+      prompts: false, onChange: () => sync()
+    });
+    placed = true;
+  }
+  const nurseryTargetPoint = { x: x + nurseryX - 1.1, z: z + nurseryZ };
+  exhibit('ai-test-nursery', () => {
+    const phase = nurseryPhase(state(), now());
+    return {
+      target: nurseryTargetPoint, reach: 0.8,
+      name: text('nursery', { state: text('nursery.' + phase) }),
+      verb: text('nursery.' + phase + '.verb'),
+      run: () => perform('tend')
+    };
+  });
+  exhibit('ai-test-nursery-seed', () => {
+    if (state().stage !== 'empty') return null;
+    return {
+      target: { x: x + nurseryX - 0.55, z: z + nurseryZ - 0.75 }, reach: 0.7,
+      name: text('nursery.seed',
+        { color: text('nursery.color.' + (state().seed + 1)) }),
+      verb: text('nursery.seed.verb'),
+      run: () => perform('seed')
+    };
+  });
+  hooks.on('frame', () => {
+    // Growth derives from the shared anchor, so skipping frames
+    // while the plant waits thirsty or nobody looks loses nothing.
+    if (celebrating() !== shownCelebrating || missed() !== shownMissed) {
+      sync();
+      return;
+    }
+    growth = nurseryGrowth(state(), now());
+    updatePlant();
+    drawBoard();
+  }, { active: () => group.visible &&
+    (nurseryPhase(state(), now()) === 'growing' ||
+      celebrating() !== shownCelebrating || missed() !== shownMissed) });
+  sync();
   colliders.push({ minX: x + nurseryX - 0.75, maxX: x + nurseryX + 0.75,
     minZ: z + nurseryZ - 0.55, maxZ: z + nurseryZ + 0.55, topY: 0.7 });
   colliders.push(...partitions);

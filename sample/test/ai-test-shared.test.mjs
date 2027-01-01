@@ -6,6 +6,7 @@ import { NpcChoice } from '../rooms/ai-test-room/npc.js';
 import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
 import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
+import { NurseryQuest, applyNurseryAction, nurseryGrowth, nurseryPhase, nurseryTarget, nurseryWaters } from '../rooms/ai-test-room/common-exhibits.js';
 import { TidalQuest, applyTidalAction, tidalPhase, tidalSwell, tidalTarget } from '../rooms/ai-test-room/tidal-orrery.js';
 import { AliasQuest, HarmonographQuest, PendulumQuest, TapestryQuest, TriptychQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyTapestryAction, applyTriptychAction, applyWaveAction, resonanceAngles, resonanceTarget, tapestryGeneration, tapestryTarget, triptychMatched, triptychTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
 
@@ -424,4 +425,69 @@ test('潮汐の天球儀は切り替え直後とクリア直後の再押下は�
   applyTidalAction(state, 'direction', 30);
   assert.equal(tidalPhase(state, 30), before);
   assert.ok(tidalPhase(state, 31) < before);
+});
+
+test('植木鉢はお題の色を咲かせて摘むとクリアし、全員と途中参加に届く', () => {
+  const { screens, run, join } = createRoom((place) => place('nursery', new NurseryQuest(), { prompts: false }));
+  // Round 1 asks for pink; the seed row starts on amber.
+  assert.equal(nurseryTarget(0), 1);
+  screens.host.service.perform('nursery', 'seed');
+  run(20);
+  screens.a.service.perform('nursery', 'tend');
+  run(20);
+  assert.equal(screens.host.state('nursery').stage, 'seedling');
+  // A planted flower's colour is settled: seed cycling does nothing.
+  screens.host.service.perform('nursery', 'seed');
+  run(20);
+  assert.equal(screens.host.state('nursery').planted, 1);
+  screens.host.service.perform('nursery', 'tend');
+  run(20);
+  const state = screens.host.state('nursery');
+  // The shared anchor gives every screen the same growth.
+  assert.equal(nurseryGrowth(screens.a.state('nursery'), state.anchorAt + 6),
+    nurseryGrowth(state, state.anchorAt + 6));
+  // Wait for the bloom (12 seconds of growth), then another
+  // visitor harvests.
+  run(12 * 30);
+  assert.equal(nurseryPhase(screens.host.state('nursery'),
+    screens.host.state('nursery').anchorAt + 12), 'blooming');
+  screens.a.service.perform('nursery', 'tend');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { stage, round, clears, misses, archive } = one.state('nursery');
+    assert.deepEqual([stage, round, clears, misses, archive],
+      ['empty', 1, 1, 0, [1]]);
+  }
+});
+
+test('植木鉢は周回で水やりが増えて途中で渇き、違う色はミスで次のお題は変わる', () => {
+  const state = { stage: 'empty', seed: 0, planted: 0, waters: 0,
+    growthBase: 0, anchorAt: 0, archive: [], harvests: 0,
+    round: 4, clears: 2, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  // Round 5 needs three waterings and asks for pink (index 1);
+  // plant the starting amber seed instead to check the miss path.
+  assert.equal(nurseryWaters(4), 3);
+  assert.equal(nurseryTarget(4), 1);
+  applyNurseryAction(state, 'tend', 0);
+  applyNurseryAction(state, 'tend', 0);
+  // Growth pauses thirsty at the first watering's share.
+  assert.equal(nurseryPhase(state, 100), 'thirsty');
+  assert.ok(Math.abs(nurseryGrowth(state, 100) - 1 / 3) < 1e-9);
+  applyNurseryAction(state, 'tend', 100);
+  assert.equal(nurseryPhase(state, 200), 'thirsty');
+  applyNurseryAction(state, 'tend', 200);
+  assert.equal(nurseryPhase(state, 212), 'blooming');
+  // Wrong colour: harvested and archived, but a miss, no round up.
+  assert.equal(applyNurseryAction(state, 'tend', 212), false);
+  assert.deepEqual([state.clears, state.misses, state.round, state.archive],
+    [2, 1, 4, [0]]);
+  // Harvesting again on the empty pot only plants the next seed;
+  // it cannot instantly clear the round it just missed.
+  applyNurseryAction(state, 'tend', 212);
+  assert.deepEqual([state.stage, state.clears], ['seedling', 2]);
+  // The target colour changes every round.
+  for (let round = 0; round < 8; round++)
+    assert.notEqual(nurseryTarget(round + 1), nurseryTarget(round));
 });
