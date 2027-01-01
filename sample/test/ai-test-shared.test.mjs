@@ -6,6 +6,7 @@ import { NpcChoice } from '../rooms/ai-test-room/npc.js';
 import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
 import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
+import { TidalQuest, applyTidalAction, tidalPhase, tidalSwell, tidalTarget } from '../rooms/ai-test-room/tidal-orrery.js';
 import { AliasQuest, HarmonographQuest, PendulumQuest, TapestryQuest, TriptychQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyTapestryAction, applyTriptychAction, applyWaveAction, resonanceAngles, resonanceTarget, tapestryGeneration, tapestryTarget, triptychMatched, triptychTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
 
 test('おみくじは参加者の画面でもHostの結果だけを示し、開いている間は引き直せない', () => {
@@ -373,4 +374,54 @@ test('共鳴の彫刻は倍音を切り替えた直後の押下ではクリア�
   const atGate = 10 + (Math.PI / 2) / 0.6;
   assert.equal(applyWaveAction(state, 'resonancePress', atGate), true);
   assert.deepEqual([state.resonanceClears, state.resonanceRound], [1, 1]);
+});
+
+test('潮汐の天球儀はお題のリズムで満潮に押すとクリアし、全員と途中参加に届く', () => {
+  const { screens, run, join } = createRoom((place) => place('tidal', new TidalQuest(), { prompts: false }));
+  // Round 1 asks for the spring tide rhythm; direction is free.
+  assert.deepEqual(tidalTarget(0), { mode: 1, forward: null });
+  screens.host.service.perform('tidal', 'mode');
+  run(20);
+  const state = screens.host.state('tidal');
+  assert.equal(state.mode, 1);
+  // The shared anchor gives every screen the same swell.
+  assert.equal(tidalSwell(screens.a.state('tidal'), state.anchorAt + 3),
+    tidalSwell(state, state.anchorAt + 3));
+  // Wait for the next high tide, then another visitor presses.
+  let dt = 0.8;
+  while (tidalSwell(state, state.anchorAt + dt) < 0.98) dt += 1 / 30;
+  run(Math.max(0, Math.round(dt * 30) - 20));
+  screens.a.service.perform('tidal', 'press');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { mode, round, clears, misses } = one.state('tidal');
+    assert.deepEqual([mode, round, clears, misses], [1, 1, 1, 0]);
+  }
+});
+
+test('潮汐の天球儀は切り替え直後とクリア直後の再押下はミスで、位相は切り替えで跳ばない', () => {
+  const state = { mode: 0, forward: true, basePhase: 0, anchorAt: 0,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, lastPressAt: -999,
+    celebrateUntil: 0 };
+  applyTidalAction(state, 'mode', 10);
+  // The rhythm now matches the target, but pressing at once only
+  // ripples: no tide has been watched in the new setting yet.
+  assert.equal(applyTidalAction(state, 'press', 10.1), false);
+  assert.deepEqual([state.clears, state.misses], [0, 1]);
+  let at = 10.8;
+  while (tidalSwell(state, at) < 0.99) at += 0.01;
+  assert.equal(applyTidalAction(state, 'press', at), true);
+  assert.deepEqual([state.clears, state.round], [1, 1]);
+  // Round 2 asks for a different rhythm, so pressing again with
+  // the clearing setting only misses.
+  assert.equal(applyTidalAction(state, 'press', at), false);
+  assert.deepEqual([state.clears, state.misses], [1, 2]);
+  // Reversing direction carries the phase: no jump, then it runs
+  // backwards from where it was.
+  const before = tidalPhase(state, 30);
+  applyTidalAction(state, 'direction', 30);
+  assert.equal(tidalPhase(state, 30), before);
+  assert.ok(tidalPhase(state, 31) < before);
 });
