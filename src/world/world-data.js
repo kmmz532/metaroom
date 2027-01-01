@@ -36,15 +36,25 @@ export function immutableData(value, budget = { left: 10000, chars: 1000000 }, d
   throw new Error('World data must be JSON-compatible');
 }
 
-// data が、検証を済ませた写し known と同じ内容か。同じなら、data をもう一度検証しなくてよい
+// data が、検証を済ませた写し known と同じ内容か。同じなら、data をもう一度検証しなくてよい。
+// 毎刻み、読まれた物ごとに呼ぶため、キーの配列を作らずに比べる
 export function sameData(known, data) {
   if (known === data) return true;
-  if (known === null || data === null || typeof known !== 'object' || typeof data !== 'object') return false;
+  if (!known || !data || typeof known !== 'object' || typeof data !== 'object') return false;
   if (Object.getPrototypeOf(known) !== Object.getPrototypeOf(data)) return false;
-  const keys = Reflect.ownKeys(data);
-  if (keys.length !== Reflect.ownKeys(known).length) return false;
-  for (const key of keys) if (!Object.hasOwn(known, key) || !sameData(known[key], data[key])) return false;
-  return true;
+  if (Array.isArray(data)) {
+    if (known.length !== data.length) return false;
+    for (let i = 0; i < data.length; i++) if (known[i] !== data[i] && !sameData(known[i], data[i])) return false;
+    return true;
+  }
+  let extra = 0;
+  for (const key in data) {
+    const value = data[key];
+    if (value === undefined || (known[key] !== value && !sameData(known[key], value))) return false;
+    extra++;
+  }
+  for (const _ in known) extra--;
+  return extra === 0;
 }
 
 export const validId = value => typeof value === 'string' && value.length > 0 && value.length <= 256;
