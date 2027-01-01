@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 import { roomPoint } from './layout.js';
+import { createQuestSound } from './quest-sound.js';
 
 const MODES = [
   { rate: 0.78, swell: 0.08, tint: 0x57d8e8 },
@@ -121,7 +122,7 @@ export class TidalQuest extends EntityObject {
   press() { applyTidalAction(this.state, 'press', this.world.time); }
 }
 
-export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text, colliders, nameplate, entities, frame, isNearby = () => true }) {
+export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text, colliders, nameplate, entities, frame, host, isNearby = () => true }) {
   // A室の東寄り。中央彫刻・壁面展示・通路から距離を取った配置。
   const site = roomPoint('A', 3.0, -1.6);
   const cx = x + site.x;
@@ -275,6 +276,7 @@ export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text
   const celebrating = () => now() < state().celebrateUntil;
   const missed = () => now() - state().lastMissAt < 1.2;
   const perform = action => {
+    if (action === 'press') tidalSound.press();
     if (placed) { entities.perform(quest, action); return; }
     applyTidalAction(local, action, now());
     sync();
@@ -345,7 +347,12 @@ export function installTidalOrrery({ x, z, group, material, exhibit, hooks, text
 
   let shownCelebrating = false;
   let shownMissed = false;
+  const tidalSound = createQuestSound(host, {
+    at: [cx, 1.2, cz],
+    nearby: () => group.visible && isNearby({ x: cx, z: cz })
+  });
   const sync = () => {
+    tidalSound.watch(state().clears, state().misses);
     const current = state();
     shownCelebrating = celebrating();
     shownMissed = missed();

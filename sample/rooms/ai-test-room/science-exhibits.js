@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { EntityObject } from 'metaroom/world/entity/entity-object.js';
+import { createQuestSound } from './quest-sound.js';
 
 // Harmonograph quest: the board beside the drawing shows a target
 // curve (frequency ratio plus phase). Visitors cycle the ratio while
@@ -644,7 +645,11 @@ export class TriptychQuest extends EntityObject {
   press() { applyTriptychAction(this.state, 'press', this.world.time); }
 }
 
-export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared, entities, isNearby = () => true }) {
+export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared, entities, host, isNearby = () => true }) {
+  const soundAt = (dx, dz) => createQuestSound(host, {
+    at: [x + dx, 1.2, z + dz],
+    nearby: () => group.visible && isNearby({ x: x + dx, z: z + dz })
+  });
   // A passive diffraction wall: overlapping coloured shadows suggest an optical bench.
   // All pieces are fixed against the north wall, outside the circulation area.
   const spectrum = [0x627cff, 0x60caff, 0x6de4b2, 0xf5dc75, 0xf49b69, 0xe47ab8];
@@ -780,7 +785,9 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     const angles = pendulumAngles(pendulumState(), pendulumNow());
     pendulums.forEach(({ pivot }, i) => { pivot.rotation.x = angles[i]; });
   };
+  const pendulumSound = soundAt(pendulumX, pendulumZ);
   const applyPendulum = () => {
+    pendulumSound.watch(pendulumState().clears, pendulumState().misses);
     shownPendulumCelebrating = pendulumCelebrating();
     shownPendulumMissed = pendulumMissed();
     pendulumLamp.color.setHex(shownPendulumCelebrating ? 0xffd95e
@@ -792,6 +799,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     drawPendulumBoard();
   };
   const performPendulum = action => {
+    if (action === 'press') pendulumSound.press();
     if (pendulumPlaced) { entities.perform(pendulumQuest, action); return; }
     applyPendulumAction(localPendulum, action, pendulumNow());
     applyPendulum();
@@ -960,7 +968,10 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   }
   let shownWaveCelebrating = false;
   let shownWaveMissed = false;
+  const waveSound = soundAt(waveX, waveZ);
+  const resonanceSound = soundAt(0, 1.15);
   const applyWave = () => {
+    waveSound.watch(waveState().clears, waveState().misses);
     shownWaveCelebrating = waveCelebrating();
     shownWaveMissed = waveMissed();
     observationLamp.color.setHex(shownWaveCelebrating ? 0xffd95e
@@ -971,6 +982,8 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     resonanceSync();
   };
   const performWave = action => {
+    if (action === 'observe') waveSound.press();
+    if (action === 'resonancePress') resonanceSound.press();
     if (wavePlaced) { entities.perform(waveQuest, action); return; }
     applyWaveAction(localWave, action, waveNow());
     applyWave();
@@ -1094,7 +1107,9 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     }
     drawingGeometry.attributes.position.needsUpdate = true;
   };
+  const harmonographSound = soundAt(-5.75, drawingZ);
   const applyQuest = () => {
+    harmonographSound.watch(questState().clears);
     shownCelebrating = celebrating();
     drawingMaterial.color.setHex(shownCelebrating ? 0xffd95e : 0xf5dc75);
     phaseLamp.color.setHex(questState().held ? 0xf5bd68 : 0x75d9e8);
@@ -1102,6 +1117,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     drawBoard();
   };
   const performQuest = action => {
+    if (action === 'hold') harmonographSound.press();
     if (questPlaced) { entities.perform(quest, action); return; }
     applyHarmonographAction(localQuest, action, worldNow());
     applyQuest();
@@ -1144,7 +1160,9 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     triptychNow() - triptychState().lastMissAt < 1.2;
   // Reassigned once every piece and the board exist.
   let syncTriptych = () => {};
+  const triptychSound = soundAt(5.84, -1.6);
   const performTriptych = action => {
+    if (action === 'press') triptychSound.press();
     if (triptychPlaced) { entities.perform(triptychQuest, action); return; }
     applyTriptychAction(localTriptych, action, triptychNow());
     syncTriptych();
@@ -1318,6 +1336,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   let shownTriptychCelebrating = false;
   let shownTriptychMissed = false;
   syncTriptych = () => {
+    triptychSound.watch(triptychState().clears, triptychState().misses);
     shownTriptychCelebrating = triptychCelebrating();
     shownTriptychMissed = triptychMissed();
     const state = triptychState();
@@ -1476,7 +1495,9 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   box(aliasX - 0.08, 1.25, aliasLampZ, 0.06, 0.22, 0.24, aliasLamp);
   let shownAliasCelebrating = false;
   let shownAliasMissed = false;
+  const aliasSound = soundAt(aliasX, aliasZ);
   const applyAlias = () => {
+    aliasSound.watch(aliasState().clears, aliasState().misses);
     shownAliasCelebrating = aliasCelebrating();
     shownAliasMissed = aliasMissed();
     aliasMaterial.color.setHex(shownAliasCelebrating ? 0xffd95e : 0xf5dc75);
@@ -1486,6 +1507,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     drawAliasBoard();
   };
   const performAlias = action => {
+    if (action === 'press') aliasSound.press();
     if (aliasPlaced) { entities.perform(aliasQuest, action); return; }
     applyAliasAction(localAlias, action, aliasNow());
     applyAlias();
@@ -1668,7 +1690,9 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     tapestryPressLamp);
   let shownTapestryCelebrating = false;
   let shownTapestryMissed = false;
+  const tapestrySound = soundAt(tapestryX, tapestryZ);
   const applyTapestry = () => {
+    tapestrySound.watch(tapestryState().clears, tapestryState().misses);
     shownTapestryCelebrating = tapestryCelebrating();
     shownTapestryMissed = tapestryMissed();
     const state = tapestryState();
@@ -1682,6 +1706,7 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     drawTapestryBoard();
   };
   const performTapestry = action => {
+    if (action === 'press') tapestrySound.press();
     if (tapestryPlaced) { entities.perform(tapestryQuest, action); return; }
     applyTapestryAction(localTapestry, action, tapestryNow());
     applyTapestry();
@@ -1836,6 +1861,8 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   // The sculpture and standing wave share a resonance setting: the harmonic
   // determines the orbit speed and the sculpture's colour identifies the mode.
   const applyResonance = () => {
+    resonanceSound.watch(waveState().resonanceClears,
+      waveState().resonanceMisses);
     shownResonanceCelebrating = resonanceCelebrating();
     shownResonanceMissed = resonanceMissed();
     const color = modes[waveState().harmonic];

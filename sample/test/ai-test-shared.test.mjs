@@ -7,6 +7,7 @@ import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
 import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
 import { DiaryQuest, NurseryQuest, applyDiaryAction, applyNurseryAction, diaryClues, nurseryGrowth, nurseryPhase, nurseryTarget, nurseryWaters } from '../rooms/ai-test-room/common-exhibits.js';
+import { createQuestSound } from '../rooms/ai-test-room/quest-sound.js';
 import { TidalQuest, applyTidalAction, tidalPhase, tidalSwell, tidalTarget } from '../rooms/ai-test-room/tidal-orrery.js';
 import { AliasQuest, HarmonographQuest, PendulumQuest, TapestryQuest, TriptychQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyTapestryAction, applyTriptychAction, applyWaveAction, resonanceAngles, resonanceTarget, tapestryGeneration, tapestryTarget, triptychMatched, triptychTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
 
@@ -537,4 +538,26 @@ test('日記は周回で手がかりが増え、違うページのしおりは�
       clues[clues.length - 1].page);
   }
   assert.notEqual(diaryClues(0)[0].page, 0);
+});
+
+
+test('クエストの音は押下・クリア・ミスで鳴り、途中参加では鳴らない', () => {
+  const played = [];
+  const host = { plugins: { get: () => ({
+    playSfx: (name, options) => played.push([name, options])
+  }) } };
+  const sound = createQuestSound(host, { at: [1, 1, 2], nearby: () => true });
+  sound.watch(3, 5); // late join: record only
+  assert.deepEqual(played, []);
+  sound.press();
+  sound.watch(3, 6); // miss
+  sound.watch(4, 6); // clear
+  sound.watch(4, 6); // no change
+  assert.deepEqual(played.map(([name]) => name),
+    ['audio/switch', 'audio/error', 'audio/success']);
+  assert.ok(played.every(([, options]) =>
+    options.shared === false && options.volume > 0));
+  const far = createQuestSound(host, { nearby: () => false });
+  far.watch(0, 0); far.press(); far.watch(1, 0);
+  assert.equal(played.length, 3);
 });

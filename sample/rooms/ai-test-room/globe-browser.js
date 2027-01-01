@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 import { roomPoint } from './layout.js';
+import { createQuestSound } from './quest-sound.js';
 
 // World-tour quest on top of the globe browser: bring the marker to each
 // target city in its target season and hold the spin to press a stamp.
@@ -60,7 +61,7 @@ export function globeFacingRotation(longitude) {
   return (90 - longitude) * Math.PI / 180;
 }
 
-export function installGlobeBrowser({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, frame, trim, display, colliders, nameplate, shared, entities, isNearby = () => true }) {
+export function installGlobeBrowser({ x, z, group, box, material, canvasTexture, exhibit, hooks, text, frame, trim, display, colliders, nameplate, shared, entities, host, isNearby = () => true }) {
   // D: a globe inside a browser window, mounted on the solid west wall.
   // The doorway to H and the spectrum wall stay clear. Visitors can change
   // the season, move a city marker around the graticule, or hold the spin.
@@ -327,7 +328,14 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
   plate.position.set(x - 5.7, 0.46, z + panelZ + 0.42);
   plate.rotation.y = Math.PI / 2;
   group.add(plate);
+  const globeSound = createQuestSound(host, {
+    at: [x - 4.92, 1.4, z + panelZ],
+    nearby: () => group.visible && isNearby({ x: x - 4.92, z: z + panelZ })
+  });
+  globeSound.watch(questState().clears * 10 + questState().step);
   const applyQuest = () => {
+    // A stamp (step) and a full clear both count as progress.
+    globeSound.watch(questState().clears * 10 + questState().step);
     shownCelebrating = celebrating();
     drawBoard();
   };
@@ -381,8 +389,8 @@ export function installGlobeBrowser({ x, z, group, box, material, canvasTexture,
     target: { x: x - 4.65, z: z + panelZ + 1.62 }, reach: 0.65,
     name: text(spinning ? 'globeSpin.spinning' : 'globeSpin.held'),
     verb: text(spinning ? 'globeSpin.hold' : 'globeSpin.resume'),
-    run: () => shared ? shared.toggle('globe-browser', 'spinning') : (spinning = !spinning,
-      spinLamp.color.setHex(spinning ? 0x75d9e8 : 0xf5bd68), faceCity(), observe())
+    run: () => (globeSound.press(), shared ? shared.toggle('globe-browser', 'spinning') : (spinning = !spinning,
+      spinLamp.color.setHex(spinning ? 0x75d9e8 : 0xf5bd68), faceCity(), observe()))
   }));
   const globePosition = { x: x - 4.92, z: z + panelZ };
   const globeActive = () => group.visible && isNearby(globePosition);
