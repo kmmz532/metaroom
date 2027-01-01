@@ -42,6 +42,13 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
   let wasVisible = false;
   let activeThreshold = null;
   const pulses = [];
+  // Replay a short, bounded history of crossings as a quieter canon.
+  const replayDelay = 3;
+  const maxPulses = 48;
+  const enqueue = pulse => {
+    if (pulses.length >= maxPulses) pulses.shift();
+    pulses.push(pulse);
+  };
   hooks.on('frame', dt => {
     if (!group.visible) {
       if (wasVisible) {
@@ -82,9 +89,11 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
         const distance = echo.lamp.position.z - current.lamp.position.z;
         if (distance * deltaZ <= 0) continue;
         // Faster crossings send a faster wave down the corridor.
-        pulses.push({ echo, age: 0, delay: Math.abs(distance) / (18 + speed * 4),
-          northbound: deltaZ < 0 });
+        enqueue({ echo, age: 0, delay: Math.abs(distance) / (18 + speed * 4),
+          northbound: deltaZ < 0, amplitude: 0.55 });
       }
+      enqueue({ echo: current, age: 0, delay: replayDelay,
+        northbound: deltaZ < 0, amplitude: 0.35 });
     }
     // A stationary arrival must not consume the next genuine crossing.
     if (!current || current === activeThreshold || speed > 0.15) {
@@ -104,7 +113,7 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
       let north = 0, south = 0;
       for (const pulse of pulses) {
         if (pulse.echo !== echo || pulse.age < pulse.delay) continue;
-        const strength = 0.55 * Math.sin(Math.PI * (pulse.age - pulse.delay) / 0.65);
+        const strength = pulse.amplitude * Math.sin(Math.PI * (pulse.age - pulse.delay) / 0.65);
         if (pulse.northbound) north += strength;
         else south += strength;
       }
