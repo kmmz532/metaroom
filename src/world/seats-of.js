@@ -12,7 +12,7 @@ export function seatsOf(mesh, spec) {
   const round = (v) => Math.round(v * 1e6) / 1e6;
   const x = round(center.x + spec.offset[0]);
   const wz = round(center.z + spec.offset[1]);
-  const measured = spec.top === undefined || spec.facing === undefined ? measureSeat(mesh, { x, z: wz }) : undefined;
+  const measured = spec.top === undefined || spec.facing === undefined ? measureSeat(mesh, { x, z: wz, heightOnly: spec.facing !== undefined }) : undefined;
   const seat = {
     x,
     wz,
@@ -32,7 +32,7 @@ export function seatsOf(mesh, spec) {
     return { ...seat, x: round(x + across[0] * shift), wz: round(wz + across[1] * shift) };
   });
   if (spec.count === undefined && count > 1) {
-    const flat = seats.filter((each) => Math.abs((measureSeat(mesh, { x: each.x, z: each.wz })?.seatY ?? Infinity) - seat.seatY) < 0.05);
+    const flat = seats.filter((each) => Math.abs((measureSeat(mesh, { x: each.x, z: each.wz, heightOnly: true })?.seatY ?? Infinity) - seat.seatY) < 0.05);
     seats = flat.length ? flat : [seat];
   }
   return seats;

@@ -292,3 +292,17 @@ test('gather の処理を終えてから、シェーダーを調べて描く', (
   assert.deepEqual(log.slice(0, 3), ['a', 'b', 'compile']);
   assert.equal(log.at(-1), 'draw');
 });
+
+test('映り込みを使う物を、最初に1つだけ準備する', () => {
+  const scene = new THREE.Scene(), batches = [];
+  scene.add(mesh(new THREE.MeshBasicMaterial()), mesh(new THREE.MeshBasicMaterial()), mesh(new THREE.MeshStandardMaterial()));
+  scene.environment = new THREE.Texture();
+  const renderer = {
+    info: { programs: [] }, shadowMap: { enabled: false }, xr: { isPresenting: false }, getRenderTarget: () => null, setRenderTarget() {}, initTexture() {},
+    compile: (object) => { const types = []; object.traverse(({ material }) => { if (material) types.push(material.type); }); if (types.length) batches.push(types); }
+  };
+  const readiness = createShaderReadiness({ renderer, scene });
+  for (let i = 0; i < 5 && !batches[1]; i++) { readiness.arm(); readiness.wrap(() => {}, null)(); }
+  assert.deepEqual(batches[0], ['MeshStandardMaterial']);
+  assert.equal(batches[1].length, 3);
+});

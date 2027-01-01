@@ -60,7 +60,8 @@ export function worldYaw(object) {
 // 物の座面と座る向きを求める。x・z（ワールド座標）を省略すると物の位置を調べる。座面がなければ undefined
 //   座面: その位置で最も高い上向きの面
 //   向き: 背もたれや肘掛けのない側。複数あれば背もたれの反対側、背もたれがなければ物の正面（ローカルの +Z）
-export function measureSeat(object, { x, z } = {}) {
+//   heightOnly: true なら座面の高さだけを調べ、{ x, wz, seatY } を返す（向きの調査は、高さの10倍以上の時間がかかる）
+export function measureSeat(object, { x, z, heightOnly = false } = {}) {
   object.updateWorldMatrix(true, true);
   const bounds = new THREE.Box3().setFromObject(object);
   if (bounds.isEmpty()) return undefined;
@@ -81,6 +82,7 @@ export function measureSeat(object, { x, z } = {}) {
       if (hit.point.y > seatY && hit.point.y - bounds.min.y <= MAX_SEAT_HEIGHT && normalOf(hit).y > 0.5) seatY = hit.point.y;
   }
   if (seatY === -Infinity) return undefined;
+  if (heightOnly) return { x: at.x, wz: at.z, seatY };
 
   // 物の前・右・後・左にある、背もたれや肘掛けの高さ
   ray.far = BACK_REACH;

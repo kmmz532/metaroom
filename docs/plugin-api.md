@@ -338,7 +338,7 @@ app.start();
 
 | 関数 | 内容 |
 |---|---|
-| `measureSeat(object, { x?, z? })` | 座面を調べ、座席 `{ x, wz, seatY, faceYaw }` を返す。座面がなければ `undefined` |
+| `measureSeat(object, { x?, z?, heightOnly? })` | 座面を調べ、座席 `{ x, wz, seatY, faceYaw }` を返す。座面がなければ `undefined`。`heightOnly: true` では向きを調べず、短い時間で高さだけを返す |
 | `attachToWall(objects, { root?, keepYaw?, reach?, gap? })` | 物（配列も可）を壁の表面に付け、壁が見つからなかった物の配列を返す。壁を置いた後に呼び出す。`root` は壁を探す範囲で、物が多い部屋では指定すると速い |
 | `attachToFloor(objects, { root? })` | 物（配列も可）を真下の床や台の上面に置き、面が見つからなかった物の配列を返す |
 

@@ -93,6 +93,9 @@ export function compileSample(renderer, scene, camera, object, { toTexture = fal
 const rendersScene = (object) => object.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender;
 const showsScene = (object) => !isLeftOut(object) && ((object.material && rendersScene(object)) || object.children.some(showsScene));
 
+// 映り込みの画像（scene.environment・envMap）を使う物。最初に準備すると、three.js が画像から映り込み用の絵をその場で作る
+const reflects = (scene) => ({ material }) => [].concat(material).some((each) => each.envMap || (scene.environment && each.isMeshStandardMaterial));
+
 // 作るシェーダーの一覧 [{ object, toTexture }]
 export function shaderJobs(samples) {
   const passes = samples.some(rendersScene) ? [false, true] : [false];
@@ -131,6 +134,7 @@ const sentVersions = new WeakMap(); // 画像 → 送った版。送り済みの
 // 次のフレームまで待つ必要があるときだけ 'wait' を yield する
 export function* settleSteps(renderer, programs, objects) {
   while (isCompiling(renderer, programs)) yield 'wait';
+  if (programs.length > 0) yield* drainSteps(renderer); // 完成していても、最初の問い合わせは GPU の順番を待つ
   for (const program of programs) {
     if (!renderer.info.programs.includes(program)) continue;
     program.getUniforms();
@@ -267,6 +271,12 @@ export function createShaderReadiness({ renderer, scene, key = () => '', loading
       const samples = shaderSamples(scene);
       const withLights = knowLights(scene);
       const jobs = shaderJobs(samples);
+      // 映り込み用の絵は、ほかのシェーダーを頼む前に作る。後から作ると、それらの完成を待って画面が止まる
+      const first = i === 0 ? samples.find(reflects(scene)) : null;
+      if (first) {
+        withLights(() => compileSample(renderer, scene, camera, first));
+        camera = yield;
+      }
       while (jobs.length) {
         const { toTexture } = jobs[0];
         const end = jobs.findIndex((job, index) => index === BATCH || job.toTexture !== toTexture);

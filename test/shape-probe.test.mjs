@@ -103,3 +103,10 @@ test('座面の前端を測るとき、すのこの隙間で止まらない', ()
   const edge = measureSeatShape({ x: 0, wz: 0, seatY: 0.54, faceYaw: 0 }, actor).edge;
   assert.ok(Math.abs(edge - 0.281) < 0.03, `${edge}`);
 });
+
+test('heightOnly では、向きを調べずに同じ座面の高さを返す', () => {
+  const chair = new THREE.Group();
+  chair.add(box(1, 0.1, 0.5, 0, 0.4, 0), box(1, 0.5, 0.1, 0, 0.7, -0.25));
+  const { x, wz, seatY } = measureSeat(chair);
+  assert.deepEqual(measureSeat(chair, { heightOnly: true }), { x, wz, seatY });
+});
