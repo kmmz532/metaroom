@@ -226,7 +226,12 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     ? t('sample.factory.extractorPaused')
     : t('sample.factory.extractorTimer', { seconds: Math.max(0, Math.ceil(miningInterval - miningElapsed)) });
   let lastExtractorStatus = getExtractorStatus();
-  const renderBoard = () => {
+  let lastBoardRender = -Infinity;
+  const renderBoard = (force = false) => {
+    // The board is a CanvasTexture; avoid rebuilding and uploading it every animation frame.
+    const now = performance.now();
+    if (!force && now - lastBoardRender < 250) return;
+    lastBoardRender = now;
     ctx.fillStyle = '#17232a'; ctx.fillRect(0, 0, 640, 320);
     ctx.fillStyle = '#e8b44c'; ctx.fillRect(0, 0, 640, 12);
     ctx.fillStyle = '#f4f1e8'; ctx.font = 'bold 34px sans-serif';
@@ -252,7 +257,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     ctx.fillText('FAMBIA FACTORY  /  PROTOTYPE', 30, 374);
     texture.needsUpdate = true;
   };
-  renderBoard();
+  renderBoard(true);
 
   const notify = key => showToast(t('sample.factory.' + key));
   const itemLabel = item => {
@@ -269,7 +274,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     run: () => {
       mineOre(state);
       notify('mined');
-      renderBoard();
+      renderBoard(true);
     }
   }));
   interact('fambia-conveyor-loader', at(4, 9.05), () => ({
@@ -283,7 +288,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
         invalidate();
       } else if (beltCargo.length >= 4) notify('beltFull');
       else notify('needOre');
-      renderBoard();
+      renderBoard(true);
     }
   }));
   interact('fambia-furnace', at(10, 5.15), () => {
@@ -301,7 +306,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
       } else if (startSmelting(state)) {
         notify('smelting');
       } else if (furnace.remaining <= 0) notify('needOre');
-      renderBoard();
+      renderBoard(true);
       invalidate();
     }
   };
@@ -331,7 +336,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
       } else if (startPressing(state)) {
         notify('pressing');
       } else if (press.remaining <= 0) notify('needIngot');
-      renderBoard();
+      renderBoard(true);
       invalidate();
     }
   };
@@ -441,7 +446,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
       changed = true;
     } else ram.position.y = 1.48;
     if (completed.ingotReady || completed.plateReady) changed = true;
-    if (changed) renderBoard();
+    if (changed) renderBoard(true);
   }, { active: () => active() });
 
   return colliders;
