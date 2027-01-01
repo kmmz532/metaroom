@@ -36,6 +36,7 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
   // Crossing direction changes the hue of the lingering trace.
   let previousEchoZ = null;
   let previousEchoX = null;
+  let previousEchoY = null;
   const northEchoColor = new THREE.Color(0x9abaff);
   // Observe visibility even while the artwork is inactive, so a new visit
   // cannot inherit a previous visit's direction or afterglow.
@@ -52,7 +53,7 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
   hooks.on('frame', dt => {
     if (!group.visible) {
       if (wasVisible) {
-        previousEchoX = previousEchoZ = null;
+        previousEchoX = previousEchoY = previousEchoZ = null;
         activeThreshold = null;
         pulses.length = 0;
         for (const echo of echoLamps) {
@@ -72,9 +73,12 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
     const position = localPlayer?.group?.position;
     const deltaZ = position && previousEchoZ !== null ? position.z - previousEchoZ : 0;
     const deltaX = position && previousEchoX !== null ? position.x - previousEchoX : 0;
+    const startY = previousEchoY;
+    previousEchoY = position?.y ?? null;
     previousEchoZ = position?.z ?? null;
     previousEchoX = position?.x ?? null;
-    const moving = dt > 0 && dt < 0.25 && Math.hypot(deltaX, deltaZ) / dt < 15;
+    const moving = dt > 0 && dt <= 0.5 && Math.hypot(deltaX, deltaZ) <= 4 &&
+      Math.hypot(deltaX, deltaZ) / dt < 15;
     const speed = moving ? Math.abs(deltaZ) / dt : 0;
     const elapsed = Math.max(0, Math.min(dt, 0.25));
     const current = echoLamps.find(({ lamp }) => position &&
@@ -84,27 +88,35 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
       pulses[i].age += elapsed;
       if (pulses[i].age > pulses[i].delay + 0.65) pulses.splice(i, 1);
     }
-    if (current && current !== activeThreshold && speed > 0.15) {
+    const crossed = speed > 0.15 && startY !== null ? echoLamps.find(({ lamp }) => {
+      const p = lamp.position;
+      const t = (p.z - (position.z - deltaZ)) / deltaZ;
+      return t > 0 && t <= 1 &&
+        Math.abs(position.x - deltaX * (1 - t) - p.x) < 2.3 &&
+        Math.abs(startY + (position.y - startY) * t) < 1.8;
+    }) : null;
+    const triggered = current ?? crossed;
+    if (triggered && triggered !== activeThreshold && speed > 0.15) {
       for (const echo of echoLamps) {
-        const distance = echo.lamp.position.z - current.lamp.position.z;
+        const distance = echo.lamp.position.z - triggered.lamp.position.z;
         if (distance * deltaZ <= 0) continue;
         // Faster crossings send a faster wave down the corridor.
         enqueue({ echo, age: 0, delay: Math.abs(distance) / (18 + speed * 4),
           northbound: deltaZ < 0, amplitude: 0.55 });
       }
-      enqueue({ echo: current, age: 0, delay: replayDelay,
+      enqueue({ echo: triggered, age: 0, delay: replayDelay,
         northbound: deltaZ < 0, amplitude: 0.35 });
     }
     // A stationary arrival must not consume the next genuine crossing.
     if (!current || current === activeThreshold || speed > 0.15) {
-      activeThreshold = current;
+      activeThreshold = current ?? crossed;
     }
     for (const echo of echoLamps) {
       const p = echo.lamp.position;
       const nearby = position && Math.abs(position.y) < 1.8 &&
         Math.abs(position.x - p.x) < 2.3 && Math.abs(position.z - p.z) < 0.8;
       // Capture crossing speed in world units per second; ignore discontinuities.
-      if (nearby && speed > 0.15 && speed < 15) {
+      if ((nearby || crossed === echo) && speed > 0.15 && speed < 15) {
         echo.northbound = deltaZ < 0;
         echo.pace = Math.min(1, speed / 5);
       }
@@ -118,16 +130,17 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
         else south += strength;
       }
       const wave = north + south;
-      if (nearby || wave > 0) {
+      if (nearby || crossed === echo || wave > 0) {
         // The visitor supplies a live note; delayed notes remain visible even
         // while standing under the lintel. Keep walking direction independent.
-        const liveNorth = nearby && echo.northbound ? 1 : 0;
-        const total = wave + (nearby ? 1 : 0);
+        const live = nearby || crossed === echo;
+        const liveNorth = live && echo.northbound ? 1 : 0;
+        const total = wave + (live ? 1 : 0);
         echo.waveHue.copy(echoColor).lerp(northEchoColor, (north + liveNorth) / total);
       }
       const hue = echo.waveHue;
       // Screen-style composition keeps overlapping echoes bright without hard clipping.
-      const target = nearby ? 1 : -Math.expm1(-wave);
+      const target = nearby || crossed === echo ? 1 : -Math.expm1(-wave);
       const rate = nearby || wave > 0 ? 5 + pace * 10 : 0.45 + pace * 1.1;
       echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * elapsed));
       echo.lamp.material.color.copy(restingColor).lerp(hue, echo.energy);
