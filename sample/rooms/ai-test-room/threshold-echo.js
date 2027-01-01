@@ -118,11 +118,13 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
         else south += strength;
       }
       const wave = north + south;
-      if (wave > 0 && !nearby) {
-        echo.northbound = north >= south;
-        echo.waveHue.copy(echoColor).lerp(northEchoColor, north / wave);
+      if (nearby || wave > 0) {
+        // The visitor supplies a live note; delayed notes remain visible even
+        // while standing under the lintel. Keep walking direction independent.
+        const liveNorth = nearby && echo.northbound ? 1 : 0;
+        const total = wave + (nearby ? 1 : 0);
+        echo.waveHue.copy(echoColor).lerp(northEchoColor, (north + liveNorth) / total);
       }
-      if (nearby) echo.waveHue.copy(echo.northbound ? northEchoColor : echoColor);
       const hue = echo.waveHue;
       // Screen-style composition keeps overlapping echoes bright without hard clipping.
       const target = nearby ? 1 : -Math.expm1(-wave);
