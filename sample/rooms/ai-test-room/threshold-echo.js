@@ -80,7 +80,7 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
     const moving = dt > 0 && dt <= 0.5 && Math.hypot(deltaX, deltaZ) <= 4 &&
       Math.hypot(deltaX, deltaZ) / dt < 15;
     const speed = moving ? Math.abs(deltaZ) / dt : 0;
-    const elapsed = Math.max(0, Math.min(dt, 0.25));
+    const elapsed = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.25)) : 0;
     const current = echoLamps.find(({ lamp }) => position &&
       Math.abs(position.y) < 1.8 && Math.abs(position.x - lamp.position.x) < 2.3 &&
       Math.abs(position.z - lamp.position.z) < 0.8);
