@@ -1,5 +1,5 @@
 // 作った部屋を、参加者と同じように歩いて操作し、最後まで進めることを確かめる。画像も保存できる。
-//   node play-world.mjs <index.html または URL> [--people 2] [手順... | @手順のファイル]
+//   node play-world.mjs <index.html または URL> [--people 2 | --phone 4] [手順... | @手順のファイル]
 // 使うのは play-world.mjs・chrome.mjs・local-broker.js の3つで、インストールは要らない。
 // 手順は上から順に実行し、失敗した所で止まって終了コード1を返す。手順のファイルは1行に1つ書き、# から始まる行は読み飛ばす。
 //   go:3,-5         その位置（x,z）へ歩く。壁や段差で進めなければ失敗する。「go:3,-5;3,-9」は順に通る
@@ -18,6 +18,8 @@
 //   perf:4:名前     その場で4秒かけて視点を1周させ、重さを測る。フレームの間隔・CPU・GPU・描画回数と、重い処理の順を出す。名前は省略できる
 //   save:a.json     物の状態と今の位置を保存する。load:a.json で、そこから始める（作る途中の確認用。通しの確認では使わない）
 //   at:0,0,-3       位置を直接変える。通しの確認では使わない（使った回数を最後に示す）
+// --phone 4 は、スマホの横向きの画面（画素比3）とタッチで開き、CPUを4倍遅くする。perf: と組み合わせて重さを調べる。起動にかかった時間も出す。
+//   4は低価格帯、2は中位の端末の目安（調べるPCの速さで変わる）。GPU とメモリの弱さは再現しないため、描画回数・三角形・画素比も見て判断する
 // ページでは、const app = …（createMetaroom）と const player = …（createPlayer）を、script の直下に書いておく。
 import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -30,12 +32,16 @@ const args = process.argv.slice(2);
 let people = 1;
 const at = args.indexOf('--people');
 if (at >= 0) people = Number(args.splice(at, 2)[1]);
+let phone = 0;
+const phoneAt = args.indexOf('--phone');
+if (phoneAt >= 0) phone = Number(args.splice(phoneAt, 2)[1]);
+if (phoneAt >= 0 && (!(phone >= 1) || people > 1)) throw new Error('--phone には1以上の倍率を指定し、--people とは分けて使ってください');
 const [target, ...rest] = args;
-if (!target || !Number.isInteger(people) || people < 1) throw new Error('使い方: node play-world.mjs <index.html または URL> [--people 2] [手順...]');
+if (!target || !Number.isInteger(people) || people < 1) throw new Error('使い方: node play-world.mjs <index.html または URL> [--people 2 | --phone 4] [手順...]');
 const steps = (await Promise.all(rest.map(async (step) => (step.startsWith('@') ? (await readFile(step.slice(1), 'utf8')).split(/\r?\n/) : [step]))))
   .flat().map((step) => step.trim()).filter((step) => step && !step.startsWith('#'));
 
-const SIZE = [1100, 700];
+const SIZE = phone ? [844, 390] : [1100, 700];
 const SIDES = { north: 0, east: 90, south: 180, west: 270 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };
 
@@ -70,7 +76,9 @@ function install() {
     if (player.sitState.active) throw new Error('座っています。先に key ではなく eval:player.sitting.standUp() で立ってください');
     face(x, z);
     goal = { x, z };
-    let best = Infinity, still = performance.now(), last = player.group.position.clone();
+    // 描画が止まっている間は、歩けないのが正しい。描いた回数も数え、道がふさがっている場合と区別する
+    let best = Infinity, still = performance.now(), frames = 0, last = player.group.position.clone();
+    const uncount = hooks.on('frame', () => { frames += 1; });
     try {
       for (;;) {
         app.invalidate();
@@ -81,14 +89,15 @@ function install() {
         last = now.clone();
         const left = Math.hypot(x - now.x, z - now.z);
         if (left < 0.12) return place();
-        if (left < best - 0.02 || app.isPreparing()) { best = Math.min(best, left); still = performance.now(); }
-        if (performance.now() - still > 2500) {
+        if (left < best - 0.02 || app.isPreparing()) { best = Math.min(best, left); still = performance.now(); frames = 0; }
+        const waited = performance.now() - still;
+        if ((waited > 2500 && frames > 40) || waited > 30000) {
           const near = player.colliders().filter((c) => c.mode !== 'soft' && now.x > c.minX - 0.5 && now.x < c.maxX + 0.5 && now.z > c.minZ - 0.5 && now.z < c.maxZ + 0.5 && (c.topY ?? c.height ?? Infinity) > now.y + 0.01)
             .map((c) => `x ${c.minX.toFixed(2)}〜${c.maxX.toFixed(2)}、z ${c.minZ.toFixed(2)}〜${c.maxZ.toFixed(2)}、上面 ${(c.topY ?? c.height)?.toFixed?.(2) ?? 'なし'}`);
           throw new Error(`[${place()}] で止まり、(${x}, ${z}) まで ${left.toFixed(2)} m 残りました。近くの当たり判定: ${near.slice(0, 5).join(' / ') || 'なし'}`);
         }
       }
-    } finally { goal = null; }
+    } finally { goal = null; uncount(); }
   };
   play.use = async (text) => {
     const { interaction } = player;
@@ -146,18 +155,28 @@ function install() {
     return spot;
   };
   play.has = (id, name) => { try { return Boolean(find(id, name)); } catch { return false; } };
+  // 次の count 回の描画が終わるまで待つ
+  const drawn = async (count) => {
+    let left = count;
+    const off = hooks.on('player:render', () => { left--; });
+    for (let i = 0; i < 300 && left > 0; i++) { app.invalidate(); await sleep(16); }
+    await sleep(0);
+    off();
+  };
   // 部品を画面の中央に捉える。返すのは画面上の位置
   play.aim = async (id, name) => {
     player.view.setMode(1);
     const spot = find(id, name);
-    for (let i = 0; i < 3; i++) {
+    // 描画の遅いときに、向き終わる前の画面で位置を決めないよう、2回描かれるのを待ってから、中央に来たかを調べる
+    let seen;
+    for (let i = 0; i < 10; i++) {
       const eye = app.camera.getWorldPosition(player.group.position.clone());
       player.view.setYaw(Math.atan2(spot.x - eye.x, spot.z - eye.z));
       player.view.setPitch(-Math.atan2(spot.y - eye.y, Math.hypot(spot.x - eye.x, spot.z - eye.z)));
-      app.invalidate();
-      await sleep(120);
+      await drawn(2);
+      seen = spot.clone().project(app.camera);
+      if (i > 0 && Math.abs(seen.x) < 0.01 && Math.abs(seen.y) < 0.01) break;
     }
-    const seen = spot.clone().project(app.camera);
     if (Math.abs(seen.x) > 0.98 || Math.abs(seen.y) > 0.98 || seen.z > 1) throw new Error(`「${name}」が画面に入りません`);
     play.before = saved();
     notices = [];
@@ -243,8 +262,13 @@ const server = local && people > 1 ? await serve(target) : null;
 const url = server?.url ?? (local ? pathToFileURL(resolve(target)).href : target);
 let failed = false;
 try {
-  await withChrome({ url: people > 1 ? new URL('/__blank', url).href : url, timeout: 60000, size: [SIZE[0], SIZE[1] * people] }, async ({ send, evaluate, until, errors }) => {
-    await send('Emulation.setDeviceMetricsOverride', { width: SIZE[0], height: SIZE[1] * people, deviceScaleFactor: 1, mobile: false });
+  await withChrome({ url: phone ? 'about:blank' : people > 1 ? new URL('/__blank', url).href : url, timeout: 60000, size: [SIZE[0], SIZE[1] * people] }, async ({ send, evaluate, until, errors }) => {
+    await send('Emulation.setDeviceMetricsOverride', { width: SIZE[0], height: SIZE[1] * people, deviceScaleFactor: phone ? 3 : 1, mobile: phone > 0 });
+    if (phone) {
+      await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await send('Emulation.setCPUThrottlingRate', { rate: phone });
+      await send('Page.navigate', { url });
+    }
     let who = 0;
     const run = async (code, index = who) => {
       const expression = people > 1 ? `frames[${index}].eval(${JSON.stringify(code)})` : code;
@@ -252,7 +276,7 @@ try {
       if (exceptionDetails) throw new Error((exceptionDetails.exception?.description ?? exceptionDetails.text).replace(/^Error: /, '').split('\n    at ')[0]);
       return result.value;
     };
-    const everyone = async (label, code, limit = 60000) => {
+    const everyone = async (label, code, limit = 150000) => {
       for (let i = 0; i < people; i++) {
         const end = Date.now() + limit;
         while (!(await run(code, i).catch(() => false))) {
@@ -272,6 +296,7 @@ try {
     }
     const READY = "typeof app !== 'undefined' && typeof player !== 'undefined' && !app.isPreparing()";
     await everyone('起動', READY);
+    if (phone) console.log(`起動 ${await run('(performance.now() / 1000).toFixed(1)')} 秒（CPU ${phone}倍減速）`);
     await wait(1500);
     // 初回のアバター選択の画面（avatar-picker）を閉じる
     for (let i = 0; i < people; i++) await run("app.host.plugins.get('avatar-picker')?.skip()", i);
