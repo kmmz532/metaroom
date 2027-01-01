@@ -82,7 +82,10 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
           northbound: deltaZ < 0 });
       }
     }
-    activeThreshold = current;
+    // A stationary arrival must not consume the next genuine crossing.
+    if (!current || current === activeThreshold || speed > 0.15) {
+      activeThreshold = current;
+    }
     for (let i = pulses.length - 1; i >= 0; i--) {
       pulses[i].age += elapsed;
       if (pulses[i].age > pulses[i].delay + 0.65) pulses.splice(i, 1);
