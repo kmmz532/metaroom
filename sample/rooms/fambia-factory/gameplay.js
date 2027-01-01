@@ -446,7 +446,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
       changed = true;
     } else ram.position.y = 1.48;
     if (completed.ingotReady || completed.plateReady) changed = true;
-    if (changed) renderBoard(true);
+    if (changed) renderBoard();
   }, { active: () => active() });
 
   return colliders;
