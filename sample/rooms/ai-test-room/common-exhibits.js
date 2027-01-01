@@ -253,9 +253,9 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
   // gold while the clear is celebrated.
   const ribbonMaterial = new THREE.MeshStandardMaterial({
     color: 0xb03a48, emissive: 0x5c1420, emissiveIntensity: 0.5 });
-  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.012, 0.34),
+  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.006, 0.34),
     ribbonMaterial);
-  ribbon.position.set(x + diaryX + 0.16, 0.875, z + diaryZ + 0.04);
+  ribbon.position.set(x + diaryX + 0.16, 0.862, z + diaryZ + 0.04);
   ribbon.rotation.y = 0.25;
   group.add(ribbon);
   // Quest board south-east of the table, facing the visitors who
