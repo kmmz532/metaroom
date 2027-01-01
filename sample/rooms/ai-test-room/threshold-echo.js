@@ -141,7 +141,7 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
       const hue = echo.waveHue;
       // Screen-style composition keeps overlapping echoes bright without hard clipping.
       const target = nearby || crossed === echo ? 1 : -Math.expm1(-wave);
-      const rate = nearby || wave > 0 ? 5 + pace * 10 : 0.45 + pace * 1.1;
+      const rate = nearby || crossed === echo || wave > 0 ? 5 + pace * 10 : 0.45 + pace * 1.1;
       echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * elapsed));
       echo.lamp.material.color.copy(restingColor).lerp(hue, echo.energy);
       echo.floor.material.color.copy(echo.lamp.material.color);
