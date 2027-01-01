@@ -20,7 +20,7 @@ const rooms = names.length ? names : ROOMS;
 async function openSources() {
   const skipMerge = [
     [/src\/static-batch\.js$/, /(export function mergeStaticMeshes\([^)]*\) \{)/, '$1 return 0;'],
-    [/src\/live-batch\.js$/, /(function\* steps\(\) \{)/, '$1 return;'],
+    [/src\/live-batch\.js$/, /(function\* steps\(.*\) \{)/, '$1 return;'],
   ];
   const record = `import { Mesh } from 'three';
     const update = Mesh.prototype.updateMorphTargets;
@@ -35,7 +35,10 @@ async function openSources() {
       name: 'trace-meshes', enforce: 'pre',
       transform(code, id) {
         for (const [file, from, to] of skipMerge) if (file.test(id.split('?')[0])) {
-          if (!from.test(code)) throw new Error(`${id}: まとめる処理が見つかりません`);
+          if (!from.test(code)) {
+            console.error(`${id}: まとめる処理が見つかりません。check-overlaps.mjs の skipMerge を合わせてください`);
+            process.exit(1);
+          }
           return code.replace(from, to);
         }
       },
