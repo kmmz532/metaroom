@@ -253,7 +253,12 @@ async function recovery(page) {
   }
   assert.ok(await page.evaluate(() => globalThis.baseline.player.firstPerson()));
   await page.mouse.move(400, 440);
-  const pose = async () => { await place(page, [-2.4, 0, 3], SOUTH); await frames(page, 15); };
+  // Shaders are prepared again after a loss; until then the scene is not drawn, however many frames pass.
+  const drawn = async () => {
+    await until(page, 'prepare the scene', () => !globalThis.baseline.app.isPreparing());
+    await frames(page, 15);
+  };
+  const pose = async () => { await place(page, [-2.4, 0, 3], SOUTH); await drawn(); };
   const clip = { x: 150, y: 90, width: 500, height: 280 };
   let shot = 0;
   const capture = async () => {
@@ -276,7 +281,8 @@ async function recovery(page) {
   const restore = async () => {
     await page.evaluate(() => globalThis.lostContext.restoreContext());
     await until(page, 'restore WebGL', () => !globalThis.baseline.app.renderer.getContext().isContextLost());
-    await frames(page, 15);
+    await frames(page, 2);
+    await drawn();
   };
   await pose();
   const before = await capture();
@@ -305,7 +311,7 @@ async function recovery(page) {
   assert.ok(drift < .001, `The restored image differs from the reference (${drift})`);
 
   // Static labels: a portal sign before and after another loss.
-  const sign = async () => { await place(page, [5, 0, -.8], NORTH); await frames(page, 15); };
+  const sign = async () => { await place(page, [5, 0, -.8], NORTH); await drawn(); };
   await sign();
   const signBefore = await capture();
   let white = 0;
