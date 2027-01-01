@@ -33,15 +33,15 @@ test('exhibits converge for the host, a guest and a late guest', () => {
 test('a binding is applied at once and on every change, and modes wrap around', () => {
   const room = party();
   const seen = [];
-  room.host.exhibits.bind('diary', state => seen.push(state.page));
-  for (let i = 0; i < 3; i++) { room.host.exhibits.cycle('diary', 'page'); room.run(1); }
+  room.host.exhibits.bind('science', state => seen.push(state.optics));
+  for (let i = 0; i < 3; i++) { room.host.exhibits.cycle('science', 'optics'); room.run(1); }
   assert.deepEqual(seen, [0, 1, 2, 0]);
 });
 
 test('an unknown field is refused and changes nothing', async () => {
   const room = party();
-  const results = [room.host.exhibits.cycle('diary', 'unknown'), room.host.exhibits.toggle('diary', 'page')];
+  const results = [room.host.exhibits.cycle('science', 'unknown'), room.host.exhibits.toggle('science', 'optics')];
   room.run(1);
   for (const { ok } of await Promise.all(results)) assert.equal(ok, false);
-  assert.equal(room.host.exhibits.state('diary').page, 0);
+  assert.equal(room.host.exhibits.state('science').optics, 0);
 });

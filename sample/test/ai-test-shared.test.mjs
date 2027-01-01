@@ -6,7 +6,7 @@ import { NpcChoice } from '../rooms/ai-test-room/npc.js';
 import { AquariumGrowth } from '../rooms/ai-test-room/dream-aquarium.js';
 import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
 import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
-import { NurseryQuest, applyNurseryAction, nurseryGrowth, nurseryPhase, nurseryTarget, nurseryWaters } from '../rooms/ai-test-room/common-exhibits.js';
+import { DiaryQuest, NurseryQuest, applyDiaryAction, applyNurseryAction, diaryClues, nurseryGrowth, nurseryPhase, nurseryTarget, nurseryWaters } from '../rooms/ai-test-room/common-exhibits.js';
 import { TidalQuest, applyTidalAction, tidalPhase, tidalSwell, tidalTarget } from '../rooms/ai-test-room/tidal-orrery.js';
 import { AliasQuest, HarmonographQuest, PendulumQuest, TapestryQuest, TriptychQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyTapestryAction, applyTriptychAction, applyWaveAction, resonanceAngles, resonanceTarget, tapestryGeneration, tapestryTarget, triptychMatched, triptychTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
 
@@ -490,4 +490,51 @@ test('植木鉢は周回で水やりが増えて途中で渇き、違う色は�
   // The target colour changes every round.
   for (let round = 0; round < 8; round++)
     assert.notEqual(nurseryTarget(round + 1), nurseryTarget(round));
+});
+
+test('日記は手がかりのページにしおりを挟むとクリアし、全員と途中参加に届く', () => {
+  const { screens, run, join } = createRoom((place) => place('diary', new DiaryQuest(), { prompts: false }));
+  // Round 1 asks for a day-2 word; the diary opens on day 1.
+  assert.deepEqual(diaryClues(0), [{ page: 1, word: 0 }]);
+  screens.host.service.perform('diary', 'turn');
+  run(20);
+  assert.equal(screens.a.state('diary').page, 1);
+  screens.a.service.perform('diary', 'bookmark');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { page, round, clears, misses, step } = one.state('diary');
+    assert.deepEqual([page, round, clears, misses, step], [1, 1, 1, 0, 0]);
+  }
+});
+
+test('日記は周回で手がかりが増え、違うページのしおりは最初からやり直し', () => {
+  const state = { page: 0, step: 0, found: [], round: 4,
+    clears: 2, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  // Round 5 asks for three words in a row.
+  assert.equal(diaryClues(4).length, 3);
+  for (const clue of diaryClues(4)) {
+    state.page = clue.page;
+    applyDiaryAction(state, 'bookmark', 0);
+  }
+  assert.deepEqual([state.round, state.clears, state.step], [5, 3, 0]);
+  // A wrong bookmark loses the words found so far.
+  state.page = diaryClues(5)[0].page;
+  applyDiaryAction(state, 'bookmark', 1);
+  assert.equal(state.step, 1);
+  state.page = (diaryClues(5)[1].page + 1) % 3;
+  assert.equal(applyDiaryAction(state, 'bookmark', 2), false);
+  assert.deepEqual([state.step, state.found, state.misses], [0, [], 1]);
+  // No round asks for the same page twice in a row, and the
+  // first clue never matches the page the last round cleared
+  // on, so clearing always takes a page turn.
+  for (let round = 0; round < 24; round++) {
+    const clues = diaryClues(round);
+    for (let i = 1; i < clues.length; i++)
+      assert.notEqual(clues[i].page, clues[i - 1].page);
+    assert.notEqual(diaryClues(round + 1)[0].page,
+      clues[clues.length - 1].page);
+  }
+  assert.notEqual(diaryClues(0)[0].page, 0);
 });

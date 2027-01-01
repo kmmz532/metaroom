@@ -2,6 +2,76 @@ import * as THREE from 'three';
 import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 import { roomPoint } from './layout.js';
 
+// Diary quest: the board south-east of the diary table asks for
+// clue words from the explorer's three pages (snow and river on
+// day 1, compass and stars on day 2, cabin and lamp on day 3).
+// Turn to the page that mentions the asked word and slip the
+// bookmark in; later rounds ask for two, then three words in a
+// row, and a wrong bookmark loses the words found so far. The
+// page itself is this entity, shared by everyone, so the whole
+// room reads the same page (it used to be a plain shared cycle
+// with nothing to find). The prompt text also disagreed with
+// the illustrated pages; the language files now match them.
+export const DIARY_CELEBRATE_SECONDS = 8;
+
+// Asked pages per round, by design: one clue at first, then
+// two, then three, never the same page twice in a row, and the
+// first clue of a round is never the page the previous round
+// cleared on, so a round cannot clear without turning a page.
+// Every eight rounds the pattern shifts by one page.
+const DIARY_ROUNDS = [[1], [2], [0, 1], [2, 0],
+  [1, 2, 0], [2, 1, 0], [1, 0, 2], [0, 2, 1]];
+
+// Clues of a round as { page, word } pairs; word picks one of
+// the page's two clue words, alternating so repeats vary.
+export function diaryClues(round) {
+  const shift = Math.floor(round / DIARY_ROUNDS.length);
+  return DIARY_ROUNDS[round % DIARY_ROUNDS.length].map((page, i) => ({
+    page: (page + shift) % 3,
+    word: (round + i) % 2
+  }));
+}
+
+// One shared diary operation: 'turn' advances the page,
+// 'bookmark' claims the current page mentions the asked word.
+// Returns true only on a clear.
+export function applyDiaryAction(state, action, now) {
+  if (action === 'turn') {
+    state.page = (state.page + 1) % 3;
+    return false;
+  }
+  if (action !== 'bookmark') return false;
+  const clues = diaryClues(state.round);
+  if (state.page !== clues[state.step].page) {
+    state.misses++;
+    state.lastMissAt = now;
+    state.step = 0;
+    state.found = [];
+    return false;
+  }
+  // Shared diffs need a replaced array, not an in-place push.
+  state.found = [...state.found, state.page];
+  state.step++;
+  if (state.step < clues.length) return false;
+  state.clears++;
+  state.round++;
+  state.step = 0;
+  state.found = [];
+  state.celebrateUntil = now + DIARY_CELEBRATE_SECONDS;
+  return true;
+}
+
+export class DiaryQuest extends EntityObject {
+  static state = { page: 0, step: 0, found: [], round: 0,
+    clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  static actions = {
+    turn: { reach: Infinity },
+    bookmark: { reach: Infinity }
+  };
+  turn() { applyDiaryAction(this.state, 'turn', this.world.time); }
+  bookmark() { applyDiaryAction(this.state, 'bookmark', this.world.time); }
+}
+
 // Nursery quest: the board west of the flowerpot asks for a bloom
 // colour. Choose that seed colour from the row on the stand,
 // plant it, and keep watering whenever the growth pauses thirsty
@@ -170,17 +240,126 @@ export function installCommonExhibits({ x, z, group, box, material, canvasTextur
   diarySpread.rotation.x = -Math.PI / 2;
   diarySpread.position.set(x + diaryX, 0.85, z + diaryZ);
   group.add(diarySpread);
-  const applyDiaryPage = page => {
-    diaryPage = page;
-    diaryFace.map = diaryIllustrations[diaryPage];
+  const diaryQuest = new DiaryQuest();
+  const diaryLocal = { page: 0, step: 0, found: [], round: 0,
+    clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  let diaryPlaced = false;
+  const diaryState = () => diaryPlaced ? diaryQuest.state : diaryLocal;
+  const diaryNow = () => diaryPlaced ? diaryQuest.world.time
+    : performance.now() / 1000;
+  const diaryCelebrating = () => diaryNow() < diaryState().celebrateUntil;
+  const diaryMissed = () => diaryNow() - diaryState().lastMissAt < 1.2;
+  // The bookmark ribbon lying on the book: red while searching,
+  // gold while the clear is celebrated.
+  const ribbonMaterial = new THREE.MeshStandardMaterial({
+    color: 0xb03a48, emissive: 0x5c1420, emissiveIntensity: 0.5 });
+  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.012, 0.34),
+    ribbonMaterial);
+  ribbon.position.set(x + diaryX + 0.16, 0.875, z + diaryZ + 0.04);
+  ribbon.rotation.y = 0.25;
+  group.add(ribbon);
+  // Quest board south-east of the table, facing the visitors who
+  // approach the diary from that side; it lists the asked words.
+  const diaryBoardGroup = new THREE.Group();
+  diaryBoardGroup.position.set(x + diaryX + 1.35, 0, z + diaryZ + 1.25);
+  diaryBoardGroup.rotation.y = Math.PI / 4;
+  group.add(diaryBoardGroup);
+  const diaryPost = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.035, 0.045, 0.95, 10), frame);
+  diaryPost.position.set(0, 0.48, -0.05);
+  diaryBoardGroup.add(diaryPost);
+  const diaryBacking = new THREE.Mesh(
+    new THREE.BoxGeometry(0.92, 1.22, 0.06), frame);
+  diaryBacking.position.y = 1.3;
+  diaryBoardGroup.add(diaryBacking);
+  const diaryCanvas = document.createElement('canvas');
+  diaryCanvas.width = 384;
+  diaryCanvas.height = 512;
+  const dctx = diaryCanvas.getContext('2d', { willReadFrequently: true });
+  const diaryBoardTexture = new THREE.CanvasTexture(diaryCanvas);
+  diaryBoardTexture.colorSpace = THREE.SRGBColorSpace;
+  const diaryBoard = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.15),
+    new THREE.MeshBasicMaterial({ map: diaryBoardTexture }));
+  diaryBoard.position.set(0, 1.3, 0.035);
+  diaryBoardGroup.add(diaryBoard);
+  colliders.push({ minX: x + diaryX + 1.05, maxX: x + diaryX + 1.65,
+    minZ: z + diaryZ + 0.95, maxZ: z + diaryZ + 1.55, topY: 1.91 });
+  let diaryShownCelebrating = false;
+  let diaryShownMissed = false;
+  const drawDiaryBoard = () => {
+    const current = diaryState();
+    const clues = diaryClues(current.round);
+    dctx.fillStyle = 'rgba(43, 36, 28, 0.96)';
+    dctx.fillRect(0, 0, 384, 512);
+    dctx.strokeStyle = diaryCelebrating() ? '#ffd95e' : '#d8b98a';
+    dctx.lineWidth = 6;
+    dctx.strokeRect(8, 8, 368, 496);
+    dctx.textAlign = 'center';
+    dctx.fillStyle = '#ffffff';
+    dctx.font = 'bold 30px sans-serif';
+    dctx.fillText(text('diaryBoard.title'), 192, 56, 350);
+    dctx.font = '28px sans-serif';
+    clues.forEach((clue, i) => {
+      const done = i < current.step;
+      const asked = i === current.step;
+      dctx.fillStyle = done ? '#ffd95e' : asked ? '#ffffff' : '#a99f8d';
+      dctx.fillText(text('diaryBoard.clue', {
+        word: text('diary.clue.' + (clue.page * 2 + clue.word + 1)),
+        mark: done ? ' ✓' : asked ? ' ←' : ''
+      }), 192, 130 + i * 54, 350);
+    });
+    dctx.fillStyle = '#d8cdb8';
+    dctx.fillText(text('diaryBoard.page', { page: current.page + 1 }),
+      192, 130 + clues.length * 54 + 14, 350);
+    dctx.font = '26px sans-serif';
+    dctx.fillText(text('diaryBoard.progress',
+      { round: current.round + 1, clears: current.clears }), 192, 372, 350);
+    dctx.font = 'bold 23px sans-serif';
+    dctx.fillStyle = diaryCelebrating() ? '#ffd95e'
+      : diaryMissed() ? '#ff9a8a' : '#ffe0b2';
+    dctx.fillText(diaryCelebrating() ? text('diaryBoard.cleared')
+      : diaryMissed() ? text('diaryBoard.missed')
+        : text('diaryBoard.hint'), 192, 446, 350);
+    diaryBoardTexture.needsUpdate = true;
   };
-  shared?.bind('diary', state => applyDiaryPage(state.page));
+  const syncDiary = () => {
+    diaryShownCelebrating = diaryCelebrating();
+    diaryShownMissed = diaryMissed();
+    diaryPage = diaryState().page;
+    diaryFace.map = diaryIllustrations[diaryPage];
+    ribbonMaterial.color.setHex(diaryShownCelebrating ? 0xffd95e : 0xb03a48);
+    ribbonMaterial.emissive.setHex(
+      diaryShownCelebrating ? 0x8a6a14 : 0x5c1420);
+    drawDiaryBoard();
+  };
+  const performDiary = action => {
+    if (diaryPlaced) { entities.perform(diaryQuest, action); return; }
+    applyDiaryAction(diaryLocal, action, diaryNow());
+    syncDiary();
+  };
+  if (entities) {
+    entities.place('ai-test-room.diary-quest', diaryQuest, {
+      prompts: false, onChange: () => syncDiary()
+    });
+    diaryPlaced = true;
+  }
   exhibit('ai-test-explorer-diary', () => ({
     target: { x: x + diaryX + 0.95, z: z + diaryZ }, reach: 0.85,
     name: text('diary.' + (diaryPage + 1)), verb: text('diary.turn'),
-    run: () => shared ? shared.cycle('diary', 'page')
-      : applyDiaryPage((diaryPage + 1) % diaryPages)
+    run: () => performDiary('turn')
   }));
+  exhibit('ai-test-diary-bookmark', () => ({
+    target: { x: x + diaryX + 0.55, z: z + diaryZ + 0.95 }, reach: 0.7,
+    name: text('diaryBookmark'), verb: text('diaryBookmark.verb'),
+    run: () => performDiary('bookmark')
+  }));
+  hooks.on('frame', () => {
+    if (diaryCelebrating() !== diaryShownCelebrating ||
+      diaryMissed() !== diaryShownMissed) syncDiary();
+  }, { active: () => group.visible &&
+    (diaryCelebrating() !== diaryShownCelebrating ||
+      diaryMissed() !== diaryShownMissed) });
+  syncDiary();
   // A central sculpture leaves the entrance and circulation routes clear.
   box(0, 0.35, 0, 1.4, 0.7, 1.4, wall);
   const sculpture = new THREE.Mesh(new THREE.IcosahedronGeometry(0.65, 0),
