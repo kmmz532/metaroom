@@ -11,6 +11,7 @@ class Placement {
   parent = null;
   above = -1; // 計算に使った、親の world
   world = 0; // matrixWorld を計算し直した回数
+  result = new THREE.Matrix4(); // 計算した matrixWorld
   px = NaN; py = 0; pz = 0; // NaN は、どの値とも等しくならない
   qx = 0; qy = 0; qz = 0; qw = 0;
   sx = 0; sy = 0; sz = 0;
@@ -32,7 +33,7 @@ export function trackMatrixUpdates(root) {
   function update(node, above, force) {
     let place = node[PLACEMENT];
     if (!place) node[PLACEMENT] = place = new Placement();
-    // updateWorldMatrix() は、値が同じでも matrixWorldNeedsUpdate を立てる。自動の物では印を使わず、値を比べる
+    // updateWorldMatrix() は、値が同じでも matrixWorldNeedsUpdate を立てる。自動の物では印だけで判断せず、値を比べる
     let changed = force;
     if (!node.matrixAutoUpdate) {
       changed ||= node.matrixWorldNeedsUpdate;
@@ -40,6 +41,10 @@ export function trackMatrixUpdates(root) {
     } else if (!place.same(node)) {
       node.updateMatrix();
       place.copy(node);
+      changed = true;
+    } else if (node.matrixWorldNeedsUpdate && !place.result.equals(node.matrixWorld)) {
+      // 位置を一時的に変えた間に updateWorldMatrix() が呼ばれると、値は元のままでも、行列は途中の位置になっている
+      node.updateMatrix();
       changed = true;
     }
     node.matrixWorldNeedsUpdate = false;
@@ -49,6 +54,7 @@ export function trackMatrixUpdates(root) {
         if (parent === null) node.matrixWorld.copy(node.matrix);
         else node.matrixWorld.multiplyMatrices(parent.matrixWorld, node.matrix);
       }
+      place.result.copy(node.matrixWorld);
       place.parent = parent;
       place.above = above;
       place.world++;

@@ -58,3 +58,17 @@ test('動かない物は計算し直さず、解除すると元に戻る', (t) =
   stop();
   assert.equal(tracked.root.updateMatrixWorld, THREE.Object3D.prototype.updateMatrixWorld);
 });
+
+test('位置を一時的に変えた間に updateWorldMatrix() が呼ばれても、次の更新で正しい行列に戻る', () => {
+  const scene = new THREE.Scene(), light = new THREE.Object3D(), child = new THREE.Object3D();
+  scene.add(light);
+  light.add(child);
+  const stop = trackMatrixUpdates(scene);
+  // 描画の間だけ 5 に動かす物（影の光源など）
+  const draw = () => { light.position.x = 5; scene.updateMatrixWorld(); const seen = [light, child].map(({ matrixWorld }) => matrixWorld.elements[12]); light.position.x = 1; return seen; };
+  assert.deepEqual(draw(), [5, 5]);
+  scene.updateWorldMatrix(true, true);
+  assert.equal(light.matrixWorld.elements[12], 1);
+  assert.deepEqual(draw(), [5, 5]);
+  stop();
+});

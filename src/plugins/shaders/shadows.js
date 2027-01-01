@@ -99,7 +99,8 @@ export function createShadows(
     !m.isOutline &&
     m.userData.castShadow !== false;
   function prepare(mesh) {
-    if (!mesh.isMesh || scanned.get(mesh) === mesh.material) return;
+    // まとめた物（live-batch.js）は、元の部品ごとの判断を引き継いでいる。つながった形で判断し直すと、影を作らない細かい部品も影を作る
+    if (!mesh.isMesh || mesh.userData.liveBatch || scanned.get(mesh) === mesh.material) return;
     scanned.set(mesh, mesh.material);
     mesh.updateWorldMatrix(true, false); // 描画の前に調べるため、置いたばかりの物は位置がまだ決まっていない
     const materials = [].concat(mesh.material);
