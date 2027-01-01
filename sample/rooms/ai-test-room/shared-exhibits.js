@@ -8,7 +8,6 @@ export const SHARED_EXHIBITS = {
   aquarium: { theme: 0, current: 0 },
   'globe-browser': { season: 0, city: 0, spinning: true },
   'reading-lamp': { on: true },
-  science: { optics: 0 },
   'new-year-tree': { lightMode: 0, snowfall: true }
 };
 const RANGES = {
@@ -16,7 +15,6 @@ const RANGES = {
   aquarium: { theme: 4, current: 3 },
   'globe-browser': { season: 3, city: 4 },
   'reading-lamp': {},
-  science: { optics: 3 },
   'new-year-tree': { lightMode: 4 }
 };
 

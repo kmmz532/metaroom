@@ -9,7 +9,7 @@ import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibit
 import { DiaryQuest, NurseryQuest, applyDiaryAction, applyNurseryAction, diaryClues, nurseryGrowth, nurseryPhase, nurseryTarget, nurseryWaters } from '../rooms/ai-test-room/common-exhibits.js';
 import { createQuestSound } from '../rooms/ai-test-room/quest-sound.js';
 import { TidalQuest, applyTidalAction, tidalPhase, tidalSwell, tidalTarget } from '../rooms/ai-test-room/tidal-orrery.js';
-import { AliasQuest, HarmonographQuest, PendulumQuest, TapestryQuest, TriptychQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyTapestryAction, applyTriptychAction, applyWaveAction, resonanceAngles, resonanceTarget, tapestryGeneration, tapestryTarget, triptychMatched, triptychTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
+import { AliasQuest, HarmonographQuest, OpticsQuest, applyOpticsAction, opticsMatched, opticsTarget, PendulumQuest, TapestryQuest, TriptychQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyTapestryAction, applyTriptychAction, applyWaveAction, resonanceAngles, resonanceTarget, tapestryGeneration, tapestryTarget, triptychMatched, triptychTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
 
 test('おみくじは参加者の画面でもHostの結果だけを示し、開いている間は引き直せない', () => {
   const shown = { host: [], a: [] };
@@ -328,6 +328,51 @@ test('三つの壁画はそろっていない押下はミスで、クリア直�
   assert.deepEqual(triptychTarget(1), { moire: 2, field: true, relief: 0 });
   assert.equal(applyTriptychAction(state, 'press', 12), false);
   assert.deepEqual([state.clears, state.misses], [1, 2]);
+});
+
+test('分光の壁はお題の模様にそろえて押すとクリアし、全員と途中参加に届く', () => {
+  const { screens, run, join } = createRoom((place) => place('optics', new OpticsQuest(), { prompts: false }));
+  // Round 1 asks only for the spacing; tilt and order are free.
+  const first = opticsTarget(0);
+  assert.equal(first.tilt, null);
+  assert.equal(first.order, null);
+  assert.notEqual(first.spacing, 0);
+  for (let i = 0; i < first.spacing; i++) {
+    screens.host.service.perform('optics', 'spacing');
+    run(20);
+  }
+  assert.deepEqual(opticsMatched(screens.a.state('optics')),
+    { spacing: true, tilt: true, order: true });
+  screens.a.service.perform('optics', 'press');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { spacing, round, clears, misses } = one.state('optics');
+    assert.deepEqual([spacing, round, clears, misses],
+      [first.spacing, 1, 1, 0]);
+  }
+});
+
+test('分光の壁は問が進むと傾きと色順もお題になり、クリア直後の再押下では次をクリアしない', () => {
+  const state = { spacing: 0, tilt: 0, order: false,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  // The untouched wall does not match the first target.
+  assert.equal(applyOpticsAction(state, 'press', 10), false);
+  assert.deepEqual([state.clears, state.misses], [0, 1]);
+  state.spacing = opticsTarget(0).spacing;
+  assert.equal(applyOpticsAction(state, 'press', 11), true);
+  // Round 2 asks for a different spacing plus the tilt, so
+  // pressing again with the clearing pattern only misses.
+  assert.notEqual(opticsTarget(1).tilt, null);
+  assert.equal(opticsTarget(1).order, null);
+  assert.equal(applyOpticsAction(state, 'press', 12), false);
+  assert.notEqual(opticsTarget(2).order, null);
+  // Across many rounds the asked spacing always changes, so no
+  // round can clear with the previous round's pattern unchanged.
+  for (let round = 0; round < 24; round++)
+    assert.notEqual(opticsTarget(round + 1).spacing,
+      opticsTarget(round).spacing);
 });
 
 test('共鳴の彫刻はお題の倍音で玉が門を通過するときに押すとクリアし、全員と途中参加に届く', () => {

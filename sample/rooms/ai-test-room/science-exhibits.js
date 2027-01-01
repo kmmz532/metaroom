@@ -645,7 +645,97 @@ export class TriptychQuest extends EntityObject {
   press() { applyTriptychAction(this.state, 'press', this.world.time); }
 }
 
-export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, shared, entities, host, isNearby = () => true }) {
+// Spectrum wall quest: the board east of the wall asks for a
+// pattern of the six coloured panes. Three stands in front of
+// the wall cycle the pane spacing, the fan tilt and the colour
+// order; the gold lamp judges. Round 1 asks only for the
+// spacing, round 2 adds the tilt, later rounds ask for all
+// three, and a clear turns the panes gold. Spacing, tilt, order
+// and progress are this entity, shared by everyone (the wall
+// used to be one plain shared cycle of three preset modes, so
+// spacing and tilt could never be set independently).
+export const OPTICS_SPACINGS = [0.68, 0.32, 0.48];
+export const OPTICS_TILTS = [0.13, -0.22, 0.36];
+export const OPTICS_CELEBRATE_SECONDS = 8;
+
+// Deterministic target for a round. A null tilt or order is not
+// asked yet. The asked spacing always differs from the previous
+// round, so the pattern that just cleared can never clear the
+// next round by pressing the lamp again, and the first target
+// differs from the untouched wall.
+export function opticsTarget(round) {
+  let seed = (round + 1) * 0x9e3779b1 >>> 0;
+  const next = () => {
+    seed = seed + 0x85ebca6b >>> 0;
+    let z = seed;
+    z = Math.imul(z ^ z >>> 13, 0xc2b2ae35);
+    return ((z ^ z >>> 16) >>> 0) / 4294967296;
+  };
+  let spacing = Math.floor(next() * OPTICS_SPACINGS.length);
+  const tilt = round < 1 ? null
+    : Math.floor(next() * OPTICS_TILTS.length);
+  const order = round < 2 ? null : next() < 0.5;
+  if (round === 0 && spacing === 0) spacing = 1;
+  if (round > 0 && opticsTarget(round - 1).spacing === spacing)
+    spacing = (spacing + 1) % OPTICS_SPACINGS.length;
+  return { spacing, tilt, order };
+}
+
+// Which settings already match the round's target, for the ticks
+// on the board. A setting that is not asked counts as matching.
+export function opticsMatched(state) {
+  const target = opticsTarget(state.round);
+  return {
+    spacing: state.spacing === target.spacing,
+    tilt: target.tilt === null || state.tilt === target.tilt,
+    order: target.order === null || state.order === target.order
+  };
+}
+
+export function opticsMatches(state) {
+  const matched = opticsMatched(state);
+  return matched.spacing && matched.tilt && matched.order;
+}
+
+// One shared spectrum operation: 'spacing' and 'tilt' cycle the
+// panes, 'order' reverses the colour order, and 'press' judges
+// the pattern at the gold lamp. Returns true only on a clear.
+export function applyOpticsAction(state, action, now) {
+  if (action === 'spacing')
+    state.spacing = (state.spacing + 1) % OPTICS_SPACINGS.length;
+  else if (action === 'tilt')
+    state.tilt = (state.tilt + 1) % OPTICS_TILTS.length;
+  else if (action === 'order') state.order = !state.order;
+  else if (action === 'press') {
+    if (!opticsMatches(state)) {
+      state.misses++;
+      state.lastMissAt = now;
+      return false;
+    }
+    state.clears++;
+    state.round++;
+    state.celebrateUntil = now + OPTICS_CELEBRATE_SECONDS;
+    return true;
+  } else return false;
+  return false;
+}
+
+export class OpticsQuest extends EntityObject {
+  static state = { spacing: 0, tilt: 0, order: false,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  static actions = {
+    spacing: { reach: Infinity },
+    tilt: { reach: Infinity },
+    order: { reach: Infinity },
+    press: { reach: Infinity }
+  };
+  spacing() { applyOpticsAction(this.state, 'spacing', this.world.time); }
+  tilt() { applyOpticsAction(this.state, 'tilt', this.world.time); }
+  order() { applyOpticsAction(this.state, 'order', this.world.time); }
+  press() { applyOpticsAction(this.state, 'press', this.world.time); }
+}
+
+export function installScienceExhibits({ x, z, group, box, material, exhibit, hooks, text, frame, trim, display, sculpture, colliders, credit, entities, host, isNearby = () => true }) {
   const soundAt = (dx, dz) => createQuestSound(host, {
     at: [x + dx, 1.2, z + dz],
     nearby: () => group.visible && isNearby({ x: x + dx, z: z + dz })
@@ -668,21 +758,180 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
     diffraction.add(pane);
   }
   colliders.push({ minX: x - 2.6, maxX: x + 2.6, minZ: z - 42, maxZ: z - 41.7, topY: 2.7 });
-  // Visitors can reshape the optical artwork independently of the resonance mode.
-  let opticalMode = 0;
-  const opticalTarget = { x, z: z - 40.65 };
-  const applyOptics = mode => {
-    opticalMode = mode;
+  // Spectrum quest stands in front of the wall, west to east:
+  // spacing, tilt, colour order, and the gold lamp that judges.
+  // The board east of the wall shows the asked pattern as a
+  // miniature of the panes plus a tick per matched setting.
+  const opticsQuest = new OpticsQuest();
+  const localOptics = { spacing: 0, tilt: 0, order: false,
+    round: 0, clears: 0, misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  let opticsPlaced = false;
+  const opticsState = () => opticsPlaced ? opticsQuest.state : localOptics;
+  const opticsNow = () => opticsPlaced ? opticsQuest.world.time
+    : performance.now() / 1000;
+  const opticsCelebrating = () =>
+    opticsNow() < opticsState().celebrateUntil;
+  const opticsMissed = () =>
+    opticsNow() - opticsState().lastMissAt < 1.2;
+  const opticsSound = soundAt(0, -40.9);
+  let syncOptics = () => {};
+  const performOptics = action => {
+    if (action === 'press') opticsSound.press();
+    if (opticsPlaced) { entities.perform(opticsQuest, action); return; }
+    applyOpticsAction(localOptics, action, opticsNow());
+    syncOptics();
+  };
+  const opticsBoardCanvas = document.createElement('canvas');
+  opticsBoardCanvas.width = 384;
+  opticsBoardCanvas.height = 512;
+  const opticsCtx = opticsBoardCanvas.getContext('2d',
+    { willReadFrequently: true });
+  const opticsBoardTexture = new THREE.CanvasTexture(opticsBoardCanvas);
+  opticsBoardTexture.colorSpace = THREE.SRGBColorSpace;
+  const drawOpticsBoard = () => {
+    const state = opticsState();
+    const target = opticsTarget(state.round);
+    const matched = opticsMatched(state);
+    const mark = ok => ok ? ' \u2713' : '';
+    opticsCtx.fillStyle = 'rgba(32, 49, 59, 0.96)';
+    opticsCtx.fillRect(0, 0, 384, 512);
+    opticsCtx.strokeStyle = opticsCelebrating() ? '#ffd95e' : '#9edce8';
+    opticsCtx.lineWidth = 6;
+    opticsCtx.strokeRect(8, 8, 368, 496);
+    opticsCtx.textAlign = 'center';
+    opticsCtx.fillStyle = '#ffffff';
+    opticsCtx.font = 'bold 30px sans-serif';
+    opticsCtx.fillText(text('opticsBoard.title'), 192, 56, 350);
+    // Miniature of the asked pattern; settings not asked yet
+    // show the wall as it stands, so the miniature is always
+    // a pattern the visitor can actually reach this round.
+    const spacing = OPTICS_SPACINGS[target.spacing];
+    const tilt = OPTICS_TILTS[target.tilt ?? state.tilt];
+    const reversed = target.order ?? state.order;
+    opticsCtx.save();
+    opticsCtx.translate(192, 150);
+    opticsCtx.globalAlpha = 0.75;
+    for (let i = 0; i < spectrum.length; i++) {
+      const offset = i - 2.5;
+      opticsCtx.save();
+      opticsCtx.translate(offset * spacing * 82, 0);
+      opticsCtx.rotate(-offset * tilt);
+      opticsCtx.fillStyle = '#' + spectrum[reversed
+        ? spectrum.length - 1 - i : i].toString(16).padStart(6, '0');
+      opticsCtx.fillRect(-19, -44, 38, 88);
+      opticsCtx.restore();
+    }
+    opticsCtx.restore();
+    opticsCtx.globalAlpha = 1;
+    opticsCtx.font = '28px sans-serif';
+    const rows = [
+      [text('opticsBoard.spacing', {
+        mode: text('opticsSpacing.' + (target.spacing + 1)),
+        mark: mark(matched.spacing) }), matched.spacing],
+      [target.tilt === null
+        ? text('opticsBoard.tiltFree')
+        : text('opticsBoard.tilt', {
+          mode: text('opticsTilt.' + (target.tilt + 1)),
+          mark: mark(matched.tilt) }), matched.tilt],
+      [target.order === null
+        ? text('opticsBoard.orderFree')
+        : text('opticsBoard.order', {
+          mode: text(target.order
+            ? 'opticsOrder.reversed' : 'opticsOrder.normal'),
+          mark: mark(matched.order) }), matched.order]
+    ];
+    rows.forEach(([label, ok], i) => {
+      opticsCtx.fillStyle = ok ? '#ffd95e' : '#cdd8f5';
+      opticsCtx.fillText(label, 192, 252 + i * 52, 350);
+    });
+    opticsCtx.font = '26px sans-serif';
+    opticsCtx.fillStyle = '#cdd8f5';
+    opticsCtx.fillText(text('opticsBoard.progress',
+      { round: state.round + 1, clears: state.clears }), 192, 428, 350);
+    opticsCtx.font = 'bold 23px sans-serif';
+    opticsCtx.fillStyle = opticsCelebrating() ? '#ffd95e'
+      : opticsMissed() ? '#ff9a8a' : '#ffe0b2';
+    opticsCtx.fillText(opticsCelebrating() ? text('opticsBoard.cleared')
+      : opticsMissed() ? text('opticsBoard.missed')
+        : text('opticsBoard.hint'), 192, 478, 350);
+    opticsBoardTexture.needsUpdate = true;
+  };
+  box(3.55, 1.65, -41.86, 1.14, 1.5, 0.12, frame);
+  const opticsBoard = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 1.36),
+    new THREE.MeshBasicMaterial({ map: opticsBoardTexture }));
+  opticsBoard.position.set(x + 3.55, 1.65, z - 41.78);
+  group.add(opticsBoard);
+  const opticsLamp = new THREE.MeshBasicMaterial({ color: 0xf5dc75 });
+  const opticsStands = [
+    ['spacing', -1.8, 0x60caff], ['tilt', -0.6, 0xb49be8],
+    ['order', 0.6, 0xe47ab8], ['press', 1.8, null]
+  ];
+  for (const [, dx, color] of opticsStands) {
+    box(dx, 0.45, -40.95, 0.36, 0.9, 0.36, frame);
+    box(dx, 0.97, -40.95, 0.24, 0.14, 0.24,
+      color === null ? opticsLamp
+        : new THREE.MeshBasicMaterial({ color }));
+    colliders.push({ minX: x + dx - 0.18, maxX: x + dx + 0.18,
+      minZ: z - 41.13, maxZ: z - 40.77, topY: 1.04 });
+  }
+  let shownOpticsCelebrating = false;
+  let shownOpticsMissed = false;
+  syncOptics = () => {
+    opticsSound.watch(opticsState().clears, opticsState().misses);
+    shownOpticsCelebrating = opticsCelebrating();
+    shownOpticsMissed = opticsMissed();
+    const state = opticsState();
     diffraction.children.forEach((pane, i) => {
       const offset = i - 2.5;
-      pane.position.x = offset * [0.68, 0.32, 0.48][opticalMode];
-      pane.rotation.z = offset * [0.13, -0.22, 0.36][opticalMode];
+      pane.position.x = offset * OPTICS_SPACINGS[state.spacing];
+      pane.rotation.z = offset * OPTICS_TILTS[state.tilt];
+      pane.material.color.setHex(shownOpticsCelebrating ? 0xffd95e
+        : spectrum[state.order ? spectrum.length - 1 - i : i]);
     });
+    opticsLamp.color.setHex(shownOpticsCelebrating ? 0xffd95e
+      : shownOpticsMissed ? 0xe03a2f : 0xf5dc75);
+    drawOpticsBoard();
   };
-  exhibit('ai-test-optics', () => ({
-    target: opticalTarget, reach: 1.4, name: text('optics', { mode: text('optics.' + (opticalMode + 1)) }), verb: text('optics.verb'),
-    run: () => shared ? shared.cycle('science', 'optics') : applyOptics((opticalMode + 1) % 3)
+  if (entities) {
+    entities.place('ai-test-room.optics-quest', opticsQuest, {
+      prompts: false, onChange: () => syncOptics()
+    });
+    opticsPlaced = true;
+  }
+  exhibit('ai-test-optics-spacing', () => ({
+    target: { x: x - 1.8, z: z - 40.95 }, reach: 0.75,
+    name: text('opticsSpacing',
+      { mode: text('opticsSpacing.' + (opticsState().spacing + 1)) }),
+    verb: text('opticsSpacing.verb'),
+    run: () => performOptics('spacing')
   }));
+  exhibit('ai-test-optics-tilt', () => ({
+    target: { x: x - 0.6, z: z - 40.95 }, reach: 0.75,
+    name: text('opticsTilt',
+      { mode: text('opticsTilt.' + (opticsState().tilt + 1)) }),
+    verb: text('opticsTilt.verb'),
+    run: () => performOptics('tilt')
+  }));
+  exhibit('ai-test-optics-order', () => ({
+    target: { x: x + 0.6, z: z - 40.95 }, reach: 0.75,
+    name: text('opticsOrder', { mode: text(opticsState().order
+      ? 'opticsOrder.reversed' : 'opticsOrder.normal') }),
+    verb: text('opticsOrder.verb'),
+    run: () => performOptics('order')
+  }));
+  exhibit('ai-test-optics-lamp', () => ({
+    target: { x: x + 1.8, z: z - 40.95 }, reach: 0.75,
+    name: text('opticsLamp'), verb: text('opticsLamp.verb'),
+    run: () => performOptics('press')
+  }));
+  const opticsPosition = { x, z: z - 41 };
+  const opticsActive = () => group.visible && isNearby(opticsPosition);
+  hooks.on('frame', () => {
+    if (!opticsActive()) return;
+    if (opticsCelebrating() !== shownOpticsCelebrating ||
+        opticsMissed() !== shownOpticsMissed) syncOptics();
+  }, { active: opticsActive });
+  syncOptics();
   // A kinetic pendulum exhibit uses a small-angle model, not a physics engine.
   // Its wall-side footprint leaves the central aisle and exit clear.
   const pendulumX = -4.4, pendulumZ = 2.4;
@@ -1378,9 +1627,6 @@ export function installScienceExhibits({ x, z, group, box, material, exhibit, ho
   const phaseControlZ = drawingZ + 1.45;
   box(-5.84, 1.25, phaseControlZ, 0.12, 0.38, 0.48, frame);
   box(-5.75, 1.25, phaseControlZ, 0.06, 0.22, 0.32, phaseLamp);
-  shared?.bind('science', state => {
-    applyOptics(state.optics);
-  });
   exhibit('ai-test-drawing-hold', () => ({
     target: { x: x - 4.65, z: z + phaseControlZ }, reach: 0.65,
     name: text(questState().held ? 'drawing.held' : 'drawing.moving'),
