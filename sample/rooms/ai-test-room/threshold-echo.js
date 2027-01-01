@@ -9,7 +9,7 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
       // Mount the luminous ribbon below the solid lintel, not inside it.
       const lamp = box(dx, 2.68, dz, 3.8, 0.035, 0.24,
         new THREE.MeshBasicMaterial({ color: 0x526a72 }));
-      echoLamps.push({ lamp, energy: 0 });
+      echoLamps.push({ lamp, energy: 0, waveHue: new THREE.Color(0xffd28a) });
     }
   }
   // A second ribbon in the floor sill makes the artwork visible in first-person
@@ -50,6 +50,7 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
         pulses.length = 0;
         for (const echo of echoLamps) {
           echo.energy = 0;
+          echo.waveHue.copy(echoColor);
           delete echo.northbound;
           delete echo.pace;
           echo.lamp.material.color.copy(restingColor);
@@ -96,12 +97,24 @@ export function installThresholdEcho({ group, hooks, localPlayer, box, x, z }) {
         echo.pace = Math.min(1, speed / 5);
       }
       const pace = echo.pace ?? 0.4;
-      const pulse = pulses.find(p => p.echo === echo && p.age >= p.delay);
-      if (pulse && !nearby) echo.northbound = pulse.northbound;
-      const hue = echo.northbound ? northEchoColor : echoColor;
-      const target = nearby ? 1 : pulse ? 0.55 * Math.sin(Math.PI * (pulse.age - pulse.delay) / 0.65) : 0;
-      const rate = nearby || pulse ? 5 + pace * 10 : 0.45 + pace * 1.1;
-      echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * Math.max(0, dt)));
+      // Counter-propagating waves mix their colours instead of hiding one another.
+      let north = 0, south = 0;
+      for (const pulse of pulses) {
+        if (pulse.echo !== echo || pulse.age < pulse.delay) continue;
+        const strength = 0.55 * Math.sin(Math.PI * (pulse.age - pulse.delay) / 0.65);
+        if (pulse.northbound) north += strength;
+        else south += strength;
+      }
+      const wave = north + south;
+      if (wave > 0 && !nearby) {
+        echo.northbound = north >= south;
+        echo.waveHue.copy(echoColor).lerp(northEchoColor, north / wave);
+      }
+      if (nearby) echo.waveHue.copy(echo.northbound ? northEchoColor : echoColor);
+      const hue = echo.waveHue;
+      const target = nearby ? 1 : Math.min(1, wave);
+      const rate = nearby || wave > 0 ? 5 + pace * 10 : 0.45 + pace * 1.1;
+      echo.energy += (target - echo.energy) * (1 - Math.exp(-rate * elapsed));
       echo.lamp.material.color.copy(restingColor).lerp(hue, echo.energy);
       echo.floor.material.color.copy(echo.lamp.material.color);
       // A cool afterglow distinguishes a recently crossed threshold from an active one.
