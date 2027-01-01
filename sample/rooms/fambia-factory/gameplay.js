@@ -232,7 +232,7 @@ export function installFambiaFactoryGameplay({ group, context, origin }) {
     const now = performance.now();
     if (!force && now - lastBoardRender < 250) return;
     lastBoardRender = now;
-    ctx.fillStyle = '#17232a'; ctx.fillRect(0, 0, 640, 320);
+    ctx.fillStyle = '#17232a'; ctx.fillRect(0, 0, 640, 400);
     ctx.fillStyle = '#e8b44c'; ctx.fillRect(0, 0, 640, 12);
     ctx.fillStyle = '#f4f1e8'; ctx.font = 'bold 34px sans-serif';
     ctx.fillText(t('sample.factory.board'), 28, 58);
