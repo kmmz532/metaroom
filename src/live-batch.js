@@ -5,7 +5,8 @@
 //   材質の値が変わる: 色の違う材質とは分け、同じ材質の物だけでまとめ直す
 // update(camera) にカメラを渡すと、near（m）より遠いまとまりは8フレームに1度だけ調べる（変化の反映が最大8フレーム遅れる）。
 // 材質の色は頂点に書き込み、色だけが違う物どうしも1つにする。画像を持つ材質は、同じ画像の物どうしに限る。
-//   root: 対象の入れ物 / cell: まとめる範囲の1辺（m）。画面の外の範囲を描かないよう、範囲ごとに分ける
+//   root: 対象の入れ物 / cell: まとめる範囲の1辺（m）。画面の外の範囲を描かないよう、範囲ごとに分ける。
+//     頂点の少ない組は、分けても描画の回数が増えるだけなので、縦横 WIDE 倍の範囲で1つにする
 //   near: 毎フレーム調べる距離（m）
 //   deferred: true なら、作った時点ではまとめない。steps() を最後まで進めてまとめる（数千個を一度にまとめると描画が止まるため、フレームに分ける）
 //   prepare(mesh): 省略可。まとめた物を描く材質の見本を渡すと、{ ready } を返す関数（context.render.prepareShaders）。
@@ -25,6 +26,8 @@ const eye = new THREE.Vector3();
 const BATCHED = 1 << BATCHED_LAYER;
 const FAR_INTERVAL = 8;
 const STEP_MESHES = 100; // 1回で調べるメッシュの数
+const WIDE = 4;
+const SMALL_VERTICES = 6000; // 組の頂点がこれ以下なら、広い範囲で1つにする
 
 function canBatch(mesh) {
   const { material, geometry } = mesh;
@@ -188,12 +191,17 @@ export function createLiveBatches({ root, cell = 12, near = 16, exclude = [], de
       world.setFromMatrixPosition(mesh.matrixWorld);
       const key = [
         found.scope.uuid, color ?? material.uuid + attributeKey(mesh.geometry), mesh.castShadow, mesh.receiveShadow, zoneOf?.(mesh),
-        Math.floor(world.x / cell), Math.floor(world.z / cell)
+        Math.floor(world.x / (cell * WIDE)), Math.floor(world.z / (cell * WIDE))
       ].join('|');
-      if (!buckets.has(key)) buckets.set(key, { color, list: [] });
-      buckets.get(key).list.push(found);
+      if (!buckets.has(key)) buckets.set(key, { color, vertices: 0, cells: new Map() });
+      const bucket = buckets.get(key), at = `${Math.floor(world.x / cell)}|${Math.floor(world.z / cell)}`;
+      bucket.vertices += mesh.geometry.attributes.position.count;
+      if (!bucket.cells.has(at)) bucket.cells.set(at, []);
+      bucket.cells.get(at).push(found);
     }
-    const groups = [...buckets.values()].filter(({ list }) => list.length > 1);
+    const groups = [...buckets.values()].flatMap(({ color, vertices, cells }) =>
+      (vertices <= SMALL_VERTICES ? [[...cells.values()].flat()] : [...cells.values()]).map((list) => ({ color, list }))
+    ).filter(({ list }) => list.length > 1);
     if (waits && prepare) for (const { color, list } of groups) if (color) request(color, list[0].mesh);
     for (const { color, list } of groups) {
       if (waits) while (color && tickets.get(color)?.ready === false) yield 'wait';
