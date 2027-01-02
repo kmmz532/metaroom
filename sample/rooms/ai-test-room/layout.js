@@ -682,5 +682,15 @@ export function buildLayout({ x, z, box, material }) {
   // A slender crossbeam supports the sculpture from the upper cornice.
   box(stoneCourt.x, 3.82, stoneCourt.z, 10.1, 0.055, 0.055, armillary);
   box(stoneCourt.x, 3.94, stoneCourt.z, 0.045, 0.24, 0.045, armillary);
+  // Gallery A: a geometric ceiling frieze points from the entrance toward
+  // the first north doorway. It is a static, non-colliding wayfinding feature.
+  const wayfinding = material(0x8ab8c1);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const chevron = box(side * 0.36, 2.88, -4.65 + i * 0.42,
+        0.82, 0.055, 0.065, wayfinding);
+      chevron.rotation.y = -side * Math.PI / 6;
+    }
+  }
   return { partitions, cameraCutaways };
 }
