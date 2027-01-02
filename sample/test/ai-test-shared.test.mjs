@@ -8,6 +8,7 @@ import { WeatherQuest } from '../rooms/ai-test-room/weather-dome.js';
 import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibits.js';
 import { DiaryQuest, NurseryQuest, applyDiaryAction, applyNurseryAction, diaryClues, nurseryGrowth, nurseryPhase, nurseryTarget, nurseryWaters } from '../rooms/ai-test-room/common-exhibits.js';
 import { createQuestSound } from '../rooms/ai-test-room/quest-sound.js';
+import { OracleQuest, applyOracleAction, oracleMatched, oracleTarget } from '../rooms/ai-test-room/grok-oracle.js';
 import { TidalQuest, applyTidalAction, tidalPhase, tidalSwell, tidalTarget } from '../rooms/ai-test-room/tidal-orrery.js';
 import { AliasQuest, HarmonographQuest, OpticsQuest, applyOpticsAction, opticsMatched, opticsTarget, PendulumQuest, TapestryQuest, TriptychQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyTapestryAction, applyTriptychAction, applyWaveAction, resonanceAngles, resonanceTarget, tapestryGeneration, tapestryTarget, triptychMatched, triptychTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
 
@@ -373,6 +374,52 @@ test('分光の壁は問が進むと傾きと色順もお題になり、クリ�
   for (let round = 0; round < 24; round++)
     assert.notEqual(opticsTarget(round + 1).spacing,
       opticsTarget(round).spacing);
+});
+
+test('オラクルはお題の形にそろえて押すとクリアし、全員と途中参加に届く', () => {
+  const { screens, run, join } = createRoom((place) => place('oracle', new OracleQuest(), { prompts: false }));
+  // Round 1 asks for all three together; the middle orb starts
+  // three steps out, so five nudges from another visitor align it.
+  assert.deepEqual(oracleTarget(0), [0, 0, 0]);
+  assert.deepEqual(oracleMatched(screens.host.state('oracle')),
+    [true, false, true]);
+  for (let i = 0; i < 5; i++) {
+    screens.a.service.perform('oracle', 'nudge', 1);
+    run(20);
+  }
+  assert.deepEqual(oracleMatched(screens.host.state('oracle')),
+    [true, true, true]);
+  screens.host.service.perform('oracle', 'press');
+  run(20);
+  const late = join('b');
+  run(40);
+  for (const one of [screens.host, screens.a, late]) {
+    const { offsets, round, clears, misses } = one.state('oracle');
+    assert.deepEqual([offsets, round, clears, misses],
+      [[0, 0, 0], 1, 1, 0]);
+  }
+});
+
+test('オラクルは形が相対で判定され、クリア直後の再押下では次をクリアしない', () => {
+  const state = { offsets: [0, 3, 0], round: 0, clears: 0,
+    misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  // The untouched orbs do not match the first pattern.
+  assert.equal(applyOracleAction(state, 'press', 10), false);
+  // Aligning at any absolute phase counts: only the shape shows.
+  state.offsets = [2, 2, 2];
+  assert.equal(applyOracleAction(state, 'press', 11), true);
+  // Round 2 asks for a wave, so pressing again only misses.
+  assert.deepEqual(oracleTarget(1), [0, 2, 4]);
+  assert.equal(applyOracleAction(state, 'press', 12), false);
+  assert.deepEqual([state.clears, state.misses], [1, 2]);
+  // Across many rounds consecutive patterns always differ, so
+  // no round can clear with the previous shape unchanged.
+  for (let round = 0; round < 24; round++)
+    assert.notDeepEqual(oracleTarget(round + 1),
+      oracleTarget(round));
+  // A nudge outside the three orbs changes nothing.
+  assert.equal(applyOracleAction(state, 'nudge', 13, 3), false);
+  assert.deepEqual(state.offsets, [2, 2, 2]);
 });
 
 test('共鳴の彫刻はお題の倍音で玉が門を通過するときに押すとクリアし、全員と途中参加に届く', () => {
