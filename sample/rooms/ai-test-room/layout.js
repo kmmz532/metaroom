@@ -692,5 +692,12 @@ export function buildLayout({ x, z, box, material }) {
       chevron.rotation.y = -side * Math.PI / 6;
     }
   }
+  // Room J: longitudinal suspension rails connect the acoustic reflectors
+  // to the vault ribs instead of leaving their hangers floating in the air.
+  for (const side of [-1, 1]) {
+    const dx = side * 3.6;
+    const roofY = 3.4 + vaultRise * Math.sqrt(1 - (dx / vaultRadius) ** 2);
+    box(vault.x + dx, roofY, vault.z, 0.10, 0.12, 8.58, vaultWood);
+  }
   return { partitions, cameraCutaways };
 }
