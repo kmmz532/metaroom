@@ -155,11 +155,15 @@ export function getFactoryMachineAt(layout, cell) {
   const machine = machineId ? layout.machines[machineId] : null;
   return machine ? { machine, cell: { x: cell.x, z: cell.z } } : null;
 }
-export function canMoveFactoryMachine(layout, id, cell) {
-  if (!layout?.machines?.[id]) return false;
+
+// Return a detached candidate layout so placement tools can render the proposed
+// machine footprint and rerouted belts before committing a move.
+export function previewFactoryMachineMove(layout, id, cell) {
+  if (!layout?.machines?.[id] || !Array.isArray(layout.conveyors)) return null;
   const preview = {
     machines: Object.fromEntries(Object.entries(layout.machines).map(([machineId, machine]) => [
-      machineId, { ...machine, cell: { ...machine.cell }, cells: machine.cells.map(entry => ({ ...entry })) }
+      machineId, { ...machine, cell: { ...machine.cell }, footprint: { ...machine.footprint },
+        cells: machine.cells.map(entry => ({ ...entry })) }
     ])),
     occupied: { ...layout.occupied },
     conveyors: layout.conveyors.map(route => ({
@@ -169,5 +173,9 @@ export function canMoveFactoryMachine(layout, id, cell) {
       path: (route.path ?? []).map(entry => ({ ...entry }))
     }))
   };
-  return moveFactoryMachine(preview, id, cell);
+  return moveFactoryMachine(preview, id, cell) ? preview : null;
+}
+
+export function canMoveFactoryMachine(layout, id, cell) {
+  return previewFactoryMachineMove(layout, id, cell) !== null;
 }
