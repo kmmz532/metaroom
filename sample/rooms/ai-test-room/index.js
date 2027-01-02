@@ -68,13 +68,14 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   installRainChain({ group, hooks, isNearby, x, z });
   const material = color => new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
   const wall = material(0x263746), trim = material(0x8ab8c1);
-  const box = (dx, y, dz, w, h, d, mat) => {
+  const boxAt = (originZ, dx, y, dz, w, h, d, mat) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    mesh.position.set(x + dx, y, z + dz);
+    mesh.position.set(x + dx, y, originZ + dz);
     mesh.receiveShadow = true;
     group.add(mesh);
     return mesh;
   };
+  const box = boxAt.bind(null, z);
   const { partitions, cameraCutaways } = buildLayout({ x, z, box, material });
   // Painted canvas textures, for exhibits that want gradients and patterns
   // instead of the room's usual flat colours.
@@ -120,13 +121,7 @@ export function installAiTestRoom(app, gardenGroup, auto = true, localPlayer = n
   const casinoContext = {
     ...context,
     z: z + casinoShift,
-    box: (dx, y, dz, w, h, d, mat) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      mesh.position.set(x + dx, y, z + casinoShift + dz);
-      mesh.receiveShadow = true;
-      group.add(mesh);
-      return mesh;
-    }
+    box: boxAt.bind(null, z + casinoShift)
   };
   installNetworkLab(context);
   installCasino(casinoContext);
