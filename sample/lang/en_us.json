@@ -834,5 +834,20 @@
   "sample.aiTest.oracleBoard.missed": "Shape does not match yet",
   "sample.aiTest.grokOracle.name": "Grok 4.7 Oracle",
   "sample.aiTest.grokOracle.consult": "Consult",
-  "sample.aiTest.grokOracle.nudge": "Nudge"
+  "sample.aiTest.grokOracle.nudge": "Nudge",
+  "sample.aiTest.sandbox.lamp": "Modular gold button",
+  "sample.aiTest.sandbox.lamp.verb": "Press when the shape matches",
+  "sample.aiTest.sandboxBoard.title": "Modular quest",
+  "sample.aiTest.sandboxBoard.pattern.1": "Shelf shifted east",
+  "sample.aiTest.sandboxBoard.pattern.2": "Gate",
+  "sample.aiTest.sandboxBoard.pattern.3": "Ring",
+  "sample.aiTest.sandboxBoard.pattern.4": "Lightning",
+  "sample.aiTest.sandboxBoard.pattern.5": "Corners and middle",
+  "sample.aiTest.sandboxBoard.pattern.6": "Hook",
+  "sample.aiTest.sandboxBoard.pattern.7": "Pillars",
+  "sample.aiTest.sandboxBoard.pattern.8": "Mountain",
+  "sample.aiTest.sandboxBoard.progress": "Round {round} - {clears} clears - {matched}/8",
+  "sample.aiTest.sandboxBoard.hint": "Select and move blocks, judge with CHECK",
+  "sample.aiTest.sandboxBoard.cleared": "Cleared! Gold celebration",
+  "sample.aiTest.sandboxBoard.missed": "Shape does not match yet"
 }

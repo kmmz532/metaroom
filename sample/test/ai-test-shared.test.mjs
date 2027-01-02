@@ -9,6 +9,7 @@ import { MosaicQuest, MemoryQuest } from '../rooms/ai-test-room/workshop-exhibit
 import { DiaryQuest, NurseryQuest, applyDiaryAction, applyNurseryAction, diaryClues, nurseryGrowth, nurseryPhase, nurseryTarget, nurseryWaters } from '../rooms/ai-test-room/common-exhibits.js';
 import { createQuestSound } from '../rooms/ai-test-room/quest-sound.js';
 import { OracleQuest, applyOracleAction, oracleMatched, oracleTarget } from '../rooms/ai-test-room/grok-oracle.js';
+import { SandboxQuest, applySandboxAction, sandboxInitialPieces, sandboxMatched, sandboxTarget } from '../rooms/ai-test-room/modular-sandbox.js';
 import { TidalQuest, applyTidalAction, tidalPhase, tidalSwell, tidalTarget } from '../rooms/ai-test-room/tidal-orrery.js';
 import { AliasQuest, HarmonographQuest, OpticsQuest, applyOpticsAction, opticsMatched, opticsTarget, PendulumQuest, TapestryQuest, TriptychQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyTapestryAction, applyTriptychAction, applyWaveAction, resonanceAngles, resonanceTarget, tapestryGeneration, tapestryTarget, triptychMatched, triptychTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
 
@@ -420,6 +421,65 @@ test('オラクルは形が相対で判定され、クリア直後の再押下�
   // A nudge outside the three orbs changes nothing.
   assert.equal(applyOracleAction(state, 'nudge', 13, 3), false);
   assert.deepEqual(state.offsets, [2, 2, 2]);
+});
+
+test('モジュラーはブロックの移動・色・リセットが全員と途中参加に届く', () => {
+  const { screens, run, join } = createRoom((place) => place('sandbox', new SandboxQuest(), { prompts: false }));
+  // Another visitor walks the west block south, then east along
+  // the free row; the host sees the same bench.
+  screens.a.service.perform('sandbox', 'move', { piece: 4, dx: 0, dz: 1 });
+  run(20);
+  screens.a.service.perform('sandbox', 'move', { piece: 4, dx: 1, dz: 0 });
+  run(20);
+  screens.a.service.perform('sandbox', 'color', { piece: 4 });
+  run(20);
+  assert.deepEqual(screens.host.state('sandbox').pieces[4], [-1, 1, 5, 0]);
+  const late = join('b');
+  run(40);
+  assert.deepEqual(late.state('sandbox').pieces[4], [-1, 1, 5, 0]);
+  screens.host.service.perform('sandbox', 'reset');
+  run(20);
+  for (const one of [screens.host, screens.a, late])
+    assert.deepEqual(one.state('sandbox').pieces, sandboxInitialPieces());
+});
+
+test('モジュラーはお題の形にそろえて押すとクリアし、再押下では次をクリアしない', () => {
+  const state = { pieces: sandboxInitialPieces(), round: 0, clears: 0,
+    misses: 0, lastMissAt: -999, celebrateUntil: 0 };
+  // The starting shelf is one column west of the first shape.
+  assert.equal(sandboxMatched(state), 6);
+  assert.equal(applySandboxAction(state, 'press', 10), false);
+  // Occupied cells, the grid edge and two-cell steps are refused
+  // and leave the block where it stands.
+  assert.equal(applySandboxAction(state, 'move', 10,
+    { piece: 0, dx: 1, dz: 0 }), false);
+  assert.deepEqual(state.pieces[0], [-2, -1, 0, 0]);
+  assert.equal(applySandboxAction(state, 'move', 10,
+    { piece: 0, dx: -1, dz: 0 }), false);
+  assert.equal(applySandboxAction(state, 'move', 10,
+    { piece: 0, dx: 2, dz: 0 }), false);
+  assert.equal(applySandboxAction(state, 'move', 10,
+    { piece: 8, dx: 0, dz: 1 }), false);
+  // Walk both west blocks around through the free south row to
+  // the east column, completing the shifted shelf.
+  for (const [piece, dx, dz] of [
+    [4, 0, 1], [4, 1, 0], [4, 1, 0], [4, 1, 0], [4, 1, 0],
+    [4, 0, -1], [4, 0, -1],
+    [0, 0, 1], [0, 0, 1], [0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0],
+    [0, 0, -1]
+  ]) applySandboxAction(state, 'move', 11, { piece, dx, dz });
+  assert.equal(sandboxMatched(state), 8);
+  assert.equal(applySandboxAction(state, 'press', 12), true);
+  // Round 2 asks for a gate, so pressing again only misses.
+  assert.equal(applySandboxAction(state, 'press', 13), false);
+  assert.deepEqual([state.clears, state.misses], [1, 2]);
+  // Every shape uses all eight blocks and consecutive shapes
+  // always differ, so no round can clear unchanged.
+  for (let round = 0; round < 24; round++) {
+    assert.equal(sandboxTarget(round).length, 8);
+    assert.notDeepEqual(sandboxTarget(round + 1),
+      sandboxTarget(round));
+  }
 });
 
 test('共鳴の彫刻はお題の倍音で玉が門を通過するときに押すとクリアし、全員と途中参加に届く', () => {

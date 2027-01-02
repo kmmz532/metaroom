@@ -834,5 +834,20 @@
   "sample.aiTest.oracleBoard.missed": "まだ形がちがう",
   "sample.aiTest.grokOracle.name": "Grok 4.7 オラクル",
   "sample.aiTest.grokOracle.consult": "相談する",
-  "sample.aiTest.grokOracle.nudge": "位相をずらす"
+  "sample.aiTest.grokOracle.nudge": "位相をずらす",
+  "sample.aiTest.sandbox.lamp": "モジュラーの金ボタン",
+  "sample.aiTest.sandbox.lamp.verb": "お題の形になったら押す",
+  "sample.aiTest.sandboxBoard.title": "モジュラー・お題",
+  "sample.aiTest.sandboxBoard.pattern.1": "東へずらした棚",
+  "sample.aiTest.sandboxBoard.pattern.2": "門",
+  "sample.aiTest.sandboxBoard.pattern.3": "輪",
+  "sample.aiTest.sandboxBoard.pattern.4": "稲妻",
+  "sample.aiTest.sandboxBoard.pattern.5": "四隅と真ん中",
+  "sample.aiTest.sandboxBoard.pattern.6": "かぎ",
+  "sample.aiTest.sandboxBoard.pattern.7": "柱",
+  "sample.aiTest.sandboxBoard.pattern.8": "山",
+  "sample.aiTest.sandboxBoard.progress": "第{round}問・クリア {clears}回・{matched}/8",
+  "sample.aiTest.sandboxBoard.hint": "ブロックを選んで動かし、CHECKで判定",
+  "sample.aiTest.sandboxBoard.cleared": "クリア！金色でお祝い中",
+  "sample.aiTest.sandboxBoard.missed": "まだ形がちがう"
 }
