@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFactoryLayout, canMoveFactoryMachine, canPlaceFactoryMachine, placeFactoryMachine } from '../rooms/fambia-factory/layout.js';
+import {
+  createFactoryLayout, canMoveFactoryMachine, canPlaceFactoryMachine,
+  connectFactoryConveyor, placeFactoryMachine, previewFactoryMachineMove
+} from '../rooms/fambia-factory/layout.js';
 
 test('placement preview checks fit and occupancy without mutating the layout', () => {
   const layout = createFactoryLayout();
@@ -20,14 +23,23 @@ test('placement preview checks fit and occupancy without mutating the layout', (
   assert.equal(Object.keys(layout.occupied).length, 4);
 });
 
-test('machine move preview validates rerouting without mutating the layout', () => {
+test('machine move preview exposes the candidate route without mutating the layout', () => {
   const layout = createFactoryLayout();
   assert.ok(placeFactoryMachine(layout, 'furnace', 'furnace', { x: 0, z: 0 }, { width: 2, depth: 2 }));
   assert.ok(placeFactoryMachine(layout, 'press', 'press', { x: 6, z: 0 }, { width: 2, depth: 2 }));
+  assert.ok(connectFactoryConveyor(layout, 'furnace-press',
+    { machine: 'furnace', port: { x: 1, z: 0 } },
+    { machine: 'press', port: { x: 4, z: 0 } }));
   const before = JSON.parse(JSON.stringify(layout));
 
+  const preview = previewFactoryMachineMove(layout, 'furnace', { x: 0, z: 4 });
+  assert.ok(preview);
+  assert.deepEqual(preview.machines.furnace.cell, { x: 0, z: 4 });
+  assert.deepEqual(preview.conveyors[0].from.port, { x: 1, z: 4 });
+  assert.deepEqual(preview.conveyors[0].path[0], { x: 1, z: 4 });
+  assert.deepEqual(preview.conveyors[0].path.at(-1), { x: 4, z: 0 });
   assert.equal(canMoveFactoryMachine(layout, 'furnace', { x: 0, z: 4 }), true);
-  assert.equal(canMoveFactoryMachine(layout, 'furnace', { x: 6, z: 0 }), false);
-  assert.equal(canMoveFactoryMachine(layout, 'missing', { x: 0, z: 4 }), false);
+  assert.equal(previewFactoryMachineMove(layout, 'furnace', { x: 6, z: 0 }), null);
+  assert.equal(previewFactoryMachineMove(layout, 'missing', { x: 0, z: 4 }), null);
   assert.deepEqual(layout, before);
 });
