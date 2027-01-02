@@ -699,5 +699,19 @@ export function buildLayout({ x, z, box, material }) {
     const roofY = 3.4 + vaultRise * Math.sqrt(1 - (dx / vaultRadius) ** 2);
     box(vault.x + dx, roofY, vault.z, 0.10, 0.12, 8.58, vaultWood);
   }
+  // Steel hall: folded sheet-metal wind scoops connect the low roof edge
+  // to the airflow theme. Their open mouths face the central sky aperture.
+  for (const dz of [-3.15, -1.05, 1.05, 3.15]) {
+    const sx = shed.x - halfSpan + 0.32;
+    box(sx, lowY + 0.12, shed.z + dz, 0.72, 0.10, 0.10, steel);
+    const scoop = box(sx + 0.35, lowY + 0.37, shed.z + dz,
+      0.82, 0.055, 0.68, windBlue);
+    scoop.rotation.z = 0.48;
+    for (const edge of [-1, 1]) {
+      const rim = box(sx + 0.35, lowY + 0.40, shed.z + dz + edge * 0.32,
+        0.82, 0.07, 0.045, steel);
+      rim.rotation.z = 0.48;
+    }
+  }
   return { partitions, cameraCutaways };
 }
