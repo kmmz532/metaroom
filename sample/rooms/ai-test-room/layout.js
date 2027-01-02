@@ -217,6 +217,21 @@ export function buildLayout({ x, z, box, material }) {
       leaf.rotation.z = side * 0.48;
     }
   }
+  // Compass rose inlays: orientation landmarks beside the garden portal.
+  const compassBrass = material(0xb49a68);
+  const compassDark = material(0x344951);
+  for (const cx of [-3.8, 3.8]) {
+    box(cx, 0.003, 4.5, 1.45, 0.006, 1.45, compassDark);
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      const radius = i % 2 === 0 ? 0.38 : 0.30;
+      const ray = box(cx + Math.sin(angle) * radius, 0.008,
+        4.5 + Math.cos(angle) * radius, 0.045, 0.004,
+        i % 2 === 0 ? 0.58 : 0.36, compassBrass);
+      ray.rotation.y = angle;
+    }
+    box(cx, 0.008, 3.86, 0.20, 0.004, 0.045, compassBrass);
+  }
   // Entrance transom: a timber-like sunburst relief frames the garden portal.
   // Keep the relief on the solid wall, above the portal and walking space.
   const transom = material(0x344951);
