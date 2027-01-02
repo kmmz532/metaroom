@@ -657,5 +657,30 @@ export function buildLayout({ x, z, box, material }) {
       lattice.rotation.z = side * Math.atan2(0.48, 0.475);
     }
   }
+  // The stone court's open oculus is framed by a suspended armillary
+  // silhouette: three concentric polygonal rings in the upper air.
+  // Keep the centre open and the lowest point above the walking space.
+  const armillary = material(0xb49a68);
+  for (const [radius, tilt] of [[1.12, 0], [0.88, Math.PI / 3], [0.64, -Math.PI / 3]]) {
+    const segments = 16;
+    for (let i = 0; i < segments; i++) {
+      const a = 2 * Math.PI * i / segments;
+      const b = 2 * Math.PI * (i + 1) / segments;
+      const ax = radius * Math.cos(a), bx = radius * Math.cos(b);
+      const ay = radius * Math.sin(a) * Math.sin(tilt);
+      const by = radius * Math.sin(b) * Math.sin(tilt);
+      const az = radius * Math.sin(a) * Math.cos(tilt);
+      const bz = radius * Math.sin(b) * Math.cos(tilt);
+      const length = Math.hypot(bx - ax, by - ay, bz - az);
+      const arc = box(stoneCourt.x + (ax + bx) / 2, 4.05 + (ay + by) / 2,
+        stoneCourt.z + (az + bz) / 2, length + 0.012, 0.035, 0.035, armillary);
+      arc.rotation.order = 'YXZ';
+      arc.rotation.y = -Math.atan2(bz - az, bx - ax);
+      arc.rotation.z = Math.atan2(by - ay, Math.hypot(bx - ax, bz - az));
+    }
+  }
+  // A slender crossbeam supports the sculpture from the upper cornice.
+  box(stoneCourt.x, 3.82, stoneCourt.z, 10.1, 0.055, 0.055, armillary);
+  box(stoneCourt.x, 3.94, stoneCourt.z, 0.045, 0.24, 0.045, armillary);
   return { partitions, cameraCutaways };
 }
