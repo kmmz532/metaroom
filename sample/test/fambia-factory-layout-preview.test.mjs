@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFactoryLayout, canPlaceFactoryMachine, placeFactoryMachine } from '../rooms/fambia-factory/layout.js';
+import { createFactoryLayout, canMoveFactoryMachine, canPlaceFactoryMachine, placeFactoryMachine } from '../rooms/fambia-factory/layout.js';
 
 test('placement preview checks fit and occupancy without mutating the layout', () => {
   const layout = createFactoryLayout();
@@ -18,4 +18,16 @@ test('placement preview checks fit and occupancy without mutating the layout', (
 
   assert.equal(Object.keys(layout.machines).length, 1);
   assert.equal(Object.keys(layout.occupied).length, 4);
+});
+
+test('machine move preview validates rerouting without mutating the layout', () => {
+  const layout = createFactoryLayout();
+  assert.ok(placeFactoryMachine(layout, 'furnace', 'furnace', { x: 0, z: 0 }, { width: 2, depth: 2 }));
+  assert.ok(placeFactoryMachine(layout, 'press', 'press', { x: 6, z: 0 }, { width: 2, depth: 2 }));
+  const before = JSON.parse(JSON.stringify(layout));
+
+  assert.equal(canMoveFactoryMachine(layout, 'furnace', { x: 0, z: 4 }), true);
+  assert.equal(canMoveFactoryMachine(layout, 'furnace', { x: 6, z: 0 }), false);
+  assert.equal(canMoveFactoryMachine(layout, 'missing', { x: 0, z: 4 }), false);
+  assert.deepEqual(layout, before);
 });
