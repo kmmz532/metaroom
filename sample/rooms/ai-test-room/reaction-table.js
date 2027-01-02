@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { EntityObject } from 'metaroom/world/entity/entity-object.js';
 import { roomPoint } from './layout.js';
+import { createQuestSound } from './quest-sound.js';
 import { woodTexture } from './texture-utils.js';
 import { aiRoomBounds, playerNear, registerAiGame } from './ai-game-presence.js';
 
@@ -11,6 +13,71 @@ import { aiRoomBounds, playerNear, registerAiGame } from './ai-game-presence.js'
 // The host also sends a full snapshot of the field every few seconds, so the clients' patterns
 // stay close even though each client's simulation runs on its own clock.
 // The AI (when enabled) drops ink and changes the regime on the host.
+//
+// Quest: the board west of the table asks for a regime and how
+// much of the surface the ink should cover. Grow that pattern
+// (switching regime usually stills a dense field, so ink has to
+// be dropped again) and press the gold button on the table's
+// north-east corner; the button turns gold and the next pattern
+// is asked. Rounds and clears are this entity, shared by
+// everyone. The field itself keeps its own sync above, so the
+// press carries the regime and coverage the presser measured;
+// neighbouring screens agree closely because the host snapshots
+// the field. Consecutive rounds always ask for a different
+// regime, so the pattern that just cleared cannot clear the
+// next round by pressing again, and the first round asks for
+// Maze while the table starts on Spots.
+export const REACTION_CELEBRATE_SECONDS = 8;
+// [regime, lowest coverage %, highest coverage %]. Coverage is
+// the share of cells whose ink is clearly visible (b > 0.15),
+// measured from the simulation: Spots settles near 16-22%,
+// Coral near 59%, Maze near 51-54%, and Waves lets the field
+// go calm at 0%. The second cycle asks for narrower bands.
+const REACTION_TARGETS = [
+  [2, 38, 68], [1, 42, 72], [3, 0, 4], [0, 8, 28],
+  [2, 44, 62], [1, 50, 68], [3, 0, 2], [0, 12, 24]
+];
+
+export function reactionTarget(round) {
+  const index = round < 4 ? round : 4 + (round - 4) % 4;
+  const [regime, low, high] = REACTION_TARGETS[index];
+  return { regime, low, high };
+}
+
+export function reactionMatches(state, value) {
+  const target = reactionTarget(state.round);
+  return value?.regime === target.regime &&
+    Number.isInteger(value?.cover) &&
+    value.cover >= target.low && value.cover <= target.high;
+}
+
+// The one shared quest operation: judge the measured pattern at
+// the gold button. Returns true only on a clear.
+export function applyReactionQuestAction(state, now, value) {
+  if (!reactionMatches(state, value)) {
+    state.misses++;
+    state.lastMissAt = now;
+    return false;
+  }
+  state.clears++;
+  state.round++;
+  state.celebrateUntil = now + REACTION_CELEBRATE_SECONDS;
+  return true;
+}
+
+export class ReactionQuest extends EntityObject {
+  static state = { round: 0, clears: 0, misses: 0,
+    lastMissAt: -999, celebrateUntil: 0 };
+  static actions = {
+    press: { accepts: value => Number.isInteger(value?.regime) &&
+      value.regime >= 0 && value.regime < REGIMES.length &&
+      Number.isInteger(value?.cover) &&
+      value.cover >= 0 && value.cover <= 100, reach: Infinity }
+  };
+  press(_player, value) {
+    applyReactionQuestAction(this.state, this.world.time, value);
+  }
+}
 const SIZE = 96;
 const STEPS_PER_SECOND = 360;
 const STEP_DT = 0.2;
@@ -110,7 +177,7 @@ function createSound() {
   };
 }
 
-export function installReactionTable({ host, x, z, group, box, material, wood, exhibit, hooks, partitions, colliders, localPlayer }) {
+export function installReactionTable({ host, x, z, group, box, material, wood, frame, exhibit, hooks, partitions, colliders, localPlayer, text, entities, isNearby = () => true }) {
   const mp = () => host.plugins.get('multiplayer');
   const ai = () => host.plugins.get('ai-companion');
   const connected = () => mp()?.isConnected?.() === true;
@@ -146,6 +213,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   let nextB = new Float32Array(SIZE * SIZE);
   let regime = 0;
   let spread = 0;
+  let cover = 0; // Percent of cells with clearly visible ink.
   let paused = false;
   let checkpoint = null;
 
@@ -192,9 +260,11 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   const paint = () => {
     const data = image.data;
     let sum = 0;
+    let covered = 0;
     for (let i = 0; i < SIZE * SIZE; i++) {
       const v = b[i];
       sum += v;
+      if (v > 0.15) covered++;
       const [r, g, bl] = LUT[Math.min(255, Math.floor(clamp01(v * 2.2) * 255))];
       const p = i * 4;
       data[p] = r;
@@ -205,6 +275,7 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     ctx.putImageData(image, 0, 0);
     texture.needsUpdate = true;
     spread = sum / (SIZE * SIZE);
+    cover = Math.round(covered / (SIZE * SIZE) * 100);
   };
 
   // Snapshot: both fields, one byte per cell each, base64 encoded.
@@ -316,6 +387,131 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
   group.add(surfaceMesh);
 
   const sound = createSound();
+
+  // ---- Quest board and gold button ------------------------------------
+  // The board stands west-north-west of the table, facing the
+  // visitors who work from the south side. It names the asked
+  // regime and coverage band, and shows the live regime and
+  // coverage underneath, so the goal can be read at a glance.
+  const quest = new ReactionQuest();
+  const localQuest = { round: 0, clears: 0, misses: 0,
+    lastMissAt: -999, celebrateUntil: 0 };
+  let questPlaced = false;
+  const questState = () => questPlaced ? quest.state : localQuest;
+  const questNow = () => questPlaced ? quest.world.time
+    : performance.now() / 1000;
+  const celebrating = () => questNow() < questState().celebrateUntil;
+  const questMissed = () => questNow() - questState().lastMissAt < 1.2;
+  const questSound = createQuestSound(host, {
+    at: [x + table.x, 1.2, z + table.z],
+    nearby: () => group.visible && isNearby({ x: x + table.x, z: z + table.z })
+  });
+  const boardGroup = new THREE.Group();
+  boardGroup.position.set(x + table.x - 2.35, 0, z + table.z - 1.55);
+  boardGroup.rotation.y = 0.4;
+  group.add(boardGroup);
+  const boardPost = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.035, 0.045, 0.95, 10), frame);
+  boardPost.position.set(0, 0.48, -0.05);
+  boardGroup.add(boardPost);
+  const boardBacking = new THREE.Mesh(
+    new THREE.BoxGeometry(1.02, 1.22, 0.06), frame);
+  boardBacking.position.y = 1.3;
+  boardGroup.add(boardBacking);
+  const boardCanvas = document.createElement('canvas');
+  boardCanvas.width = 416;
+  boardCanvas.height = 512;
+  const bctx = boardCanvas.getContext('2d', { willReadFrequently: true });
+  const boardTexture = new THREE.CanvasTexture(boardCanvas);
+  boardTexture.colorSpace = THREE.SRGBColorSpace;
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 1.15),
+    new THREE.MeshBasicMaterial({ map: boardTexture }));
+  board.position.set(0, 1.3, 0.035);
+  boardGroup.add(board);
+  colliders.push({ minX: x + table.x - 2.7, maxX: x + table.x - 2.0,
+    minZ: z + table.z - 1.9, maxZ: z + table.z - 1.2, topY: 1.91 });
+  const drawBoard = () => {
+    const state = questState();
+    const target = reactionTarget(state.round);
+    bctx.fillStyle = 'rgba(16, 30, 40, 0.96)';
+    bctx.fillRect(0, 0, 416, 512);
+    bctx.strokeStyle = celebrating() ? '#ffd95e' : '#f6c86b';
+    bctx.lineWidth = 6;
+    bctx.strokeRect(8, 8, 400, 496);
+    bctx.textAlign = 'center';
+    bctx.fillStyle = '#ffffff';
+    bctx.font = 'bold 30px sans-serif';
+    bctx.fillText(text('reactionBoard.title'), 208, 56, 380);
+    bctx.font = 'bold 44px sans-serif';
+    bctx.fillStyle = '#f6c86b';
+    bctx.fillText(text('reactionBoard.regime.' + (target.regime + 1)),
+      208, 128, 380);
+    bctx.font = '30px sans-serif';
+    bctx.fillStyle = '#cde8f0';
+    bctx.fillText(text('reactionBoard.band',
+      { low: target.low, high: target.high }), 208, 182, 380);
+    // Coverage bar: the asked band is the pale stretch, the live
+    // coverage is the amber fill, gold while celebrating.
+    bctx.fillStyle = '#1d3038';
+    bctx.fillRect(48, 222, 320, 34);
+    bctx.fillStyle = '#2e7d8c';
+    bctx.fillRect(48 + target.low * 3.2, 222,
+      (target.high - target.low) * 3.2, 34);
+    bctx.fillStyle = celebrating() ? '#ffd95e' : '#f6c86b';
+    bctx.fillRect(48, 230, Math.min(100, cover) * 3.2, 18);
+    bctx.font = '28px sans-serif';
+    bctx.fillStyle = '#cde8f0';
+    bctx.fillText(text('reactionBoard.now',
+      { regime: text('reactionBoard.regime.' + (regime + 1)),
+        cover }), 208, 308, 380);
+    bctx.font = '26px sans-serif';
+    bctx.fillText(text('reactionBoard.progress',
+      { round: state.round + 1, clears: state.clears }), 208, 362, 380);
+    bctx.font = 'bold 23px sans-serif';
+    bctx.fillStyle = celebrating() ? '#ffd95e'
+      : questMissed() ? '#ff9a8a' : '#ffe0b2';
+    bctx.fillText(celebrating() ? text('reactionBoard.cleared')
+      : questMissed() ? text('reactionBoard.missed')
+        : text('reactionBoard.hint'), 208, 446, 380);
+    boardTexture.needsUpdate = true;
+  };
+  // Gold judge button on the table's north-east corner, clear of
+  // the painted surface.
+  const checkMaterial = new THREE.MeshBasicMaterial({ color: 0xf5dc75 });
+  const checkButton = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.13, 0.09, 20), checkMaterial);
+  checkButton.position.set(x + table.x + 0.92, top.y + 0.09,
+    z + table.z - 0.52);
+  group.add(checkButton);
+  let shownCelebrating = false;
+  let shownMissed = false;
+  let shownCover = -1;
+  let shownRegime = -1;
+  const syncQuest = () => {
+    const state = questState();
+    questSound.watch(state.clears, state.misses);
+    shownCelebrating = celebrating();
+    shownMissed = questMissed();
+    shownCover = cover;
+    shownRegime = regime;
+    checkMaterial.color.setHex(shownCelebrating ? 0xffd95e
+      : shownMissed ? 0xe03a2f : 0xf5dc75);
+    drawBoard();
+  };
+  const pressQuest = () => {
+    questSound.press();
+    const value = { regime, cover };
+    if (questPlaced) { entities.perform(quest, 'press', value); return; }
+    applyReactionQuestAction(localQuest, questNow(), value);
+    syncQuest();
+  };
+  if (entities) {
+    entities.place('ai-test-room.reaction-quest', quest, {
+      prompts: false, onChange: () => syncQuest()
+    });
+    questPlaced = true;
+  }
+  syncQuest();
 
   // ---- Actions (run locally, then sent to everyone) -----------------------
   const dropInk = (cx, cy, announce = true) => {
@@ -429,6 +625,9 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     for (let i = 0; i < steps; i++) step();
     if (steps > 0) paint();
     updateRipples(dt);
+    if (celebrating() !== shownCelebrating ||
+      questMissed() !== shownMissed ||
+      cover !== shownCover || regime !== shownRegime) syncQuest();
     checkpointPreview.visible = Boolean(checkpoint && isHost());
     // The nameplate bobs very slightly, as if the table were breathing.
     plate.position.y = plateBaseY + Math.sin(performance.now() / 1000 * 1.4) * 0.006;
@@ -610,6 +809,14 @@ export function installReactionTable({ host, x, z, group, box, material, wood, e
     verb: 'Restore saved pattern',
     run: restoreCheckpoint,
   }) : null);
+
+  exhibit('ai-test-reaction-table-check', () => ({
+    target: { x: x + table.x + 0.92, z: z + table.z - 1.1 },
+    reach: 0.9,
+    name: text('reaction.lamp'),
+    verb: text('reaction.lamp.verb'),
+    run: pressQuest,
+  }));
 
   // Two operable points on either side of the table: one drops ink, the other changes the regime.
   exhibit('ai-test-reaction-table-ink', () => ({

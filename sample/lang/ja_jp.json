@@ -849,5 +849,18 @@
   "sample.aiTest.sandboxBoard.progress": "第{round}問・クリア {clears}回・{matched}/8",
   "sample.aiTest.sandboxBoard.hint": "ブロックを選んで動かし、CHECKで判定",
   "sample.aiTest.sandboxBoard.cleared": "クリア！金色でお祝い中",
-  "sample.aiTest.sandboxBoard.missed": "まだ形がちがう"
+  "sample.aiTest.sandboxBoard.missed": "まだ形がちがう",
+  "sample.aiTest.reaction.lamp": "反応テーブルの金ボタン",
+  "sample.aiTest.reaction.lamp.verb": "お題の模様になったら押す",
+  "sample.aiTest.reactionBoard.title": "反応・お題の模様",
+  "sample.aiTest.reactionBoard.regime.1": "斑点 Spots",
+  "sample.aiTest.reactionBoard.regime.2": "珊瑚 Coral",
+  "sample.aiTest.reactionBoard.regime.3": "迷路 Maze",
+  "sample.aiTest.reactionBoard.regime.4": "波 Waves",
+  "sample.aiTest.reactionBoard.band": "インクの広がり {low}〜{high}%",
+  "sample.aiTest.reactionBoard.now": "いま {regime}・{cover}%",
+  "sample.aiTest.reactionBoard.progress": "第{round}問・クリア {clears}回",
+  "sample.aiTest.reactionBoard.hint": "南で模様を変え、インクで育てて金ボタン",
+  "sample.aiTest.reactionBoard.cleared": "クリア！金色でお祝い中",
+  "sample.aiTest.reactionBoard.missed": "まだお題とちがう"
 }

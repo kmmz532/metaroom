@@ -10,6 +10,7 @@ import { DiaryQuest, NurseryQuest, applyDiaryAction, applyNurseryAction, diaryCl
 import { createQuestSound } from '../rooms/ai-test-room/quest-sound.js';
 import { OracleQuest, applyOracleAction, oracleMatched, oracleTarget } from '../rooms/ai-test-room/grok-oracle.js';
 import { SandboxQuest, applySandboxAction, sandboxInitialPieces, sandboxMatched, sandboxTarget } from '../rooms/ai-test-room/modular-sandbox.js';
+import { ReactionQuest, applyReactionQuestAction, reactionMatches, reactionTarget } from '../rooms/ai-test-room/reaction-table.js';
 import { TidalQuest, applyTidalAction, tidalPhase, tidalSwell, tidalTarget } from '../rooms/ai-test-room/tidal-orrery.js';
 import { AliasQuest, HarmonographQuest, OpticsQuest, applyOpticsAction, opticsMatched, opticsTarget, PendulumQuest, TapestryQuest, TriptychQuest, WaveQuest, aliasAngles, aliasTarget, applyAliasAction, applyTapestryAction, applyTriptychAction, applyWaveAction, resonanceAngles, resonanceTarget, tapestryGeneration, tapestryTarget, triptychMatched, triptychTarget, waveTarget } from '../rooms/ai-test-room/science-exhibits.js';
 
@@ -479,6 +480,48 @@ test('モジュラーはお題の形にそろえて押すとクリアし、再�
     assert.equal(sandboxTarget(round).length, 8);
     assert.notDeepEqual(sandboxTarget(round + 1),
       sandboxTarget(round));
+  }
+});
+
+test('反応テーブルはお題の模様と広がりで押すとクリアし、全員と途中参加に届く', () => {
+  const { screens, run, join } = createRoom((place) => place('reaction', new ReactionQuest(), { prompts: false }));
+  // Round 1 asks for Maze at 38-68% while the table starts on
+  // Spots, so the starting pattern cannot clear it unchanged.
+  assert.deepEqual(reactionTarget(0), { regime: 2, low: 38, high: 68 });
+  screens.a.service.perform('reaction', 'press', { regime: 0, cover: 16 });
+  run(20);
+  assert.equal(screens.host.state('reaction').misses, 1);
+  screens.a.service.perform('reaction', 'press', { regime: 2, cover: 54 });
+  run(20);
+  assert.equal(screens.host.state('reaction').round, 1);
+  const late = join('b');
+  run(40);
+  assert.deepEqual([late.state('reaction').round, late.state('reaction').clears], [1, 1]);
+});
+
+test('反応テーブルは再押下で次をクリアせず、後半は帯が狭くなる', () => {
+  const state = { round: 0, clears: 0, misses: 0,
+    lastMissAt: -999, celebrateUntil: 0 };
+  // Band edges count, outside and the wrong regime do not.
+  assert.equal(reactionMatches(state, { regime: 2, cover: 38 }), true);
+  assert.equal(reactionMatches(state, { regime: 2, cover: 68 }), true);
+  assert.equal(reactionMatches(state, { regime: 2, cover: 37 }), false);
+  assert.equal(reactionMatches(state, { regime: 1, cover: 54 }), false);
+  assert.equal(applyReactionQuestAction(state, 10, { regime: 2, cover: 54 }), true);
+  // Round 2 asks for Coral, so pressing the same measurement
+  // again only misses.
+  assert.equal(applyReactionQuestAction(state, 11, { regime: 2, cover: 54 }), false);
+  assert.deepEqual([state.clears, state.misses], [1, 1]);
+  // Consecutive rounds always change regime, including across
+  // the narrow second cycle, and its bands are narrower.
+  for (let round = 0; round < 24; round++)
+    assert.notEqual(reactionTarget(round + 1).regime,
+      reactionTarget(round).regime);
+  for (let round = 0; round < 4; round++) {
+    const wide = reactionTarget(round);
+    const narrow = reactionTarget(round + 4);
+    assert.equal(narrow.regime, wide.regime);
+    assert.ok(narrow.high - narrow.low < wide.high - wide.low);
   }
 });
 

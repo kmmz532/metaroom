@@ -849,5 +849,18 @@
   "sample.aiTest.sandboxBoard.progress": "Round {round} - {clears} clears - {matched}/8",
   "sample.aiTest.sandboxBoard.hint": "Select and move blocks, judge with CHECK",
   "sample.aiTest.sandboxBoard.cleared": "Cleared! Gold celebration",
-  "sample.aiTest.sandboxBoard.missed": "Shape does not match yet"
+  "sample.aiTest.sandboxBoard.missed": "Shape does not match yet",
+  "sample.aiTest.reaction.lamp": "Reaction Table gold button",
+  "sample.aiTest.reaction.lamp.verb": "Press when the pattern matches",
+  "sample.aiTest.reactionBoard.title": "Reaction quest",
+  "sample.aiTest.reactionBoard.regime.1": "Spots",
+  "sample.aiTest.reactionBoard.regime.2": "Coral",
+  "sample.aiTest.reactionBoard.regime.3": "Maze",
+  "sample.aiTest.reactionBoard.regime.4": "Waves",
+  "sample.aiTest.reactionBoard.band": "Ink coverage {low}-{high}%",
+  "sample.aiTest.reactionBoard.now": "Now {regime} - {cover}%",
+  "sample.aiTest.reactionBoard.progress": "Round {round} - {clears} clears",
+  "sample.aiTest.reactionBoard.hint": "Switch south, grow with ink, gold button",
+  "sample.aiTest.reactionBoard.cleared": "Cleared! Gold celebration",
+  "sample.aiTest.reactionBoard.missed": "Not the asked pattern yet"
 }
