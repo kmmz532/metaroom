@@ -155,3 +155,19 @@ export function getFactoryMachineAt(layout, cell) {
   const machine = machineId ? layout.machines[machineId] : null;
   return machine ? { machine, cell: { x: cell.x, z: cell.z } } : null;
 }
+export function canMoveFactoryMachine(layout, id, cell) {
+  if (!layout?.machines?.[id]) return false;
+  const preview = {
+    machines: Object.fromEntries(Object.entries(layout.machines).map(([machineId, machine]) => [
+      machineId, { ...machine, cell: { ...machine.cell }, cells: machine.cells.map(entry => ({ ...entry })) }
+    ])),
+    occupied: { ...layout.occupied },
+    conveyors: layout.conveyors.map(route => ({
+      ...route,
+      from: { ...route.from, port: { ...route.from.port } },
+      to: { ...route.to, port: { ...route.to.port } },
+      path: (route.path ?? []).map(entry => ({ ...entry }))
+    }))
+  };
+  return moveFactoryMachine(preview, id, cell);
+}
